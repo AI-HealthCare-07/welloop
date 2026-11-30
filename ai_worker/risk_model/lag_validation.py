@@ -217,7 +217,7 @@ def lag_report(train: pd.DataFrame) -> None:
             print(f"\n [{name}]")
             report_group("A. 전체 학습 세트", np.ones(len(y), bool), y, pred[ALIGNED], new)
             report_group("B. 현재도 모델 1 대상 (서비스 환경)", eligible, y, pred[ALIGNED], new)
-            report_group("C. B에서 이미 발생자 제외 (하한 추정)", eligible & ~early, y, pred[ALIGNED], new)
+            report_group("C. B에서 확인된 기존 발생자 제외 (민감도 분석)", eligible & ~early, y, pred[ALIGNED], new)
             report_group("D. 검진 때 폐경 전 → 현재 이행기 초기", switched, y, pred[ALIGNED], new)
             shift = (new - pred[ALIGNED]) * 100
             print(
