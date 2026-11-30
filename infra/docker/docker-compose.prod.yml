@@ -5,8 +5,7 @@ services:
     container_name: redis
     networks:
       - ws
-    ports:
-      - "${REDIS_PORT}:6379"
+    # 외부 포트를 열지 않아요. 같은 네트워크(ws)의 컨테이너만 접근해요.
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
@@ -27,8 +26,7 @@ services:
       MYSQL_USER: ${DB_USER}
       MYSQL_PASSWORD: ${DB_PASSWORD}
       TZ: Asia/Seoul
-    ports:
-      - ${DB_EXPOSE_PORT}:${DB_PORT}
+    # 외부 포트를 열지 않아요. 운영 DB 접속이 필요하면 SSH 터널을 쓰세요.
     networks:
       - ws
     volumes:
@@ -52,8 +50,9 @@ services:
       - static_volume:/app/templates
       - media_volume:/app/media
     restart: always
-    ports:
-      - "8000:8000"
+    # 외부에서는 nginx(80/443)를 통해서만 접근해요.
+    expose:
+      - "8000"
     networks:
       - ws
     depends_on:
