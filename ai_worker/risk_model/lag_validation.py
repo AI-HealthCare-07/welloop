@@ -2,10 +2,11 @@
 
 배경
     SWAN은 지질 검사와 문진을 같은 방문에서 수집했다. 서비스는 과거 검진의 LDL·나이에
-    현재 시점의 문진(허리둘레·폐경 단계·증상·흡연·혈압)을 조합하므로 최대 2년의 시차가 생긴다.
+    현재 시점의 문진(폐경 단계·증상·흡연, 결과지에 없으면 허리둘레·혈압도)을 조합하므로 최대 2년의 시차가 생긴다.
 
 방법
-    - LDL·나이는 기저(V0), 문진 6개는 1년 뒤(V1) 또는 2년 뒤(V2) 방문 값으로 바꿔 넣는다.
+    - LDL·나이는 기저(V0), 문진은 1년 뒤(V1) 또는 2년 뒤(V2) 방문 값으로 바꿔 넣는다.
+    - 입력 조건 두 가지: 문진 4개만 현재(기본), 허리둘레·혈압까지 6개 현재(결과지에 없을 때의 대체).
     - 결과(5년 내 LDL 160 이상 또는 지질강하제 시작)는 V0부터 센다.
     - 모델은 매번 V0 자료로만 학습한다. 학습 세트 5겹 교차검증을 반복해 예측을 평균한다.
     - 차이는 같은 사람끼리 짝지은 부트스트랩으로 구한다.
@@ -49,7 +50,11 @@ from ai_worker.risk_model.eda.swan_eda import (
 SPLIT_SEED = 20261125  # 홀드아웃 분할과 같은 시드 — 학습 세트만 쓰기 위함
 BOOT_SEED = 20261130
 FEATURES = ["AGE0", "WAIST0", "peri", "HOTFLAS0", "NITESWE0", "smoke_now", "sbp", "LDLRESU0"]
-SURVEY = ["WAIST0", "peri", "HOTFLAS0", "NITESWE0", "smoke_now", "sbp"]  # 서비스에서 현재 시점으로 받는 문진
+# 서비스 입력 조건 — 어떤 변수를 현재 시점 값으로 받는가
+CONDITIONS = {
+    "문진 4개 시차 (기본: 허리둘레·혈압은 검진 당시)": ["peri", "HOTFLAS0", "NITESWE0", "smoke_now"],
+    "문진 6개 시차 (대체: 결과지에 허리둘레·혈압 없음)": ["WAIST0", "peri", "HOTFLAS0", "NITESWE0", "smoke_now", "sbp"],
+}
 LATER = {1: "ICPSR_29221", 2: "ICPSR_29401"}
 ALIGNED = "시점 일치"
 REPEATS = 20
@@ -105,10 +110,10 @@ def on_med(later: pd.DataFrame, index: pd.Index) -> np.ndarray:
     return later.med.reindex(index).fillna(False).astype(bool).to_numpy()
 
 
-def mixed_inputs(train: pd.DataFrame, later: pd.DataFrame) -> pd.DataFrame:
+def mixed_inputs(train: pd.DataFrame, later: pd.DataFrame, current_cols: list[str]) -> pd.DataFrame:
     mixed = train[FEATURES].copy()
     aligned = later.reindex(train.index)
-    for col in SURVEY:
+    for col in current_cols:
         mixed[col] = aligned[col]
     return mixed
 
@@ -161,7 +166,10 @@ def individual_change(mask: np.ndarray, p_ref: np.ndarray, p_new: np.ndarray) ->
 def lag_report(train: pd.DataFrame) -> None:
     y = train.y.to_numpy()
     later = {v: load_later(v) for v in LATER}
-    inputs = {ALIGNED: train[FEATURES]} | {f"시차 {v}년": mixed_inputs(train, later[v]) for v in LATER}
+    inputs = {ALIGNED: train[FEATURES]}
+    for name, cols in CONDITIONS.items():
+        for v in LATER:
+            inputs[f"{name} {v}년"] = mixed_inputs(train, later[v], cols)
     pred = oof_predictions(train, inputs)
 
     ldl1 = clean(pyreadstat.read_sav(sav_path(1), usecols=["SWANID", "LDLRESU1"])[0].set_index("SWANID").LDLRESU1)
@@ -170,23 +178,23 @@ def lag_report(train: pd.DataFrame) -> None:
 
     for v in LATER:
         now = later[v].reindex(train.index)
-        eligible = now.status.isin([4, 5]).to_numpy() & ~on_med(
-            later[v], train.index
-        )  # 현재도 폐경 전·이행기 초기이고 약 미복용
+        eligible = now.status.isin([4, 5]).to_numpy() & ~on_med(later[v], train.index)  # 현재도 모델 1 대상
         early = event_by[v]
-        new = pred[f"시차 {v}년"]
-        print(f"\n=== 시차 {v}년 — 문진 6개만 {v}년 뒤 값 (평균 경과 {(now.age - train.AGE0).mean():.1f}년) ===")
-        print(f"  검진 후 {v}년 시점까지 확인된 발생 {int(early.sum())}건 / 5년 전체 {int(y.sum())}건")
-        report_group("A. 전체 학습 세트", np.ones(len(y), bool), y, pred[ALIGNED], new)
-        report_group("B. 현재도 모델 1 대상 (서비스 환경)", eligible, y, pred[ALIGNED], new)
-        report_group("C. B에서 이미 발생자 제외 (보수적 하한)", eligible & ~early, y, pred[ALIGNED], new)
-        shift = (new - pred[ALIGNED]) * 100
-        print(
-            f"  누수 점검 — 시차 입력에 따른 예측 변화: 이미 발생자 {shift[early].mean():+.2f}%p, 그 외 {shift[~early].mean():+.2f}%p"
-        )
-        individual_change(eligible, pred[ALIGNED], new)
         switched = ((train.peri == 0) & (now.peri == 1)).to_numpy()
-        report_group("D. 검진 때 폐경 전 → 현재 이행기 초기", switched, y, pred[ALIGNED], new)
+        print(f"\n=== 시차 {v}년 (평균 경과 {(now.age - train.AGE0).mean():.1f}년) ===")
+        print(f"  검진 후 {v}년 시점까지 확인된 발생 {int(early.sum())}건 / 5년 전체 {int(y.sum())}건")
+        for name in CONDITIONS:
+            new = pred[f"{name} {v}년"]
+            print(f"\n [{name}]")
+            report_group("A. 전체 학습 세트", np.ones(len(y), bool), y, pred[ALIGNED], new)
+            report_group("B. 현재도 모델 1 대상 (서비스 환경)", eligible, y, pred[ALIGNED], new)
+            report_group("C. B에서 이미 발생자 제외 (보수적 하한)", eligible & ~early, y, pred[ALIGNED], new)
+            report_group("D. 검진 때 폐경 전 → 현재 이행기 초기", switched, y, pred[ALIGNED], new)
+            shift = (new - pred[ALIGNED]) * 100
+            print(
+                f"  누수 점검 — 예측 변화: 이미 발생자 {shift[early].mean():+.2f}%p, 그 외 {shift[~early].mean():+.2f}%p"
+            )
+            individual_change(eligible, pred[ALIGNED], new)
 
 
 def sensitivity_report(train: pd.DataFrame) -> None:
