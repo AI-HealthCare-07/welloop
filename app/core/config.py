@@ -14,10 +14,16 @@ class Env(StrEnum):
     PROD = "prod"
 
 
-# 로컬·테스트 전용 고정 키. 운영(prod)에서는 사용할 수 없어요.
+# 로컬·테스트 전용 고정 값. 운영(prod)에서는 사용할 수 없어요.
 LOCAL_DEFAULT_SECRET_KEY = "local-dev-only-secret-key-do-not-use-in-prod"
+LOCAL_DEFAULT_DB_PASSWORD = "pw1234"
+LOCAL_DEFAULT_COOKIE_DOMAIN = "localhost"
+
 SECRET_KEY_PLACEHOLDERS = {"", "CHANGE_ME", LOCAL_DEFAULT_SECRET_KEY}
 MIN_PROD_SECRET_KEY_LENGTH = 32
+DB_PASSWORD_PLACEHOLDERS = {"", "CHANGE_ME", LOCAL_DEFAULT_DB_PASSWORD}
+# 빈 값은 허용해요: 쿠키를 도메인 없이(host-only) 발급하는 정상 설정이에요.
+COOKIE_DOMAIN_PLACEHOLDERS = {"CHANGE_ME", LOCAL_DEFAULT_COOKIE_DOMAIN}
 
 
 class Config(BaseSettings):
@@ -31,12 +37,12 @@ class Config(BaseSettings):
     DB_HOST: str = "localhost"
     DB_PORT: int = 3306
     DB_USER: str = "root"
-    DB_PASSWORD: str = "pw1234"
+    DB_PASSWORD: str = LOCAL_DEFAULT_DB_PASSWORD
     DB_NAME: str = "ai_health"
     DB_CONNECT_TIMEOUT: int = 5
     DB_CONNECTION_POOL_MAXSIZE: int = 10
 
-    COOKIE_DOMAIN: str = "localhost"
+    COOKIE_DOMAIN: str = LOCAL_DEFAULT_COOKIE_DOMAIN
 
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
@@ -44,13 +50,24 @@ class Config(BaseSettings):
     JWT_LEEWAY: int = 5
 
     @model_validator(mode="after")
-    def validate_prod_secret_key(self) -> "Config":
-        # 운영에서 키가 비었거나 예시 값이거나 너무 짧으면 서버를 띄우지 않아요.
-        if self.ENV == Env.PROD and (
-            self.SECRET_KEY in SECRET_KEY_PLACEHOLDERS or len(self.SECRET_KEY) < MIN_PROD_SECRET_KEY_LENGTH
-        ):
-            raise ValueError(
-                "운영(ENV=prod)에서는 SECRET_KEY를 직접 생성해 .env에 설정해야 해요. "
-                'python -c "import secrets; print(secrets.token_urlsafe(64))"'
+    def validate_prod_settings(self) -> "Config":
+        # 운영에서 예시 값·로컬 기본값이 남아 있으면 서버를 띄우지 않아요. 문제를 한 번에 모두 알려줘요.
+        if self.ENV != Env.PROD:
+            return self
+
+        problems = []
+        if self.SECRET_KEY in SECRET_KEY_PLACEHOLDERS or len(self.SECRET_KEY) < MIN_PROD_SECRET_KEY_LENGTH:
+            problems.append(
+                'SECRET_KEY를 직접 생성해 설정하세요 (python -c "import secrets; print(secrets.token_urlsafe(64))")'
             )
+        if self.DB_PASSWORD in DB_PASSWORD_PLACEHOLDERS:
+            problems.append("DB_PASSWORD를 운영 DB 비밀번호로 설정하세요")
+        if self.COOKIE_DOMAIN in COOKIE_DOMAIN_PLACEHOLDERS:
+            problems.append(
+                "COOKIE_DOMAIN을 운영 도메인(예: welloop.example.com)으로 설정하거나, "
+                "도메인 없이 발급하려면 빈 값으로 두세요"
+            )
+
+        if problems:
+            raise ValueError("운영(ENV=prod) 설정을 확인하세요: " + " / ".join(problems))
         return self
