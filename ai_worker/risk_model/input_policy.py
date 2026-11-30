@@ -184,8 +184,9 @@ def knhanes_menstruating(year: int) -> pd.DataFrame:
 def knhanes_age_report() -> None:
     """국건영 2021~2024 여성 중 '현재 월경 있음' 응답자의 나이 분포 (가중치 적용).
 
-    LW_ms 코드는 파일에 값 레이블이 없다. 2 = 현재 월경 있음으로 판단했다
-    (40세 미만에서 대부분이 2이고, 폐경 연령 응답이 있는 코드는 5·6이다).
+    LW_ms("현재 월경을 하고 있습니까?") 2 = 월경중. 파일에 값 레이블이 없어
+    국민건강영양조사 원시자료 이용지침서 제8기(2019-2021)·제9기(2022-2024) 여성건강 항목으로 확인했다
+    (1 초경 전, 2 월경중, 3 임신중, 4 수유 중, 5 자연폐경, 6 인공폐경, 7 기타, 8 비해당, 9 모름·무응답).
     """
     frames = [knhanes_menstruating(yr) for yr in KNHANES_YEARS]
     d = pd.concat(frames, ignore_index=True)
