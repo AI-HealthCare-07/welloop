@@ -8,7 +8,8 @@
       (PR #61 리뷰 4번).
     - 결과: 출발점 이후 실제 경과 3년 안의 LDL 160 이상 또는 지질강하제 시작 (v0.3 2.3절, 모델 2는 3년 창).
       음성은 3년 끝까지 관찰된 사람만 쓴다 (모델 1과 같은 규칙).
-    - 변수: 나이·허리둘레·폐경 후 여부·안면홍조·야간 발한·수축기 혈압·LDL의 7개 (흡연 제외, v0.3 3.3절).
+    - 변수: **최종 6개(FINAL)** — 나이·허리둘레·안면홍조·야간 발한·수축기 혈압·LDL (흡연 제외 v0.3 3.3절,
+      폐경 후 여부는 교차검증에서 기여가 없어 제외 v0.7 3장). 7변수(폐경 후 여부 포함)는 v0.3 설계안으로 비교에만 쓴다.
 
 분석
     1. 코호트 규모·나이 범위·출발점 회차
@@ -55,9 +56,9 @@ REPEATS = 20
 M2 = ["AGE0", "WAIST0", "post", "HOTFLAS0", "NITESWE0", "sbp", "LDLRESU0"]
 FINAL = [c for c in M2 if c != "post"]  # 6변수 (최종 제안)
 VARIANTS = {
-    "7변수 (기준)": M2,
+    "7변수 (v0.3 설계안, 비교 기준)": M2,
     "8변수 (+흡연 SMOKERE)": [*M2, "smoke_re"],
-    "6변수 (단계 변수 제외)": [c for c in M2 if c != "post"],
+    "6변수 (최종, FINAL)": FINAL,
     "LDL 단독": ["LDLRESU0"],
 }
 
@@ -159,11 +160,11 @@ def cv_report(train: pd.DataFrame) -> np.ndarray:
     y = train.y.to_numpy()
     print("\n=== 3. 학습 세트 교차검증 (5겹 × 20회) ===")
     preds = {name: oof(train, cols) for name, cols in VARIANTS.items()}
-    ref = preds["7변수 (기준)"]
-    final = preds["6변수 (단계 변수 제외)"]
+    ref = preds["7변수 (v0.3 설계안, 비교 기준)"]
+    final = preds["6변수 (최종, FINAL)"]
     for name, p in preds.items():
         line = f"  {name:22s} AUROC {roc_auc_score(y, p):.3f}, AUPRC {average_precision_score(y, p):.3f}, ECE {ece10(y, p):.1f}%"
-        if name != "7변수 (기준)":
+        if name != "7변수 (v0.3 설계안, 비교 기준)":
             d_auc, d_ece = paired_bootstrap(y, ref, p)
             line += f" | 기준 대비 AUROC {d_auc}, ECE(%p) {d_ece}"
         print(line)
@@ -201,12 +202,13 @@ def pre_entry_ldl(train: pd.DataFrame, visits: list[pd.DataFrame]) -> None:
             last = h.sort_values("visit").iloc[-1]
             rows.append((sid, last.ldl, r.AGE0 - last.age0))
     pre = pd.Series({sid: ldl for sid, ldl, _ in rows})
+    # SWAN 나이는 정수(만 나이)라 나이 차는 0·1·2 중 하나다
     gap = pd.Series({sid: g for sid, _, g in rows})
     sub = train.loc[pre.index]
     y = sub.y.to_numpy()
-    model = make_model().fit(train[M2], train.y)
-    p_idx = model.predict_proba(sub[M2])[:, 1]
-    p_pre = model.predict_proba(sub[M2].assign(LDLRESU0=pre.to_numpy()))[:, 1]
+    model = make_model().fit(train[FINAL], train.y)
+    p_idx = model.predict_proba(sub[FINAL])[:, 1]
+    p_pre = model.predict_proba(sub[FINAL].assign(LDLRESU0=pre.to_numpy()))[:, 1]
     diff = sub.LDLRESU0.to_numpy() - pre.to_numpy()
     print("\n=== 5. 단계 진입 전 LDL을 넣으면 (학습 세트에 적합한 모델, 진입 전 2년 이내 LDL이 있는 사람) ===")
     print(
@@ -217,7 +219,7 @@ def pre_entry_ldl(train: pd.DataFrame, visits: list[pd.DataFrame]) -> None:
     )
     print(f"  AUROC {roc_auc_score(y, p_idx):.3f} → {roc_auc_score(y, p_pre):.3f} (적합에 쓴 자료라 낙관적)")
     change = np.abs(p_pre - p_idx) * 100
-    for name, m in [("나이 차 1세 이하", (gap <= 1.5).to_numpy()), ("나이 차 2세", (gap > 1.5).to_numpy())]:
+    for name, m in [("나이 차 0~1세", (gap <= 1).to_numpy()), ("나이 차 2세", (gap >= 2).to_numpy())]:
         if m.sum():
             print(
                 f"    {name}: n={m.sum()}, LDL 차이 평균 {diff[m].mean():+.1f}, "
