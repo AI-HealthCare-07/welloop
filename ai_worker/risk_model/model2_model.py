@@ -168,6 +168,8 @@ def cv_report(train: pd.DataFrame) -> np.ndarray:
             d_auc, d_ece = paired_bootstrap(y, ref, p)
             line += f" | 기준 대비 AUROC {d_auc}, ECE(%p) {d_ece}"
         print(line)
+    d_auc, d_ece = paired_bootstrap(y, final, preds["LDL 단독"])
+    print(f"  LDL 단독 − 6변수(최종): AUROC {d_auc}, ECE(%p) {d_ece}")
     bands = pd.cut(train.AGE0, [0, 49, 52, 55, 99], labels=["~49", "50-52", "53-55", "56~"])
     for b in bands.cat.categories:
         m = (bands == b).to_numpy()
