@@ -157,7 +157,7 @@ enum Determination_trigger {
 enum Reason_code {
   SEX_NOT_FEMALE [note: '남성']
   SEX_UNKNOWN [note: '성별 응답 없음']
-  AGE_OUT_OF_RANGE [note: '적용 연령 밖 — 모델 1: LDL-C 검사 당시 만 42~52세 밖 (REQ-PRED-001)']
+  AGE_OUT_OF_RANGE [note: '적용 연령 밖 — 모델 1: LDL-C 검사 당시 만 42~52세 밖 (REQ-PRED-001). 모델 2는 TBD-002 확정 후 추가 (AI 설계 v0.7 #61 기준안 44~57세)']
   MENOPAUSE_OUT_OF_RANGE [note: '이행기 후기·폐경 후 (모델 2 승인 전)']
   MENOPAUSE_UNDETERMINED [note: '폐경 단계 판정 불가']
   SURGERY [note: '자궁·난소 수술 해당']
