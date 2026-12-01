@@ -3,6 +3,9 @@
 설계 v0.3의 제안을 따른다.
     - 출발점: 이행기 후기 또는 폐경 후에 처음 들어선 방문(그 시점 LDL 측정, LDL<160, 지질강하제·호르몬제 미사용,
       자궁절제 없음 확인). 두 단계에 모두 해당하면 이른 출발점 하나만 쓴다 (v0.3 3.4절 ①).
+    - 출발점 **이전** 방문(V0 포함)에서 LDL 160 이상이었거나 지질강하제 복용이 확인된 사람은 뺀다.
+      이행기 후기 진입 때 고LDL로 빠진 사람이 폐경 후에 LDL이 내려가 '신규 발생 위험군'으로 다시 들어오는 것을 막기 위함
+      (PR #61 리뷰 4번).
     - 결과: 출발점 이후 실제 경과 3년 안의 LDL 160 이상 또는 지질강하제 시작 (v0.3 2.3절, 모델 2는 3년 창).
       음성은 3년 끝까지 관찰된 사람만 쓴다 (모델 1과 같은 규칙).
     - 변수: 나이·허리둘레·폐경 후 여부·안면홍조·야간 발한·수축기 혈압·LDL의 7개 (흡연 제외, v0.3 3.3절).
@@ -13,6 +16,9 @@
     3. 학습 세트 교차검증: 7변수 / +흡연 8변수 / 단계 변수 제외 6변수 / LDL 단독
     4. 모델 1(C3, V0 학습)을 모델 2 학습 세트에 그대로 적용했을 때 — 모델 2가 따로 필요한지
     5. 단계 진입 '전' LDL을 넣으면 어떻게 되는지 — 적용 조건(진입 후 검사한 LDL만) 근거
+    6. 홀드아웃 평가 기준의 근거 — 학습 세트 교차검증 예측으로 152명 규모의 AUROC·ECE 변동을 모의한다
+       (홀드아웃은 쓰지 않는다)
+    7. 모델 1과의 참여자 중복, 이행기 후기 출발자의 폐경 후 전환
 
 주의
     - 집계 수치만 출력한다 (DR-015·DR-016).
@@ -34,14 +40,20 @@ import pyreadstat
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.model_selection import StratifiedKFold, train_test_split
 
+from ai_worker.risk_model.eda.swan_eda import build_cohort, load_baseline, load_followup
+from ai_worker.risk_model.eda.swan_eda import label as label_m1
 from ai_worker.risk_model.lag_validation import FEATURES as C3
 from ai_worker.risk_model.lag_validation import ece10, load_train, make_model, paired_bootstrap
 from ai_worker.risk_model.model2_cohort import LATE_PERI, POST, clean, followup, index_cohort, read_visit, visit_file
 
 SPLIT_SEED = 20261201
+M1_SPLIT_SEED = 20261125  # 모델 1 홀드아웃 분할 시드
+SIM_SEED = 20261201
+N_SIM = 5000
 WINDOW = 3.0
 REPEATS = 20
 M2 = ["AGE0", "WAIST0", "post", "HOTFLAS0", "NITESWE0", "sbp", "LDLRESU0"]
+FINAL = [c for c in M2 if c != "post"]  # 6변수 (최종 제안)
 VARIANTS = {
     "7변수 (기준)": M2,
     "8변수 (+흡연 SMOKERE)": [*M2, "smoke_re"],
@@ -94,11 +106,23 @@ def build() -> tuple[pd.DataFrame, list[pd.DataFrame]]:
         post = index_cohort(visits, POST, "폐경 후").assign(post=1.0)
     both = pd.concat([late, post]).reset_index().sort_values(["SWANID", "visit"])
     d = both.drop_duplicates("SWANID", keep="first").set_index("SWANID")
+    # 출발점 이전 고LDL·지질강하제 이력 (V0 포함)
+    hist = pd.concat(visits).reset_index()[["SWANID", "visit", "ldl", "med"]]
+    with contextlib.redirect_stdout(io.StringIO()):
+        base = load_baseline()
+    v0 = pd.DataFrame({"SWANID": base.index, "visit": 0, "ldl": base.LDLRESU0.to_numpy(), "med": base.med0.to_numpy()})
+    hist = pd.concat([v0, hist], ignore_index=True)
+    hist = hist.join(d.visit.rename("start"), on="SWANID", how="inner")
+    before = hist[hist.visit < hist.start]
+    bad = before[(before.ldl >= 160) | (before.med == True)].SWANID.unique()  # noqa: E712
+    d["prior_bad"] = d.index.isin(bad)
     inputs = pd.concat([visit_inputs(v).reindex(d.index[d.visit == v]) for v in sorted(d.visit.unique())])
     d = d.join(inputs)
     d["AGE0"], d["LDLRESU0"] = d.age0, d.ldl
     d["y"] = label(d, followup())
-    return d[d.y.notna()].assign(y=lambda x: x.y.astype(bool)), visits
+    d = d[d.y.notna()].assign(y=lambda x: x.y.astype(bool))
+    print(f"출발점 이전 고LDL·지질강하제 이력으로 제외: {int(d.prior_bad.sum())}명 (3년 창 판정 가능자 중)")
+    return d[~d.prior_bad], visits
 
 
 def oof(train: pd.DataFrame, cols: list[str]) -> np.ndarray:
@@ -124,14 +148,19 @@ def cohort_report(d: pd.DataFrame, train: pd.DataFrame, hold: pd.DataFrame) -> N
     print(f"  8개 입력 결측이 하나라도 있는 사람 {int(d[[*M2, 'smoke_re']].isna().any(axis=1).sum())}명")
     print("\n=== 2. 모델 2 홀드아웃 분리 (평가하지 않음) ===")
     print(f"  학습 n={len(train)} (발생 {int(train.y.sum())}), 홀드아웃 n={len(hold)} (발생 {int(hold.y.sum())})")
-    print(f"  학습 세트 나이 {train.AGE0.min():.0f}~{train.AGE0.max():.0f}세")
+    print("  학습 세트 입력 범위 (최소 / 1% / 중앙 / 99% / 최대)")
+    for col, name in [("AGE0", "나이"), ("WAIST0", "허리둘레"), ("sbp", "수축기 혈압"), ("LDLRESU0", "LDL")]:
+        v = train[col].dropna()
+        q = v.quantile([0.01, 0.5, 0.99])
+        print(f"    {name}: n={len(v)}, {v.min():.0f} / {q[0.01]:.0f} / {q[0.5]:.0f} / {q[0.99]:.0f} / {v.max():.0f}")
 
 
-def cv_report(train: pd.DataFrame) -> None:
+def cv_report(train: pd.DataFrame) -> np.ndarray:
     y = train.y.to_numpy()
     print("\n=== 3. 학습 세트 교차검증 (5겹 × 20회) ===")
     preds = {name: oof(train, cols) for name, cols in VARIANTS.items()}
     ref = preds["7변수 (기준)"]
+    final = preds["6변수 (단계 변수 제외)"]
     for name, p in preds.items():
         line = f"  {name:22s} AUROC {roc_auc_score(y, p):.3f}, AUPRC {average_precision_score(y, p):.3f}, ECE {ece10(y, p):.1f}%"
         if name != "7변수 (기준)":
@@ -142,7 +171,10 @@ def cv_report(train: pd.DataFrame) -> None:
     for b in bands.cat.categories:
         m = (bands == b).to_numpy()
         if m.sum():
-            print(f"    {b}세 n={m.sum()}, 실제 {y[m].mean() * 100:.1f}%, 7변수 예측 {ref[m].mean() * 100:.1f}%")
+            print(
+                f"    {b}세 n={m.sum()}, 발생 {int(y[m].sum())}건, 실제 {y[m].mean() * 100:.1f}%, 6변수 예측 {final[m].mean() * 100:.1f}%"
+            )
+    return final
 
 
 def model1_transfer(train: pd.DataFrame) -> None:
@@ -193,13 +225,74 @@ def pre_entry_ldl(train: pd.DataFrame, visits: list[pd.DataFrame]) -> None:
             )
 
 
+def criteria_simulation(train: pd.DataFrame, p: np.ndarray, n_hold: int) -> None:
+    """홀드아웃 규모(n_hold)에서 AUROC·ECE가 표본 변동만으로 얼마나 흔들리는지 (학습 세트 예측만 사용)."""
+    rng = np.random.default_rng(SIM_SEED)
+    y = train.y.to_numpy()
+    aucs, ece_hold, ece_618 = [], [], []
+    for _ in range(N_SIM):
+        idx = rng.integers(0, len(y), n_hold)
+        if y[idx].min() != y[idx].max():
+            aucs.append(roc_auc_score(y[idx], p[idx]))
+        yy = (rng.random(n_hold) < p[idx]).astype(float)  # 예측 확률이 참값인 '완벽 보정' 모델
+        ece_hold.append(ece10(yy, p[idx]))
+        idx = rng.integers(0, len(y), 618)
+        yy = (rng.random(618) < p[idx]).astype(float)
+        ece_618.append(ece10(yy, p[idx]))
+    aucs, ece_hold, ece_618 = map(np.asarray, (aucs, ece_hold, ece_618))
+    print(f"\n=== 6. 홀드아웃 기준 근거 모의실험 (학습 세트 6변수 교차검증 예측, {N_SIM}회) ===")
+    print(
+        f"  n={n_hold} 재표본 AUROC: 중앙 {np.median(aucs):.3f}, 95% 범위 {np.percentile(aucs, 2.5):.3f}~{np.percentile(aucs, 97.5):.3f}, "
+        f"0.75 미만 {np.mean(aucs < 0.75) * 100:.1f}%, 0.70 미만 {np.mean(aucs < 0.70) * 100:.1f}%, 0.65 미만 {np.mean(aucs < 0.65) * 100:.1f}%"
+    )
+    print(
+        f"  완벽 보정 모델의 ECE10: n={n_hold} 중앙 {np.median(ece_hold):.1f}%, 5% 초과 {np.mean(ece_hold > 5) * 100:.1f}% "
+        f"/ n=618 중앙 {np.median(ece_618):.1f}%, 5% 초과 {np.mean(ece_618 > 5) * 100:.1f}%"
+    )
+    rate = y.mean()
+    half = 1.96 * np.sqrt(rate * (1 - rate) / n_hold) * 100
+    print(f"  발생률 {rate * 100:.1f}% 가정 시 n={n_hold}의 실제 발생률 95% 구간 ±{half:.1f}%p")
+    # 평균 보정(예측 평균과 실제 발생률의 차이)이 ±half 안에 드는지 — 완벽 보정 모델의 통과율
+    gaps = []
+    for _ in range(N_SIM):
+        idx = rng.integers(0, len(y), n_hold)
+        yy = rng.random(n_hold) < p[idx]
+        gaps.append(abs(yy.mean() - p[idx].mean()) * 100)
+    print(
+        f"  완벽 보정 모델이 '평균 차이 ±{half:.1f}%p 이내'를 벗어나는 비율 {np.mean(np.asarray(gaps) > half) * 100:.1f}%"
+    )
+
+
+def overlap_report(d: pd.DataFrame, train: pd.DataFrame, hold: pd.DataFrame, visits: list[pd.DataFrame]) -> None:
+    with contextlib.redirect_stdout(io.StringIO()):
+        base = load_baseline()
+        fu1 = load_followup()
+        m1 = label_m1(fu1, build_cohort(base, fu1), window=5, include_med=True)
+    m1_train, m1_hold = train_test_split(m1, test_size=0.3, stratify=m1.y, random_state=M1_SPLIT_SEED)
+    print("\n=== 7. 모델 1과의 참여자 중복 ===")
+    for name, s in [("모델 2 학습", train), ("모델 2 홀드아웃", hold)]:
+        print(
+            f"  {name} n={len(s)}: 모델 1 학습 세트 {int(s.index.isin(m1_train.index).sum())}명, "
+            f"모델 1 홀드아웃 {int(s.index.isin(m1_hold.index).sum())}명, 모델 1 코호트 밖 {int((~s.index.isin(m1.index)).sum())}명"
+        )
+    status = pd.concat(visits).reset_index()[["SWANID", "age0", "status"]].dropna()
+    late = d[d.post == 0]
+    moved = 0
+    for sid, r in late.iterrows():
+        g = status[(status.SWANID == sid) & (status.age0 > r.AGE0) & (status.age0 - r.AGE0 <= WINDOW)]
+        moved += bool(g.status.isin([1, 2]).any())
+    print(f"  이행기 후기 출발 {len(late)}명 중 3년 안에 폐경 후로 전환이 기록된 사람 {moved}명")
+
+
 def main() -> None:
     d, visits = build()
     train, hold = train_test_split(d, test_size=0.3, stratify=d.y, random_state=SPLIT_SEED)
     cohort_report(d, train, hold)
-    cv_report(train)
+    final = cv_report(train)
     model1_transfer(train)
     pre_entry_ldl(train, visits)
+    criteria_simulation(train, final, len(hold))
+    overlap_report(d, train, hold, visits)
 
 
 if __name__ == "__main__":
