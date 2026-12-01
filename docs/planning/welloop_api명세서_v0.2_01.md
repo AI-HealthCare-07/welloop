@@ -15,7 +15,7 @@
 
 ```json
 {
-  "detail": "필수값 누락: gender",
+  "detail": "필수값 누락: birth_date",
   "code": "VALIDATION_ERROR"
 }
 ```
@@ -36,26 +36,26 @@
 ## 01. 인증 · 회원 · 동의 · 알림 설정
 
 - **관련 테이블**: `users`, `consents`, `notification_settings`
-- **관련 요구사항**: `REQ-AUTH-001~005`, `REQ-NOTI-001~002`, `SR-001~003`, `SR-008`, `SR-034`
+- **관련 요구사항**: `REQ-AUTH-001~006`, `REQ-NOTI-001~002`, `SR-001~003`, `SR-008`, `SR-034`, `SR-036~037`, `SR-039`
 - **공통 Enum 정의**:
   - `Gender`: `MALE` (남성 — C 분기 안내 대상) / `FEMALE` (여성)
   - `User_role`: `USER` / `ADMIN`
-  - `Consent_type`: `HEALTH_DATA` (민감 건강정보 수집·활용) / `AI_PROCESSING` (AI·LLM 처리) / `OVERSEAS_TRANSFER` (국외 이전 — 외부 LLM 사용 시)
+  - `Consent_type`: `PRIVACY_REQUIRED` (일반 개인정보 처리 필수 동의 `IN-003`) / `HEALTH_DATA` (민감 건강정보 수집·활용 별도 동의 `IN-004`) / `OCR_IMAGE_PROCESSING` (검진 결과지·식단 이미지 인식 처리 동의 `IN-005`) / `AI_PROCESSING` (AI·LLM 처리) / `OPTIONAL_SERVICE` (선택 동의 `IN-006`)
   - `Notification_type`: `CHALLENGE` (챌린지 실천 독려) / `HEALTH_LOG` (건강 기록 안내) / `WEEKLY_REPORT` (주간 요약 리포트) / `CHECKUP` (정기검진 시기 안내)
 
 ### 01 구역 API 목록 요약
 
 | No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 |
 |---|---|---|---|---|---|
-| 1 | `POST` | `/api/v1/auth/signup` | 회원가입 (성별 필수 수집) | P0 | REQ-AUTH-001, REQ-ASMT-001 |
+| 1 | `POST` | `/api/v1/auth/signup` | 회원가입 (만 19세 이상 성인 제한, 최소 정보 수집) | P0 | REQ-AUTH-001, SR-002 |
 | 2 | `POST` | `/api/v1/auth/login` | 로그인 (JWT 발급) | P0 | REQ-AUTH-002, SR-008 |
 | 3 | `POST` | `/api/v1/auth/refresh` | 액세스 토큰 재발급 | P0 | REQ-AUTH-002 |
 | 4 | `POST` | `/api/v1/auth/logout` | 로그아웃 (리프레시 토큰 폐기) | P0 | REQ-AUTH-002 |
 | 5 | `GET` | `/api/v1/users/me` | 내 회원정보 조회 | P0 | REQ-AUTH-004, SR-003 |
-| 6 | `PATCH` | `/api/v1/users/me` | 내 회원정보 수정 | TBD | REQ-AUTH-004, TBD-028 |
-| 7 | `DELETE` | `/api/v1/users/me` | 회원 탈퇴 및 건강정보 처리 | TBD | REQ-AUTH-005, TBD-028·030 |
-| 8 | `POST` | `/api/v1/consents` | 건강정보 수집·활용 등 동의/철회 저장 | P0 | REQ-AUTH-003, SR-001 |
-| 9 | `GET` | `/api/v1/consents` | 내 동의 내역 최신 상태 조회 | P0 | REQ-AUTH-003, SR-001 |
+| 6 | `PATCH` | `/api/v1/users/me` | 내 회원정보 수정 | P0 | REQ-AUTH-004, SR-037 |
+| 7 | `DELETE` | `/api/v1/users/me` | 회원 탈퇴 및 건강정보 처리 | P0 | REQ-AUTH-005, SR-037, TBD-030 |
+| 8 | `POST` | `/api/v1/consents` | 일반·민감정보·이미지 처리 등 동의/철회 저장 | P0 | REQ-AUTH-003, SR-001, SR-036, SR-039 |
+| 9 | `GET` | `/api/v1/consents` | 내 동의 내역 최신 상태 조회 | P0 | REQ-AUTH-003, SR-001, SR-036 |
 | 10 | `GET` | `/api/v1/users/me/notification-settings` | 내 알림 설정 목록 조회 | P1 | REQ-NOTI-002 |
 | 11 | `PUT` | `/api/v1/users/me/notification-settings` | 알림 여부·시간·요일 설정 저장 | P1 | REQ-NOTI-002, SR-034 |
 | 12 | `GET` | `/api/v1/notifications` | 웹 내부 알림 목록 조회 | P1 | REQ-NOTI-001, REQ-NOTI-003~004 |
@@ -65,7 +65,7 @@
 
 ### 1. 회원가입 · P0
 - **Method / Endpoint**: `POST /api/v1/auth/signup`
-- **Description**: 이메일 기반으로 서비스 계정을 생성한다. 성별·연령에 따른 일반 가입 제한은 없으나, AI 모델 적용 대상 여부 및 A/B/C 분기 판정을 위해 `gender`와 `birth_date`를 필수로 수집한다(`REQ-AUTH-001`, `REQ-ASMT-001`, `SR-002`).
+- **Description**: 이메일 기반으로 서비스 계정을 생성한다. 만 19세 이상 성인만 가입할 수 있으며(`birth_date` 기준으로 미성년자 가입 차단), 가입 단계에서는 최소 계정 정보만 수집하고 성별(`gender`)은 초기 건강 평가(`REQ-ASMT-001`, `IN-021`) 단계에서 수집한다(`REQ-AUTH-001`, `SR-002`).
 - **인증**: 불필요
 - **Request Header**: `Content-Type: application/json`
 - **Request Parameter**: -
@@ -76,7 +76,6 @@
     "password": "Welloop!2345",
     "name": "김미영",
     "birth_date": "1976-05-14",
-    "gender": "FEMALE",
     "terms_agreed": true,
     "privacy_agreed": true
   }
@@ -88,19 +87,18 @@
     "email": "user@example.com",
     "name": "김미영",
     "birth_date": "1976-05-14",
-    "gender": "FEMALE",
     "role": "USER",
     "created_at": "2026-11-26T10:00:00+09:00"
   }
   ```
 - **Status Code**:
   - `201 Created`: 회원가입 성공
-  - `400 Bad Request`: 필수값 누락, 이메일 형식 오류, 비밀번호 규칙 미충족(영문·숫자·특수문자 포함 8자 이상), 필수 약관(`terms_agreed`, `privacy_agreed`) 미동의 (`VALIDATION_ERROR`)
+  - `400 Bad Request`: 필수값 누락, 이메일 형식 오류, 비밀번호 규칙 미충족(영문·숫자·특수문자 포함 8자 이상), 만 19세 미만 미성년자 생년월일(`UNDERAGE_RESTRICTED`), 필수 약관(`terms_agreed`, `privacy_agreed`) 미동의 (`VALIDATION_ERROR`)
   - `409 Conflict`: 이미 가입된 이메일 (`EMAIL_DUPLICATED`)
-- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-001`, `REQ-ASMT-001`, `SR-002`, `SR-008`, `TBD-027`
+- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-001`, `SR-002`, `SR-008`, `SR-036`
 - **비고**:
   - 비밀번호는 복원 불가능한 단방향 해시(`bcrypt` 등)로 암호화하여 저장한다(`SR-008`).
-  - 미성년자 가입 시 법정대리인 동의 절차 추가 여부는 법적 검토(`TBD-027`, `TBD-030`) 후 확정한다.
+  - 생년월일 기준 만 19세 미만은 가입을 차단하며, 성별은 민감정보 별도 동의 후 초기 건강 평가(`REQ-ASMT-001`)에서 입력받는다.
   - 가입 직후 `notification_settings` 기본값(기본 비활성 또는 기본 시간) 행을 함께 초기화할지 백엔드 구현 시 결정한다.
 
 ---
@@ -193,7 +191,7 @@
 
 ### 5. 내 회원정보 조회 · P0
 - **Method / Endpoint**: `GET /api/v1/users/me`
-- **Description**: 로그인한 사용자 본인의 기본 프로필 정보를 조회한다. 타인의 정보는 조회할 수 없다(`SR-003`).
+- **Description**: 로그인한 사용자 본인의 기본 프로필 정보를 조회한다. 타인의 정보는 조회할 수 없다(`SR-003`). 초기 건강 평가 완료 전에는 `gender`가 `null`일 수 있다.
 - **인증**: 필요
 - **Request Header**: `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -217,7 +215,7 @@
 
 ---
 
-### 6. 내 회원정보 수정 · TBD
+### 6. 내 회원정보 수정 · P0
 - **Method / Endpoint**: `PATCH /api/v1/users/me`
 - **Description**: 본인의 이름 또는 비밀번호 등 허용된 계정 정보를 수정한다. 변경할 필드만 전달한다.
 - **인증**: 필요
@@ -243,12 +241,12 @@
   - `200 OK`: 수정 성공
   - `400 Bad Request`: 수정할 값 없음, 새 비밀번호 형식 오류 (`VALIDATION_ERROR`)
   - `401 Unauthorized`: 토큰 만료 또는 비밀번호 변경 시 `current_password` 불일치 (`UNAUTHORIZED`)
-- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-004`, `TBD-028`
-- **비고**: `email`, `birth_date`, `gender`는 AI 모델 적용 조건 및 예측 이력 기준값이므로 임의 수정을 제한한다(오입력 정정 정책은 `TBD-028`에서 결정).
+- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-004`, `SR-037`, `TBD-028`
+- **비고**: `email`, `birth_date`, `gender`는 성인 인증 및 AI 모델 적용 조건 판정 기준값이므로 일반 프로필 수정을 통한 임의 변경을 제한한다(오입력 정정 정책은 `TBD-028`에서 결정).
 
 ---
 
-### 7. 회원 탈퇴 및 건강정보 처리 · TBD
+### 7. 회원 탈퇴 및 건강정보 처리 · P0
 - **Method / Endpoint**: `DELETE /api/v1/users/me`
 - **Description**: 서비스에서 탈퇴하고 관련 법령 및 확정된 개인정보 처리 방침에 따라 계정을 비활성화(`is_deleted=true`)하며 민감 건강정보를 즉시 파기(또는 분리 처리)한다(`REQ-AUTH-005`).
 - **인증**: 필요
@@ -265,14 +263,14 @@
   - `204 No Content`: 탈퇴 및 데이터 파기 완료
   - `400 Bad Request`: 비밀번호 누락
   - `401 Unauthorized`: 토큰 만료 또는 비밀번호 불일치
-- **관련 테이블 · 요구사항**: `users` 및 전 건강정보 관련 테이블 · `REQ-AUTH-005`, `TBD-028`, `TBD-030`
+- **관련 테이블 · 요구사항**: `users` 및 전 건강정보 관련 테이블 · `REQ-AUTH-005`, `SR-037`, `TBD-028`, `TBD-030`
 - **비고**: 관리자 통계(`REQ-ADMIN-002`)에 개인 식별 정보 없이 누적 탈퇴 수만 남길지 여부는 `TBD-030` 정책 확정 시 반영한다.
 
 ---
 
-### 8. 건강정보 수집·활용 등 동의 저장 · P0
+### 8. 일반·민감정보·이미지 처리 등 동의 저장 · P0
 - **Method / Endpoint**: `POST /api/v1/consents`
-- **Description**: 초기 건강 평가 및 AI 코칭 이용 전 필수적인 민감정보(건강정보) 수집·활용 동의 여부와 시점을 기록한다(`REQ-AUTH-003`, `SR-001`). 동의 철회 시에도 `agreed: false`로 새 이력을 남겨 감사 추적을 보존한다.
+- **Description**: 일반 개인정보 처리 동의와 구분하여 민감정보(건강정보) 별도 동의, 검진 결과지·식단 이미지 인식 처리 동의, AI 처리 및 선택 동의 여부·시점·동의 문서 버전을 기록한다(`REQ-AUTH-003`, `SR-001`, `SR-036`, `SR-039`). 동의 철회 시에도 `agreed: false`로 새 이력을 남겨 감사 추적을 보존한다.
 - **인증**: 필요
 - **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -282,12 +280,17 @@
     "consents": [
       {
         "consent_type": "HEALTH_DATA",
-        "version": "v2.0",
+        "version": "v3.0",
+        "agreed": true
+      },
+      {
+        "consent_type": "OCR_IMAGE_PROCESSING",
+        "version": "v3.0",
         "agreed": true
       },
       {
         "consent_type": "AI_PROCESSING",
-        "version": "v2.0",
+        "version": "v3.0",
         "agreed": true
       }
     ]
@@ -300,14 +303,21 @@
       {
         "consent_id": 10,
         "consent_type": "HEALTH_DATA",
-        "version": "v2.0",
+        "version": "v3.0",
         "agreed": true,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       },
       {
         "consent_id": 11,
+        "consent_type": "OCR_IMAGE_PROCESSING",
+        "version": "v3.0",
+        "agreed": true,
+        "agreed_at": "2026-11-26T10:02:00+09:00"
+      },
+      {
+        "consent_id": 12,
         "consent_type": "AI_PROCESSING",
-        "version": "v2.0",
+        "version": "v3.0",
         "agreed": true,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       }
@@ -318,9 +328,10 @@
   - `201 Created`: 동의 이력 저장 성공
   - `400 Bad Request`: 허용되지 않은 `consent_type` 또는 `version` 누락 (`VALIDATION_ERROR`)
   - `401 Unauthorized`: 토큰 없음·만료
-- **관련 테이블 · 요구사항**: `consents` · `REQ-AUTH-003`, `SR-001`, `TBD-030`
+- **관련 테이블 · 요구사항**: `consents` · `REQ-AUTH-003`, `SR-001`, `SR-036`, `SR-039`, `TBD-030`
 - **비고**:
-  - `HEALTH_DATA` 동의가 확보되지 않은(`agreed: false` 또는 미기록) 사용자가 초기 건강 평가(02 구역)나 건강 기록(04 구역) API를 호출하면 서버는 데이터를 수집하지 않고 `403 Forbidden`(`CONSENT_REQUIRED`)을 반환한다(`REQ-AUTH-003`).
+  - `HEALTH_DATA` 동의가 확보되지 않은(`agreed: false` 또는 미기록) 사용자가 초기 건강 평가(02 구역)나 건강 기록(04 구역) API를 호출하면 서버는 데이터를 수집하지 않고 `403 Forbidden`(`CONSENT_REQUIRED`)을 반환한다(`REQ-AUTH-003`, `SR-036`).
+  - 검진 결과지 사진/PDF 인식(`REQ-ASMT-008`) 및 식단 사진 인식(`REQ-FOOD-001`) 호출 전에는 원본을 지속 보관하지 않더라도 일시 처리에 대한 `OCR_IMAGE_PROCESSING` 사전 동의를 확인한다(`IN-005`, `SR-039`). 선택 동의(`OPTIONAL_SERVICE`) 거부 시 기본 기능 이용에 불이익을 주지 않는다(`SR-036`).
   - 여러 항목을 한 화면에서 일괄 동의할 수 있도록 배열(`consents[]`) 입력을 지원한다.
 
 ---
@@ -338,13 +349,19 @@
     "items": [
       {
         "consent_type": "HEALTH_DATA",
-        "version": "v2.0",
+        "version": "v3.0",
+        "agreed": true,
+        "agreed_at": "2026-11-26T10:02:00+09:00"
+      },
+      {
+        "consent_type": "OCR_IMAGE_PROCESSING",
+        "version": "v3.0",
         "agreed": true,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       },
       {
         "consent_type": "AI_PROCESSING",
-        "version": "v2.0",
+        "version": "v3.0",
         "agreed": false,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       }
@@ -354,7 +371,7 @@
 - **Status Code**:
   - `200 OK`: 조회 성공
   - `401 Unauthorized`: 토큰 없음·만료
-- **관련 테이블 · 요구사항**: `consents` · `REQ-AUTH-003`, `SR-001`
+- **관련 테이블 · 요구사항**: `consents` · `REQ-AUTH-003`, `SR-001`, `SR-036`
 
 ---
 
@@ -520,9 +537,9 @@
 
 | # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
 |---|---|---|---|
-| 1 | 미성년자 가입·동의 절차 | `TBD-027`, `TBD-030` | 성별·연령 일반 제한 없음 확정. 만 14세 미만 등 미성년자 가입 시 법정대리인 동의 절차 추가 여부 및 생년월일 검증 정책 확인 필요 (기획·운영 정책) |
-| 2 | 동의 항목(`Consent_type`) 세분화 | `TBD-030`, `REQ-AUTH-003` | ERD v2.0의 `Consent_type`에서 `FAMILY_SHARE` 제거 후 `HEALTH_DATA` 외에 `AI_PROCESSING`, `OVERSEAS_TRANSFER` 분리 여부 확정 필요 (백엔드·기획) |
-| 3 | 회원 수정·탈퇴 우선순위 및 파기 범위 | `TBD-028`, `TBD-030` | `REQ-AUTH-004~005`의 MVP 포함 여부 및 탈퇴 시 데이터 즉시 물리 삭제(Hard Delete) vs 비식별 통계 보존 범위 확인 필요 |
+| 1 | 성인 가입 확인 방식 및 비밀번호 재설정 | `REQ-AUTH-001`, `REQ-AUTH-006`, `TBD-027` | 만 19세 이상 성인 가입 제한 확정(v3.0). 생년월일 입력 기반 검증 외 추가 본인확인 여부 및 비밀번호 재설정(`REQ-AUTH-006`, P1) 이메일 인증 방식 확인 필요 (백엔드·기획) |
+| 2 | 동의 항목(`Consent_type`) 세분화 | `TBD-030`, `REQ-AUTH-003`, `SR-036`, `SR-039` | 일반 개인정보(`PRIVACY_REQUIRED`), 민감 건강정보(`HEALTH_DATA`), 이미지·OCR 처리(`OCR_IMAGE_PROCESSING`), 선택 동의(`OPTIONAL_SERVICE`), 외부 AI 처리(`AI_PROCESSING`) ERD Enum 확정 필요 (ERD·백엔드) |
+| 3 | 회원 정정 정책 및 탈퇴 시 파기 범위 | `TBD-028`, `TBD-030`, `SR-037` | `REQ-AUTH-004~005` P0 확정 반영. 생년월일·성별 오입력 정정 절차 및 탈퇴 시 데이터 즉시 물리 삭제(Hard Delete) vs 비식별 통계 보존 범위 확인 필요 |
 | 4 | 웹 내부 알림 발송 내역 저장 테이블 | `REQ-NOTI-001` | ERD v2.0에 `notification_settings`(설정) 외에 실제 발송된 알림함을 담는 `notifications` 테이블 추가 여부 확인 필요 (ERD·백엔드) |
 
 <!-- 01 END -->

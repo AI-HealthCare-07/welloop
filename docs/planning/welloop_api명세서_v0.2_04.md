@@ -3,16 +3,15 @@
 ## 04. 맞춤형 생활습관 챌린지 · 실천 · 증상 · 복약 · 게이미피케이션
 
 * **관련 테이블**: `user_categories`, `challenges`, `daily_challenges`, `activity_logs`, `symptom_scores`, `medication_logs`, `user_streaks`, `badges`, `user_badges`
-* **관련 요구사항**: `REQ-CHAL-001~004`, `REQ-LOG-001`, `REQ-LOG-007~008`, `REQ-PRED-005`, `REQ-GAME-001~003`, `SR-017~026`, `SR-034~035`
+* **관련 요구사항**: `REQ-CHAL-001~004`, `REQ-LOG-001`, `REQ-LOG-007~008`, `REQ-PRED-005`, `REQ-GAME-001~003`, `DR-023`, `SR-017~026`, `SR-034~035`, `SR-043`
 * **공통 Enum 정의**:
-  * `Challenge_category`: `DIET` / `ACTIVITY` / `WEIGHT_WAIST` / `SMOKE_DRINK` / `VITAMIN_D_OUTDOOR` / `MENOPAUSE_SYMPTOM` / `HEALTH_MONITORING`
+  * `Challenge_category`: `DIET` / `ACTIVITY` / `WEIGHT_WAIST` / `SMOKING_CESSATION` / `SLEEP_REST` / `VITAMIN_D_OUTDOOR` / `MENOPAUSE_SYMPTOM` / `HEALTH_MONITORING` *(절주 제외·금연 단독 분리, 수면 및 휴식 포함 `REQ-CHAL-002`)*
   * `Challenge_cycle`: `DAILY` / `WEEKLY` (`assigned_date`는 해당 주 월요일 고정)
   * `Goal_type`: `WEEKLY_DAYS` / `WEEKLY_COUNT` / `WEEKLY_TOTAL` / `EVENT_RATIO` / `ONCE` / `TOOL`
   * `Event_outcome`: `NO_EVENT` / `KEPT` / `NOT_KEPT`
   * `Perceived_intensity`: `LIGHT` / `MODERATE` / `VIGOROUS`
   * `Symptom_frequency`: `NONE` / `ONCE_OR_TWICE` / `THREE_TO_FIVE` / `SIX_OR_MORE` / `SOMETIMES`
-  * `Medication_type`: `LIPID_MED` / `HORMONE` / `PRESCRIPTION` / `SUPPLEMENT`
-  * `Medication_status`: `ACTIVE` / `STOPPED` / `PAUSED` / `UNKNOWN`
+  * `Tri_state_answer` (`REQ-LOG-008`, `IN-068` 지질강하제 복용 여부): `NO` (아니오) / `YES` (예) / `UNKNOWN` (모름)
 
 ### 04 구역 API 목록 요약
 
@@ -20,17 +19,17 @@
 |---|---|---|---|---|---|
 | 30 | `GET` | `/api/v1/users/me/categories` | 내 건강관리 관심 영역 목록 조회 | P0 | REQ-CHAL-001 |
 | 31 | `PUT` | `/api/v1/users/me/categories` | 내 건강관리 관심 영역 선택 저장 | P0 | REQ-CHAL-001 |
-| 32 | `GET` | `/api/v1/challenges/recommendations` | 임상 지침 기반 맞춤형 챌린지 추천 목록 조회 | P0 | REQ-CHAL-001~003, SR-017~023 |
+| 32 | `GET` | `/api/v1/challenges/recommendations` | 임상 지침 기반 맞춤형 챌린지 추천 목록 조회 | P0 | REQ-CHAL-001~003, DR-023, SR-017~023 |
 | 33 | `POST` | `/api/v1/challenges/active` | 활성 챌린지 선택 및 배정 | P0 | REQ-CHAL-002, SR-020~021 |
 | 34 | `GET` | `/api/v1/challenges/active` | 배정된 일간·주간 챌린지 진행 현황 및 달성률 조회 | P0 | REQ-CHAL-002, REQ-CHAL-004 |
 | 35 | `POST` | `/api/v1/challenges/weekly-transition` | 주간 결과 기반 다음 주 단계 변경·유지·휴식 제안 수락 | P0 | REQ-CHAL-002, REQ-GAME-002 |
-| 36 | `POST` | `/api/v1/activity-logs` | 생활습관 및 운동 실천 기록 (`is_daytime` 낮 시간 여부 포함) | P0 | REQ-LOG-001, REQ-CHAL-004 |
+| 36 | `POST` | `/api/v1/activity-logs` | 생활습관 및 운동 실천 기록 (`is_daytime` 낮 시간 여부 포함, 메모 미수집) | P0 | REQ-LOG-001, REQ-CHAL-004 |
 | 37 | `PATCH` | `/api/v1/activity-logs/{log_id}` | 생활습관 실천 기록 수정 | P0 | REQ-LOG-001, TBD-013 |
-| 38 | `POST` | `/api/v1/symptom-logs` | 폐경 관련 증상 일일 기록 | P1 | REQ-LOG-007, SR-024 |
+| 38 | `POST` | `/api/v1/symptom-logs` | 폐경 관련 증상 및 수면 시간 일일 기록 | P1 | REQ-LOG-007, SR-024 |
 | 39 | `GET` | `/api/v1/symptom-logs` | 폐경 관련 증상 기록 내역 조회 | P1 | REQ-LOG-007 |
-| 40 | `POST` | `/api/v1/medication-logs` | 복용 이력 등록 (지질강하제 시작·중단 시 재판정 연동) | P0(최소) / TBD | REQ-LOG-008, REQ-PRED-005, SR-026 |
-| 41 | `PATCH` | `/api/v1/medication-logs/{medication_id}` | 복용 상태·종료일 수정 | P0(최소) / TBD | REQ-LOG-008, REQ-PRED-005, SR-026 |
-| 42 | `GET` | `/api/v1/medication-logs` | 내 복용 이력 목록 조회 | P0(최소) / TBD | REQ-LOG-008 |
+| 40 | `POST` | `/api/v1/medication-logs` | 지질강하제 복용 상태 기록 (최소 범위 수집 · 재판정 연동) | P0(최소 범위) | REQ-LOG-008, REQ-PRED-005, SR-026, SR-043 |
+| 41 | `PATCH` | `/api/v1/medication-logs/{medication_id}` | 지질강하제 복용 상태 변경 | P0(최소 범위) | REQ-LOG-008, REQ-PRED-005, SR-026, SR-043 |
+| 42 | `GET` | `/api/v1/medication-logs` | 내 지질강하제 복용 상태 이력 조회 | P0(최소 범위) | REQ-LOG-008, SR-043 |
 | 43 | `GET` | `/api/v1/gamification/summary` | 연속 실천 기록(Streak), 주간 목표 및 성취 배지 조회 | P1 (배지 P2) | REQ-GAME-001~003, SR-034 |
 
 ### 30. 내 건강관리 관심 영역 목록 조회 · P0
@@ -80,7 +79,7 @@
 ### 32. 임상 지침 기반 맞춤형 챌린지 추천 목록 조회 · P0
 
 * **Method / Endpoint**: `GET /api/v1/challenges/recommendations`
-* **Description**: 안전 제외 → 추천 조건 → 임상 우선순위 순서로 도출된 맞춤형 챌린지 후보와 안전 제외된 챌린지(제외 사유 포함)를 반환한다(`REQ-CHAL-001~003`, `SR-017~023`).
+* **Description**: 안전 제외 → 추천 조건 → 임상 우선순위 순서로 도출된 맞춤형 챌린지 후보와 안전 제외된 챌린지(제외 사유 포함)를 반환한다(`REQ-CHAL-001~003`, `SR-017~023`). SHAP 및 모델 예측값, 허리둘레 추정값은 추천에 활용하지 않으며 수면 및 휴식 영역을 포함하고 절주 챌린지는 MVP에서 제외한다(`REQ-CHAL-001~002`, `DR-023`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK`)**:
@@ -131,7 +130,7 @@
   ```
 
 * **Status Code**: `200 OK` / `401 Unauthorized` / `404 Not Found`
-* **관련 테이블 · 요구사항**: `challenges`, `questionnaires` · `REQ-CHAL-001~003`, `SR-017~023`
+* **관련 테이블 · 요구사항**: `challenges`, `questionnaires` · `REQ-CHAL-001~003`, `DR-023`, `SR-017~023`
 
 ### 33. 활성 챌린지 선택 및 배정 · P0
 
@@ -174,7 +173,7 @@
 ### 34. 배정된 일간·주간 챌린지 진행 현황 및 달성률 조회 · P0
 
 * **Method / Endpoint**: `GET /api/v1/challenges/active`
-* **Description**: 기준 날짜(및 주간)에 배정된 일간(`DAILY`)·주간(`WEEKLY`) 챌린지 현황과 달성률을 조회한다(`REQ-CHAL-004`).
+* **Description**: 기준 날짜(및 주간)에 배정된 일간(`DAILY`)·주간(`WEEKLY`) 챌린지 현황과 달성률을 조회한다(`REQ-CHAL-004`). 건강지표 수치, 증상 기록, 복약 여부, 식단 사진 인식 결과 자체는 달성률에 합산하지 않으며, 미기록은 미달성이나 `0%`로 처리하지 않는다(`REQ-CHAL-004`, `REQ-FOOD-003`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Request Parameter (Query)**: `date` (`YYYY-MM-DD`, 기본 오늘), `cycle` (`DAILY` | `WEEKLY` | `ALL`, 기본 `ALL`)
@@ -234,7 +233,7 @@
 ### 36. 생활습관 및 운동 실천 기록 (낮 시간 활동 여부 포함) · P0
 
 * **Method / Endpoint**: `POST /api/v1/activity-logs`
-* **Description**: 챌린지 실천 여부 또는 구체적인 운동 세션(종목, 시간, 체감 강도, **실외 여부 `is_outdoor`**, **낮 시간 활동 여부 `is_daytime`**, 식후 여부)을 기록하고 활성 챌린지 실적을 자동 갱신한다(`REQ-LOG-001`, `REQ-CHAL-004`).
+* **Description**: 챌린지 실천 여부 또는 구체적인 운동 세션(종목, 시간, 체감 강도, **실외 여부 `is_outdoor`**, **낮 시간 활동 여부 `is_daytime`**, 식후 여부)을 기록하고 활성 챌린지 실적을 자동 갱신한다(`REQ-LOG-001`, `REQ-CHAL-004`). 10분 미만 기록도 보존하며, 자유 서술형 실천 메모(`IN-070`)는 수집하지 않는다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body (실외 운동 + 낮 시간 활동 기록 예시)**:
@@ -250,8 +249,7 @@
     "is_daytime": true,
     "is_after_meal": true,
     "event_outcome": null,
-    "has_emergency_symptom": false,
-    "memo": "점심 식사 후 햇볕 쬐며 공원 걷기"
+    "has_emergency_symptom": false
   }
   ```
 
@@ -319,10 +317,10 @@
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` / `403 Forbidden` / `404 Not Found`
 * **관련 테이블 · 요구사항**: `activity_logs`, `daily_challenges` · `REQ-LOG-001`, `TBD-013`
 
-### 38. 폐경 관련 증상 일일 기록 · P1
+### 38. 폐경 관련 증상 및 수면 시간 일일 기록 · P1
 
 * **Method / Endpoint**: `POST /api/v1/symptom-logs`
-* **Description**: 안면홍조, 야간발한, 수면 장애의 발생 빈도(`Symptom_frequency`)와 불편 정도(0~4점)를 기록한다(`REQ-LOG-007`).
+* **Description**: 안면홍조, 야간발한, 수면 장애의 발생 빈도(`Symptom_frequency`), 불편 정도(0~4점) 및 수면 시간(`sleep_hours`, `IN-067`)을 기록한다(`REQ-LOG-007`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
@@ -336,14 +334,13 @@
     "night_sweat_discomfort": 0,
     "sleep_disturbance_freq": "ONCE_OR_TWICE",
     "sleep_disturbance_discomfort": 3,
-    "other_symptoms": null,
-    "memo": "새벽에 한 번 깨서 다시 잠들기까지 시간이 걸림"
+    "sleep_hours": 6.5
   }
   ```
 
-* **Response Body (`201 Created` / `200 OK`)**: 저장된 증상 객체 + 생활관리 `care_tip` + `safety_alert`
+* **Response Body (`201 Created` / `200 OK`)**: 저장된 증상·수면 객체 + 생활관리 `care_tip` + `safety_alert`
 * **Status Code**: `201 Created` / `200 OK` / `400 Bad Request` / `401 Unauthorized` / `403 Forbidden`
-* **관련 테이블 · 요구사항**: `symptom_scores` · `REQ-LOG-007`, `SR-024`
+* **관련 테이블 · 요구사항**: `symptom_scores` · `REQ-LOG-007`, `SR-024`, `TBD-013`, `TBD-032`
 
 ### 39. 폐경 관련 증상 기록 내역 조회 · P1
 
@@ -356,25 +353,18 @@
 * **Status Code**: `200 OK` / `401 Unauthorized`
 * **관련 테이블 · 요구사항**: `symptom_scores` · `REQ-LOG-007`, `SR-003`
 
-### 40. 복용 이력 등록 · P0 (지질강하제 최소 범위) / 기타 TBD
+### 40. 지질강하제 복용 상태 기록 · P0 (최소 범위)
 
 * **Method / Endpoint**: `POST /api/v1/medication-logs`
-* **Description**: 지질강하제(`LIPID_MED`) 등 복용 이력을 등록하고, 적용 조건 관련 약물인 경우 모델 적용 조건 재판정(`REQ-PRED-005`)을 자동 실행하여 갱신된 `current_branch`와 `current_reason_code`를 반환한다(`REQ-LOG-008`).
+* **Description**: 지질강하제 복용 여부(`YES` / `NO` / `UNKNOWN`)와 대략적 변경 시점(`approximate_period`)만 최소 범위로 기록하고 모델 적용 조건 재판정(`REQ-PRED-005`)을 자동 실행하여 갱신된 `current_branch`와 `current_reason_code`를 반환한다(`REQ-LOG-008`, `IN-068`). 약물명·용량·처방전 및 일반 약물·호르몬제·영양제의 상세 복용 이력(`IN-069`)은 수집하지 않으며 복용 여부를 챌린지 점수에 반영하지 않는다(`SR-026`, `SR-043`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
 
   ```json
   {
-    "medication_type": "LIPID_MED",
-    "status": "ACTIVE",
-    "name": "스타틴 계열 처방약",
-    "dosage": "10mg",
-    "frequency": "하루 1회 저녁",
-    "start_date": "2026-11-25",
-    "end_date": null,
-    "is_date_unknown": false,
-    "memo": "내과 진료 후 복용 시작"
+    "lipid_lowering_med": "YES",
+    "approximate_period": "2026-11"
   }
   ```
 
@@ -383,10 +373,8 @@
   ```json
   {
     "medication_id": 12,
-    "medication_type": "LIPID_MED",
-    "status": "ACTIVE",
-    "start_date": "2026-11-25",
-    "end_date": null,
+    "lipid_lowering_med": "YES",
+    "approximate_period": "2026-11",
     "branch_recheck_triggered": true,
     "current_branch": "BRANCH_C",
     "current_reason_code": "EXISTING_HIGH_LDL",
@@ -396,30 +384,30 @@
   ```
 
 * **Status Code**: `201 Created` / `400 Bad Request` / `401 Unauthorized` / `403 Forbidden`
-* **관련 테이블 · 요구사항**: `medication_logs` · `REQ-LOG-008`, `REQ-PRED-005`, `SR-026`
+* **관련 테이블 · 요구사항**: `medication_logs` · `REQ-LOG-008`, `REQ-PRED-005`, `SR-026`, `SR-043`
 
-### 41. 복용 상태·종료일 수정 · P0 (지질강하제 최소 범위) / 기타 TBD
+### 41. 지질강하제 복용 상태 변경 · P0 (최소 범위)
 
 * **Method / Endpoint**: `PATCH /api/v1/medication-logs/{medication_id}`
-* **Description**: 복용 중단(`STOPPED`) 등 상태를 수정하고 필요 시 모델 적용 조건을 재판정하여 `current_branch`와 `current_reason_code`를 반환한다.
+* **Description**: 지질강하제 복용 상태(`YES` / `NO` / `UNKNOWN`) 및 대략적 변경 시점을 수정하고 모델 적용 조건을 재판정하여 `current_branch`와 `current_reason_code`를 반환한다(`REQ-LOG-008`, `SR-043`).
 * **인증**: 필요
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `medication_id` (bigint)
-* **Request Body**: `{ "status": "STOPPED", "end_date": "2026-11-26" }`
-* **Response Body (`200 OK`)**: 수정된 복용 이력 객체 + `branch_recheck_triggered`, `current_branch`, `current_reason_code`
+* **Request Body**: `{ "lipid_lowering_med": "NO", "approximate_period": "2026-11" }`
+* **Response Body (`200 OK`)**: 수정된 복용 상태 객체 + `branch_recheck_triggered`, `current_branch`, `current_reason_code`
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` / `403 Forbidden` / `404 Not Found`
-* **관련 테이블 · 요구사항**: `medication_logs` · `REQ-LOG-008`, `REQ-PRED-005`, `SR-026`
+* **관련 테이블 · 요구사항**: `medication_logs` · `REQ-LOG-008`, `REQ-PRED-005`, `SR-026`, `SR-043`
 
-### 42. 내 복용 이력 목록 조회 · P0 (지질강하제 최소 범위) / 기타 TBD
+### 42. 내 지질강하제 복용 상태 이력 조회 · P0 (최소 범위)
 
 * **Method / Endpoint**: `GET /api/v1/medication-logs`
-* **Description**: 등록된 복용 이력을 조회한다.
+* **Description**: 기록된 지질강하제 복용 상태 변경 이력을 조회한다(`REQ-LOG-008`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
-* **Request Parameter (Query)**: `status` (`ACTIVE` | `STOPPED` | `ALL`, 기본 `ALL`)
+* **Request Parameter (Query)**: `lipid_lowering_med` (`YES` | `NO` | `UNKNOWN` | `ALL`, 기본 `ALL`)
 * **Response Body (`200 OK`)**: `items[]` 배열 반환
 * **Status Code**: `200 OK` / `401 Unauthorized`
-* **관련 테이블 · 요구사항**: `medication_logs` · `REQ-LOG-008`, `SR-003`
+* **관련 테이블 · 요구사항**: `medication_logs` · `REQ-LOG-008`, `SR-003`, `SR-043`
 
 ### 43. 연속 실천 기록(Streak), 주간 목표 및 성취 배지 조회 · P1 (배지 P2)
 
