@@ -16,6 +16,8 @@
 // 8. 동의 유형 재정의(일반·민감정보·이미지·Push), 동의 이력 행 단위 저장 (REQ-AUTH-003, SR-036)
 // 9. 알림함(notifications)·Push 구독·문구 템플릿·금지어 규칙(wording_rules) 추가 (REQ-NOTI-001~007, 문구 표준표)
 // 10. 게이미피케이션(주간 요약·연속 기록·배지), 안전 안내 이력(safety_alerts), LLM 사용량, 관리자 접근 이력 보강
+//     안전 기준은 요구사항 정의서 SR-035(2026-12-01): SBP>180 또는 DBP>120, 저혈압 SBP<90 또는 DBP<60, 1~2분 재측정,
+//     측정 시점 분류(Bp_measure_timing), 안전 제한(SAFETY_HOLD)·해제 근거(Safety_clear_reason), 제한 중 실천 독려 중단
 // 11. 삭제: checkins(기분·스트레스·감정 메모 — 입력 사전에 없음), users.name(입력 사전에 없음), Medication_type
 //     v2.0에서 주석으로 남겨 둔 삭제 항목(가족 공유, SOS 등)은 git 이력(welloop_erd_v2.0.dbml)으로 대신함
 //
@@ -155,7 +157,7 @@ enum Determination_trigger {
 enum Reason_code {
   SEX_NOT_FEMALE [note: '남성']
   SEX_UNKNOWN [note: '성별 응답 없음']
-  AGE_OUT_OF_RANGE [note: '적용 연령 밖 (학습 42~53세, 서비스 연령 TBD-002)']
+  AGE_OUT_OF_RANGE [note: '적용 연령 밖 — 모델 1: LDL-C 검사 당시 만 42~52세 밖 (REQ-PRED-001)']
   MENOPAUSE_OUT_OF_RANGE [note: '이행기 후기·폐경 후 (모델 2 승인 전)']
   MENOPAUSE_UNDETERMINED [note: '폐경 단계 판정 불가']
   SURGERY [note: '자궁·난소 수술 해당']
@@ -196,7 +198,8 @@ enum Goal_type {
 enum User_challenge_status {
   ACTIVE [note: '진행 중']
   MAINTENANCE [note: '유지 모드 (주 1회 확인, 챌린지 설계서 7장)']
-  PAUSED [note: '잠시 쉬기']
+  PAUSED [note: '잠시 쉬기 (사용자 선택)']
+  SAFETY_HOLD [note: '안전 제한 (SR-035). 실천 독려 알림 대상에서 제외. 해제 근거는 safety_alerts.cleared_reason, 챌린지별 세부 기준 TBD-015']
   ENDED [note: '종료·변경']
 }
 
@@ -251,9 +254,23 @@ enum Meal_type {
 // --- 안전·알림·문구 ---
 
 enum Alert_type {
-  EMERGENCY_119 [note: '응급 의심 증상 → 119 안내 (SR-033, SR-035)']
-  CONTACT_CLINICIAN [note: '매우 높은 혈압 재측정 후에도 높음 → 의료진 바로 연락']
+  EMERGENCY_119 [note: '응급 의심 증상(혈압 수치·측정 시점과 무관) 또는 저혈압 + 실신·의식 변화·급격한 악화 → 119/응급실 안내 (SR-033, SR-035)']
+  REMEASURE [note: '이상 혈압(SBP>180 또는 DBP>120, SBP<90 또는 DBP<60) 증상 없음 → 1~2분 후 재측정 권고. 오늘·1~2일 전 측정값도 현재 재측정 권고 (SR-035)']
+  CONTACT_CLINICIAN [note: '재측정 후에도 SBP>180 또는 DBP>120 → 가능한 한 빨리 의료진 연락 (SR-035)']
+  CLINIC_VISIT [note: '저혈압(SBP<90 또는 DBP<60)과 증상 지속 → 의료진 진료 안내 (SR-035)']
   CONSULT [note: '의료진 상담 권유 (LDL 160·190, TG 400, 주간 평균 135/85 등)']
+}
+
+enum Bp_measure_timing {
+  JUST_NOW [note: '방금 — 그 측정값으로 안전 프로토콜 적용']
+  TODAY [note: '오늘 — 현재 재측정 권고 후 새 값으로 적용']
+  ONE_TWO_DAYS_AGO [note: '1~2일 전 — 현재 재측정 권고 후 새 값으로 적용']
+  THREE_PLUS_DAYS_AGO [note: '3일 이상 전/그 외 — 기록만, 현재 응급 판정에 쓰지 않음']
+}
+
+enum Safety_clear_reason {
+  REMEASURE_NORMAL [note: '비응급 이상 혈압 후 재측정·증상 확인으로 해제']
+  CLINICIAN_CONFIRMED [note: '사용자가 의료진에게 활동 재개 가능을 확인했다고 표시 (의학적 판정·면책 근거 아님, SR-035)']
 }
 
 enum Alert_source {
@@ -486,7 +503,8 @@ Table blood_pressure_logs {
   measured_at timestamp [not null, note: '측정 일시 (IN-064)']
   pressure_systolic integer [not null, note: '수축기 mmHg']
   pressure_diastolic integer [not null, note: '이완기 mmHg']
-  is_remeasure bool [not null, default: false, note: '180/110 이상 후 다시 잰 값 여부 (챌린지 설계서 8장)']
+  measure_timing Bp_measure_timing [not null, note: '측정 시점 분류 (요구사항 정의서 §3.5, SR-035). 3일 이상 전 값은 현재 급성 대응 판정에 쓰지 않음']
+  is_remeasure bool [not null, default: false, note: '이상 혈압(SBP>180 또는 DBP>120, SBP<90 또는 DBP<60) 후 1~2분 뒤 다시 잰 값 여부 (SR-035)']
   created_at timestamp [not null]
 
   indexes {
@@ -871,15 +889,19 @@ Table safety_alerts {
   id bigint [not null, note: 'safety_alerts TBL id']
   user_id bigint [not null, note: '사용자 id']
   alert_type Alert_type [not null, note: '안내 종류']
-  reason_code varchar [not null, note: '사유 코드 (예: BP_180_110, LDL_160_OVER, EMERGENCY_SYMPTOM)']
+  reason_code varchar [not null, note: '사유 코드 (예: BP_HIGH_180_120, BP_LOW_90_60, LDL_160_OVER, EMERGENCY_SYMPTOM)']
   source Alert_source [not null, note: '어느 기록 경로에서 발생했는지']
+  restricts_challenge bool [not null, default: false, note: '관련 챌린지 안전 제한 발생 여부 (true면 해당 user_challenges를 SAFETY_HOLD로 전환, 실천 독려 알림 중단)']
+  cleared_at timestamp [note: '제한 해제 시각. 재측정하지 않거나 거절하면 null 유지 (SR-035)']
+  cleared_reason Safety_clear_reason [note: '해제 근거']
   created_at timestamp [not null]
 
   indexes {
     (id) [pk]
     (user_id, created_at)
+    (user_id, cleared_at)
   }
-  Note: '입력 화면에서 바로 보여준 안전 안내 이력 (SR-014, SR-033, SR-035). 증상 내용·수치는 저장하지 않음. 알림에 의존하지 않음'
+  Note: '입력 화면에서 바로 보여준 안전 안내 이력 (SR-014, SR-033, SR-035). 증상 내용·수치는 저장하지 않음. 알림에 의존하지 않음. 미해제(cleared_at null)·restricts_challenge = true 행이 있으면 관련 챌린지 독려 알림을 만들지 않고, alert_type = EMERGENCY_119이면 모든 챌린지 실천 독려를 중단 (REQ-NOTI-002). 챌린지별 제한·재개 세부 TBD-015'
 }
 
 Table message_templates {
