@@ -1,0 +1,1042 @@
+// WELLOOP ERD v3.0 — 요구사항 정의서 v3.0(2026-11-30) 기준
+// 작성일: 2026-12-01
+// 원본(팀 초안) 형식 유지: enum + 한글 note, indexes로 PK 지정
+// 참조: 요구사항 정의서 v3.0 3장(입력 사전 IN-xxx)·4장·7장·부록(ERD 후속 수정 목록),
+//       챌린지 설계서 v0.1 3·5·6·7·9장, 문진·SWAN 변수 매핑표 v0.6, 문구 표준표 v0.1
+//
+// ===== v2.0 → v3.0 주요 변경 =====
+// 1. 검사 결과: TC·HDL·TG 수치·이완기 혈압 컬럼 제거, TG 상태 3종(Tg_status), 입력 경로(직접/사진 인식) 추가 (REQ-ASMT-004, DR-021)
+// 2. 예측: 판정 이력(model_determinations)과 예측 이력(risk_predictions, 내부 전용) 분리.
+//    risk_level·shap_values·is_managed·risk_thresholds·Risk_level 제거 (REQ-PRED-006, 009, 011, 013, SR-012)
+// 3. 문진: 수술·호르몬·진단·복약을 예/아니오/모름 3상태로, surgery_date·자궁/난소 개별 컬럼·family_dl·음주·옛 식습관 문항 제거 (SR-043, IN-021~052)
+// 4. 증상: MRS 총점 제거, 증상별 기록(symptom_logs)으로 변경. 모델용 증상 빈도는 SWAN 5구간 (IN-014~015, IN-066)
+// 5. 챌린지: 챌린지 설계서 구조로 재구성(code·goal_type·level_targets), daily_challenges → user_challenges + challenge_logs + 주간 결과 (챌린지 설계서 9장)
+// 6. 운동 기록(exercise_types, exercise_logs), 가정혈압(blood_pressure_logs), 수면(sleep_logs), 지질강하제 복용 상태(medication_status_logs) 추가
+// 7. 식단 기록(meal_logs, meal_items) 추가. 사진 원본·인식 전체 텍스트는 저장하지 않음 (REQ-FOOD-001~003, SR-039)
+// 8. 동의 유형 재정의(일반·민감정보·이미지·Push), 동의 이력 행 단위 저장 (REQ-AUTH-003, SR-036)
+// 9. 알림함(notifications)·Push 구독·문구 템플릿·금지어 규칙(wording_rules) 추가 (REQ-NOTI-001~007, 문구 표준표)
+// 10. 게이미피케이션(주간 요약·연속 기록·배지), 안전 안내 이력(safety_alerts), LLM 사용량, 관리자 접근 이력 보강
+//     안전 기준은 요구사항 정의서 SR-035(2026-12-01): SBP>180 또는 DBP>120, 저혈압 SBP<90 또는 DBP<60, 1~2분 재측정,
+//     측정 시점 분류(Bp_measure_timing), 안전 제한(SAFETY_HOLD)·해제 근거(Safety_clear_reason), 제한 중 실천 독려 중단
+// 11. 삭제: checkins(기분·스트레스·감정 메모 — 입력 사전에 없음), users.name(입력 사전에 없음), Medication_type
+//     v2.0에서 주석으로 남겨 둔 삭제 항목(가족 공유, SOS 등)은 git 이력(welloop_erd_v2.0.dbml)으로 대신함
+//
+// ===== 아직 정하지 않은 것 (TBD) =====
+// - TBD-009: 내부 예측 수행 여부. 수행하지 않으면 risk_predictions·model_versions는 만들지 않음
+// - TBD-010: 폐경 단계 문항 / TBD-032: 증상 기록 척도 / TBD-012: 식습관 문항 선택지
+// - TBD-018: 판정 이력 세부 / TBD-021: 검사일·단위·허용 범위 / TBD-030: 보관·파기 기간, 동의 유형 분리
+// - TBD-035: 결과지 인식 처리 흐름 / TBD-036: 식단 단위 목록 / TBD-037: 피드백 저장 구조(DR-028)
+// - 소셜 로그인(REQ-AUTH-007, P2) 테이블은 도입 결정 후 추가
+
+// ===== Enums =====
+
+// --- 회원·동의 ---
+
+enum Role {
+  USER [note: '일반 회원']
+  ADMIN [note: '관리자']
+}
+
+enum User_status {
+  ACTIVE [note: '이용 중']
+  RESTRICTED [note: '이용 제한 (생년월일 수정 결과 미성년, REQ-AUTH-004). 정보주체 권리 기능만 허용']
+  WITHDRAWN [note: '탈퇴 처리 중 (REQ-AUTH-005, 파기 시점 TBD-030)']
+}
+
+enum Consent_type {
+  PRIVACY_GENERAL [note: '일반 개인정보 수집·이용 (IN-003, 필수)']
+  HEALTH_DATA [note: '건강정보(민감정보) 수집·이용 별도 동의 (IN-004)']
+  IMAGE_PROCESSING [note: '검진 결과지·음식 사진 처리 (IN-005, 분리 여부 TBD-030·TBD-035)']
+  PUSH_NOTIFICATION [note: '외부 Push 알림 선택 동의 (IN-006, P2). 웹 내부 알림은 동의가 아닌 설정']
+  EXTERNAL_AI [note: '외부 LLM·OCR 처리 고지·동의 후보 (SR-041, 필요 여부 TBD-030)']
+}
+
+// --- 공통 ---
+
+enum Yes_no_unknown {
+  YES [note: '예 / 해당 / 현재 사용']
+  NO [note: '아니오 / 미해당 / 미사용']
+  UNKNOWN [note: '모름 — 미해당으로 처리하지 않음 (3.3)']
+}
+
+enum Input_source {
+  MANUAL [note: '직접 입력']
+  OCR [note: '사진 인식 후 사용자 확인 (REQ-ASMT-008~009)']
+}
+
+// --- 초기 건강 평가 ---
+
+enum Sex {
+  FEMALE [note: '여성']
+  MALE [note: '남성 — 모델 적용 제외 (REQ-PRED-001)']
+  NO_ANSWER [note: '응답 안 함 — 적용 조건 확인 불가. 선택지는 TBD-027']
+}
+
+enum Menopause_status {
+  PRE [note: '폐경 전']
+  EARLY_PERI [note: '폐경 이행기 초기']
+  LATE_PERI [note: '폐경 이행기 후기']
+  POST [note: '폐경 후']
+  UNDETERMINED [note: '판정 불가 (호르몬 요법 등) — B 분기로 가지 않음. 문항은 TBD-010']
+}
+
+enum Symptom_days_2w {
+  NONE [note: '지난 2주 전혀 없었다']
+  DAYS_1_5 [note: '1~5일']
+  DAYS_6_8 [note: '6~8일']
+  DAYS_9_13 [note: '9~13일']
+  DAILY [note: '매일 — SWAN 5구간, 구간 단순화 금지 (IN-014~015)']
+}
+
+enum Smoking_status {
+  NEVER [note: '비흡연']
+  FORMER [note: '과거 흡연']
+  CURRENT [note: '현재 흡연']
+}
+
+enum Intensity {
+  LIGHT [note: '가벼움 — 편하게 말할 수 있어요']
+  MODERATE [note: '중강도 — 말은 되지만 노래는 어려워요']
+  VIGOROUS [note: '고강도 — 몇 마디 하면 숨이 차요 (v2.0 HARD에서 변경)']
+}
+
+enum Exercise_restriction {
+  NONE [note: '제한 없음']
+  LIGHT_WALK_OK [note: '가벼운 걷기 가능 → LIGHT 챌린지만']
+  SEATED_ONLY [note: '앉아서만 가능 → ACT-04만']
+  PROHIBITED [note: '운동하지 말라고 함 → 신체활동 챌린지 추천·선택 차단']
+  UNKNOWN [note: '잘 모름 → 신체활동 챌린지 추천·선택 차단 (SR-020)']
+}
+
+// --- 검사 결과 ---
+
+enum Tg_status {
+  UNDER_400 [note: '400 mg/dL 미만']
+  OVER_400 [note: '400 mg/dL 이상 — 모델 적용 제외, 진료 상담 안내']
+  UNCONFIRMED [note: '미확인 — 400 미만으로 간주하지 않음 (DR-021)']
+}
+
+// --- 모델 적용 판정 ---
+
+enum Model_branch {
+  A [note: 'LDL-C 외 조건 충족, 활용 가능한 LDL-C 없음 → 예측 없음']
+  B [note: '적용·검증 조건 충족, LDL-C 있음 (사용자 제공은 사용 제한)']
+  C [note: '적용 조건 미충족 또는 확인 불가']
+}
+
+enum Model_name {
+  MODEL_1 [note: 'C3 8변수 로지스틱 회귀 (폐경 전·이행기 초기)']
+  MODEL_2 [note: '이행기 후기·폐경 후 (개발·검토 단계, 승인 전 C 분기)']
+}
+
+enum Care_track {
+  PREVENTION [note: '예방 흐름']
+  MANAGEMENT [note: '관리 흐름 — 진단·복약자 (챌린지 설계서 4.4, 별도 분기 아님)']
+  PENDING_VISIT [note: 'LDL-C 160 이상, 진료 여부 재확인 대기 — 예측 보류']
+}
+
+enum Determination_status {
+  DONE [note: '판정 완료']
+  INPUT_ERROR [note: '입력 오류 — 판정하지 않고 수정 요청']
+  FAILED [note: '처리 실패·시스템 장애 (REQ-PRED-012) — 정상 결과로 표시하지 않음']
+}
+
+enum Provision_status {
+  NOT_APPROVED [note: '사용자 제공 미승인 (현재 모든 판정의 기본값)']
+  LEGAL_REVIEW_PENDING [note: '법적 검토 미완료 — 미승인과 동일 처리, 구분 기록 (REQ-PRED-002)']
+}
+
+enum Determination_trigger {
+  INITIAL [note: '초기 평가 완료']
+  CHECKUP_UPDATE [note: '검사 결과 입력·수정']
+  PROFILE_UPDATE [note: '폐경 단계·수술·호르몬·진단·복약·생년월일 변경']
+  MEASUREMENT_UPDATE [note: '허리둘레·혈압 갱신']
+  LDL_EXPIRED [note: 'LDL 유효기간 경과 (모델 1: 검사일로부터 2년 합의안)']
+}
+
+enum Reason_code {
+  SEX_NOT_FEMALE [note: '남성']
+  SEX_UNKNOWN [note: '성별 응답 없음']
+  AGE_OUT_OF_RANGE [note: '적용 연령 밖 — 모델 1: LDL-C 검사 당시 만 42~52세 밖 (REQ-PRED-001). 모델 2는 TBD-002 확정 후 추가 (AI 설계 v0.7 #61 기준안 44~57세)']
+  MENOPAUSE_OUT_OF_RANGE [note: '이행기 후기·폐경 후 (모델 2 승인 전)']
+  MENOPAUSE_UNDETERMINED [note: '폐경 단계 판정 불가']
+  SURGERY [note: '자궁·난소 수술 해당']
+  HORMONE_THERAPY [note: '호르몬 요법 사용']
+  HIGH_LDL_DIAGNOSED [note: '고LDL콜레스테롤혈증 진단 → 관리 흐름']
+  LIPID_MED [note: '지질강하제 복용 → 관리 흐름']
+  LDL_160_OVER [note: 'LDL-C 160 이상 — 상담 안내, 예측 보류']
+  LDL_190_OVER [note: 'LDL-C 190 이상 — 진료 권유 강화']
+  TG_400_OVER [note: 'TG 400 이상 — 진료 상담 안내']
+  WAIST_MISSING [note: '허리둘레 실측값 없음 (추정·대치 금지, DR-023)']
+  ANSWER_UNKNOWN [note: '적용 조건 문항 모름·미응답 → 확인 불가']
+  NO_LDL [note: 'LDL-C 없음 (A 분기)']
+  LDL_EXPIRED [note: 'LDL-C 유효기간 초과 (A 분기)']
+  MODEL_INPUT_MISSING [note: '그 밖의 모델 입력 결측 — 예측 보류 (TBD-005)']
+}
+
+// --- 챌린지 ---
+
+enum Challenge_category {
+  DIET [note: '식습관 (핵심)']
+  ACTIVITY [note: '신체활동 (핵심)']
+  WAIST [note: '체중·허리둘레 (핵심, 해당자만)']
+  SMOKING [note: '금연 (핵심, 흡연자·간접흡연 노출자)']
+  ALCOHOL [note: '절주 — MVP 제외 (REQ-CHAL-002). 값만 유지']
+  OUTDOOR [note: '야외활동 (보조)']
+  REST [note: '수면·휴식 (보조)']
+}
+
+enum Goal_type {
+  WEEKLY_DAYS [note: '주 N일 실천']
+  WEEKLY_COUNT [note: '주 N회 실천 (하루 최대 1회)']
+  WEEKLY_TOTAL [note: '주 N분 (10분 이상만, 고강도 2배 환산)']
+  ONCE [note: '한 번 하면 끝 — 달성률 제외']
+  EVENT_RATIO [note: '상황 있는 날 중 N% — 기록 없는 주는 미집계']
+  TOOL [note: '도구형 — 판정·달성률·연속 기록·단계 조정 제외 (SMK-04)']
+}
+
+enum User_challenge_status {
+  ACTIVE [note: '진행 중']
+  MAINTENANCE [note: '유지 모드 (주 1회 확인, 챌린지 설계서 7장)']
+  PAUSED [note: '잠시 쉬기 (사용자 선택)']
+  SAFETY_HOLD [note: '안전 제한 (SR-035). 실천 독려 알림 대상에서 제외. 해제 근거는 safety_alerts.cleared_reason, 챌린지별 세부 기준 TBD-015']
+  ENDED [note: '종료·변경 — 사유는 user_challenges.end_reason']
+}
+
+enum Challenge_end_reason {
+  USER_STOPPED [note: '사용자가 그만둠·다른 챌린지로 변경 — 미달성으로 처리하지 않음 (REQ-CHAL-008)']
+  ADMIN_DEACTIVATED [note: '관리자 비활성화 — 미달성으로 처리하지 않음, 기존 기록·배지 유지 (REQ-CHAL-008)']
+  SAFETY_EXCLUDED [note: '안전 조건 변경으로 더 이상 허용되지 않음 (IN-048, SR-020, REQ-CHAL-008)']
+  COMPLETED [note: '완료']
+}
+
+enum Event_result {
+  NO_EVENT [note: '상황 없음 (예: 술 안 마심)']
+  KEPT [note: '상황 있음·지킴']
+  NOT_KEPT [note: '상황 있음·못 지킴']
+}
+
+enum Weekly_result {
+  ACHIEVED [note: '달성 (100%)']
+  ALMOST [note: '거의 달성 (60~99%)']
+  STARTED [note: '시작함 (1~59%)']
+  RESTED [note: '쉬어 간 주 (0%)']
+  NO_RECORD [note: '이번 주 기록이 없어요 — 0%와 구분 (REQ-DASH-005)']
+}
+
+enum Suggestion_type {
+  LEVEL_UP [note: '다음 단계로 올리기']
+  LEVEL_DOWN [note: '한 단계 내리기']
+  SWITCH [note: '더 가벼운 챌린지·다른 카테고리로 바꾸기']
+  MAINTAIN [note: '유지 모드로 바꾸기']
+}
+
+enum Suggestion_status {
+  PENDING [note: '응답 대기']
+  ACCEPTED [note: '수락 — 다음 주 월요일부터 적용']
+  DECLINED [note: '거절']
+}
+
+enum Exercise_class {
+  AEROBIC [note: '유산소']
+  STRENGTH [note: '근력 (요가·필라테스 포함)']
+  FLEXIBILITY [note: '유연성 (스트레칭·체조)']
+}
+
+// --- 건강 기록 ---
+
+enum Symptom_type {
+  HOT_FLASH [note: '안면홍조']
+  NIGHT_SWEAT [note: '야간발한']
+  SLEEP_DISTURBANCE [note: '수면장애']
+}
+
+enum Meal_type {
+  BREAKFAST [note: '아침']
+  LUNCH [note: '점심']
+  DINNER [note: '저녁']
+  SNACK [note: '간식']
+}
+
+// --- 안전·알림·문구 ---
+
+enum Alert_type {
+  EMERGENCY_119 [note: '응급 의심 증상(혈압 수치·측정 시점과 무관) 또는 저혈압 + 실신·의식 변화·급격한 악화 → 119/응급실 안내 (SR-033, SR-035)']
+  REMEASURE [note: '이상 혈압(SBP>180 또는 DBP>120, SBP<90 또는 DBP<60) 증상 없음 → 1~2분 후 재측정 권고. 오늘·1~2일 전 측정값도 현재 재측정 권고 (SR-035)']
+  CONTACT_CLINICIAN [note: '재측정 후에도 SBP>180 또는 DBP>120 → 가능한 한 빨리 의료진 연락 (SR-035)']
+  CLINIC_VISIT [note: '저혈압(SBP<90 또는 DBP<60)과 증상 지속 → 의료진 진료 안내 (SR-035)']
+  CONSULT [note: '의료진 상담 권유 (LDL 160·190, TG 400, 주간 평균 135/85 등)']
+}
+
+enum Bp_measure_timing {
+  JUST_NOW [note: '방금 — 그 측정값으로 안전 프로토콜 적용']
+  TODAY [note: '오늘 — 현재 재측정 권고 후 새 값으로 적용']
+  ONE_TWO_DAYS_AGO [note: '1~2일 전 — 현재 재측정 권고 후 새 값으로 적용']
+  THREE_PLUS_DAYS_AGO [note: '3일 이상 전/그 외 — 기록만, 현재 응급 판정에 쓰지 않음']
+}
+
+enum Safety_clear_reason {
+  REMEASURE_NORMAL [note: '비응급 이상 혈압 후 재측정·증상 확인으로 해제']
+  CLINICIAN_CONFIRMED [note: '사용자가 의료진에게 활동 재개 가능을 확인했다고 표시 (의학적 판정·면책 근거 아님, SR-035)']
+}
+
+enum Alert_source {
+  BP_LOG [note: '가정혈압 기록']
+  CHECKUP [note: '검사 결과 입력']
+  EXERCISE_LOG [note: '운동 기록']
+  SYMPTOM_LOG [note: '증상 기록']
+  CHALLENGE_LOG [note: '챌린지 체크']
+  COACH [note: 'AI 코치 입력 (LLM 앞단 규칙)']
+}
+
+enum Notification_type {
+  CHALLENGE_REMINDER [note: '챌린지 실천 독려 (하루 1건으로 묶음)']
+  HEALTH_RECORD [note: '건강 기록 (허리둘레 주 1회 등)']
+  WEEKLY_SUMMARY [note: '주간 요약 (월요일)']
+  CHECKUP [note: '검진 시기 안내']
+  ACHIEVEMENT [note: '성취 (연속 기록·배지)']
+  SERVICE_NOTICE [note: '서비스 공지 — 끌 수 없음']
+}
+
+enum Wording_channel {
+  SCREEN [note: '화면 고정 문구']
+  NOTIFICATION [note: '웹 내부 알림']
+  PUSH [note: '외부 Push']
+  LLM [note: 'LLM 출력']
+  ADMIN [note: '관리자 등록 문구']
+  REPORT [note: '의료진 상담용 리포트']
+}
+
+enum Wording_rule_kind {
+  BANNED_EXPRESSION [note: '금지 표현 (문구 표준표 5장 BAN-xxx)']
+  EMERGENCY_SIGNAL [note: '응급 의심 증상 키워드 (규칙 기반 119 안내)']
+}
+
+enum Wording_rule_level {
+  BLOCK [note: '차단']
+  REVIEW [note: '문맥 확인 (LLM 출력이면 차단)']
+}
+
+// ===== 회원 =====
+
+Table users {
+  user_id bigint [not null, note: 'users TBL id']
+  email varchar [unique, not null, note: '이메일 (IN-001, 인증 방식 TBD-027)']
+  password varchar [not null, note: '비밀번호 해시 (IN-002, SR-008)']
+  birth_date date [not null, note: '생년월일 (IN-007) — 만 19세 이상만 가입, 나이는 검사일 기준 산출 (IN-011)']
+  role Role [not null, default: 'USER', note: '역할 (REQ-ADMIN-001)']
+  status User_status [not null, default: 'ACTIVE', note: '이용 상태']
+  failed_login_count integer [not null, default: 0, note: '로그인 연속 실패 횟수']
+  locked_until timestamp [note: '잠금 해제 시각 (임시 기준: 5회 실패 시 10분)']
+  created_at timestamp [not null, note: '가입 일시']
+  updated_at timestamp [note: '수정 일시']
+  withdrawn_at timestamp [note: '탈퇴 요청 일시 (파기 시점 TBD-030)']
+
+  indexes {
+    (user_id) [pk]
+  }
+  Note: 'v3.0: name 삭제(입력 사전에 없음, SR-002). 성별은 가입 정보가 아니라 모델 적용 조건이므로 questionnaires.sex로 이동'
+}
+
+Table password_reset_tokens {
+  id bigint [not null, note: 'password_reset_tokens TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  token_hash varchar [not null, note: '재설정 토큰 해시 (원문 저장 금지)']
+  expires_at timestamp [not null, note: '만료 시각']
+  used_at timestamp [note: '사용 시각 — 한 번만 사용 (REQ-AUTH-006, P1)']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (token_hash) [unique]
+  }
+}
+
+Table consents {
+  id bigint [not null, note: 'consents TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  consent_type Consent_type [not null, note: '동의 종류']
+  document_version varchar [not null, note: '동의 문서 버전']
+  agreed bool [not null, note: '동의(true)·거부/철회(false)']
+  agreed_at timestamp [not null, note: '동의·철회 일시']
+
+  indexes {
+    (id) [pk]
+    (user_id, consent_type, agreed_at)
+  }
+  Note: 'v3.0: PK를 id로 변경. 같은 버전에 동의→철회→재동의가 생길 수 있어 행을 덮어쓰지 않고 이력으로 쌓음. 현재 상태 = 종류별 최신 행 (REQ-AUTH-003, SR-036)'
+}
+
+// ===== 알림 설정 =====
+
+Table notification_settings {
+  user_id bigint [not null, note: '사용자 id']
+  ntf_type Notification_type [not null, note: '알림 종류 (SERVICE_NOTICE는 행을 두지 않음 — 끌 수 없음)']
+  ntf_enabled bool [not null, default: true, note: '켜기·끄기 (기본값은 REQ-NOTI 알림 유형표)']
+  ntf_time time [note: '표시 시각 (실천 독려만 사용, 설정 시각 이후 첫 접속 때 표시)']
+  ntf_flg_mon bool [not null, default: true, note: '월요일']
+  ntf_flg_tue bool [not null, default: true, note: '화요일']
+  ntf_flg_wed bool [not null, default: true, note: '수요일']
+  ntf_flg_thu bool [not null, default: true, note: '목요일']
+  ntf_flg_fri bool [not null, default: true, note: '금요일']
+  ntf_flg_sat bool [not null, default: true, note: '토요일']
+  ntf_flg_sun bool [not null, default: true, note: '일요일']
+  updated_at timestamp
+
+  indexes {
+    (user_id, ntf_type) [pk]
+  }
+  Note: 'v3.0: ntf_frequency 삭제 — 빈도는 정책으로 고정(하루 최대 2건, 미기록 7일 이상 주 1회, 28일 이상 중지, REQ-NOTI-006)'
+}
+
+Table push_subscriptions {
+  id bigint [not null, note: 'push_subscriptions TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  endpoint text [not null, note: '브라우저 Push 구독 정보 (발송 목적으로만 저장)']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (user_id)
+  }
+  Note: 'P2 (REQ-NOTI-005). PUSH_NOTIFICATION 동의와 브라우저 권한이 모두 있을 때만 생성. 권한 해제·동의 철회·탈퇴·이용 제한 시 즉시 삭제'
+}
+
+// ===== 초기 건강 평가 =====
+
+Table questionnaires {
+  id bigint [not null, note: 'questionnaires TBL id (초기 건강 평가·재평가)']
+  user_id bigint [not null, note: '사용자 id']
+  // ② 모델 적용 조건 (IN-021~027). 상세 수술명·수술일·약물명은 수집하지 않음 (SR-043)
+  sex Sex [note: '성별 (IN-021)']
+  menopause_status Menopause_status [note: '폐경 단계 (IN-013, IN-023)']
+  surgery_applicable Yes_no_unknown [note: '자궁·난소 수술 해당 여부 (IN-024)']
+  hormone_therapy Yes_no_unknown [note: '호르몬 요법 현재 사용 여부 (IN-025)']
+  high_ldl_diagnosed Yes_no_unknown [note: '고LDL콜레스테롤혈증 진단 여부 (IN-026)']
+  lipid_lowering_med Yes_no_unknown [note: '지질강하제 현재 복용 여부 (IN-027). 변경은 medication_status_logs']
+  // ③ 모델 입력 중 문진 항목 (IN-014~016). 허리둘레·수축기 혈압·LDL-C는 checkup_records·health_logs에서 가져옴
+  hot_flash_days Symptom_days_2w [note: '안면홍조 빈도, 지난 2주 (IN-014)']
+  night_sweat_days Symptom_days_2w [note: '야간발한 빈도, 지난 2주 (IN-015)']
+  smoking_status Smoking_status [note: '흡연 상태 (IN-016, 현재 기준)']
+  // ④ 생활습관·챌린지 추천 (IN-041~052)
+  height decimal(4,1) [note: '키 cm (IN-041, BMI 산출)']
+  weight decimal(4,1) [note: '체중 kg (IN-042). 이후 기록은 health_logs']
+  diet_fatty_meat_freq integer [note: '육류 지방 부위·가공육 섭취 빈도 (IN-043 ①, 선택지 TBD-012)']
+  diet_fried_snack_freq integer [note: '튀김·패스트푸드·빵·과자 (IN-043 ②)']
+  diet_veg_grain_freq integer [note: '채소·통곡물 (IN-043 ③)']
+  diet_fish_freq integer [note: '생선·등푸른 생선 (IN-043 ④)']
+  diet_soup_habit integer [note: '국물 섭취 습관 (IN-043 ⑤)']
+  exercise_days_per_week integer [note: '운동 일수 (IN-044)']
+  exercise_minutes integer [note: '1회 운동 시간 분 (IN-045)']
+  exercise_intensity Intensity [note: '운동 강도 (IN-046)']
+  sedentary_long Yes_no_unknown [note: '오래 앉아 있는 생활 (IN-047, 선택)']
+  exercise_restriction Exercise_restriction [note: '의료진의 운동 제한·허용 범위 (IN-048, SR-020)']
+  diet_restriction Yes_no_unknown [note: '의료진의 식이 제한 (IN-049)']
+  quit_intention Yes_no_unknown [note: '금연 의향 — 현재 흡연자에게만 묻는 조건부 문항 (IN-050)']
+  shs_home bool [note: '간접흡연 노출: 가정 (IN-050, SMK-05 추천)']
+  shs_work bool [note: '간접흡연 노출: 직장']
+  shs_other bool [note: '간접흡연 노출: 기타']
+  outdoor_activity_freq integer [note: '낮 시간 야외활동 빈도 (IN-051)']
+  hot_flash_discomfort integer [note: '안면홍조 불편도 (IN-052, 모델 입력 아님)']
+  night_sweat_discomfort integer [note: '야간발한 불편도 (IN-052)']
+  sleep_disturbance_discomfort integer [note: '수면장애 불편도 (IN-052)']
+  // 상태
+  is_completed bool [not null, default: false, note: '작성 완료 여부 (중간 저장, REQ-ASMT-007)']
+  completed_at timestamp [note: '작성 완료 일시']
+  created_at timestamp [not null, note: '작성 시작 일시']
+  updated_at timestamp [note: '수정 일시']
+
+  indexes {
+    (id) [pk]
+    (user_id, created_at)
+  }
+  Note: '모든 문항은 nullable = 미응답. 모름(UNKNOWN)·미응답은 미해당으로 처리하지 않음(3.3). 건강정보 동의(HEALTH_DATA) 이후에만 저장. 삭제: has_hysterectomy·has_oophorectomy·surgery_date·on_hormone_therapy(→3상태), dl_diagnosed·dl_medication·family_dl·discomfort_symptoms·improvement_goal, 음주 문항(절주 MVP 제외), 옛 식습관·수면 문항, is_recheck'
+}
+
+// ===== 검사 결과·건강 기록 =====
+
+Table checkup_records {
+  id bigint [not null, note: 'checkup_records TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  checkup_date date [not null, note: '검사일 (IN-033) — 나이 산출, LDL 유효기간 기준']
+  ldl_cholesterol integer [note: 'LDL-C mg/dL 실제 검사값 (IN-018, IN-031)']
+  tg_status Tg_status [not null, default: 'UNCONFIRMED', note: 'LDL-C와 같은 검사의 TG 상태 (IN-032). TG 수치는 저장하지 않음']
+  waist_size decimal(4,1) [note: '검진 당시 허리둘레 cm 실측 (IN-012)']
+  pressure_systolic integer [note: '검진 당시 수축기 혈압 mmHg (IN-017, 출처 = 검진기관)']
+  input_source Input_source [not null, note: '입력 경로 — 사진 원본·전체 인식 텍스트는 저장하지 않음 (SR-039)']
+  confirmed_at timestamp [not null, note: '사용자 확인 시각 — 확인 전 값은 저장하지 않음 (REQ-ASMT-009)']
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (id) [pk]
+    (user_id, checkup_date)
+  }
+  Note: 'v3.0 삭제: total_cholesterol, hdl_cholesterol, triglycerides(수치), pressure_diastolic, fasting_glucose·hba1c (REQ-ASMT-004, DR-021, IN-017). 단위는 mg/dL 고정(IN-034)'
+}
+
+Table checkup_record_changes {
+  id bigint [not null, note: 'checkup_record_changes TBL id']
+  checkup_record_id bigint [not null, note: '검사 결과 id']
+  changed_fields varchar [not null, note: '바뀐 항목 이름 (예: ldl_cholesterol,tg_status) — 값은 남기지 않음']
+  changed_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (checkup_record_id)
+  }
+  Note: '검사 결과 변경 내역 최소 관리 (REQ-LOG-005, TBD-018). 이전 값은 판정 당시 risk_predictions.input_snapshot에만 남음'
+}
+
+Table health_logs {
+  id bigint [not null, note: 'health_logs TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  log_date date [not null, note: '측정일']
+  weight decimal(4,1) [note: '체중 kg (IN-063)']
+  waist_size decimal(4,1) [note: '허리둘레 cm 실측만 (IN-063). 추정값 저장 금지 (DR-023)']
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (id) [pk]
+    (user_id, log_date)
+  }
+  Note: 'v3.0: 하루 여러 번 기록해도 덮어쓰지 않음(측정값 모두 보존, REQ-LOG-002). 혈압은 blood_pressure_logs로 분리'
+}
+
+Table blood_pressure_logs {
+  id bigint [not null, note: 'blood_pressure_logs TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  measured_at timestamp [not null, note: '측정 일시 (IN-064)']
+  pressure_systolic integer [not null, note: '수축기 mmHg']
+  pressure_diastolic integer [not null, note: '이완기 mmHg']
+  measure_timing Bp_measure_timing [not null, note: '측정 시점 분류 (요구사항 정의서 §3.5, SR-035). 3일 이상 전 값은 현재 급성 대응 판정에 쓰지 않음']
+  is_remeasure bool [not null, default: false, note: '이상 혈압(SBP>180 또는 DBP>120, SBP<90 또는 DBP<60) 후 1~2분 뒤 다시 잰 값 여부 (SR-035)']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (user_id, measured_at)
+  }
+  Note: '가정혈압 (출처 = 가정). 모든 값 보존, 주간 평균은 첫날 제외 5일 이상일 때 계산(135/85 기준선). 모델 입력 혈압(검진기관)과 출처 구분 (DR-014)'
+}
+
+Table sleep_logs {
+  user_id bigint [not null, note: '사용자 id']
+  log_date date [not null, note: '기록일']
+  sleep_hours decimal(3,1) [not null, note: '수면 시간 (IN-067, P1)']
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (user_id, log_date) [pk]
+  }
+}
+
+Table symptom_logs {
+  id bigint [not null, note: 'symptom_logs TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  recorded_date date [not null, note: '기록일']
+  symptom_type Symptom_type [not null, note: '증상 종류']
+  has_symptom bool [not null, note: '발생 여부']
+  frequency Symptom_days_2w [note: '빈도 (척도 TBD-032)']
+  discomfort integer [note: '불편 정도 (척도 TBD-032)']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (user_id, recorded_date, symptom_type) [unique]
+  }
+  Note: 'v3.0: symptom_scores(MRS 총점) 대체 (IN-066, REQ-LOG-007, P1). 메모 삭제. 달성률·게이미피케이션에 쓰지 않음'
+}
+
+Table medication_status_logs {
+  id bigint [not null, note: 'medication_status_logs TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  lipid_lowering_med Yes_no_unknown [not null, note: '지질강하제 복용 상태 (IN-068)']
+  changed_ym date [note: '대략적 시작·중단 시점(연·월, 매월 1일로 저장). 기억나지 않으면 null']
+  recorded_at timestamp [not null, note: '기록 일시']
+
+  indexes {
+    (id) [pk]
+    (user_id, recorded_at)
+  }
+  Note: '최소 범위 복용 상태만 (REQ-LOG-008). 약물명·용량·처방전·호르몬제·영양제 이력은 수집하지 않음(IN-069 폐기). 변경 시 적용 조건 재판정. 게이미피케이션 대상 아님'
+}
+
+Table user_care_plans {
+  user_id bigint [not null, note: '사용자 id']
+  target_ldl_c integer [note: '의료진이 알려준 목표 LDL-C — 화면에 "직접 입력한 목표"로 표시 (REQ-DASH-001 제안)']
+  next_checkup_date date [note: '의료진이 안내한 다음 검사 예정일 (REQ-NOTI-003 제안)']
+  updated_at timestamp
+
+  indexes {
+    (user_id) [pk]
+  }
+  Note: '제안 테이블. 두 항목 모두 입력 사전(3.2) 등재 후 수집 — 등재 전에는 만들지 않음. 서비스가 목표치를 정하지 않음'
+}
+
+// ===== 모델 적용 판정·예측 =====
+
+Table model_determinations {
+  id bigint [not null, note: 'model_determinations TBL id (판정 이력)']
+  user_id bigint [not null, note: '사용자 id']
+  questionnaire_id bigint [not null, note: '판정에 쓴 문진 id']
+  checkup_record_id bigint [note: '판정에 쓴 검사 결과 id (없으면 null)']
+  trigger_type Determination_trigger [not null, note: '판정 계기 (REQ-PRED-005)']
+  status Determination_status [not null, note: '판정 처리 상태']
+  branch Model_branch [note: '내부 분기 A/B/C (status = DONE일 때만)']
+  applied_model Model_name [note: 'B 분기일 때 선택된 모델']
+  care_track Care_track [note: '예방·관리·진료 확인 대기 흐름']
+  provision_status Provision_status [not null, default: 'NOT_APPROVED', note: '사용자 제공 승인 상태 — 분기와 별도 기록']
+  policy_version varchar [not null, note: '적용 조건 정책 버전 (NFR-107)']
+  determined_at timestamp [not null, note: '판정 일시']
+
+  indexes {
+    (id) [pk]
+    (user_id, determined_at)
+  }
+  Note: '판정 이력 (REQ-PRED-001~002, 011). 재판정은 위험도 재산출이 아님. 자동 A→B·모델 1→2 전환을 보장하지 않음'
+}
+
+Table determination_reasons {
+  determination_id bigint [not null, note: '판정 id']
+  reason_code Reason_code [not null, note: '사유 코드 — 한 판정에 여러 개 가능']
+
+  indexes {
+    (determination_id, reason_code) [pk]
+  }
+  Note: '사유별 안내 화면에 사용 (REQ-PRED-004, TBD-023)'
+}
+
+Table model_versions {
+  model_version varchar [not null, note: '모델 버전 (예: c3-logreg-v1)']
+  model_name Model_name [not null, note: '모델 구분']
+  description varchar [note: '학습 데이터·변수 요약']
+  created_at timestamp [not null]
+
+  indexes {
+    (model_version) [pk]
+  }
+  Note: '모델 버전 관리 (DR-013). 사용자 제공 승인 여부는 판정 이력의 provision_status로 관리'
+}
+
+Table risk_predictions {
+  id bigint [not null, note: 'risk_predictions TBL id (예측 이력, 내부 전용)']
+  determination_id bigint [not null, note: '판정 id (B 분기)']
+  model_version varchar [not null, note: '모델 버전']
+  probability decimal(5,4) [note: '예측 확률 0~1 — 사용자·관리자·알림·리포트·LLM 어디에도 노출 금지 (REQ-PRED-013)']
+  input_snapshot json [not null, note: '재현용 최소 입력: 8변수 값, 각 기준 날짜, 혈압 출처']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (determination_id) [unique]
+  }
+  Note: '내부 추론을 수행할 때만 생성(TBD-009). v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
+}
+
+// ===== 챌린지 =====
+
+Table challenges {
+  challenge_id bigint [not null, note: 'challenges TBL id']
+  code varchar [unique, not null, note: '챌린지 코드 (예: ACT-01)']
+  category Challenge_category [not null, note: '카테고리']
+  title varchar(20) [not null, note: '화면 이름 (20자 이내)']
+  description varchar [not null, note: '왜 하는지 한두 문장 — 문구 표준표 금지어 검사 (관리자 수정 가능)']
+  goal_type Goal_type [not null, note: '목표 유형']
+  level_targets json [note: '1~3단계 목표값 (예: [60,100,150]). ONCE·TOOL은 null']
+  unit varchar [note: '단위 (일·회·분·%)']
+  intensity Intensity [note: '강도 (신체활동만)']
+  is_core bool [not null, default: true, note: '핵심(true)·보조(false)']
+  is_high_volume bool [not null, default: false, note: '운동량이 많은 챌린지 (ACT-05) — 운동 제한 시 제외']
+  recommend_rule varchar [note: '추천 조건 ID (예: R-ACT)']
+  exclude_rule varchar [note: '제외 조건']
+  evidence varchar [note: '근거 ID (예: G1)']
+  is_active bool [not null, default: true, note: '노출 여부 (관리자 비활성화)']
+  updated_by bigint [note: '마지막으로 수정한 관리자 id']
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (challenge_id) [pk]
+  }
+  Note: '챌린지 설계서 3장. 관리자는 노출 여부·안내 문구만 바꿀 수 있고 목표·추천·제외 조건은 설계서 개정으로만 변경 (REQ-ADMIN-007). v3.0 삭제: challenge_cycle, content, target_item'
+}
+
+Table user_categories {
+  user_id bigint [not null, note: '사용자 id']
+  category Challenge_category [not null, note: '추천·선택된 카테고리']
+  priority integer [note: '추천 우선순위 (1이 먼저). 모델 예측값·SHAP은 쓰지 않음 (REQ-CHAL-001)']
+  is_active bool [not null, default: true, note: '사용자가 켜고 끔']
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (user_id, category) [pk]
+  }
+}
+
+Table user_challenges {
+  id bigint [not null, note: 'user_challenges TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  challenge_id bigint [not null, note: '챌린지 id']
+  current_level integer [not null, default: 1, note: '현재 단계 1~3']
+  status User_challenge_status [not null, default: 'ACTIVE', note: '진행 상태']
+  started_on date [not null, note: '시작일 (주 중간 시작 시 일할 조정)']
+  ended_on date [note: '종료일']
+  end_reason Challenge_end_reason [note: '종료 사유 (status = ENDED일 때만). 사유와 관계없이 종료 전 기록은 유지']
+  streak_days integer [note: '연속 일수형 챌린지(금연 등)의 현재 연속 일수 (REQ-CHAL-006). 그 밖의 챌린지는 null']
+  total_days integer [note: '연속 일수형 챌린지의 누적 일수 — 연속이 멈춰도 유지 (REQ-CHAL-006)']
+  best_streak_days integer [note: '연속 일수형 챌린지의 최고 연속 일수']
+  streak_confirmed_until date [note: '실천 기록으로 확정된 마지막 날. 이후 수정 허용 기간(TBD-013) 동안의 연속은 임시 유지값. 연속 금연 배지(SMOKE_FREE_*)는 이 날짜까지의 연속만으로 판정']
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (id) [pk]
+    (user_id, status)
+  }
+  Note: 'v3.0: daily_challenges 대체. 사용자가 수락한 챌린지만 생성(IN-094). 동시 진행 수(처음 2주 최대 3개, 이후 5개)는 서버에서 검사. 챌린지별 연속·누적 일수는 challenge_logs가 원본이고 streak_days 등은 계산 결과 캐시 — 허용 기간 안의 기록 수정 시 다시 계산(REQ-CHAL-006). 서비스 전체 연속 표시는 user_streaks(REQ-GAME-001)'
+}
+
+Table challenge_logs {
+  id bigint [not null, note: 'challenge_logs TBL id']
+  user_challenge_id bigint [not null, note: '진행 챌린지 id']
+  log_date date [not null, note: '기록일 — 당일과 전날까지만 입력·수정']
+  is_done bool [note: '했다/안 했다 (WEEKLY_DAYS·WEEKLY_COUNT·ONCE·TOOL)']
+  event_result Event_result [note: 'EVENT_RATIO 기록']
+  exercise_log_id bigint [note: '운동 기록에서 자동 반영된 경우 운동 기록 id']
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (id) [pk]
+    (user_challenge_id, log_date) [unique]
+  }
+  Note: '행이 없는 날 = 미기록(미달성·0과 구분, REQ-CHAL-004). WEEKLY_TOTAL 분은 exercise_logs에서 계산하므로 여기 저장하지 않음(중복 합산 방지). 메모 없음(IN-070 폐기)'
+}
+
+Table weekly_challenge_results {
+  user_challenge_id bigint [not null, note: '진행 챌린지 id']
+  week_start date [not null, note: '주 시작 월요일 (한국 시간)']
+  level integer [not null, note: '그 주에 적용한 단계']
+  target_value decimal(6,1) [not null, note: '일할 조정 후 목표']
+  actual_value decimal(6,1) [note: '실적 (고강도 2배 환산 포함)']
+  achievement_rate integer [note: '주간 달성률 0~100. 미집계(EVENT_RATIO 기록 없음)는 null']
+  result Weekly_result [not null, note: '주간 표시']
+  computed_at timestamp [not null, note: '계산 시각 (월요일 배치, 과거 기록 수정 시 재계산)']
+
+  indexes {
+    (user_challenge_id, week_start) [pk]
+  }
+}
+
+Table weekly_summaries {
+  user_id bigint [not null, note: '사용자 id']
+  week_start date [not null, note: '주 시작 월요일']
+  overall_rate integer [note: '전체 주간 달성률 (ONCE·TOOL·미집계 제외 평균). 기록 없는 주는 null']
+  result Weekly_result [not null, note: '주간 표시']
+  recorded_days integer [not null, default: 0, note: '기록한 날 수']
+  streak_weeks integer [not null, default: 0, note: '이 주 기준 연속 주 (60% 이상)']
+  computed_at timestamp [not null]
+
+  indexes {
+    (user_id, week_start) [pk]
+  }
+  Note: '주간 요약 알림·대시보드용 (REQ-NOTI-004, REQ-DASH-002). 건강지표 수치·예측 결과는 넣지 않음'
+}
+
+Table user_streaks {
+  user_id bigint [not null, note: '사용자 id']
+  current_weeks integer [not null, default: 0, note: 'n주째 이어가는 중']
+  best_weeks integer [not null, default: 0, note: '최고 연속 주 — 끊겨도 남김']
+  current_days integer [not null, default: 0, note: '연속 기록일 (선택 표시, 주 1회 쉬어도 유지)']
+  best_days integer [not null, default: 0, note: '최고 연속 기록일']
+  updated_at timestamp
+
+  indexes {
+    (user_id) [pk]
+  }
+  Note: 'REQ-GAME-001. 챌린지 실천 기록만 근거, TOOL 챌린지 제외'
+}
+
+Table user_badges {
+  user_id bigint [not null, note: '사용자 id']
+  badge_code varchar [not null, note: '배지 코드 (예: STREAK_4W, DIET_LEVEL3, SMOKE_FREE_12W)']
+  earned_at timestamp [not null, note: '획득 일시 — 연속이 끊겨도 회수하지 않음']
+
+  indexes {
+    (user_id, badge_code) [pk]
+  }
+  Note: 'P2 (REQ-GAME-003). 실천 행동만 기준(체중·LDL 변화·복약 제외). 순위·SNS 공유·포인트 없음. SMOKE_FREE_1W·4W·12W는 user_challenges.streak_confirmed_until까지 확정된 연속 일수로만 지급(수정 허용 기간의 임시 연속으로 지급하지 않음, REQ-CHAL-006)'
+}
+
+Table level_suggestions {
+  id bigint [not null, note: 'level_suggestions TBL id']
+  user_challenge_id bigint [not null, note: '진행 챌린지 id']
+  week_start date [not null, note: '제안을 만든 주 (월요일)']
+  suggestion_type Suggestion_type [not null, note: '제안 종류']
+  suggested_level integer [note: '제안 단계']
+  suggested_challenge_id bigint [note: '바꾸기 제안일 때 대상 챌린지']
+  status Suggestion_status [not null, default: 'PENDING', note: '응답 상태']
+  responded_at timestamp [note: '응답 일시']
+
+  indexes {
+    (id) [pk]
+    (user_challenge_id, week_start)
+  }
+  Note: '챌린지 설계서 7장. 사용자가 수락해야만 단계가 바뀜 (REQ-CHAL-002)'
+}
+
+// ===== 운동 기록 =====
+
+Table exercise_types {
+  id bigint [not null, note: 'exercise_types TBL id']
+  name varchar [unique, not null, note: '종목 이름 (예: 빠르게 걷기)']
+  exercise_class Exercise_class [not null, note: '분류']
+  default_intensity Intensity [not null, note: '기본 체감 강도']
+  default_outdoor bool [not null, note: '기본 장소 실외 여부']
+  is_walking bool [not null, default: false, note: '걷기 종목 (식후 걷기 ACT-02 판정용)']
+  is_seated bool [not null, default: false, note: '앉아서 하는 운동 (ACT-04 판정용)']
+  sort_order integer [note: '표시 순서']
+  is_active bool [not null, default: true, note: '관리자 비활성화']
+
+  indexes {
+    (id) [pk]
+  }
+}
+
+Table exercise_logs {
+  id bigint [not null, note: 'exercise_logs TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  log_date date [not null, note: '운동한 날 — 당일과 전날까지만 입력·수정']
+  exercise_type_id bigint [not null, note: '종목 id']
+  custom_name varchar(30) [note: '기타 종목 직접 입력']
+  minutes integer [not null, note: '실제 운동 시간 분 (1~300). 환산은 계산할 때만']
+  intensity Intensity [not null, note: '사용자가 고른 체감 강도 — 판정 기준']
+  is_outdoor bool [note: '실외 여부']
+  is_after_meal bool [note: '식후 여부 (걷기 종목만)']
+  is_daytime bool [note: '낮 시간 여부 (실외일 때만, OUT-01)']
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (id) [pk]
+    (user_id, log_date)
+  }
+  Note: 'IN-062, 챌린지 설계서 5.2.1. 신체활동 챌린지 실적은 여기서 계산. 칼로리 저장·표시 안 함. 메모는 IN-070(실천 메모 폐기)에 따라 두지 않음 — 챌린지 설계서 50자 메모와 차이 있음, 확인 필요'
+}
+
+// ===== 식단 기록 =====
+
+Table meal_logs {
+  id bigint [not null, note: 'meal_logs TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  meal_date date [not null, note: '식사 날짜 (IN-084)']
+  meal_type Meal_type [not null, note: '식사 구분 (IN-084)']
+  input_source Input_source [not null, note: '직접 입력 / 사진 인식 후 확인 (IN-081)']
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (id) [pk]
+    (user_id, meal_date)
+  }
+  Note: 'P1 (REQ-FOOD-001~002). 사진 원본·이미지 경로는 저장하지 않음(IN-085, SR-039). 식사 단위 위험·등급 판정 없음. 챌린지 달성 자동 확정 금지(REQ-FOOD-003)'
+}
+
+Table meal_items {
+  id bigint [not null, note: 'meal_items TBL id']
+  meal_log_id bigint [not null, note: '식단 기록 id']
+  food_name varchar [not null, note: '음식명 (IN-082) — 인식 결과도 사용자가 확인·수정한 값']
+  amount decimal(5,1) [note: '섭취량 (IN-083, 선택)']
+  amount_unit varchar [note: '단위 (공기·인분·개·조각 등, 목록 TBD-036)']
+
+  indexes {
+    (id) [pk]
+    (meal_log_id)
+  }
+  Note: '칼로리·영양성분·포화지방 함량·중량 추정 컬럼을 두지 않음'
+}
+
+// ===== AI 코치 =====
+
+Table coach_messages {
+  id bigint [not null, note: 'coach_messages TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  message_date date [not null, note: '날짜 (하루 1회 생성 후 재사용)']
+  message_content text [not null, note: '금지어 검사를 통과한 최종 문구만 저장']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (user_id, message_date) [unique]
+  }
+  Note: 'P1 (REQ-LLM-001). 예측 결과를 LLM 입력에 쓰지 않음. 사용자 자유 질문(IN-091) 저장 여부는 TBD-029·TBD-031 결정 후 추가. 토큰·비용은 llm_usage_logs로 분리'
+}
+
+Table llm_usage_logs {
+  id bigint [not null, note: 'llm_usage_logs TBL id']
+  feature varchar [not null, note: '기능 (COACH, FOOD_RECOGNITION, OCR 등)']
+  model_name varchar [not null, note: '모델명']
+  input_tokens integer [note: '입력 토큰']
+  output_tokens integer [note: '출력 토큰']
+  cost decimal(10,4) [note: '추정 비용']
+  latency_ms integer [note: '응답 시간 (NFR-101 측정)']
+  blocked_rule_codes varchar [note: '걸린 금지어 규칙 코드 (예: BAN-A02). 문장 원문은 저장하지 않음']
+  regenerated bool [not null, default: false, note: '금지어로 재생성했는지']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (created_at)
+  }
+  Note: '집계용 (REQ-ADMIN-004, NFR-108). user_id·건강정보·프롬프트 원문을 남기지 않음 (SR-004)'
+}
+
+// ===== 안전 안내·알림 =====
+
+Table safety_alerts {
+  id bigint [not null, note: 'safety_alerts TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  alert_type Alert_type [not null, note: '안내 종류']
+  reason_code varchar [not null, note: '사유 코드 (예: BP_HIGH_180_120, BP_LOW_90_60, LDL_160_OVER, EMERGENCY_SYMPTOM)']
+  source Alert_source [not null, note: '어느 기록 경로에서 발생했는지']
+  restricts_challenge bool [not null, default: false, note: '관련 챌린지 안전 제한 발생 여부 (true면 해당 user_challenges를 SAFETY_HOLD로 전환, 실천 독려 알림 중단)']
+  cleared_at timestamp [note: '제한 해제 시각. 재측정하지 않거나 거절하면 null 유지 (SR-035)']
+  cleared_reason Safety_clear_reason [note: '해제 근거']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (user_id, created_at)
+    (user_id, cleared_at)
+  }
+  Note: '입력 화면에서 바로 보여준 안전 안내 이력 (SR-014, SR-033, SR-035). 증상 내용·수치는 저장하지 않음. 알림에 의존하지 않음. 미해제(cleared_at null)·restricts_challenge = true 행이 있으면 관련 챌린지 독려 알림을 만들지 않고, alert_type = EMERGENCY_119이면 모든 챌린지 실천 독려를 중단 (REQ-NOTI-002). 챌린지별 제한·재개 세부 TBD-015'
+}
+
+Table message_templates {
+  template_code varchar [not null, note: '문구 코드 (문구 표준표 MSG-xxx)']
+  channel Wording_channel [not null, note: '사용 채널']
+  content varchar [not null, note: '문구 — 검사 수치·질환명·예측 결과 자리표시자 금지']
+  version integer [not null, default: 1, note: '문구 버전']
+  is_active bool [not null, default: true]
+  updated_by bigint [note: '수정한 관리자 id']
+  updated_at timestamp
+
+  indexes {
+    (template_code) [pk]
+  }
+  Note: '알림은 미리 정한 템플릿만 사용 (REQ-NOTI-007)'
+}
+
+Table notifications {
+  id bigint [not null, note: 'notifications TBL id (웹 내부 알림함)']
+  user_id bigint [not null, note: '사용자 id']
+  ntf_type Notification_type [not null, note: '알림 종류']
+  template_code varchar [not null, note: '문구 템플릿 코드']
+  link_target varchar [note: '누르면 이동할 화면 (기록·챌린지·대시보드)']
+  is_read bool [not null, default: false, note: '읽음 여부']
+  resolved_at timestamp [note: '해소 시각 (예: 당일 기록 완료 후 실천 독려)']
+  created_at timestamp [not null]
+  expires_at timestamp [not null, note: '보관 만료 (기준안 생성 후 30일, TBD-030)']
+
+  indexes {
+    (id) [pk]
+    (user_id, is_read, created_at)
+  }
+  Note: 'REQ-NOTI-001. 검사 수치·예측 결과를 저장하지 않음. 서비스 공지 외 하루 최대 2건 (REQ-NOTI-006). 탈퇴 시 즉시 삭제'
+}
+
+// ===== 관리자 =====
+
+Table wording_rules {
+  id bigint [not null, note: 'wording_rules TBL id']
+  rule_code varchar [not null, note: '문구 표준표 ID (예: BAN-A02) 또는 응급 키워드 ID']
+  kind Wording_rule_kind [not null, note: '종류']
+  level Wording_rule_level [not null, note: '등급']
+  pattern varchar [not null, note: '정규식 패턴']
+  channels varchar [not null, note: '적용 채널 목록 (예: LLM,NOTIFICATION)']
+  allow_context varchar [note: '허용 문맥 (오탐 방지, 예: 의료진에게 진단받은)']
+  suggestion varchar [note: '대체 표현 안내']
+  is_active bool [not null, default: true]
+  updated_by bigint [not null, note: '수정한 관리자 id']
+  updated_at timestamp
+
+  indexes {
+    (id) [pk]
+    (rule_code)
+  }
+  Note: 'v3.0: safety_keywords 대체. 서버 금지어·응급 키워드 검사 사전 (문구 표준표 8장, 11/17 회의 관리자 위험 키워드 관리)'
+}
+
+Table admin_logs {
+  id bigint [not null, note: 'admin_logs TBL id']
+  admin_id bigint [not null, note: '관리자 id']
+  action varchar [not null, note: '행위 (로그인, 조회, 설정 변경, 다운로드 등)']
+  target_type varchar [note: '대상 테이블']
+  target_id varchar [note: '대상 id']
+  subject_user_id bigint [note: '처리한 정보주체(사용자) id']
+  access_ip varchar [note: '접속지 정보']
+  reason varchar [note: '개인정보 다운로드 등 사유']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (admin_id, created_at)
+  }
+  Note: 'REQ-ADMIN-006. 건강정보 수치를 남기지 않음. 위·변조 방지, 보관 기준안 2년 이상(TBD-030, 고시 원문 확인 필요)'
+}
+
+// ===== 관계 =====
+
+Ref: users.user_id < password_reset_tokens.user_id
+Ref: users.user_id < consents.user_id
+Ref: users.user_id < notification_settings.user_id
+Ref: users.user_id < push_subscriptions.user_id
+Ref: users.user_id < questionnaires.user_id
+Ref: users.user_id < checkup_records.user_id
+Ref: checkup_records.id < checkup_record_changes.checkup_record_id
+Ref: users.user_id < health_logs.user_id
+Ref: users.user_id < blood_pressure_logs.user_id
+Ref: users.user_id < sleep_logs.user_id
+Ref: users.user_id < symptom_logs.user_id
+Ref: users.user_id < medication_status_logs.user_id
+Ref: users.user_id - user_care_plans.user_id
+
+Ref: users.user_id < model_determinations.user_id
+Ref: questionnaires.id < model_determinations.questionnaire_id
+Ref: checkup_records.id < model_determinations.checkup_record_id
+Ref: model_determinations.id < determination_reasons.determination_id
+Ref: model_determinations.id - risk_predictions.determination_id
+Ref: model_versions.model_version < risk_predictions.model_version
+
+Ref: users.user_id < user_categories.user_id
+Ref: users.user_id < user_challenges.user_id
+Ref: challenges.challenge_id < user_challenges.challenge_id
+Ref: user_challenges.id < challenge_logs.user_challenge_id
+Ref: exercise_logs.id < challenge_logs.exercise_log_id
+Ref: user_challenges.id < weekly_challenge_results.user_challenge_id
+Ref: users.user_id < weekly_summaries.user_id
+Ref: users.user_id - user_streaks.user_id
+Ref: users.user_id < user_badges.user_id
+Ref: user_challenges.id < level_suggestions.user_challenge_id
+Ref: challenges.challenge_id < level_suggestions.suggested_challenge_id
+Ref: users.user_id < challenges.updated_by
+
+Ref: users.user_id < exercise_logs.user_id
+Ref: exercise_types.id < exercise_logs.exercise_type_id
+
+Ref: users.user_id < meal_logs.user_id
+Ref: meal_logs.id < meal_items.meal_log_id
+
+Ref: users.user_id < coach_messages.user_id
+Ref: users.user_id < safety_alerts.user_id
+Ref: users.user_id < notifications.user_id
+Ref: message_templates.template_code < notifications.template_code
+Ref: users.user_id < message_templates.updated_by
+
+Ref: users.user_id < wording_rules.updated_by
+Ref: users.user_id < admin_logs.admin_id
+Ref: users.user_id < admin_logs.subject_user_id
