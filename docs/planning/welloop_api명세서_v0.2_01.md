@@ -6,8 +6,8 @@
 |---|---|
 | Base URL | `/api/v1` |
 | 형식 | 요청·응답 모두 JSON (`Content-Type: application/json`) |
-| 네이밍 | 모든 필드는 **`snake_case`**, ERD v0.2 컬럼명과 일치 |
-| 인증 | `Authorization: Bearer {access_token}` (JWT). 관리자 API는 관리자 권한(`ADMIN`) 필요 |
+| 네이밍 | 모든 필드는 **`snake_case`**, ERD v3.0 컬럼명과 일치 |
+| 인증 | `Authorization: Bearer {access_token}` (JWT). `POST /api/v1/auth/refresh`는 `refresh_token`만 허용하며, 그 외 모든 인증 필요 API는 `access_token`만 허용(토큰 종류 불일치 시 `401`). 관리자 API는 관리자 권한(`ADMIN`) 필요 |
 | 날짜·시간 | 날짜·일시: ISO 8601 (`2026-11-26T09:00:00+09:00`), 시각(`time`): `HH:MM:SS` (`09:00:00`) |
 | 의료 안전 원칙 | 비의료 건강관리 서비스 명시 및 진단·처방 오인 표현 금지 (`SR-011`, `SR-013`) |
 
@@ -23,8 +23,9 @@
 | HTTP Status | 에러 코드 예시 | 의미 및 발생 상황 |
 |---|---|---|
 | `400 Bad Request` | `VALIDATION_ERROR` | 필수값 누락, 이메일·비밀번호 형식 오류, 허용되지 않은 Enum 값 |
-| `401 Unauthorized` | `UNAUTHORIZED` | 토큰 없음·만료, 이메일·비밀번호 불일치 |
-| `403 Forbidden` | `FORBIDDEN` / `CONSENT_REQUIRED` | 역할 권한 없음, 필수 민감정보·AI·이미지 동의 미확보, 미성년 확인 계정의 건강 기능 중지 (`REQ-AUTH-004`) |
+| `401 Unauthorized` | `UNAUTHORIZED` | 토큰 없음·만료·서명 오류·토큰 종류 불일치(`refresh` 토큰으로 일반 API 호출 등), 이메일·비밀번호 불일치 |
+| `401 Unauthorized` | `ACCOUNT_NOT_FOUND` | **서명이 유효한 토큰이나 회원 탈퇴·파기로 DB에 사용자가 존재하지 않을 때만 반환** (타 기기 로컬 식단 앨범 등 클라이언트 데이터 정리 트리거용 — 토큰 보유 본인에게만 반환되므로 계정 존재 노출 위험 없음) |
+| `403 Forbidden` | `FORBIDDEN` / `CONSENT_REQUIRED` / `USER_RESTRICTED` | 역할 권한 없음, 필수 민감정보·AI·이미지 동의 미확보, 미성년 확인 계정(`status = RESTRICTED`)의 건강 기능 중지 (`REQ-AUTH-004`) |
 | `404 Not Found` | `NOT_FOUND` | 존재하지 않는 리소스 ID 또는 타인 소유 리소스 접근(존재 여부 노출 방지 `SR-003`) |
 | `409 Conflict` | `EMAIL_DUPLICATED` | 이미 가입된 이메일 |
 | `423 Locked` | `ACCOUNT_LOCKED` | 로그인 연속 5회 실패로 계정 일시 잠금 (`SR-008`) |
@@ -36,13 +37,13 @@
 <!-- 01 START · 인증·회원·동의·알림 · 담당: 엄태은 -->
 ## 01. 인증 · 회원 · 동의 · 알림 설정
 
-- **관련 테이블**: `users`, `consents`, `notification_settings`
-- **관련 요구사항**: `REQ-AUTH-001~007`, `REQ-NOTI-001~002`, `SR-001~003`, `SR-008`, `SR-034`, `SR-036~039`
+- **관련 테이블**: `users`, `password_reset_tokens`, `consents`, `notification_settings`, `push_subscriptions`, `notifications`, `message_templates`
+- **관련 요구사항**: `REQ-AUTH-001~007`, `REQ-NOTI-001~007`, `SR-001~003`, `SR-008`, `SR-034`, `SR-036~039`, `SR-041`
 - **공통 Enum 정의**:
-  - `Gender`: `MALE` (남성 — C 분기 안내 대상) / `FEMALE` (여성)
-  - `User_role`: `USER` / `ADMIN`
-  - `Consent_type`: `PRIVACY_REQUIRED` (일반 개인정보 처리 필수 동의 `IN-003`) / `HEALTH_DATA` (민감 건강정보 수집·활용 별도 동의 `IN-004`) / `OCR_IMAGE_PROCESSING` (검진 결과지·식단 이미지 인식 처리 동의 `IN-005`) / `PUSH_NOTIFICATION` (외부 Push 알림 수신 선택 동의 `IN-006` — 알림 켜기·끄기는 서비스 설정인 `notification_settings`에서 별도 관리)
-  - `Notification_type`: `CHALLENGE` (챌린지 실천 독려) / `HEALTH_LOG` (건강 기록 안내) / `WEEKLY_REPORT` (주간 요약 리포트) / `CHECKUP` (정기검진 시기 안내)
+  - `Role` *(ERD v3.0)*: `USER` / `ADMIN`
+  - `User_status` *(ERD v3.0)*: `ACTIVE` (이용 중) / `RESTRICTED` (생년월일 정정 결과 미성년 확인으로 건강 기능 중지 — 정보주체 권리 행사만 허용 `REQ-AUTH-004`) / `WITHDRAWN` (탈퇴 처리 중 `REQ-AUTH-005`)
+  - `Consent_type` *(ERD v3.0 통일)*: `PRIVACY_GENERAL` (일반 개인정보 수집·이용 필수 동의 `IN-003`) / `HEALTH_DATA` (건강정보 별도 동의 `IN-004`) / `IMAGE_PROCESSING` (검진 결과지·음식 사진 처리 동의 `IN-005`) / `PUSH_NOTIFICATION` (외부 Push 알림 선택 동의 `IN-006`, P2 — 웹 내부 알림 켜기·끄기는 `notification_settings`에서 별도 관리) / `EXTERNAL_AI` (외부 LLM·OCR 처리 고지·동의 후보 `SR-041`, `TBD-030`)
+  - `Notification_type` *(ERD v3.0 · `REQ-NOTI` 6종)*: `CHALLENGE_REMINDER` (챌린지 실천 독려 — 하루 1건 묶음) / `HEALTH_RECORD` (건강 기록 안내) / `WEEKLY_SUMMARY` (주간 요약 — 월요일) / `CHECKUP` (검진 시기 안내) / `ACHIEVEMENT` (연속 기록·배지 성취) / `SERVICE_NOTICE` (서비스 공지 — 비활성화 불가, `notification_settings` 행 미생성)
 
 ### 01 구역 API 목록 요약
 
@@ -50,26 +51,26 @@
 |---|---|---|---|---|---|
 | 1 | `POST` | `/api/v1/auth/signup` | 회원가입 (만 19세 이상 성인 제한, 최소 정보 수집) | P0 | REQ-AUTH-001, SR-002 |
 | 2 | `POST` | `/api/v1/auth/login` | 로그인 (JWT 발급 · 429 요청 제한) | P0 | REQ-AUTH-002, SR-008 |
-| 3 | `POST` | `/api/v1/auth/refresh` | 액세스 토큰 재발급 | P0 | REQ-AUTH-002 |
+| 3 | `POST` | `/api/v1/auth/refresh` | 액세스 토큰 재발급 (`refresh` 토큰 전용 검증) | P0 | REQ-AUTH-002, SR-008 |
 | 4 | `POST` | `/api/v1/auth/logout` | 로그아웃 (리프레시 토큰 폐기) | P0 | REQ-AUTH-002 |
 | 4-1 | `POST` | `/api/v1/auth/password-reset/request` | 비밀번호 재설정 요청 (계정 존재 여부 미노출) | P1 | REQ-AUTH-006, SR-008 |
-| 4-2 | `POST` | `/api/v1/auth/password-reset/confirm` | 비밀번호 재설정 확인 (1회용·만료 토큰 검증) | P1 | REQ-AUTH-006, SR-008 |
+| 4-2 | `POST` | `/api/v1/auth/password-reset/confirm` | 비밀번호 재설정 확인 (1회용·만료 토큰 해시 검증) | P1 | REQ-AUTH-006, SR-008 |
 | 4-3 | `POST` | `/api/v1/auth/oauth/{provider}` | 소셜 로그인 (카카오·네이버, 성인 미확인 시 생년월일 직접 입력) | P2 | REQ-AUTH-007, REQ-AUTH-001 |
-| 5 | `GET` | `/api/v1/users/me` | 내 회원정보 조회 | P0 | REQ-AUTH-004, SR-003 |
-| 6 | `PATCH` | `/api/v1/users/me` | 내 회원정보 수정 (미성년 확인 시 건강 기능 중지 처리 포함) | P0 | REQ-AUTH-004, SR-037 |
+| 5 | `GET` | `/api/v1/users/me` | 내 회원정보 조회 (`status` 반환, 성별은 문진에서 관리) | P0 | REQ-AUTH-004, SR-003 |
+| 6 | `PATCH` | `/api/v1/users/me` | 내 회원정보 수정 (미성년 확인 시 `status = RESTRICTED` 전환) | P0 | REQ-AUTH-004, SR-037 |
 | 7 | `DELETE` | `/api/v1/users/me` | 회원 탈퇴 및 건강정보 처리 | P0 | REQ-AUTH-005, SR-037, TBD-030 |
-| 8 | `POST` | `/api/v1/consents` | 일반·민감정보·이미지·Push 선택 동의/철회 저장 | P0 | REQ-AUTH-003, SR-001, SR-036, SR-039 |
+| 8 | `POST` | `/api/v1/consents` | 일반·민감정보·이미지·Push·외부AI 동의/철회 이력 저장 | P0 | REQ-AUTH-003, SR-001, SR-036, SR-039, SR-041 |
 | 9 | `GET` | `/api/v1/consents` | 내 동의 내역 최신 상태 조회 | P0 | REQ-AUTH-003, SR-001, SR-036 |
-| 10 | `GET` | `/api/v1/users/me/notification-settings` | 내 알림 설정 목록 조회 | P1 | REQ-NOTI-002 |
-| 11 | `PUT` | `/api/v1/users/me/notification-settings` | 알림 여부·시간·요일 설정 저장 | P1 | REQ-NOTI-002, SR-034 |
-| 12 | `GET` | `/api/v1/notifications` | 웹 내부 알림 목록 조회 | P1 | REQ-NOTI-001, REQ-NOTI-003~004 |
+| 10 | `GET` | `/api/v1/users/me/notification-settings` | 내 알림 설정 목록 조회 (6종 안내, `SERVICE_NOTICE` 비활성 불가) | P1 | REQ-NOTI-002, REQ-NOTI-006 |
+| 11 | `PUT` | `/api/v1/users/me/notification-settings` | 알림 여부·시각·요일 설정 저장 (`SERVICE_NOTICE` 비활성 불가) | P1 | REQ-NOTI-002, SR-034 |
+| 12 | `GET` | `/api/v1/notifications` | 웹 내부 알림 목록 조회 (`template_code` 기반 문구 · `link_target`) | P1 | REQ-NOTI-001, REQ-NOTI-003~004, REQ-NOTI-006~007 |
 | 13 | `PATCH` | `/api/v1/notifications/{notification_id}/read` | 웹 내부 알림 읽음 처리 | P1 | REQ-NOTI-001 |
 
 ---
 
 ### 1. 회원가입 · P0
 - **Method / Endpoint**: `POST /api/v1/auth/signup`
-- **Description**: 이메일 기반으로 서비스 계정을 생성한다. 만 19세 이상 성인만 가입할 수 있으며(`birth_date` 기준 미성년자 가입 차단), 가입 단계에서는 최소 계정 정보만 수집하고 성별(`gender`)은 초기 건강 평가(`REQ-ASMT-001`, `IN-021`) 단계에서 수집한다(`REQ-AUTH-001`, `SR-002`).
+- **Description**: 이메일 기반으로 서비스 계정을 생성한다. 만 19세 이상 성인만 가입할 수 있으며(`birth_date` 기준 미성년자 가입 차단), 가입 단계에서는 입력 사전(3장 `IN-001~003`, `IN-007`)에 정의된 최소 계정 정보만 수집한다(`users.name` 없음, 성별 `sex`는 가입 정보가 아니라 모델 적용 조건이므로 초기 건강 평가 `questionnaires.sex`에서 수집 `SR-002`).
 - **인증**: 불필요
 - **Request Header**: `Content-Type: application/json`
 - **Request Parameter**: -
@@ -78,10 +79,10 @@
   {
     "email": "user@example.com",
     "password": "Welloop!2345",
-    "name": "김미영",
     "birth_date": "1976-05-14",
     "terms_agreed": true,
-    "privacy_agreed": true
+    "privacy_agreed": true,
+    "privacy_document_version": "v3.0"
   }
   ```
 - **Response Body (`201 Created`)**:
@@ -89,10 +90,9 @@
   {
     "user_id": 1,
     "email": "user@example.com",
-    "name": "김미영",
     "birth_date": "1976-05-14",
-    "gender": null,
     "role": "USER",
+    "status": "ACTIVE",
     "created_at": "2026-11-26T10:00:00+09:00"
   }
   ```
@@ -100,11 +100,10 @@
   - `201 Created`: 회원가입 성공
   - `400 Bad Request`: 필수값 누락, 이메일 형식 오류, 비밀번호 규칙 미충족(영문·숫자·특수문자 포함 8자 이상), 만 19세 미만 미성년자 생년월일(`UNDERAGE_RESTRICTED`), 필수 약관(`terms_agreed`, `privacy_agreed`) 미동의 (`VALIDATION_ERROR`)
   - `409 Conflict`: 이미 가입된 이메일 (`EMAIL_DUPLICATED`)
-- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-001`, `SR-002`, `SR-008`, `SR-036`
+- **관련 테이블 · 요구사항**: `users`, `consents` · `REQ-AUTH-001`, `SR-002`, `SR-008`, `SR-036`
 - **비고**:
   - 비밀번호는 복원 불가능한 단방향 해시(`bcrypt` 등)로 암호화하여 저장한다(`SR-008`).
-  - 만 19세 이상 성인 가입 제한 확정(`REQ-AUTH-001`)에 따라 미성년자 가입을 차단하며, 성별은 민감정보 별도 동의 확보 후 초기 건강 평가(`REQ-ASMT-001`)에서 수집한다.
-  - 가입 직후 `notification_settings` 기본값(기본 비활성 또는 기본 시간) 행을 함께 초기화할지 백엔드 구현 시 결정한다.
+  - 가입 시 `privacy_agreed: true`는 `consents` 테이블에 `consent_type = 'PRIVACY_GENERAL'`, `document_version`과 함께 이력 행으로 기록한다.
 
 ---
 
@@ -131,16 +130,16 @@
     "expires_in": 3600,
     "user": {
       "user_id": 1,
-      "name": "김미영",
-      "gender": "FEMALE",
-      "role": "USER"
+      "email": "user@example.com",
+      "role": "USER",
+      "status": "ACTIVE"
     }
   }
   ```
 - **Status Code**:
   - `200 OK`: 로그인 성공 (`failed_login_count` 0으로 초기화)
   - `400 Bad Request`: 이메일 또는 비밀번호 누락 (`VALIDATION_ERROR`)
-  - `401 Unauthorized`: 이메일·비밀번호 불일치 또는 탈퇴한 계정 (`UNAUTHORIZED`)
+  - `401 Unauthorized`: 이메일·비밀번호 불일치 또는 탈퇴 완료된 계정 (`UNAUTHORIZED` — 로그인 시에는 계정 존재 여부 노출 방지를 위해 일반 `UNAUTHORIZED` 반환)
   - `423 Locked`: 비밀번호 5회 연속 오류로 계정 잠금 (`ACCOUNT_LOCKED`, 해제 시각 `locked_until` 반환)
   - `429 Too Many Requests`: 동일 IP·계정 대상 단시간 반복 로그인 시도 차단 (`RATE_LIMIT_EXCEEDED`, 비밀번호 무작위 대입 방지)
 - **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-002`, `SR-008`
@@ -170,8 +169,13 @@
   ```
 - **Status Code**:
   - `200 OK`: 재발급 성공
-  - `401 Unauthorized`: 유효하지 않거나 만료·폐기된 `refresh_token` (`UNAUTHORIZED`)
-- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-002`, `SR-008`
+  - `401 Unauthorized`:
+    - 유효하지 않거나 만료·폐기된 `refresh_token`, 또는 `access_token`을 전달한 경우 (`UNAUTHORIZED`)
+    - **서명이 유효한 토큰이나 다른 기기 등에서 회원 탈퇴·파기가 완료되어 `users` 행이 존재하지 않거나 `status = WITHDRAWN`인 경우 (`ACCOUNT_NOT_FOUND` — 클라이언트 로컬 데이터·식단 앨범 정리용)**
+- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-002`, `REQ-AUTH-005`, `SR-008`
+- **비고**:
+  - **토큰 종류(`type` 클레임) 엄격 분리 검증 필수**: 본 `refresh` 엔드포인트는 `refresh` 토큰만 허용하며, 그 외 모든 일반·관리자 API는 `access` 토큰만 허용하고 `refresh` 토큰으로 호출 시 `401 Unauthorized`(`UNAUTHORIZED`)로 차단한다.
+  - **탈퇴 계정 토큰 에러 코드 구분 (`ACCOUNT_NOT_FOUND`)**: 모든 인증 필요 API 및 `refresh` API에서 JWT 서명은 유효하지만 DB에 해당 `user_id`가 없거나 탈퇴 완료 상태일 때만 `401` + `"code": "ACCOUNT_NOT_FOUND"`를 반환한다(서명 검증을 통과한 본인 토큰에만 응답하므로 외부 계정 존재 여부 노출 위험 없음).
 
 ---
 
@@ -190,14 +194,14 @@
 - **Response Body (`204 No Content`)**: (본문 없음)
 - **Status Code**:
   - `204 No Content`: 로그아웃 성공
-  - `401 Unauthorized`: 인증 토큰 없음 또는 만료 (`UNAUTHORIZED`)
+  - `401 Unauthorized`: 인증 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
 - **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-002`
 
 ---
 
 ### 4-1. 비밀번호 재설정 요청 · P1
 - **Method / Endpoint**: `POST /api/v1/auth/password-reset/request`
-- **Description**: 가입된 이메일로 만료 시간이 설정된 1회용 비밀번호 재설정 링크(토큰)를 발송한다. **계정 존재 여부가 외부에 노출되지 않도록 미가입 이메일을 입력하더라도 동일한 `200 OK` 응답과 안내 문구를 반환**한다(`REQ-AUTH-006`, `SR-008`).
+- **Description**: 가입된 이메일로 만료 시간이 설정된 1회용 비밀번호 재설정 링크(토큰)를 발송하고 `password_reset_tokens`에는 토큰 원문 대신 해시(`token_hash`)만 저장한다. **계정 존재 여부가 외부에 노출되지 않도록 미가입 이메일을 입력하더라도 동일한 `200 OK` 응답과 안내 문구를 반환**한다(`REQ-AUTH-006`, `SR-008`).
 - **인증**: 불필요
 - **Request Header**: `Content-Type: application/json`
 - **Request Parameter**: -
@@ -217,13 +221,13 @@
   - `200 OK`: 요청 접수 완료 (가입 여부와 무관하게 동일 응답)
   - `400 Bad Request`: 이메일 형식 오류 (`VALIDATION_ERROR`)
   - `429 Too Many Requests`: 단시간 반복 재설정 요청 제한 (`RATE_LIMIT_EXCEEDED`)
-- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-006`, `SR-008`
+- **관련 테이블 · 요구사항**: `users`, `password_reset_tokens` · `REQ-AUTH-006`, `SR-008`
 
 ---
 
 ### 4-2. 비밀번호 재설정 확인 · P1
 - **Method / Endpoint**: `POST /api/v1/auth/password-reset/confirm`
-- **Description**: 이메일로 발급된 1회용·만료 제한 재설정 토큰을 검증하고 새 비밀번호로 변경한 뒤 기존 토큰과 활성 리프레시 세션을 즉시 폐기한다(`REQ-AUTH-006`, `SR-008`).
+- **Description**: 이메일로 발급된 1회용·만료 제한 재설정 토큰의 해시(`token_hash`, `expires_at`, `used_at == null`)를 검증하고 새 비밀번호로 변경한 뒤 `used_at`을 기록하고 기존 활성 리프레시 세션을 즉시 폐기한다(`REQ-AUTH-006`, `SR-008`).
 - **인증**: 불필요 (재설정 토큰 검증)
 - **Request Header**: `Content-Type: application/json`
 - **Request Parameter**: -
@@ -241,16 +245,16 @@
   }
   ```
 - **Status Code**:
-  - `200 OK`: 비밀번호 재설정 완료 및 토큰 즉시 만료(1회용 처리)
+  - `200 OK`: 비밀번호 재설정 완료 및 토큰 즉시 사용 완료(`used_at` 기록) 처리
   - `400 Bad Request`: 새 비밀번호 규칙 미충족, 만료되었거나 이미 사용된 `reset_token` (`INVALID_OR_EXPIRED_TOKEN`)
   - `429 Too Many Requests`: 반복 토큰 대입 시도 차단 (`RATE_LIMIT_EXCEEDED`)
-- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-006`, `SR-008`
+- **관련 테이블 · 요구사항**: `users`, `password_reset_tokens` · `REQ-AUTH-006`, `SR-008`
 
 ---
 
 ### 4-3. 소셜 로그인 (카카오·네이버) · P2
 - **Method / Endpoint**: `POST /api/v1/auth/oauth/{provider}`
-- **Description**: 카카오(`kakao`) 또는 네이버(`naver`) 인가 코드를 통해 로그인·연동을 수행한다. 신규 가입 시 소셜 프로필에서 만 19세 이상 성인 여부가 확인되지 않으면 `birth_date` 직접 입력을 요구하며, 미성년으로 확인되면 가입을 차단한다(`REQ-AUTH-007`, `REQ-AUTH-001`).
+- **Description**: 카카오(`kakao`) 또는 네이버(`naver`) 인가 코드를 통해 로그인·연동을 수행한다. 신규 가입 시 소셜 프로필에서 만 19세 이상 성인 여부가 확인되지 않으면 `birth_date` 직접 입력을 요구하며, 미성년으로 확인되면 가입을 차단한다(`REQ-AUTH-007`, `REQ-AUTH-001` — 도입 확정 시 소셜 계정 연동 테이블 추가).
 - **인증**: 불필요
 - **Request Header**: `Content-Type: application/json`
 - **Request Parameter (Path)**: `provider` (`kakao` | `naver`)
@@ -261,7 +265,8 @@
     "redirect_uri": "https://welloop.example.com/oauth/callback",
     "birth_date": "1976-05-14",
     "terms_agreed": true,
-    "privacy_agreed": true
+    "privacy_agreed": true,
+    "privacy_document_version": "v3.0"
   }
   ```
 - **Response Body (`200 OK` — 성인 확인 완료 시 2번 로그인과 동일 JWT 발급 / 생년월일 미확인 시 `202 Accepted`)**:
@@ -271,13 +276,13 @@
   - `202 Accepted`: 성인 여부 미확인 — 생년월일 직접 입력 및 필수 약관 동의 필요
   - `400 Bad Request`: 지원하지 않는 `provider`, 만 19세 미만 생년월일(`UNDERAGE_RESTRICTED`), 유효하지 않은 인가 코드
   - `429 Too Many Requests`: 반복 요청 제한 (`RATE_LIMIT_EXCEEDED`)
-- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-007`, `REQ-AUTH-001`, `SR-008`
+- **관련 테이블 · 요구사항**: `users`, `consents` · `REQ-AUTH-007`, `REQ-AUTH-001`, `SR-008`
 
 ---
 
 ### 5. 내 회원정보 조회 · P0
 - **Method / Endpoint**: `GET /api/v1/users/me`
-- **Description**: 로그인한 사용자 본인의 기본 프로필 정보를 조회한다. 타인의 정보는 조회할 수 없다(`SR-003`). 초기 건강 평가 완료 전에는 `gender`가 `null`일 수 있다.
+- **Description**: 로그인한 사용자 본인의 기본 계정 정보(`users` 테이블 기준)를 조회한다. 타인의 정보는 조회할 수 없으며(`SR-003`), 성별(`sex`)은 가입 정보가 아니라 초기 건강 평가(`questionnaires.sex`)에서 관리한다.
 - **인증**: 필요
 - **Request Header**: `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -287,31 +292,29 @@
   {
     "user_id": 1,
     "email": "user@example.com",
-    "name": "김미영",
     "birth_date": "1976-05-14",
-    "gender": "FEMALE",
-    "is_minor_restricted": false,
     "role": "USER",
-    "created_at": "2026-11-26T10:00:00+09:00"
+    "status": "ACTIVE",
+    "created_at": "2026-11-26T10:00:00+09:00",
+    "updated_at": null
   }
   ```
 - **Status Code**:
-  - `200 OK`: 조회 성공
-  - `401 Unauthorized`: 토큰 없음·만료
-- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-004`, `SR-003`
+  - `200 OK`: 조회 성공 (`status == "RESTRICTED"`인 계정이라도 본인 열람 권리 보장으로 정상 반환 `REQ-AUTH-004`)
+  - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴·파기 완료된 계정 (`ACCOUNT_NOT_FOUND`)
+- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-004`, `SR-003`, `SR-037`
 
 ---
 
 ### 6. 내 회원정보 수정 · P0
 - **Method / Endpoint**: `PATCH /api/v1/users/me`
-- **Description**: 본인의 이름, 비밀번호 또는 오입력된 생년월일(`birth_date`) 정정 등 허용된 계정 정보를 수정한다. 변경할 필드만 전달한다(`REQ-AUTH-004`).
+- **Description**: 본인의 비밀번호 변경 또는 오입력된 생년월일(`birth_date`) 정정 등 허용된 계정 정보를 수정한다. `birth_date` 변경 시 만 19세 이상 여부 재검증 및 모델 적용 조건 재판정(`trigger_type = PROFILE_UPDATE`, `REQ-PRED-005`)을 수행한다(`REQ-AUTH-004`).
 - **인증**: 필요
 - **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
 - **Request Body**:
   ```json
   {
-    "name": "김민정",
     "birth_date": "1976-05-14",
     "current_password": "Welloop!2345",
     "new_password": "NewPassword!987"
@@ -321,26 +324,25 @@
   ```json
   {
     "user_id": 1,
-    "name": "김민정",
     "birth_date": "1976-05-14",
-    "is_minor_restricted": false,
-    "minor_restriction_notice": null,
+    "status": "ACTIVE",
+    "restriction_notice": null,
     "updated_at": "2026-11-26T11:20:00+09:00"
   }
   ```
 - **Status Code**:
-  - `200 OK`: 수정 성공 (`birth_date` 정정 결과 만 19세 미만으로 확인된 경우 `is_minor_restricted: true` 전환 및 탈퇴 안내 메시지 함께 반환)
+  - `200 OK`: 수정 성공 (`birth_date` 정정 결과 만 19세 미만으로 확인된 경우 `users.status = "RESTRICTED"`로 전환, `push_subscriptions` 즉시 삭제 및 탈퇴 안내 문구를 `restriction_notice`로 함께 반환)
   - `400 Bad Request`: 수정할 값 없음, 새 비밀번호 형식 오류 (`VALIDATION_ERROR`)
-  - `401 Unauthorized`: 토큰 만료 또는 비밀번호 변경 시 `current_password` 불일치 (`UNAUTHORIZED`)
-- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-004`, `SR-037`, `TBD-028`
+  - `401 Unauthorized`: 토큰 만료·비밀번호 변경 시 `current_password` 불일치 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
+- **관련 테이블 · 요구사항**: `users`, `push_subscriptions`, `model_determinations` · `REQ-AUTH-004`, `REQ-PRED-005`, `SR-037`, `TBD-028`
 - **비고**:
-  - **생년월일 정정으로 미성년 확인 시 처리 규칙 (`REQ-AUTH-004`, PR #56)**: `birth_date` 수정으로 만 19세 미만임이 확인되면 `is_minor_restricted = true`로 전환하여 신규 문진·검사 입력·예측·챌린지·AI 코칭 등 건강 기능 이용을 즉시 중지(`403 MINOR_RESTRICTED`)하고 탈퇴를 안내한다. **단, 정보주체 권리 보장을 위해 본인 정보·기록 열람(`GET`), 정정(`PATCH`), 삭제(`DELETE`), 동의 철회(`POST /api/v1/consents`), 회원 탈퇴(`DELETE /api/v1/users/me`) API 호출은 차단하지 않고 계속 허용한다(`SR-037`).**
+  - **생년월일 정정으로 미성년 확인 시 처리 규칙 (`REQ-AUTH-004`, ERD `User_status.RESTRICTED`)**: `birth_date` 수정으로 만 19세 미만임이 확인되면 `users.status = 'RESTRICTED'`로 전환하여 신규 문진·검사 입력·판정·챌린지·리포트 생성·AI 코칭 등 건강 기능 이용을 즉시 중지(`403 USER_RESTRICTED`)하고 탈퇴를 안내한다. **단, 정보주체 권리 보장을 위해 본인 정보·기록 열람(`GET`), 정정(`PATCH`), 삭제(`DELETE`), 동의 철회(`POST /api/v1/consents`), 회원 탈퇴(`DELETE /api/v1/users/me`) API 호출은 차단하지 않고 계속 허용한다(`SR-037`).**
 
 ---
 
 ### 7. 회원 탈퇴 및 건강정보 처리 · P0
 - **Method / Endpoint**: `DELETE /api/v1/users/me`
-- **Description**: 서비스에서 탈퇴하고 관련 법령 및 확정된 개인정보 처리 방침에 따라 계정을 비활성화(`is_deleted=true`)하며 민감 건강정보를 즉시 파기(또는 분리 처리)한다(`REQ-AUTH-005`).
+- **Description**: 서비스에서 탈퇴하고 관련 법령 및 확정된 개인정보 처리 방침(`TBD-030`)에 따라 `withdrawn_at`·`status = 'WITHDRAWN'` 처리 후 계정 및 민감 건강정보(`checkup_records`, `health_logs`, `blood_pressure_logs`, `meal_logs`, `mrs_logs`, `record_change_logs`, `notifications`, `push_subscriptions` 등)를 즉시 파기한다(`REQ-AUTH-005`).
 - **인증**: 필요
 - **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -352,17 +354,17 @@
   ```
 - **Response Body (`204 No Content`)**: (본문 없음)
 - **Status Code**:
-  - `204 No Content`: 탈퇴 및 데이터 파기 완료
+  - `204 No Content`: 탈퇴 및 데이터 파기 완료 (이후 다른 기기에 남아 있던 토큰으로 API 호출 시 `401 ACCOUNT_NOT_FOUND` 반환)
   - `400 Bad Request`: 비밀번호 누락 (일반 이메일 가입 계정인 경우)
-  - `401 Unauthorized`: 토큰 만료 또는 비밀번호 불일치
+  - `401 Unauthorized`: 토큰 만료·비밀번호 불일치 (`UNAUTHORIZED`) 또는 이미 탈퇴 완료된 계정 (`ACCOUNT_NOT_FOUND`)
 - **관련 테이블 · 요구사항**: `users` 및 전 건강정보 관련 테이블 · `REQ-AUTH-005`, `SR-037`, `TBD-030`
-- **비고**: 미성년 확인으로 건강 기능이 중지된 계정(`is_minor_restricted: true`)도 탈퇴 API는 정상 호출 가능하다(`REQ-AUTH-004`). 관리자 통계(`REQ-ADMIN-002`) 비식별 누적 집계 범위는 `TBD-030` 정책에 따른다.
+- **비고**: `status = 'RESTRICTED'` 계정이라도 탈퇴 API는 정상 호출 가능하다(`REQ-AUTH-004`). 법정 접속기록 보존 대상인 `admin_logs`(`subject_user_id` FK 없음)는 탈퇴 후에도 `expires_at`까지 유지한다(`REQ-ADMIN-006`).
 
 ---
 
-### 8. 일반·민감정보·이미지·Push 선택 동의 저장 · P0
+### 8. 일반·민감정보·이미지·Push·외부AI 동의/철회 이력 저장 · P0
 - **Method / Endpoint**: `POST /api/v1/consents`
-- **Description**: 일반 개인정보 처리 동의와 구분하여 민감정보(건강정보) 별도 동의, 검진 결과지·식단 이미지 인식 처리 동의, 외부 Push 수신 선택 동의 여부·시점·약관 버전을 기록한다(`REQ-AUTH-003`, `SR-001`, `SR-036`, `SR-039`). 동의 철회 시에도 `agreed: false`로 기록하여 이력을 보존한다.
+- **Description**: ERD v3.0 `consents` 테이블 기준에 맞춰 동의 종류(`consent_type`), 동의 문서 버전(`document_version`), 동의·철회 여부(`agreed`) 및 일시(`agreed_at`)를 **기존 행 덮어쓰기 없이 이력 행으로 추가(Insert)** 한다(`REQ-AUTH-003`, `SR-001`, `SR-036`, `SR-039`, `SR-041`).
 - **인증**: 필요
 - **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -371,23 +373,28 @@
   {
     "consents": [
       {
-        "consent_type": "PRIVACY_REQUIRED",
-        "version": "v0.2",
+        "consent_type": "PRIVACY_GENERAL",
+        "document_version": "v3.0",
         "agreed": true
       },
       {
         "consent_type": "HEALTH_DATA",
-        "version": "v0.2",
+        "document_version": "v3.0",
         "agreed": true
       },
       {
-        "consent_type": "OCR_IMAGE_PROCESSING",
-        "version": "v0.2",
+        "consent_type": "IMAGE_PROCESSING",
+        "document_version": "v3.0",
         "agreed": true
       },
       {
         "consent_type": "PUSH_NOTIFICATION",
-        "version": "v0.2",
+        "document_version": "v3.0",
+        "agreed": false
+      },
+      {
+        "consent_type": "EXTERNAL_AI",
+        "document_version": "v3.0",
         "agreed": false
       }
     ]
@@ -398,26 +405,37 @@
   {
     "items": [
       {
-        "consent_type": "PRIVACY_REQUIRED",
-        "version": "v0.2",
+        "id": 10,
+        "consent_type": "PRIVACY_GENERAL",
+        "document_version": "v3.0",
         "agreed": true,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       },
       {
+        "id": 11,
         "consent_type": "HEALTH_DATA",
-        "version": "v0.2",
+        "document_version": "v3.0",
         "agreed": true,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       },
       {
-        "consent_type": "OCR_IMAGE_PROCESSING",
-        "version": "v0.2",
+        "id": 12,
+        "consent_type": "IMAGE_PROCESSING",
+        "document_version": "v3.0",
         "agreed": true,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       },
       {
+        "id": 13,
         "consent_type": "PUSH_NOTIFICATION",
-        "version": "v0.2",
+        "document_version": "v3.0",
+        "agreed": false,
+        "agreed_at": "2026-11-26T10:02:00+09:00"
+      },
+      {
+        "id": 14,
+        "consent_type": "EXTERNAL_AI",
+        "document_version": "v3.0",
         "agreed": false,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       }
@@ -425,19 +443,19 @@
   }
   ```
 - **Status Code**:
-  - `201 Created`: 동의 이력 저장 성공
-  - `400 Bad Request`: 허용되지 않은 `consent_type` 또는 `version` 누락 (`VALIDATION_ERROR`)
-  - `401 Unauthorized`: 토큰 없음·만료
-- **관련 테이블 · 요구사항**: `consents` · `REQ-AUTH-003`, `SR-001`, `SR-036`, `SR-039`, `TBD-030`
+  - `201 Created`: 동의·철회 이력 저장 성공 (`HEALTH_DATA` 철회 시 `record_change_logs` 즉시 파기, `PUSH_NOTIFICATION` 철회 시 `push_subscriptions` 즉시 삭제)
+  - `400 Bad Request`: 허용되지 않은 `consent_type` 또는 `document_version` 누락 (`VALIDATION_ERROR`)
+  - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
+- **관련 테이블 · 요구사항**: `consents`, `push_subscriptions`, `record_change_logs` · `REQ-AUTH-003`, `SR-001`, `SR-036~037`, `SR-039`, `SR-041`, `TBD-030`
 - **비고**:
-  - `HEALTH_DATA` 동의 미확보 시 초기 건강 평가(02 구역) 및 건강 기록(04 구역) API는 `403 Forbidden`(`CONSENT_REQUIRED`)을 반환한다(`REQ-AUTH-003`). 결과지·식단 사진 인식 호출 전에는 `OCR_IMAGE_PROCESSING` 사전 동의를 확인한다(`IN-005`, `SR-039`).
-  - **동의와 알림 설정의 분리 (`#62`)**: `consents`에서는 외부 Push 발송에 대한 선택 동의(`PUSH_NOTIFICATION`)만 관리하며(거부 시에도 기본 기능 불이익 없음 `SR-036`), 서비스 내 알림 유형별 켜기·끄기·시각·요일 제어는 10~11번 서비스 설정 API(`/api/v1/users/me/notification-settings`)에서 관리한다.
+  - 같은 문서 버전에 대해서도 `동의 → 철회 → 재동의`가 발생할 수 있으므로 `consents`는 PK `id` 기반 이력으로 쌓고 종류별 최신(`agreed_at` 최신) 행을 현재 상태로 판정한다.
+  - **동의와 알림 설정의 분리 (`#62`)**: `consents`에서는 외부 Push 발송 선택 동의(`PUSH_NOTIFICATION`)만 관리하며, 웹 내부 알림 켜기·끄기는 10~11번 서비스 설정 API(`notification_settings`)에서 관리한다.
 
 ---
 
 ### 9. 내 동의 내역 최신 상태 조회 · P0
 - **Method / Endpoint**: `GET /api/v1/consents`
-- **Description**: 동의 유형(`consent_type`)별 가장 최근 동의 상태와 일시를 조회한다. 프론트엔드에서 초기 건강 평가 진입 가능 여부 및 설정 화면의 동의 철회 상태를 표시할 때 사용한다.
+- **Description**: 동의 종류(`consent_type`)별 가장 최근(`agreed_at` 기준 최신 행) 동의 상태와 문서 버전(`document_version`)을 조회한다.
 - **인증**: 필요
 - **Request Header**: `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -447,26 +465,37 @@
   {
     "items": [
       {
-        "consent_type": "PRIVACY_REQUIRED",
-        "version": "v0.2",
+        "id": 10,
+        "consent_type": "PRIVACY_GENERAL",
+        "document_version": "v3.0",
         "agreed": true,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       },
       {
+        "id": 11,
         "consent_type": "HEALTH_DATA",
-        "version": "v0.2",
+        "document_version": "v3.0",
         "agreed": true,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       },
       {
-        "consent_type": "OCR_IMAGE_PROCESSING",
-        "version": "v0.2",
+        "id": 12,
+        "consent_type": "IMAGE_PROCESSING",
+        "document_version": "v3.0",
         "agreed": true,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       },
       {
+        "id": 13,
         "consent_type": "PUSH_NOTIFICATION",
-        "version": "v0.2",
+        "document_version": "v3.0",
+        "agreed": false,
+        "agreed_at": "2026-11-26T10:02:00+09:00"
+      },
+      {
+        "id": 14,
+        "consent_type": "EXTERNAL_AI",
+        "document_version": "v3.0",
         "agreed": false,
         "agreed_at": "2026-11-26T10:02:00+09:00"
       }
@@ -475,14 +504,14 @@
   ```
 - **Status Code**:
   - `200 OK`: 조회 성공
-  - `401 Unauthorized`: 토큰 없음·만료
+  - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
 - **관련 테이블 · 요구사항**: `consents` · `REQ-AUTH-003`, `SR-001`, `SR-036`
 
 ---
 
 ### 10. 내 알림 설정 목록 조회 · P1
 - **Method / Endpoint**: `GET /api/v1/users/me/notification-settings`
-- **Description**: 알림 유형(`CHALLENGE`, `HEALTH_LOG`, `WEEKLY_REPORT`, `CHECKUP`)별 활성화 여부, 지정 시각, 수신 요일 플래그를 조회한다(`REQ-NOTI-002`).
+- **Description**: ERD v3.0 `notification_settings` 기준 알림 종류(`ntf_type`)별 켜기·끄기(`ntf_enabled`), 표시 시각(`ntf_time` — 실천 독려만 사용), 요일 플래그를 조회한다(`REQ-NOTI-002`). `SERVICE_NOTICE`는 끌 수 없는 필수 공지이므로 DB에 행을 두지 않더라도 설정 화면 표시 편의를 위해 고정 활성 항목(`can_disable: false`)으로 함께 내려준다.
 - **인증**: 필요
 - **Request Header**: `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -492,43 +521,97 @@
   {
     "items": [
       {
-        "notification_type": "CHALLENGE",
-        "is_enabled": true,
-        "notification_time": "09:00:00",
-        "ntf_flg_sun": false,
+        "ntf_type": "CHALLENGE_REMINDER",
+        "ntf_enabled": true,
+        "can_disable": true,
+        "ntf_time": "09:00:00",
         "ntf_flg_mon": true,
         "ntf_flg_tue": true,
         "ntf_flg_wed": true,
         "ntf_flg_thu": true,
         "ntf_flg_fri": true,
-        "ntf_flg_sat": false
+        "ntf_flg_sat": false,
+        "ntf_flg_sun": false
       },
       {
-        "notification_type": "HEALTH_LOG",
-        "is_enabled": true,
-        "notification_time": "20:00:00",
-        "ntf_flg_sun": true,
+        "ntf_type": "HEALTH_RECORD",
+        "ntf_enabled": true,
+        "can_disable": true,
+        "ntf_time": null,
         "ntf_flg_mon": true,
         "ntf_flg_tue": true,
         "ntf_flg_wed": true,
         "ntf_flg_thu": true,
         "ntf_flg_fri": true,
-        "ntf_flg_sat": true
+        "ntf_flg_sat": true,
+        "ntf_flg_sun": true
+      },
+      {
+        "ntf_type": "WEEKLY_SUMMARY",
+        "ntf_enabled": true,
+        "can_disable": true,
+        "ntf_time": null,
+        "ntf_flg_mon": true,
+        "ntf_flg_tue": false,
+        "ntf_flg_wed": false,
+        "ntf_flg_thu": false,
+        "ntf_flg_fri": false,
+        "ntf_flg_sat": false,
+        "ntf_flg_sun": false
+      },
+      {
+        "ntf_type": "CHECKUP",
+        "ntf_enabled": true,
+        "can_disable": true,
+        "ntf_time": null,
+        "ntf_flg_mon": true,
+        "ntf_flg_tue": false,
+        "ntf_flg_wed": false,
+        "ntf_flg_thu": false,
+        "ntf_flg_fri": false,
+        "ntf_flg_sat": false,
+        "ntf_flg_sun": false
+      },
+      {
+        "ntf_type": "ACHIEVEMENT",
+        "ntf_enabled": true,
+        "can_disable": true,
+        "ntf_time": null,
+        "ntf_flg_mon": true,
+        "ntf_flg_tue": true,
+        "ntf_flg_wed": true,
+        "ntf_flg_thu": true,
+        "ntf_flg_fri": true,
+        "ntf_flg_sat": true,
+        "ntf_flg_sun": true
+      },
+      {
+        "ntf_type": "SERVICE_NOTICE",
+        "ntf_enabled": true,
+        "can_disable": false,
+        "ntf_time": null,
+        "ntf_flg_mon": true,
+        "ntf_flg_tue": true,
+        "ntf_flg_wed": true,
+        "ntf_flg_thu": true,
+        "ntf_flg_fri": true,
+        "ntf_flg_sat": true,
+        "ntf_flg_sun": true
       }
     ]
   }
   ```
 - **Status Code**:
   - `200 OK`: 조회 성공
-  - `401 Unauthorized`: 토큰 없음·만료
-- **관련 테이블 · 요구사항**: `notification_settings` · `REQ-NOTI-002`
-- **비고**: ERD v0.2의 `notification_settings` 컬럼 구조(`ntf_time`, `ntf_flg_sun` ~ `ntf_flg_sat`)와 매핑된다.
+  - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
+- **관련 테이블 · 요구사항**: `notification_settings` · `REQ-NOTI-002`, `REQ-NOTI-006`
+- **비고**: ERD v3.0의 `notification_settings` 컬럼명(`ntf_type`, `ntf_enabled`, `ntf_time`, `ntf_flg_mon` ~ `ntf_flg_sun`)과 1:1 일치한다(`ntf_frequency`는 정책 고정으로 삭제됨).
 
 ---
 
-### 11. 알림 여부·시간·요일 설정 저장 · P1
+### 11. 알림 여부·시각·요일 설정 저장 · P1
 - **Method / Endpoint**: `PUT /api/v1/users/me/notification-settings`
-- **Description**: 사용자가 과도한 실천 압박 없이 원하는 시간과 빈도(요일 조합)로만 알림을 받을 수 있도록 알림 설정을 변경한다(`REQ-NOTI-002`, `SR-034`).
+- **Description**: 사용자가 과도한 실천 압박 없이 원하는 시간과 요일 조합으로만 알림을 받을 수 있도록 알림 설정을 변경한다(`REQ-NOTI-002`, `SR-034`). `SERVICE_NOTICE`는 비활성화할 수 없다.
 - **인증**: 필요
 - **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -537,16 +620,16 @@
   {
     "settings": [
       {
-        "notification_type": "CHALLENGE",
-        "is_enabled": true,
-        "notification_time": "09:00:00",
-        "ntf_flg_sun": false,
+        "ntf_type": "CHALLENGE_REMINDER",
+        "ntf_enabled": true,
+        "ntf_time": "09:00:00",
         "ntf_flg_mon": true,
         "ntf_flg_tue": false,
         "ntf_flg_wed": true,
         "ntf_flg_thu": false,
         "ntf_flg_fri": true,
-        "ntf_flg_sat": false
+        "ntf_flg_sat": false,
+        "ntf_flg_sun": false
       }
     ]
   }
@@ -560,20 +643,21 @@
   ```
 - **Status Code**:
   - `200 OK`: 설정 저장 성공
-  - `400 Bad Request`: 시간 형식(`HH:MM:SS`) 오류, 허용되지 않은 `notification_type`, `is_enabled: true`인데 모든 요일이 `false`인 경우 (`VALIDATION_ERROR`)
-  - `401 Unauthorized`: 토큰 없음·만료
+  - `400 Bad Request`: 시간 형식(`HH:MM:SS`) 오류, 허용되지 않은 `ntf_type`, **`SERVICE_NOTICE`에 대해 변경·비활성화(`ntf_enabled: false`)를 요청한 경우 (`CANNOT_DISABLE_SERVICE_NOTICE`)**, `ntf_enabled: true`인데 모든 요일이 `false`인 경우 (`VALIDATION_ERROR`)
+  - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
 - **관련 테이블 · 요구사항**: `notification_settings` · `REQ-NOTI-002`, `SR-034`
-- **비고**: 복합 PK `(user_id, notification_type)` 기준으로 Upsert(있으면 갱신, 없으면 생성) 처리한다.
+- **비고**: 복합 PK `(user_id, ntf_type)` 기준으로 Upsert 처리한다(`SERVICE_NOTICE` 행은 생성하지 않음).
 
 ---
 
 ### 12. 웹 내부 알림 목록 조회 · P1
 - **Method / Endpoint**: `GET /api/v1/notifications`
-- **Description**: 웹 서비스 내부에서 사용자에게 발송된 챌린지 독려, 건강 기록 안내, 정기검진 시기 안내, 주간 리포트 알림 목록을 최신순으로 조회한다(`REQ-NOTI-001`, `REQ-NOTI-003~004`).
+- **Description**: 웹 서비스 내부에서 고정 문구 템플릿(`message_templates.template_code`) 기반으로 발송된 6종 알림 목록을 최신순으로 조회한다(`REQ-NOTI-001`, `REQ-NOTI-006~007`). 검사 수치나 예측 결과는 알림에 저장·표시하지 않는다.
 - **인증**: 필요
 - **Request Header**: `Authorization: Bearer {access_token}`
 - **Request Parameter (Query)**:
   - `unread_only` (boolean, 선택, 기본 `false`): 읽지 않은 알림만 필터링
+  - `ntf_type` (`Notification_type`, 선택): 특정 알림 종류 필터링
   - `page` (integer, 선택, 기본 `1`)
   - `size` (integer, 선택, 기본 `20`)
 - **Request Body**: -
@@ -584,20 +668,22 @@
     "items": [
       {
         "notification_id": 105,
-        "notification_type": "CHALLENGE",
-        "title": "오늘의 걷기 습관을 가볍게 시작해 볼까요?",
-        "body": "점심 식사 후 10분 산책만으로도 좋은 시작이 됩니다.",
-        "target_path": "/challenges",
+        "ntf_type": "CHALLENGE_REMINDER",
+        "template_code": "MSG-010",
+        "content": "오늘의 걷기 습관을 가볍게 시작해 볼까요? 식후 10분 산책만으로도 좋은 시작이 됩니다.",
+        "link_target": "/challenges",
         "is_read": false,
+        "resolved_at": null,
         "created_at": "2026-11-26T09:00:00+09:00"
       },
       {
         "notification_id": 98,
-        "notification_type": "CHECKUP",
-        "title": "정기 혈중 지질검사 시기를 확인해 보세요",
-        "body": "마지막 검사일로부터 6개월이 지났습니다. 의료진 권고 주기에 맞춰 검진을 챙겨보세요.",
-        "target_path": "/lipid-records",
+        "ntf_type": "CHECKUP",
+        "template_code": "MSG-015",
+        "content": "정기 혈중 지질검사 시기를 확인해 보세요. 의료진 권고 주기에 맞춰 검진을 챙겨보세요.",
+        "link_target": "/checkups",
         "is_read": true,
+        "resolved_at": null,
         "created_at": "2026-11-20T09:00:00+09:00"
       }
     ],
@@ -608,9 +694,9 @@
   ```
 - **Status Code**:
   - `200 OK`: 조회 성공
-  - `401 Unauthorized`: 토큰 없음·만료
-- **관련 테이블 · 요구사항**: `notifications`(신규/로그 테이블 확인 필요) · `REQ-NOTI-001`, `REQ-NOTI-003`, `REQ-NOTI-004`, `SR-025`, `SR-034`
-- **비고**: 알림 문구는 죄책감이나 압박감을 유발하는 표현을 배제한다(`SR-034`).
+  - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
+- **관련 테이블 · 요구사항**: `notifications`, `message_templates` · `REQ-NOTI-001`, `REQ-NOTI-003~004`, `REQ-NOTI-006~007`, `SR-025`, `SR-034`
+- **비고**: 서비스 공지 외 알림은 하루 최대 2건이며 미기록 7일 이상 시 주 1회, 28일 이상 시 발송을 중지하고(`REQ-NOTI-006`), 미해제 안전 제한(`safety_alerts`)이 있으면 관련 실천 독려 알림을 생성하지 않는다(`SR-035`).
 
 ---
 
@@ -625,13 +711,12 @@
   ```json
   {
     "notification_id": 105,
-    "is_read": true,
-    "read_at": "2026-11-26T12:10:00+09:00"
+    "is_read": true
   }
   ```
 - **Status Code**:
   - `200 OK`: 읽음 처리 성공
-  - `401 Unauthorized`: 토큰 없음·만료
+  - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
   - `404 Not Found`: 존재하지 않거나 본인의 알림이 아님 (존재 여부 노출 방지 `SR-003`)
 - **관련 테이블 · 요구사항**: `notifications` · `REQ-NOTI-001`, `SR-003`
 
@@ -641,9 +726,9 @@
 
 | # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
 |---|---|---|---|
-| 1 | 비밀번호 재설정 토큰 만료 및 소셜 로그인 범위 | `REQ-AUTH-006~007`, `TBD-029` | 1회용 비밀번호 재설정 토큰 만료 시간(예: 30분) 및 P2 소셜 로그인(`4-3번`)의 MVP 일정 포함 여부 백엔드 협의 필요 |
-| 2 | 동의 항목(`Consent_type`) 및 외부 AI 고지 | `TBD-030`, `REQ-AUTH-003`, `SR-036`, `SR-041` | `PRIVACY_REQUIRED`, `HEALTH_DATA`, `OCR_IMAGE_PROCESSING`, `PUSH_NOTIFICATION` 분리 반영 완료. 외부 API 이용 시 위탁·국외 이전 별도 동의 추가 여부는 `SR-041` 검토 후 확정 |
-| 3 | 탈퇴 시 데이터 파기 및 비식별 통계 보존 범위 | `TBD-030`, `REQ-AUTH-005`, `SR-037` | 탈퇴 시 민감 건강정보 즉시 물리 삭제(Hard Delete) 범위 및 관리자 누적 통계 보존 기준 확정 필요 |
-| 4 | 웹 내부 알림 발송 내역 저장 테이블 | `REQ-NOTI-001` | ERD v0.2에 `notification_settings`(설정) 외에 실제 발송된 알림함을 담는 `notifications` 테이블 추가 여부 확인 필요 (ERD·백엔드) |
+| 1 | 이메일 인증·비밀번호 재설정 만료 및 소셜 로그인 도입 | `TBD-027`, `REQ-AUTH-006~007` | 이메일 인증 방식(`TBD-027`), 1회용 비밀번호 재설정 토큰 만료 시간(예: 30분) 및 P2 소셜 로그인(`4-3번`) 도입 시점 백엔드·기획 확인 필요 |
+| 2 | 동의 문서 분리 여부 및 외부 AI 고지 | `TBD-030`, `TBD-035`, `REQ-AUTH-003`, `SR-036`, `SR-041` | ERD v3.0 5종(`PRIVACY_GENERAL`, `HEALTH_DATA`, `IMAGE_PROCESSING`, `PUSH_NOTIFICATION`, `EXTERNAL_AI`) 및 `document_version` 컬럼 일치 완료. `IMAGE_PROCESSING`·`EXTERNAL_AI` 별도 동의 최종 필요 여부는 `TBD-030` 확정 시 반영 |
+| 3 | 탈퇴 시 데이터 파기 및 알림 보관 만료 기간 | `TBD-030`, `REQ-AUTH-005`, `REQ-NOTI-001` | 탈퇴 시 즉시 파기 범위 및 `notifications.expires_at`(기준안 생성 후 30일) 최종 확정 필요 |
+| 4 | 외부 브라우저 Push 구독 API (P2) | `REQ-NOTI-005`, `push_subscriptions` | P2 외부 Push 도입 확정 시 `POST/DELETE /api/v1/users/me/push-subscriptions` 엔드포인트 추가(`PUSH_NOTIFICATION` 동의 필수) |
 
 <!-- 01 END -->
