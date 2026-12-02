@@ -36,7 +36,7 @@
 //
 // ===== TBD-017~021 정리 (2026-12-02, ERD·API 담당) =====
 // 1. TBD-017: Q0 통합(questionnaires.menstrual_confounder, 수술·호르몬 개별 컬럼 삭제, REQ-ASMT-005·IN-024~025),
-//    식단 섭취 일시(meal_logs.eaten_at, REQ-FOOD-002), 식단 확인 항목 3상태(challenge_log_items·Checklist_result·
+//    식단 섭취 일시(meal_logs.eaten_at, REQ-FOOD-002), 식단 확인 항목 2상태와 날 단위 미기록(challenge_log_items·Checklist_result·
 //    challenge_logs.checklist_closed_at), 목표 유형 DAILY_CHECKLIST·STREAK, challenges.verify_method·is_physical·source_label
 //    (챌린지 설계서 v0.2 9장 요청). 입력 경로를 API처럼 검진(Checkup_input_source)·식단(Diet_input_source)으로 분리, Tg_status UNCONFIRMED → UNKNOWN
 // 2. TBD-018: 판정 이력에 model_version·입력 기준 날짜·SBP 출처(REQ-PRED-011, DR-013), 재판정 계기 USER_REQUEST(REQ-PRED-005),
@@ -229,7 +229,7 @@ enum Challenge_cycle {
 enum Goal_type {
   WEEKLY_DAYS [note: '주 N일 실천']
   WEEKLY_COUNT [note: '주 N회 실천 (하루 최대 1회)']
-  WEEKLY_TOTAL [note: '주 N분 (10분 이상만, 고강도 2배 환산)']
+  WEEKLY_TOTAL [note: '주 N분 — 집 유산소 타이머 시간(휴식 포함, 체감 강도와 관계없이 그대로) + 운동 기록 중 유산소·중강도 이상·10분 이상 기록(고강도 2배 환산) (챌린지 설계서 v0.2 6.1·6.2)']
   ONCE [note: '한 번 하면 끝 — 달성률 제외']
   EVENT_RATIO [note: '상황 있는 날 중 N% — 기록 없는 주는 미집계']
   TOOL [note: '도구형 — 판정·달성률·연속 기록·단계 조정 제외. 동시 진행 개수에도 넣지 않음 (RST-13, 챌린지 설계서 v0.2 5장)']
@@ -261,8 +261,9 @@ enum Event_result {
 enum Checklist_result {
   KEPT [note: '지켰어요 — 분자·분모에 넣음']
   NOT_KEPT [note: '못 지켰어요 — 「오늘 확인 마치기」 때 체크하지 않은 항목. 분모에만 넣음']
-  UNRECORDED [note: '미기록 — "오늘은 모르겠어요", 기록 부족(채소 두 끼인데 기록한 끼니 2끼 미만). 분모에서 뺌, 0%로 보지 않음 (REQ-CHAL-004)']
 }
+// 미기록은 날 단위로만 둠 — 「오늘 확인 마치기」를 누르지 않은 날(challenge_logs.checklist_closed_at = null)은 그날 전체 미기록.
+// 항목 단위 미기록·해당 없음은 두지 않음 (챌린지 설계서 v0.2 5.1·6.2)
 
 enum Weekly_result {
   ACHIEVED [note: '달성 (100%)']
@@ -805,7 +806,7 @@ Table challenge_logs {
   is_done bool [note: '했다/안 했다 (WEEKLY_DAYS·WEEKLY_COUNT·ONCE·TOOL)']
   event_result Event_result [note: 'EVENT_RATIO 기록']
   exercise_log_id bigint [note: '운동 기록에서 자동 반영된 경우 운동 기록 id']
-  checklist_closed_at timestamp [note: 'DAILY_CHECKLIST 「오늘 확인 마치기」 시각. null = 확인 전 → 그날 달성률 미계산, 모든 항목 미기록 (챌린지 설계서 v0.2 5.1)']
+  checklist_closed_at timestamp [note: 'DAILY_CHECKLIST 「오늘 확인 마치기」 시각. null = 확인 전 → 그날 전체 미기록, 달성률 미계산·0%로 보지 않음 (챌린지 설계서 v0.2 5.1, REQ-CHAL-004)']
   created_at timestamp [not null]
   updated_at timestamp
 
@@ -819,7 +820,7 @@ Table challenge_logs {
 Table challenge_log_items {
   challenge_log_id bigint [not null, note: '챌린지 기록 id (DIT-10 식단 사진 기록)']
   item_code varchar(6) [not null, note: '확인 항목 코드 DIT-01~06. 하루 달성률은 DIT-01·02·03·04·06 5개, DIT-05는 주간 횟수로만 집계']
-  result Checklist_result [not null, note: '항목 상태']
+  result Checklist_result [not null, note: '항목 상태 — 확인 전에는 눌러 둔 KEPT만 있고, 「오늘 확인 마치기」 때 나머지 항목을 NOT_KEPT로 채움']
   was_suggested bool [not null, default: false, note: '식단 기록에서 체크를 제안한 항목인지 — 제안만으로 달성 확정 금지 (REQ-FOOD-003)']
   updated_at timestamp
 
