@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | 작성 | 김도엽 (AI 모델링) |
-| 실행 | 2026-12-02, 스크립트 커밋 `1e2508b` |
+| 실행 | 2026-12-02, 스크립트 커밋 `1e2508b` (PR #73 리뷰 반영 후 `07b9d69`에서 같은 수치 재확인) |
 | 스크립트 | `ai_worker/risk_model/algo_compare.py` |
 | 자료 | 모델 1 학습 세트(1,441명), 모델 2 학습 세트(318명). **홀드아웃은 쓰지 않았다** |
 | 상태 | **탐색 분석.** 결과와 관계없이 현재 모델(로지스틱 회귀)을 바꾸지 않는다. 바꾸려면 새 검증 자료가 필요하다(DR-019·DR-026) |
@@ -89,6 +89,10 @@ uv sync --group analysis
 uv run python -m ai_worker.risk_model.algo_compare          # 전부 계산 후 보고 (약 4분)
 uv run python -m ai_worker.risk_model.algo_compare --only m1:mlp   # 후보 하나만
 uv run python -m ai_worker.risk_model.algo_compare --report        # 저장된 결과만 보고
+uv run python -m ai_worker.risk_model.algo_compare --clean         # 캐시 삭제
 ```
 
-SWAN 자료가 `data/raw/swan/`에 있어야 한다. 사람별 예측값은 저장소 밖 캐시(`~/.cache/welloop_algo_compare`, `WELLOOP_ALGO_CACHE`로 변경 가능)에만 저장된다. 커밋 `1e2508b` 상태에서 캐시를 비우고 다시 계산해 위 수치가 그대로 나오는 것을 확인했다(2026-12-02).
+- SWAN 자료가 `data/raw/swan/`에 있어야 한다.
+- 사람별 예측값은 저장소 밖 캐시(`~/.cache/welloop_algo_compare`, `WELLOOP_ALGO_CACHE`로 변경 가능)에만 저장된다. **분석이 끝나면 `--clean`으로 지운다**(참여자별 예측값과 결과가 들어 있음, DR-015·016).
+- 캐시마다 계산 당시 조건(분석 코드 폴더의 마지막 커밋, 반복·접힘 수, 튜닝 범위)을 저장한다. `--report`는 현재 코드와 다르면 경고해, 다른 버전의 예측이 한 표에 섞이지 않게 한다.
+- 커밋 `1e2508b`와 `07b9d69` 상태에서 각각 캐시를 비우고 다시 계산해 위 수치가 그대로 나오는 것을 확인했다(2026-12-02).

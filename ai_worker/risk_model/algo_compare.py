@@ -18,11 +18,14 @@
 주의
     - 집계 수치만 출력한다 (DR-015·DR-016). 사람별 예측값은 저장소 밖 캐시에만 둔다.
     - 실행 시간이 길어 후보별로 나눠 돌릴 수 있다: `--only m1:hgb`. 결과는 캐시에 저장되고 `--report`가 모은다.
+    - 캐시마다 계산 당시 커밋·설정을 함께 저장하고, `--report`는 현재 코드와 다르면 경고한다(버전이 섞이지 않게).
+    - 캐시에는 참여자별 예측값과 결과가 들어 있다. 분석이 끝나면 `--clean`으로 지운다.
 
 실행
     uv run python -m ai_worker.risk_model.algo_compare            # 전부 계산 후 보고
     uv run python -m ai_worker.risk_model.algo_compare --only m1:mlp
     uv run python -m ai_worker.risk_model.algo_compare --report
+    uv run python -m ai_worker.risk_model.algo_compare --clean     # 캐시 삭제
 """
 
 from __future__ import annotations
@@ -30,7 +33,10 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import json
 import os
+import re
+import subprocess
 import warnings
 from collections import Counter
 from pathlib import Path
@@ -58,6 +64,46 @@ OUTER_K = 5
 INNER_K = 3
 CONTINUOUS = ["AGE0", "WAIST0", "sbp", "LDLRESU0"]
 CACHE = Path(os.environ.get("WELLOOP_ALGO_CACHE", Path.home() / ".cache" / "welloop_algo_compare"))
+
+
+def code_commit() -> str:
+    """분석 코드 폴더가 마지막으로 바뀐 커밋 — 문서만 바뀐 커밋에는 경고하지 않는다.
+    git이 없거나 저장소가 아니면(zip으로 받은 경우 등) "unknown"으로 두고 계산은 계속한다."""
+    here = Path(__file__).resolve().parent
+    try:
+        rev = subprocess.run(["git", "log", "-1", "--format=%h", "--", "."], capture_output=True, text=True, cwd=here)
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "."], capture_output=True, text=True, cwd=here)
+    except OSError:
+        return "unknown"
+    if rev.returncode != 0 or not rev.stdout.strip():
+        return "unknown"
+    return rev.stdout.strip() + ("+수정됨" if dirty.stdout.strip() else "")
+
+
+def clean_cache() -> None:
+    """이 스크립트가 만든 파일만 지운다. 폴더는 비었을 때만 지운다(환경변수로 넓은 경로를 지정한 경우 대비)."""
+    removed = 0
+    names = "|".join(NAMES)
+    if CACHE.is_dir():
+        for f in CACHE.iterdir():
+            if f.is_file() and re.fullmatch(rf"m[12]_(y\.npy|({names})(\.npy|_meta\.json|_params\.txt))", f.name):
+                f.unlink()
+                removed += 1
+        if not any(CACHE.iterdir()):
+            CACHE.rmdir()
+    print(f"캐시 파일 {removed}개 삭제: {CACHE}")
+
+
+def settings() -> dict:
+    """캐시와 함께 저장할 계산 조건. 하나라도 다르면 같은 표에 섞으면 안 된다."""
+    grids = {c: repr(g) for c, (_, g) in candidates(M1_FEATURES).items()}
+    return {
+        "commit": code_commit(),
+        "repeats": REPEATS,
+        "outer_k": OUTER_K,
+        "inner_k": INNER_K,
+        "grids": grids,
+    }
 
 
 def spline_model(features: list[str]):
@@ -143,13 +189,25 @@ def nested_oof(model: str, cand: str) -> None:
     CACHE.mkdir(parents=True, exist_ok=True)
     np.save(CACHE / f"{model}_{cand}.npy", total / REPEATS)
     np.save(CACHE / f"{model}_y.npy", y)
+    (CACHE / f"{model}_{cand}_meta.json").write_text(json.dumps(settings(), ensure_ascii=False), encoding="utf-8")
     (CACHE / f"{model}_{cand}_params.txt").write_text(
         "\n".join(f"{n}회 {p}" for p, n in chosen.most_common()), encoding="utf-8"
     )
     print(f"{model}:{cand} 계산 완료 (n={len(y)}, 발생 {int(y.sum())})")
 
 
+def check_meta(model: str, cand: str, now: dict) -> str:
+    f = CACHE / f"{model}_{cand}_meta.json"
+    if not f.exists():
+        return "  ⚠ 계산 조건 기록 없음 (이전 버전 캐시) — 다시 계산 권장"
+    old = json.loads(f.read_text(encoding="utf-8"))
+    diff = [k for k in now if old.get(k) != now[k]]
+    return f"  ⚠ 현재 코드와 계산 조건이 다름: {', '.join(diff)} (캐시 {old.get('commit')})" if diff else ""
+
+
 def report() -> None:
+    now = settings()
+    print(f"현재 코드 {now['commit']}")
     print(f"중첩 교차검증: 바깥 {OUTER_K}겹 × 반복 {REPEATS}회, 안쪽 {INNER_K}겹(로그 손실로 선택). 홀드아웃 미사용")
     for model, title in [("m1", "모델 1 (C3 8변수)"), ("m2", "모델 2 (6변수)")]:
         if not (CACHE / f"{model}_y.npy").exists():
@@ -164,6 +222,9 @@ def report() -> None:
             if not path.exists():
                 print(f"  {name}: 미계산")
                 continue
+            warn = check_meta(model, cand, now)
+            if warn:
+                print(warn)
             p = np.load(path)
             line = (
                 f"  {name} | {roc_auc_score(y, p):.3f} | {average_precision_score(y, p):.3f} | "
@@ -186,7 +247,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="m1:hgb 처럼 하나만 계산")
     ap.add_argument("--report", action="store_true", help="캐시에 있는 결과만 보고")
+    ap.add_argument("--clean", action="store_true", help="캐시(참여자별 예측값) 삭제")
     a = ap.parse_args()
+    if a.clean:
+        clean_cache()
+        return
     if a.only:
         model, cand = a.only.split(":")
         nested_oof(model, cand)
