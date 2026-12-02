@@ -69,7 +69,8 @@ CACHE = Path(os.environ.get("WELLOOP_ALGO_CACHE", Path.home() / ".cache" / "well
 def settings() -> dict:
     """캐시와 함께 저장할 계산 조건. 하나라도 다르면 같은 표에 섞으면 안 된다."""
     here = Path(__file__).resolve().parent
-    rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=here)
+    # 분석 코드 폴더가 마지막으로 바뀐 커밋 — 문서만 바뀐 커밋에는 경고하지 않는다
+    rev = subprocess.run(["git", "log", "-1", "--format=%h", "--", "."], capture_output=True, text=True, cwd=here)
     dirty = subprocess.run(
         ["git", "status", "--porcelain", "--", "."], capture_output=True, text=True, cwd=here
     ).stdout.strip()
