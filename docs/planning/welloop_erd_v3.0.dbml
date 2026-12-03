@@ -56,7 +56,7 @@
 // 4. 실제 서비스와 교육용 예측 시연 분리(12/2 팀 합의, SR-040, REQ-DASH-003~004): 교육용 시연은 실제 계정·건강기록과 분리된
 //    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. 실제 사용자 내부 추론은 허용하지 않음(TBD-009 12/2 결정)
 // 6. PR #80 리뷰: coach_messages·llm_usage_logs 구현 보류(LLM 기능 보류), risk_predictions는 내부 추론 불허로 행 생성 안 함(향후 별도 검토),
-//    health_reports.summary_snapshot 최신 수정·삭제 반영 방식은 API 담당과 협의
+//    health_reports는 요약 스냅샷을 저장하지 않고 조회 시 원본 기록으로 재계산(12/3 결정, REQ-RPT-002) — API 48~51 응답 구조는 유지, 저장만 안 함
 // 5. Q3(검사 당시 마지막 월경 경과 기간) 후보는 TBD-010 검증 전이라 컬럼 추가 안 함. MRS 미응답 null·0점 대체 금지(IN-066 개정 반영)
 //
 // ===== API 명세서 v0.2 3차 리뷰(PR #50, 12/2 18:16) 정합 (2026-12-03) =====
@@ -68,7 +68,7 @@
 //    Determination_trigger.AGE_BOUNDARY 추가·USER_REQUEST "3개월" 삭제(API 03 23·24번), user_categories에 Health_care_area 8종 저장(API 04 30·31번,
 //    챌린지 설계서 5.6.1은 Challenge_category), 챌린지 코드 예시(DIT-01·ACT-01·OUT-01·WST-01 → v0.2 코드), API 36번 is_done 필드 없음·event_outcome
 //    → event_result·custom_name 시 종목 id·log_id 대상, 사용자 단위 consecutive·cumulative_days, 달성률 단위(소수/정수) 통일,
-//    리포트 PDF 보관(has_pdf·pdf_url, REQ-RPT-003)·summary_snapshot 최신 수정 반영(REQ-RPT-002)·sleep_summary 섹션, operational_policies의
+//    리포트 PDF 보관(has_pdf·pdf_url, REQ-RPT-003)·summary_snapshot은 저장하지 않고 조회 시 재계산(12/3 결정)·sleep_summary 섹션, operational_policies의
 //    expose_probability·expose_shap 플래그(REQ-PRED-013, SR-040)
 // 4. 백엔드 확인: refresh 토큰 서버 폐기(API 3·4·4-2) 저장 위치(DB 테이블 또는 Redis), API 55 active_users 정의(로그인 기준이면 users.last_login_at 필요),
 //    API 45 사용자별 LLM 일일 상한 카운터, 동의 철회 시 '미판정' 기록 방식(TBD-007)
@@ -1070,19 +1070,17 @@ Table health_reports {
   user_id bigint [not null, note: '사용자 id']
   period_start date [not null, note: '조회 시작일']
   period_end date [not null, note: '조회 종료일 (미래 불가)']
-  status Report_status [not null, default: 'PENDING', note: '생성 상태']
+  status Report_status [not null, default: 'PENDING', note: '요청 처리 상태 (API 48)']
   include_sections json [note: '요청 섹션 (Report_section 배열)']
-  recorded_sections json [note: '기록 있는 섹션']
-  unrecorded_sections json [note: '미기록 섹션 — 0·정상으로 표시하지 않음 (REQ-RPT-002)']
-  is_partial_report bool [not null, default: false, note: '미기록 섹션이 있으면 true']
-  summary_snapshot json [note: '요약 스냅샷. 예측 결과·SHAP, TC·HDL·TG 수치, 목표 LDL, 약물명은 넣지 않음 (REQ-RPT-001, REQ-PRED-013). 원본 기록의 최신 수정·삭제 반영과 기존 스냅샷 처리(조회 시 재계산 / 재생성 / 무효 표시)는 API 담당과 협의 중 (REQ-RPT-002, SR-037)']
-  created_at timestamp [not null, note: '생성일']
+  created_at timestamp [not null, note: '요청일']
+  // 요약 내용(API summary_snapshot)과 기록 있음·없음 섹션(recorded_sections·unrecorded_sections·is_partial_report)은 저장하지 않고
+  // 조회할 때마다 원본 기록으로 다시 계산 — 원본 수정·삭제가 바로 반영됨 (REQ-RPT-002, SR-037, 2026-12-03 결정)
 
   indexes {
     (id) [pk]
     (user_id, created_at)
   }
-  Note: 'P1 (REQ-RPT-001~002, API 48~51). 생성 PDF는 서버에 계속 보관하지 않음 (REQ-RPT-003) — PDF 경로 컬럼 없음, API has_pdf·pdf_url은 리뷰 요청. 탈퇴·동의 철회 시 파기 (TBD-030)'
+  Note: 'P1 (REQ-RPT-001~002, API 48~51). 리포트 요청 조건(기간·섹션)만 저장하고 요약은 조회 시 원본 기록으로 재계산(스냅샷 미저장). 요약에는 예측 결과·SHAP, TC·HDL·TG 수치, 목표 LDL, 약물명을 넣지 않음 (REQ-RPT-001, REQ-PRED-013). 생성 PDF는 서버에 계속 보관하지 않음 (REQ-RPT-003) — PDF 경로 컬럼 없음, API has_pdf·pdf_url은 리뷰 요청. 탈퇴·동의 철회 시 파기 (TBD-030)'
 }
 
 // ===== 안전 안내·알림 =====
