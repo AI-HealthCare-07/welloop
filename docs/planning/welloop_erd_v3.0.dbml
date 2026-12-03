@@ -54,8 +54,8 @@
 // 3. 성별 가입 시 필수(여성/남성, REQ-AUTH-001·IN-021·TBD-027): questionnaires.sex → users.sex(not null) 이동, 초기 평가에서 재사용
 //    (REQ-ASMT-001). Sex.NO_ANSWER·Reason_code.SEX_UNKNOWN 삭제. API #50은 questionnaires.sex·NO_ANSWER 기준이라 API 리뷰 요청
 // 4. 실제 서비스와 교육용 예측 시연 분리(12/2 팀 합의, SR-040, REQ-DASH-003~004): 교육용 시연은 실제 계정·건강기록과 분리된
-//    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. 실제 사용자 내부 추론은 허용하지 않음(TBD-009 12/2 결정)
-// 6. PR #80 리뷰: coach_messages·llm_usage_logs 구현 보류(LLM 기능 보류), risk_predictions는 내부 추론 불허로 행 생성 안 함(향후 별도 검토),
+//    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않음(REQ-PRED-006)
+// 6. PR #80 리뷰: coach_messages·llm_usage_logs 구현 보류(LLM 기능 보류), risk_predictions는 TBD-009 결정 전까지 행 생성 안 함(구조만 유지),
 //    health_reports는 요약 스냅샷을 저장하지 않고 조회 시 원본 기록으로 재계산(12/3 결정, REQ-RPT-002) — API 48~51 응답 구조는 유지, 저장만 안 함
 // 5. Q3(검사 당시 마지막 월경 경과 기간) 후보는 TBD-010 검증 전이라 컬럼 추가 안 함. MRS 미응답 null·0점 대체 금지(IN-066 개정 반영)
 //
@@ -74,7 +74,7 @@
 //    API 45 사용자별 LLM 일일 상한 카운터, 동의 철회 시 '미판정' 기록 방식(TBD-007)
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
-// - TBD-009: 12/2 결정으로 실제 사용자 내부 추론 불허 → risk_predictions 행 생성 안 함(model_versions는 판정 이력 연결용으로 유지). 향후 활용은 별도 검토
+// - TBD-009: 내부 활용 여부 미결. 결정 전까지 실제 사용자 내부 추론을 하지 않으므로 risk_predictions 행을 만들지 않음(REQ-PRED-006, model_versions는 판정 이력 연결용으로 유지)
 // - TBD-010: 폐경 단계 문항 매핑 / TBD-032: MRS 한국어판 이용 허락·근거 검증 / TBD-012: 식습관 문항 선택지
 // - TBD-021 잔여: mg/dL 외 단위, 수면·섭취량 허용 범위, 모델 2 유효기간 최종 / TBD-030: 보관·파기 기간, 동의 유형 분리, 암호화·키 관리
 // - TBD-035: 결과지 인식 처리 흐름 / TBD-036: 식단 단위 목록 / TBD-037: 피드백 저장 구조(DR-028)
@@ -765,7 +765,7 @@ Table risk_predictions {
     (id) [pk]
     (determination_id) [unique]
   }
-  Note: 'TBD-009 12/2 결정: 실제 사용자 대상 내부 추론은 허용하지 않으므로 현재 이 테이블에 행을 만들지 않음. 향후 활용은 별도 검토 후 결정(구조만 유지). 교육용 예측 시연(합성 데이터, 12/2 팀 합의)은 실제 계정과 분리하므로 이 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
+  Note: 'TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않으므로 행을 만들지 않음(REQ-PRED-006, 구조만 유지). 교육용 예측 시연(합성 데이터, 12/2 팀 합의)은 실제 계정과 분리하므로 이 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
 }
 
 // ===== 챌린지 =====
