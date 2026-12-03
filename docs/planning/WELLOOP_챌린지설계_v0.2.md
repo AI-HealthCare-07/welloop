@@ -241,8 +241,8 @@ AI 예측값과 SHAP 가산점을 추천에 쓰지 않는 근거는 [12.3](#123-
 **`R-REST`에서 폐경 증상 기록(MRS)을 쓰는 기준 (제안)**
 
 - **적용 시점:** MRS 이용허락을 확인한 뒤 적용한다(TBD-032). 확인 전에는 불편도(IN-052)만으로 추천한다.
-- **2점 기준의 성격:** "항목 2점 이상"은 MRS의 공식 판정 기준이 아니라 WELLOOP이 수면·휴식 챌린지를 권할지 정하는 자체 추천 기준이다. 사용자에게 점수로 증상 정도를 판정해 보여주지 않는다.
-- **최신 기록:** 가장 최근 MRS 기록 1건만 본다. 최근 8주(권장 주기 4주의 두 번) 안의 기록이 없으면 MRS는 쓰지 않고 불편도만 본다.
+- **2점 기준의 성격:** "항목 2점 이상"은 MRS의 공식 판정 기준이 아니라 WELLOOP이 수면·휴식 챌린지를 권할지 정하는 자체 추천 기준이다. 챌린지 추천 화면에서는 점수로 증상 정도를 판정해 보여주지 않는다. 기록 화면의 점수·추이 표시는 REQ-LOG-007을 따른다.
+- **최신 기록 (WELLOOP 자체 운영 기준):** 가장 최근 MRS 기록 1건만 본다. 최근 8주(권장 주기 4주의 두 번) 안의 기록이 없으면 MRS는 쓰지 않고 불편도만 본다.
 - **미응답:** 문항이 비어 있으면(`null`) 그 문항은 판단에 쓰지 않는다. 0점으로 보지 않는다. 열감·발한(1번)과 수면 문제(3번)가 모두 비어 있으면 불편도만 본다. 11문항을 다 답하지 않은 기록(`is_complete = false`)도 답한 문항은 쓴다.
 - **불편도와 MRS가 다를 때:** 둘 중 하나라도 조건을 넘으면 추천한다. MRS 점수가 낮다는 이유로 불편도로 추천된 챌린지를 빼지 않는다. 추천은 권하는 것이며 사용자가 거절할 수 있다.
 - **안전 우선:** 제외 조건과 안전 제한([4.3](#43-제외-조건과-안전-규칙))이 `R-REST`보다 먼저 적용된다. 응급 의심이면 수면·휴식 챌린지도 실천 독려를 멈춘다. MRS 응답에 따른 안전 안내(심장 불편감 등, REQ-LOG-007)는 챌린지 추천과 별도로 기록 화면에서 보여준다.
@@ -1047,7 +1047,7 @@ ERD v3.0에 이미 맞춰진 것:
 - `user_challenges` + `challenge_logs` + `weekly_challenge_results`·`weekly_summaries` 분리, 미집계(`NO_RECORD`)와 0% 구분, `User_challenge_status`의 `SAFETY_HOLD`
 - **#76(2026-12-02) 반영:** `Goal_type`에 `DAILY_CHECKLIST`·`STREAK` 추가와 `WEEKLY_TOTAL` 산정 메모(6.1·6.2), `challenges.verify_method`·`is_physical`·`source_label`, `challenge_log_items`·`Checklist_result`(`KEPT`·`NOT_KEPT`)·`challenge_logs.checklist_closed_at`(날 단위 미기록, 5.1), 폐경 증상 기록 `mrs_logs`(MRS 11문항, 4.2 `R-REST`)
 - `exercise_types`·`exercise_logs`(메모 없음), `Care_track`, `Exercise_restriction`, `user_streaks`·`user_badges`, `level_suggestions`, `meal_logs`·`meal_items`(사진 원본·영양성분 없음), `safety_alerts`, `users.sex`(가입 때 여성/남성 필수, 초기 평가에서 재사용 — #80)
-- **#80(2026-12-03, 머지 후 반영):** `Challenge_category.WAIST` 노트(MVP 챌린지 없음, 건강 기록만), `Exercise_restriction` 노트(`LIGHT_WALK_OK` → ACT-13·14·OUT-10, `SEATED_ONLY` → ACT-13), `exercise_types.is_seated`(ACT-13), `exercise_logs.source`(`TIMER`·`MANUAL`, 6.2 `WEEKLY_TOTAL` 합산 구분)·`sets`·`reps`(선택), `sleep_logs.slept_at`·`woke_at`(RST-13, `sleep_hours`는 두 시각이 있을 때 계산)
+- **#80(2026-12-03) 반영:** `Challenge_category.WAIST` 노트(MVP 챌린지 없음, 건강 기록만), `Exercise_restriction` 노트(`LIGHT_WALK_OK` → ACT-13·14·OUT-10, `SEATED_ONLY` → ACT-13), `exercise_types.is_seated`(ACT-13), `exercise_logs.source`(`TIMER`·`MANUAL`, 6.2 `WEEKLY_TOTAL` 합산 구분)·`sets`·`reps`(선택), `sleep_logs.slept_at`·`woke_at`(RST-13, `sleep_hours`는 두 시각이 있을 때 계산)
 
 이번 수정으로 아직 맞출 것:
 
