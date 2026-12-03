@@ -1160,7 +1160,7 @@ Table wording_rules {
   severity Keyword_severity [note: '심각도 (API severity). EMERGENCY·MEDICAL_BAN·HORMONE_BAN에 사용']
   mapped_alert_type Alert_type [note: '연결된 안전 안내 종류 (API mapped_alert_type, 예: EMERGENCY_119)']
   template_code varchar [note: '걸렸을 때 보여줄 고정 문구 코드 (예: MSG-021). API guide_message 자유 입력 대신 사용 (REQ-NOTI-007, 문구 표준표 8.3)']
-  channels varchar [not null, default: 'LLM', note: '적용 채널 목록 (예: LLM,NOTIFICATION). API 64 미전달 시 기본값']
+  channels varchar [not null, default: 'NOTIFICATION,ADMIN,REPORT', note: '적용 채널 목록 (Wording_channel 값, 예: NOTIFICATION,ADMIN). API 64 미전달 시 기본값 — LLM 기능 구현 보류(요구사항 PR #81)로 LLM은 기본값에서 뺌, 구현 재개 시 추가']
   allow_context varchar [note: '허용 문맥 (오탐 방지, 예: 의료진에게 진단받은)']
   suggestion varchar [note: '대체 표현 안내']
   is_active bool [not null, default: true, note: '활성 여부 — 운영 중 일시 중지는 삭제 대신 false']
