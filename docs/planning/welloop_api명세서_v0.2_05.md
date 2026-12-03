@@ -4,7 +4,7 @@
 
 ## 05. LLM 건강 코칭 · 상담용 리포트 · 식단 기록 및 사진 인식 · 안전 안내
 
-* **관련 테이블**: `llm_usage_logs`(원문 미포함 사용량 집계), `health_reports`, `meal_logs`, `meal_items`, `record_change_logs`, `wording_rules`, `safety_alerts`, `message_templates` *(최신 `REQ-LLM-003`에 따라 대화 이력 및 코칭 응답 원문의 DB 지속 저장은 수행하지 않음)*
+* **관련 테이블**: `llm_usage_logs`(원문 미포함 사용량 집계), `health_reports`(기간·선택 섹션 조건만 저장, 스냅샷·영구 PDF 미저장), `meal_logs`, `meal_items`, `record_change_logs`, `wording_rules`, `safety_alerts`, `message_templates` *(최신 `REQ-LLM-003`에 따라 대화 이력 및 코칭 응답 원문의 DB 지속 저장은 수행하지 않음)*
 
 * **관련 요구사항**: `REQ-LLM-001~006`, `REQ-PRED-013`, `REQ-RPT-001~003`, `REQ-FOOD-001~003`, `REQ-LOG-005`, `DR-021`, `DR-023`, `NFR-102`, `NFR-108`, `SR-011~015`, `SR-018~019`, `SR-026`, `SR-030~033`, `SR-035`, `SR-037`, `SR-039`, `SR-041`, `SR-043`
 
@@ -22,8 +22,6 @@
 
     * `CONSULT`: 의료진 상담 권유 (`LDL_OVER_160`, `LDL_OVER_190`, `LDL_TG_OVER_400`, 가정혈압 주간 평균 `135/85` 등 `REQ-PRED-001`, `SR-014`)
 
-  * `Report_status`: `PENDING` (생성 중) / `COMPLETED` (생성 완료) / `FAILED` (생성 실패)
-
   * `Meal_type` *(ERD v3.0)*: `BREAKFAST` (아침) / `LUNCH` (점심) / `DINNER` (저녁) / `SNACK` (간식)
 
   * `Diet_input_source` *(ERD v3.0 · `REQ-FOOD-001~002`)*: `DIRECT` (직접 입력) / `PHOTO_CONFIRMED` (음식 사진 인식 후 사용자 확인·수정)
@@ -36,10 +34,11 @@
 | 45 | `POST` | `/api/v1/coach/chat` | LLM 건강 코칭 대화 (현재 세션 내 문맥 유지·종료 시 원문/응답 파기, 입·출력 안전 필터 + RAG) | P1 (RAG P2) | REQ-LLM-001\~006, NFR-108, SR-030\~033, SR-041 | 
 | 46 | `GET` | `/api/v1/coach/threads/{thread_id}/messages` | 코칭 대화 내역 조회 (**MVP 제외 — 대화 이력 지속 저장 금지 정책 반영**) | MVP 제외 | REQ-LLM-001, REQ-LLM-003, SR-003, SR-037, TBD-030 | 
 | 47 | `GET` | `/api/v1/safety/guides/{alert_type}` | 응급상황 및 이상 소견별 고정 안전 안내문 조회 (ERD `Alert_type` 통일) | 필수\* | SR-014, SR-033, SR-035 | 
-| 48 | `POST` | `/api/v1/reports` | 의료진 상담용 기간별 건강관리 리포트 생성 (보유 기록 기반 · 미기록 0/정상 처리 금지) | P1 | REQ-RPT-001\~002, DR-021, SR-015, SR-043, TBD-030 | 
-| 49 | `GET` | `/api/v1/reports` | 생성된 건강관리 리포트 목록 조회 | P1 | REQ-RPT-001, SR-037 | 
-| 50 | `GET` | `/api/v1/reports/{report_id}` | 건강관리 리포트 상세 스냅샷 조회 | P1 | REQ-RPT-001\~002, SR-003, SR-015, SR-037 | 
-| 51 | `GET` | `/api/v1/reports/{report_id}/pdf` | 건강관리 리포트 PDF 생성 요청 및 다운로드 URL 조회 | P2 | REQ-RPT-003, SR-003, SR-037, TBD-030 | 
+| 48 | `POST` | `/api/v1/reports` | 의료진 상담용 기간별 건강관리 리포트 생성 (**스냅샷 미저장 · 최신 원본 기록 실시간 집계**) | P1 | REQ-RPT-001\~002, DR-021, SR-015, SR-037, SR-043 | 
+| 49 | `GET` | `/api/v1/reports` | 생성된 건강관리 리포트 목록 조회 (기간·선택 섹션 메타데이터) | P1 | REQ-RPT-001, SR-003, SR-037 | 
+| 50 | `GET` | `/api/v1/reports/{report_id}` | 건강관리 리포트 상세 조회 (**조회 시점 최신 원본 기록 실시간 재계산 반영**) | P1 | REQ-RPT-001\~002, SR-003, SR-015, SR-037 | 
+| 50-1 | `DELETE` | `/api/v1/reports/{report_id}` | 생성된 건강관리 리포트 항목 삭제 (정보주체 삭제 권리 보장) | P1 | REQ-RPT-001, SR-003, SR-037, TBD-030 | 
+| 51 | `GET` | `/api/v1/reports/{report_id}/pdf` | 건강관리 리포트 PDF 다운로드 (**조회 시점 실시간 렌더링 스트리밍 · 영구 보관 안 함**) | P2 | REQ-RPT-003, SR-003, SR-037, TBD-030 | 
 | 51-1 | `POST` | `/api/v1/diet-analyses/photo-recognize` | 식단 사진 음식명 후보 인식 (메타데이터 제거·즉시/최대 30분 내 파기·합성 데이터 조건) | P1 | REQ-FOOD-001, NFR-102, SR-039, SR-041 | 
 | 52 | `POST` | `/api/v1/diet-analyses` | 식단 기록 저장 및 일반 식습관 안내 (`meal_logs` · `meal_items`, 최근 7일 입력) | P1 | REQ-FOOD-001\~003, SR-018\~019, SR-039 | 
 | 53 | `GET` | `/api/v1/diet-analyses` | 식단 기록 목록 조회 (`fields=id` 조건부 앨범 동기화: 전체 ID 조회 완료 후 정리) | P1 (`fields=id` 조건부) | REQ-FOOD-001\~002, SR-003, SR-037, TBD-036 | 
@@ -68,10 +67,10 @@
   {
     "date": "2026-11-26",
     "is_persisted": false,
-    "message": "빠르게 걷기 습관을 이어가고 계시네요! 외식 일정이 있으시다면 기름진 부위보다 살코기와 채소 반찬을 먼저 드시는 것만으로도 좋은 식습관이 됩니다.",
+    "message": "집에서 하는 유산소 운동 습관을 꾸준히 이어가고 계시네요! 외식 일정이 있으시다면 기름진 부위보다 살코기와 채소 반찬을 먼저 드시는 것만으로도 좋은 식습관이 됩니다.",
     "based_on_context": [
       "AREA_DIET",
-      "CHALLENGE_ACT_01_IN_PROGRESS"
+      "CHALLENGE_ACT_11_IN_PROGRESS"
     ],
     "guideline_sources": [
       {
@@ -245,11 +244,12 @@
 
 * **관련 테이블 · 요구사항**: `message_templates`, `wording_rules`, `safety_alerts` · `SR-014`, `SR-033`, `SR-035`
 
-### 48. 의료진 상담용 기간별 건강관리 리포트 생성 · P1
+### 48. 의료진 상담용 기간별 건강관리 리포트 생성 (스냅샷 미저장 · 실시간 집계) · P1
 
 * **Method / Endpoint**: `POST /api/v1/reports`
 
-* **Description**: 사용자가 선택한 기간(`period_start` \~ `period_end`) 동안의 실제 혈중 지질검사 결과(LDL-C 및 TG 상태 — 입력 사전 미등재인 `doctor_target_ldl` 제외), 일상 건강지표(가정혈압·체중·실측 허리둘레), 폐경 관련 증상(`mrs_logs` MRS 11문항 요약)·수면 시간(`sleep_logs`), 지질강하제 복용 상태(`medication_status_logs`), 생활습관 챌린지·식단 기록을 요약하여 스냅샷(`summary_snapshot`)으로 생성한다(`REQ-RPT-001`). **모든 항목의 입력을 강제하지 않으며, 사용자가 보유한 기록만으로 부분 리포트를 생성하되 미입력·미측정 항목을 `'정상'`, `'증상 없음'` 또는 `0`(`0%`)으로 처리·표시하지 않고 반드시 `'미기록'`(`null` 및 `unrecorded_sections`)으로 명확히 구분한다(`REQ-RPT-002`).**
+* **Description**: 사용자가 선택한 집계 기간(`period_start` \~ `period_end`)과 포함 섹션(`include_sections`) 조건만 `health_reports` 테이블에 저장하고, **민감 데이터 사본(`summary_snapshot` JSON 및 영구 PDF 파일)은 DB·스토리지에 저장하지 않은 채 조회 시점의 최신 원본 기록(`checkup_records`, `health_logs`, `blood_pressure_logs`, `mrs_logs`, `sleep_logs`, `medication_status_logs`, `weekly_summaries`)을 실시간으로 집계한 요약(`summary`)을 반환**한다(`REQ-RPT-001~002`, `SR-037`).
+  * **최신 수정·삭제 즉시 반영 및 미기록 구분 (`REQ-RPT-002`, `SR-037`)**: 스냅샷을 저장하지 않으므로 사용자가 이후 원본 건강기록을 정정하거나 삭제하면 리포트 재조회(`50번`) 및 PDF 다운로드(`51번`) 시 변경·삭제된 최신 상태가 100% 자동 반영되어 삭제 전 값이 남지 않는다. 또한 모든 항목 입력을 강제하지 않으며, 미입력·미측정 항목을 `'정상'`, `'증상 없음'` 또는 `0`(`0%`)으로 처리하지 않고 반드시 `'미기록'`(`null` 및 `unrecorded_sections`)으로 명확히 구분한다.
 
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 동의 철회 또는 미성년 확인 계정 `status = RESTRICTED`는 신규 리포트 생성 차단 `403`, 단 기존 생성본 열람·삭제 등 정보주체 권리 경로는 유지 `SR-037`)
 
@@ -273,14 +273,20 @@
   }
   ```
 
-* **Response Body (`201 Created`)**:
+* **Response Body (`201 Created` — `summary`는 저장본이 아닌 요청 시점 최신 원본 실시간 계산 결과)**:
 
   ```json
   {
     "report_id": 45,
     "period_start": "2026-09-01",
     "period_end": "2026-11-26",
-    "status": "COMPLETED",
+    "include_sections": [
+      "LIPID_CHECKUPS",
+      "HEALTH_METRICS",
+      "MENOPAUSE_SYMPTOMS",
+      "MEDICATIONS",
+      "LIFESTYLE_CHALLENGES"
+    ],
     "is_partial_report": true,
     "recorded_sections": [
       "LIPID_CHECKUPS",
@@ -291,7 +297,7 @@
     "unrecorded_sections": [
       "MENOPAUSE_SYMPTOMS"
     ],
-    "summary_snapshot": {
+    "summary": {
       "lipid_summary": {
         "latest_checkup_date": "2026-11-15",
         "ldl_cholesterol": 136,
@@ -322,15 +328,15 @@
         "avg_weekly_aerobic_minutes": 145
       }
     },
-    "pdf_url": null,
-    "disclaimer": "본 리포트는 사용자가 직접 입력·기록한 정보를 요약한 진료 상담용 참고 자료이며, 의학적 진단 결과서가 아닙니다. 기록하지 않은 항목은 '미기록'으로 표시되며 정상 또는 0을 의미하지 않습니다.",
+    "computed_at": "2026-11-26T16:20:00+09:00",
+    "disclaimer": "본 리포트는 조회 시점 기준 사용자가 직접 입력·기록한 최신 정보를 실시간 요약한 진료 상담용 참고 자료이며, 의학적 진단 결과서가 아닙니다. 기록하지 않은 항목은 '미기록'으로 표시되며 정상 또는 0을 의미하지 않습니다.",
     "created_at": "2026-11-26T16:20:00+09:00"
   }
   ```
 
 * **Status Code**:
 
-  * `201 Created`: 리포트 스냅샷 생성 완료
+  * `201 Created`: 리포트 조건 저장 및 실시간 집계 반환 완료
 
   * `400 Bad Request`: `period_start > period_end`, 미래 종료일 지정, 선택 기간 내 기록이 전무하여 요약할 데이터가 0건인 경우 (`VALIDATION_ERROR`)
 
@@ -338,17 +344,17 @@
 
   * `403 Forbidden`: 건강정보 동의 미확보·철회 (`CONSENT_REQUIRED`) 또는 미성년 확인 계정 기능 중지 (`USER_RESTRICTED`)
 
-* **관련 테이블 · 요구사항**: `health_reports`, `checkup_records`, `health_logs`, `blood_pressure_logs`, `mrs_logs`, `sleep_logs`, `medication_status_logs`, `weekly_summaries` · `REQ-RPT-001~002`, `REQ-PRED-013`, `REQ-LOG-006`, `DR-021`, `DR-023`, `SR-012`, `SR-015`, `SR-037`, `SR-043`, `TBD-024`, `TBD-030`
+* **관련 테이블 · 요구사항**: `health_reports`(`id`, `user_id`, `period_start`, `period_end`, `include_sections`, `created_at`만 저장), `checkup_records`, `health_logs`, `blood_pressure_logs`, `mrs_logs`, `sleep_logs`, `medication_status_logs`, `weekly_summaries` · `REQ-RPT-001~002`, `REQ-PRED-013`, `REQ-LOG-006`, `DR-021`, `DR-023`, `SR-012`, `SR-015`, `SR-037`, `SR-043`, `TBD-024`, `TBD-030`
 
 * **비고**:
-  * **보관·정정·삭제 정책 연계 (`SR-037`, `TBD-030`)**: 리포트 스냅샷(`summary_snapshot`) 및 생성된 PDF 파일의 보유 기간, 원천 건강기록 정정 시 재생성 방식, 사용자 삭제 요청·동의 철회·회원 탈퇴 시 즉시 파기 절차는 `TBD-030` 개인정보 파기·권리 보장 정책과 연계하여 처리한다.
+  * **스냅샷 미저장 원칙 (1안 확정 · ERD 연동)**: `health_reports` 테이블에는 리포트 생성 조건(`period_start`, `period_end`, `include_sections`)만 저장하고 `summary_snapshot`, `pdf_url`, `status`(`Report_status`) 컬럼은 두지 않는다. 회원 탈퇴·건강정보 동의 철회 시 `health_reports` 조건 행도 함께 즉시 삭제한다(`TBD-030`).
   * 내부 AI 예측 추론 결과(확률·등급·SHAP) 및 입력 사전 미등재 항목(TC·HDL·TG 원시 수치, 허리 추정치, 목표 LDL 수치, 상세 약물명·용량)은 리포트에 일절 포함하지 않으며, 미기록 구간·항목은 절대 `0`이나 `'정상'`으로 채우지 않는다(`REQ-PRED-013`, `REQ-RPT-002`, `SR-012~015`).
 
 ### 49. 생성된 건강관리 리포트 목록 조회 · P1
 
 * **Method / Endpoint**: `GET /api/v1/reports`
 
-* **Description**: 본인이 생성한 의료진 상담용 건강관리 리포트 이력 목록을 최신순으로 조회한다. 건강정보 동의 철회 또는 미성년 확인 계정(`status = RESTRICTED`)이라도 본인 생성 리포트에 대한 정보주체 열람 권리 행사로 조회 가능하다(`SR-037`).
+* **Description**: 본인이 생성해 둔 의료진 상담용 건강관리 리포트 조건(`period_start`, `period_end`, `include_sections`) 목록을 최신순으로 조회한다. 건강정보 동의 철회 또는 미성년 확인 계정(`status = RESTRICTED`)이라도 정보주체 본인 열람 권리 행사로 조회 가능하다(`SR-037`).
 
 * **인증**: 필요
 
@@ -367,9 +373,13 @@
         "report_id": 45,
         "period_start": "2026-09-01",
         "period_end": "2026-11-26",
-        "status": "COMPLETED",
-        "is_partial_report": true,
-        "has_pdf": false,
+        "include_sections": [
+          "LIPID_CHECKUPS",
+          "HEALTH_METRICS",
+          "MENOPAUSE_SYMPTOMS",
+          "MEDICATIONS",
+          "LIFESTYLE_CHALLENGES"
+        ],
         "created_at": "2026-11-26T16:20:00+09:00"
       }
     ],
@@ -383,11 +393,11 @@
 
 * **관련 테이블 · 요구사항**: `health_reports` · `REQ-RPT-001`, `SR-003`, `SR-037`, `TBD-030`
 
-### 50. 건강관리 리포트 상세 스냅샷 조회 · P1
+### 50. 건강관리 리포트 상세 조회 (조회 시점 최신 원본 실시간 계산) · P1
 
 * **Method / Endpoint**: `GET /api/v1/reports/{report_id}`
 
-* **Description**: 특정 건강관리 리포트의 상세 요약 데이터(`summary_snapshot`)를 조회한다. 본인 열람 권리 행사 경로는 동의 철회·미성년 확인 시에도 유지되며(`SR-037`), 보관·삭제는 `TBD-030` 정책을 따른다.
+* **Description**: 특정 `report_id`에 저장된 기간·섹션 조건을 바탕으로 **조회 시점(`computed_at`)의 최신 원본 건강기록을 실시간으로 다시 집계하여 요약 데이터(`summary`)를 반환**한다(`REQ-RPT-001~002`). 원본 기록이 수정·삭제된 경우 별도 재생성 절차 없이 즉시 최신 상태가 반영되며, 생성 이후 기간 내 모든 원본 기록이 삭제된 경우에도 과거 값을 남기지 않고 모든 섹션을 `'미기록'`(`recorded_sections: []`, `summary` 하위 필드 `null`) 상태로 반환한다(`SR-037`). 본인 열람 권리 경로는 동의 철회·미성년 확인 시에도 유지된다.
 
 * **인증**: 필요
 
@@ -397,17 +407,17 @@
 
 * **Request Body**: -
 
-* **Response Body (`200 OK`)**: 48번(`POST /api/v1/reports`) 응답 본문과 동일
+* **Response Body (`200 OK`)**: 48번(`POST /api/v1/reports`) 응답 본문과 동일 (`computed_at`은 현재 조회 시각으로 갱신)
 
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found` (존재하지 않거나 타인 소유의 `report_id` 접근 시 `SR-003`)
 
-* **관련 테이블 · 요구사항**: `health_reports` · `REQ-RPT-001~002`, `SR-003`, `SR-015`, `SR-037`, `TBD-030`
+* **관련 테이블 · 요구사항**: `health_reports` 및 원천 건강기록 테이블 실시간 조회 · `REQ-RPT-001~002`, `SR-003`, `SR-015`, `SR-037`, `TBD-030`
 
-### 51. 건강관리 리포트 PDF 다운로드 · P2
+### 50-1. 생성된 건강관리 리포트 항목 삭제 · P1
 
-* **Method / Endpoint**: `GET /api/v1/reports/{report_id}/pdf`
+* **Method / Endpoint**: `DELETE /api/v1/reports/{report_id}`
 
-* **Description**: 진료실 지참·인쇄용으로 건강관리 리포트를 PDF 파일로 변환하여 단기 만료 서명 URL(또는 `application/pdf` 스트림)을 반환한다(`REQ-RPT-003`). 신규 PDF 렌더링 생성은 `HEALTH_DATA` 동의가 유효할 때 수행하며, 생성된 임시·보관 PDF 파일의 파기 주기 및 동의 철회·탈퇴 시 즉시 삭제는 `TBD-030`과 연계하여 처리한다(`SR-037`).
+* **Description**: 사용자가 본인의 리포트 목록에서 특정 `report_id` 항목(`health_reports` 행)을 삭제한다. 동의 철회 또는 미성년 확인 계정(`status = RESTRICTED`)이라도 본인 정보 삭제 권리 행사로 호출 가능하다(`SR-037`, `TBD-030`).
 
 * **인증**: 필요
 
@@ -415,22 +425,33 @@
 
 * **Request Parameter (Path)**: `report_id` (bigint)
 
+* **Response Body (`204 No Content`)**: (본문 없음)
+
+* **Status Code**: `204 No Content` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found` (존재하지 않거나 타인 소유의 `report_id` 접근 시 `SR-003`)
+
+* **관련 테이블 · 요구사항**: `health_reports` · `REQ-RPT-001`, `SR-003`, `SR-037`, `TBD-030`
+
+### 51. 건강관리 리포트 PDF 다운로드 (실시간 렌더링 · 영구 미보관) · P2
+
+* **Method / Endpoint**: `GET /api/v1/reports/{report_id}/pdf`
+
+* **Description**: 진료실 지참·인쇄용으로 **요청 시점의 최신 원본 건강기록을 실시간 집계(`50번`과 동일 로직)하여 즉시 PDF(`application/pdf` 바이너리 스트림)로 렌더링해 반환**한다(`REQ-RPT-003`). **스토리지에 PDF 파일을 영구 저장(`pdf_url`)하지 않으므로** 원본 건강기록 정정·삭제 또는 리포트 삭제 후 이전 수치 사본이 남지 않는다(`SR-037` — 서버 렌더링 중 임시 파일을 사용하는 경우 응답 전송 즉시 파기 및 비정상 종료 시 최대 30분 이내 강제 파기).
+
+* **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 동의 철회 또는 미성년 제한 시 신규 PDF 생성 차단 `403`)
+
+* **Request Header**: `Authorization: Bearer {access_token}`, `Accept: application/pdf`
+
+* **Request Parameter (Path)**: `report_id` (bigint)
+
 * **Request Body**: -
 
-* **Response Body (`200 OK`)**:
+* **Response (`200 OK` · `Content-Type: application/pdf`)**:
+  * Header: `Content-Disposition: attachment; filename="welloop_report_20260901_20261126.pdf"`
+  * Body: 실시간 생성된 PDF 바이너리 스트림 (DB·스토리지 미보관)
 
-  ```json
-  {
-    "report_id": 45,
-    "status": "COMPLETED",
-    "pdf_url": "https://storage.welloop.example.com/reports/45_signed.pdf?expires=...",
-    "expires_in": 600
-  }
-  ```
+* **Status Code**: `200 OK` / `400 Bad Request` (해당 기간 내 모든 원본 기록이 삭제되어 출력할 데이터가 0건인 경우 `EMPTY_REPORT_DATA`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (존재하지 않거나 타인 소유의 `report_id` 접근 시 `SR-003`)
 
-* **Status Code**: `200 OK` / `202 Accepted` (`status: "PENDING"` 비동기 렌더링 중) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (신규 PDF 생성 시 동의 미확보·철회 또는 미성년 제한) / `404 Not Found` (존재하지 않거나 타인 소유의 `report_id` 접근 시 `SR-003`)
-
-* **관련 테이블 · 요구사항**: `health_reports` · `REQ-RPT-003`, `SR-003`, `SR-015`, `SR-037`, `TBD-024`, `TBD-030`
+* **관련 테이블 · 요구사항**: `health_reports` 및 원천 건강기록 테이블 실시간 조회 · `REQ-RPT-003`, `SR-003`, `SR-015`, `SR-037`, `TBD-024`, `TBD-030`
 
 ### 51-1. 식단 사진 음식명 후보 인식 (원본 미보관 · 확인 화면용 임시 반환) · P1
 
@@ -665,7 +686,7 @@
 | ----- | ----- | ----- | ----- | 
 | 1 | 외부 LLM·음식 이미지 인식 개인정보 처리 및 세션 파기 정책 | `TBD-029`, `TBD-030`, `SR-039`, `SR-041`, `REQ-LLM-003`, `REQ-FOOD-001` | 현재 세션 내 문맥 유지·종료 시 원문/응답 파기·대화 이력 및 내용 포함 지속 로그 저장 금지(`46번 MVP 제외`) 반영 완료. 외부 서비스 검토 완료 전 합성 데이터만 사용하며, 위탁·국외 이전 검토 일정 확인 필요 | 
 | 2 | LLM 출력 안전 필터 전송 방식 및 응급 규칙 상세 설계 | `TBD-031`, `REQ-LLM-004~006`, `SR-032~033` | 전체 응답 검증 후 전송 방식 vs 청크 버퍼링 스트리밍 방식은 LLM 상세 설계에서 확정. 입·출력 금칙어(`wording_rules`) 패턴 및 근거 미확보 임계값 확정 필요 | 
-| 3 | 상담용 리포트 보관·정정·삭제 및 PDF 구현 범위 | `TBD-024`, `TBD-026`, `TBD-030`, `REQ-RPT-001~003` | 리포트 스냅샷·PDF 보유 기간 및 탈퇴·동의 철회 시 즉시 파기 세부 절차(`TBD-030` 연계)와 P2 PDF 다운로드(`51번`) MVP 포함 여부 확인 필요 | 
+| 3 | 상담용 리포트 실시간 집계(1안) 확정 및 PDF 구현 범위 | `TBD-024`, `TBD-026`, `TBD-030`, `REQ-RPT-001~003`, `SR-037` | **1안(스냅샷 및 영구 PDF 미저장 · 조회 시 최신 원본 실시간 재계산, `50-1번` 삭제 API 포함) 반영 완료 — ERD `health_reports`(`id`, `user_id`, `period_start`, `period_end`, `include_sections`, `created_at`) 동기화 요청**. P2 PDF 다운로드(`51번`) MVP 포함 여부 확인 필요 | 
 | 4 | 식단 기록 세부 정책 및 조건부 식단 앨범 동기화 | `TBD-017`, `TBD-023`, `TBD-036`, `REQ-FOOD-001~003` | 섭취량 단위 목록, 단말 로컬 식단 앨범 도입 확정 여부(`53번 fields=id` 조건부 적용 · 전 페이지 ID 조회 완료 후 동기화), 고정 문구(`message_templates`) 동기화 필요 | 
 
 <!-- 05 END -->

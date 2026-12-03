@@ -12,7 +12,7 @@
 
   * `Admin_action_type` *(ERD v3.0)*: `LOGIN` / `STATS_VIEW` / `CHALLENGE_CHANGE` / `SAFETY_KEYWORD_CHANGE` / `POLICY_CHANGE` / `PERSONAL_DATA_VIEW` / `PERSONAL_DATA_DOWNLOAD`
 
-  * `Wording_rule_kind` *(ERD v3.0 `wording_rules` · API 63~66)*: `BANNED_EXPRESSION` (금지 표현) / `EMERGENCY` (응급 119 최우선 안내) / `MEDICAL_BAN` (진단·처방·복용 변경 차단) / `HORMONE_BAN` (호르몬 요법 권고 차단) *(요구사항 근거가 없는 `MENTAL_CRISIS` 제외)*
+  * `Wording_rule_kind` *(ERD v3.0 `wording_rules` · API 63\~66)*: `BANNED_EXPRESSION` (금지 표현) / `EMERGENCY` (응급 119 최우선 안내) / `MEDICAL_BAN` (진단·처방·복용 변경 차단) / `HORMONE_BAN` (호르몬 요법 권고 차단) *(요구사항 근거가 없는 `MENTAL_CRISIS` 제외)*
 
   * `Keyword_severity` *(ERD v3.0)*: `HIGH` / `MEDIUM`
 
@@ -24,24 +24,24 @@
 
 ### 06 구역 API 목록 요약
 
-| No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 |
-| ----- | ----- | ----- | ----- | ----- | ----- |
-| 54 | `POST` | `/api/v1/admin/login` | 관리자 로그인 (`ADMIN` 역할 검증 · 전용 JWT 발급 · 429 요청 제한) | P1 | REQ-ADMIN-001, SR-008, SR-038 |
-| 55 | `GET` | `/api/v1/admin/stats/users` | 사용자 증감 및 A/B/C 분기·`provision_status`·사유 코드 13종별 집계 조회 (`LT_5`·역산 방지) | P1 | REQ-ADMIN-002, REQ-PRED-013, SR-009 |
-| 56 | `GET` | `/api/v1/admin/stats/challenges` | 6대 수행 영역·챌린지별 참여율 및 달성률 집계 조회 (`LT_5` 마스킹) | P1 | REQ-ADMIN-003, REQ-CHAL-004, SR-009 |
-| 57 | `GET` | `/api/v1/admin/stats/llm-usage` | 외부 AI(LLM·OCR·이미지 인식) 호출 횟수·사용량·비용·지연시간 집계 조회 | P1 | REQ-ADMIN-004, NFR-108, SR-009 |
-| 58 | `GET` | `/api/v1/admin/monitoring/system` | 시스템 오류율·응답시간 및 외부 AI 연동 상태 모니터링 | P1 | REQ-ADMIN-005, NFR-101~102, NFR-105 |
-| 59 | `GET` | `/api/v1/admin/monitoring/error-logs` | 마스킹된 운영 오류 로그 목록 조회 (검사·TG 수치·OCR 전체 텍스트·내부 추론 제외) | P1 | REQ-ADMIN-005, REQ-PRED-013, NFR-105, SR-004, SR-039 |
-| 59-1 | `GET` | `/api/v1/admin/audit-logs` | 관리자 접근·정보주체 처리 및 설정 변경(`before_value`/`after_value`) 보안 감사 이력 조회 | P1 | REQ-ADMIN-006, SR-009, SR-038 |
-| 60 | `GET` | `/api/v1/admin/challenges` | 챌린지 마스터 카탈로그 목록 조회 (`source_label`·`verify_method`·`is_physical` 포함) | TBD | REQ-ADMIN-007, REQ-CHAL-002, REQ-CHAL-010 |
-| 61 | `POST` | `/api/v1/admin/challenges` | 신규 챌린지 마스터 등록 (현재 `REQ-ADMIN-007` 범위 밖 — 향후 확장 검토) | TBD | REQ-ADMIN-007, REQ-CHAL-002, NFR-107 |
-| 62 | `PATCH` | `/api/v1/admin/challenges/{challenge_id}` | 챌린지 마스터 안내 문구·노출 여부 수정 (안전 제외·목표 수치 변경 불가) | TBD | REQ-ADMIN-007, REQ-CHAL-002, NFR-107 |
-| 63 | `GET` | `/api/v1/admin/safety-keywords` | 의료·응급 안전 키워드(`wording_rules`) 목록 조회 (`template_code` 참조) | P1 | SR-030, SR-033, REQ-NOTI-007, NFR-107 |
-| 64 | `POST` | `/api/v1/admin/safety-keywords` | 의료·응급 안전 키워드 등록 (`template_code` 참조 · 감사 로그 기록) | P1 | SR-030, SR-033, REQ-NOTI-007, NFR-107 |
-| 65 | `PATCH` | `/api/v1/admin/safety-keywords/{keyword_id}` | 의료·응급 안전 키워드 수정·비활성화 (`is_active: false` 권장) | P1 | SR-030, SR-033, REQ-NOTI-007, NFR-107 |
-| 66 | `DELETE` | `/api/v1/admin/safety-keywords/{keyword_id}` | 의료·응급 안전 키워드 삭제 (`change_reason` Query 전달) | P1 | SR-030, SR-033, NFR-107 |
-| 67 | `GET` | `/api/v1/admin/operational-policies` | 주요 운영·안전 기준(`operational_policies`) 및 모델 1·2 적용 범위 조회 | TBD | NFR-107, REQ-PRED-001, DR-014, DR-021, DR-029 |
-| 68 | `PATCH` | `/api/v1/admin/operational-policies/{policy_id}` | 운영·안전 기준 변경 및 변경 전·후 값(`before_value`/`after_value`) 이력 저장 | TBD | NFR-107, SR-035, SR-040 |
+| No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 | 
+| ----- | ----- | ----- | ----- | ----- | ----- | 
+| 54 | `POST` | `/api/v1/admin/login` | 관리자 로그인 (`ADMIN` 역할 검증 · 전용 JWT 발급 · 429 요청 제한) | P1 | REQ-ADMIN-001, SR-008, SR-038 | 
+| 55 | `GET` | `/api/v1/admin/stats/users` | 사용자 증감 및 A/B/C 분기·`provision_status`·사유 코드 12종별 집계 조회 (`LT_5`·역산 방지) | P1 | REQ-ADMIN-002, REQ-PRED-013, SR-009 | 
+| 56 | `GET` | `/api/v1/admin/stats/challenges` | 챌린지 수행 영역·개별 MVP 챌린지별 참여율 및 달성률 집계 조회 (`LT_5` 마스킹) | P1 | REQ-ADMIN-003, REQ-CHAL-004, SR-009 | 
+| 57 | `GET` | `/api/v1/admin/stats/llm-usage` | 외부 AI(LLM·OCR·이미지 인식) 호출 횟수·사용량·비용·지연시간 집계 조회 | P1 | REQ-ADMIN-004, NFR-108, SR-009 | 
+| 58 | `GET` | `/api/v1/admin/monitoring/system` | 시스템 오류율·응답시간 및 외부 AI 연동 상태 모니터링 | P1 | REQ-ADMIN-005, NFR-101\~102, NFR-105 | 
+| 59 | `GET` | `/api/v1/admin/monitoring/error-logs` | 마스킹된 운영 오류 로그 목록 조회 (검사·TG 수치·OCR 전체 텍스트·내부 추론 제외) | P1 | REQ-ADMIN-005, REQ-PRED-013, NFR-105, SR-004, SR-039 | 
+| 59-1 | `GET` | `/api/v1/admin/audit-logs` | 관리자 접근·정보주체 처리 및 설정 변경(`before_value`/`after_value`) 보안 감사 이력 조회 | P1 | REQ-ADMIN-006, SR-009, SR-038 | 
+| 60 | `GET` | `/api/v1/admin/challenges` | 챌린지 마스터 카탈로그 목록 조회 (`source_label`·`verify_method`·`is_physical` 포함) | TBD | REQ-ADMIN-007, REQ-CHAL-002, REQ-CHAL-010 | 
+| 61 | `POST` | `/api/v1/admin/challenges` | 신규 챌린지 마스터 등록 (현재 `REQ-ADMIN-007` 범위 밖 — 향후 확장 검토) | TBD | REQ-ADMIN-007, REQ-CHAL-002, NFR-107 | 
+| 62 | `PATCH` | `/api/v1/admin/challenges/{challenge_id}` | 챌린지 마스터 안내 문구·노출 여부 수정 (안전 제외·목표 수치 변경 불가) | TBD | REQ-ADMIN-007, REQ-CHAL-002, NFR-107 | 
+| 63 | `GET` | `/api/v1/admin/safety-keywords` | 의료·응급 안전 키워드(`wording_rules`) 목록 조회 (`template_code` 참조) | P1 | SR-030, SR-033, REQ-NOTI-007, NFR-107 | 
+| 64 | `POST` | `/api/v1/admin/safety-keywords` | 의료·응급 안전 키워드 등록 (`template_code` 참조 · 감사 로그 기록) | P1 | SR-030, SR-033, REQ-NOTI-007, NFR-107 | 
+| 65 | `PATCH` | `/api/v1/admin/safety-keywords/{keyword_id}` | 의료·응급 안전 키워드 수정·비활성화 (`is_active: false` 권장) | P1 | SR-030, SR-033, REQ-NOTI-007, NFR-107 | 
+| 66 | `DELETE` | `/api/v1/admin/safety-keywords/{keyword_id}` | 의료·응급 안전 키워드 삭제 (`change_reason` Query 전달) | P1 | SR-030, SR-033, NFR-107 | 
+| 67 | `GET` | `/api/v1/admin/operational-policies` | 주요 운영·안전 기준(`operational_policies`) 및 모델 1·2 적용 범위 조회 | TBD | NFR-107, REQ-PRED-001, DR-014, DR-021, DR-029 | 
+| 68 | `PATCH` | `/api/v1/admin/operational-policies/{policy_id}` | 운영·안전 기준 변경 및 변경 전·후 값(`before_value`/`after_value`) 이력 저장 | TBD | NFR-107, SR-035, SR-040 | 
 
 ### 54. 관리자 로그인 · P1
 
@@ -55,22 +55,24 @@
 
 * **Request Body**:
 
-  ```json
+  ```
   {
     "email": "admin@welloop.example.com",
     "password": "AdminSecure!2026"
   }
+  
   ```
 
 * **Response Body (`200 OK`)**:
 
-  ```json
+  ```
   {
     "access_token": "eyJhbGciOiJIUzI1NiIs...",
     "token_type": "bearer",
     "expires_in": 3600,
     "admin": { "user_id": 999, "email": "admin@welloop.example.com", "role": "ADMIN" }
   }
+  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` / `403 Forbidden` / `423 Locked` / `429 Too Many Requests` (`RATE_LIMIT_EXCEEDED`, 단시간 반복 로그인 시도 및 무작위 대입 방지)
@@ -81,7 +83,7 @@
 
 * **Method / Endpoint**: `GET /api/v1/admin/stats/users`
 
-* **Description**: 지정한 기간 동안의 사용자 증감 현황과 A/B/C 서비스 분기 분포, 모델별(`MODEL_1` 5년 / `MODEL_2` 3년) 분포, **사용자 제공 승인 상태(`provision_status_counts`)** 및 **ERD v3.0 `Reason_code` 13종별 집계 수**를 조회한다(`REQ-ADMIN-002`). 개인 식별 정보, 개별 건강 수치, 개인 단위 내부 AI 추론 결과(확률·등급·SHAP)는 일절 내보내지 않는다(`REQ-PRED-013`, `SR-009`).
+* **Description**: 지정한 기간 동안의 사용자 증감 현황과 A/B/C 서비스 분기 분포, 모델별(`MODEL_1` 5년 / `MODEL_2` 3년) 분포, **사용자 제공 승인 상태(`provision_status_counts`)** 및 **ERD v3.0 `Reason_code` 12종별 집계 수**를 조회한다(`REQ-ADMIN-002` — 12/2 결정으로 `users.sex`가 가입 필수(`FEMALE` | `MALE`)화됨에 따라 `SEX_UNKNOWN` 제외). 개인 식별 정보, 개별 건강 수치, 개인 단위 내부 AI 추론 결과(확률·등급·SHAP)는 일절 내보내지 않는다(`REQ-PRED-013`, `SR-009`).
 
   * **5명 미만 마스킹 및 역산 방지(보완 마스킹) 규칙 (`REQ-ADMIN-002`, `ADMIN_MIN_CELL_SIZE`)**:
 
@@ -99,7 +101,7 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```json
+  ```
   {
     "period": {
       "from_date": "2026-11-25",
@@ -131,7 +133,6 @@
     },
     "reason_code_counts": {
       "MALE": { "value": 18, "masked": null },
-      "SEX_UNKNOWN": { "value": null, "masked": "LT_5" },
       "OUT_OF_AGE_RANGE": { "value": 5, "masked": null },
       "MENOPAUSE_UNKNOWN": { "value": null, "masked": "LT_5" },
       "MENSTRUAL_CONFOUNDER": { "value": 24, "masked": null },
@@ -159,6 +160,7 @@
       }
     ]
   }
+  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden`
@@ -169,9 +171,9 @@
 
 * **Method / Endpoint**: `GET /api/v1/admin/stats/challenges`
 
-* **Description**: 챌린지 설계서 및 04 영역 기준 **6대 챌린지 수행 영역(`Challenge_category`: `DIET` · `ACTIVITY` · `WAIST` · `SMOKING` · `OUTDOOR` · `REST`)** 및 개별 챌린지별 참여율·주간 평균 달성률을 집계 조회한다(`REQ-ADMIN-003`).
+* **Description**: 챌린지 설계서 5장 및 04 영역 기준 **챌린지 수행 영역(`Challenge_category`: `DIET` · `ACTIVITY` · `SMOKING` · `OUTDOOR` · `REST` — `WAIST`는 설계서 5.6.1에 따라 MVP 단독 챌린지가 없으며 건강 기록 `health_logs`로 관리)** 및 개별 MVP 챌린지(`DIT-10`, `ACT-11~14`, `SMK-10`, `OUT-10`, `RST-11~12`)별 참여율·주간 평균 달성률을 집계 조회한다(`REQ-ADMIN-003`).
 
-  * **달성률 계산 기준 (`REQ-CHAL-004`, 챌린지 설계서 §6)**: `ONCE`, `TOOL` 및 상황 미발생(`NO_EVENT` 미집계) `EVENT_RATIO` 유형은 달성률 평균에서 제외하며, **미기록은 `0%`로 치지 않는다.**
+  * **달성률 계산 기준 (`REQ-CHAL-004`, 챌린지 설계서 §6)**: `ONCE`, `TOOL`(`RST-13`) 및 상황 미발생(`NO_EVENT` 미집계) `EVENT_RATIO` 유형은 달성률 평균에서 제외하며, **미기록은 `0%`로 치지 않는다.**
 
   * **5명 미만 마스킹**: 참여 인원이 `1~4`명인 항목은 55번과 동일한 규칙(`"masked": "LT_5"` 및 역산 방지 `COMPLEMENTARY`)에 따라 참여 인원·참여율·달성률을 함께 비표시 처리한다(`REQ-ADMIN-002~003`).
 
@@ -246,8 +248,11 @@
 * **Method / Endpoint**: `GET /api/v1/admin/audit-logs`
 
 * **Description**: 개인정보 안전성 확보조치(`SR-038`) 및 `REQ-ADMIN-006`에 따라 관리자의 로그인, 집계 조회, **정보주체(`subject_user_id`) 개인정보 열람·다운로드(다운로드 사유 필수 기록)**, 챌린지·안전 기준·운영 정책 변경(`before_value` / `after_value` 포함) 등 주요 행위 이력을 조회한다.
+
   * **탈퇴 후 보존 및 위·변조 방지 원칙 (`REQ-ADMIN-006`, `REQ-AUTH-005`, ERD v3.0 `admin_logs`)**:
+
     1. `subject_user_id`는 FK를 두지 않아 **회원 탈퇴·계정 삭제 후에도 보존기간(`expires_at`, 기준안 발생일로부터 2년 이상 `TBD-030`) 만료 시까지 파기하지 않고 유지**하며, 만료 후 정기 파기 배치 작업으로만 삭제한다.
+
     2. 시스템 장애 디버깅용 운영 오류 로그(`59번`, `system_error_logs`)와 분리 관리하며, 건강정보 수치 및 개인별 내부 추론 결과는 포함하지 않고 애플리케이션에서 수정·삭제를 허용하지 않는다(Append-only `REQ-PRED-013`, `SR-004`, `SR-038`).
 
 * **인증**: 관리자 (`ADMIN`)
@@ -258,7 +263,7 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```json
+  ```
   {
     "items": [
       {
@@ -294,6 +299,7 @@
     "page": 1,
     "size": 20
   }
+  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden`
@@ -304,7 +310,7 @@
 
 * **Method / Endpoint**: `GET /api/v1/admin/challenges`
 
-* **Description**: 관리자가 시스템에 등록된 6대 수행 영역(`Challenge_category`)별 챌린지 마스터 카탈로그(활성·비활성 포함, 단계별 목표 `level_targets`, 안전 제외 조건 `safety_exclusion_rules`, 출처 문구 `source_label`, 실천 확인 방식 `verify_method`, 신체활동 여부 `is_physical` 포함)를 조회한다(`REQ-ADMIN-007`, `REQ-CHAL-002`, `REQ-CHAL-010`).
+* **Description**: 관리자가 시스템에 등록된 수행 영역(`Challenge_category` — MVP 챌린지 9개 + 기록 도구 1개: `DIT-10`, `ACT-11~14`, `SMK-10`, `OUT-10`, `RST-11~13`)별 챌린지 마스터 카탈로그(활성·비활성 포함, 단계별 목표 `level_targets`, 안전 제외 조건 `safety_exclusion_rules`, 출처 문구 `source_label`, 실천 확인 방식 `verify_method`, 신체활동 여부 `is_physical` 포함)를 조회한다(`REQ-ADMIN-007`, `REQ-CHAL-002`, `REQ-CHAL-010`).
 
 * **인증**: 관리자 (`ADMIN`)
 
@@ -324,15 +330,37 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```json
+  ```
   {
     "items": [
       {
-        "challenge_id": 201,
-        "code": "ACT-01",
+        "challenge_id": 110,
+        "code": "DIT-10",
+        "category": "DIET",
+        "title": "오늘의 식단 수칙 확인하기",
+        "description": "포화지방 줄이기·식이섬유 챙기기 등 핵심 식단 확인 항목(DIT-01~06)을 일상에서 점검합니다.",
+        "challenge_cycle": "WEEKLY",
+        "goal_type": "DAILY_CHECKLIST",
+        "level_targets": {
+          "level_1": 3,
+          "level_2": 5,
+          "level_3": 6,
+          "unit": "일/주"
+        },
+        "safety_exclusion_rules": [],
+        "clinical_guideline_ref": "G1",
+        "source_label": "한국지질·동맥경화학회 이상지질혈증 진료지침",
+        "verify_method": "CHECKLIST,BUTTON",
+        "is_physical": false,
+        "is_active": true,
+        "updated_at": "2026-11-26T10:00:00+09:00"
+      },
+      {
+        "challenge_id": 211,
+        "code": "ACT-11",
         "category": "ACTIVITY",
-        "title": "빠르게 걷기 등 중강도 유산소 운동하기",
-        "description": "중강도 유산소 활동을 주간 목표 시간만큼 나누어 실천합니다.",
+        "title": "집에서 유산소 운동하기",
+        "description": "집 운동 타이머 또는 유산소 활동을 주간 목표 시간만큼 나누어 실천합니다.",
         "challenge_cycle": "WEEKLY",
         "goal_type": "WEEKLY_TOTAL",
         "level_targets": {
@@ -348,34 +376,13 @@
         "is_physical": true,
         "is_active": true,
         "updated_at": "2026-11-26T10:00:00+09:00"
-      },
-      {
-        "challenge_id": 202,
-        "code": "ACT-02",
-        "category": "ACTIVITY",
-        "title": "식후 10분 걷기",
-        "description": "식사 후 가볍게 10분 이상 걸으며 신체활동을 늘립니다.",
-        "challenge_cycle": "WEEKLY",
-        "goal_type": "WEEKLY_DAYS",
-        "level_targets": {
-          "level_1": 3,
-          "level_2": 5,
-          "level_3": 7,
-          "unit": "일/주"
-        },
-        "safety_exclusion_rules": ["PROHIBITED", "SEATED_ONLY", "UNKNOWN"],
-        "clinical_guideline_ref": "G1",
-        "source_label": "한국지질·동맥경화학회 이상지질혈증 진료지침",
-        "verify_method": "BUTTON",
-        "is_physical": true,
-        "is_active": true,
-        "updated_at": "2026-11-26T10:00:00+09:00"
       }
     ],
-    "total": 28,
+    "total": 10,
     "page": 1,
     "size": 20
   }
+  
   ```
 
 * **Status Code**:
@@ -394,7 +401,7 @@
 
 * **Method / Endpoint**: `POST /api/v1/admin/challenges`
 
-* **Description**: 챌린지 설계서에 기반한 신규 생활습관 챌린지 마스터 항목을 등록하고 `admin_logs`에 변경 이력을 남긴다(`REQ-CHAL-002`, `SR-017`, `NFR-107`). *(주의: 현재 `REQ-ADMIN-007` 기준 관리자 변경 허용 범위는 기존 카탈로그의 **노출 여부(`is_active`) 및 안내 문구(`description`) 수정**으로 한정되어 있으므로 본 신규 등록 API는 요구사항 범위 밖이며 `TBD-028` 확장 결정 시에만 활성화한다.)*
+* **Description**: 챌린지 설계서 개정에 따른 신규 생활습관 챌린지 마스터 항목을 등록하고 `admin_logs`에 변경 이력을 남긴다(`REQ-CHAL-002`, `SR-017`, `NFR-107`). *(주의: 현재 `REQ-ADMIN-007` 기준 관리자 변경 허용 범위는 기존 MVP 카탈로그 10개(`DIT-10`, `ACT-11~14`, `SMK-10`, `OUT-10`, `RST-11~13`)의 **노출 여부(`is_active`) 및 안내 문구(`description`) 수정**으로 한정되어 있으므로 본 신규 등록 API는 요구사항 범위 밖이며 향후 설계서 개정 및 `TBD-028` 확장 결정 시에만 활성화한다.)*
 
 * **인증**: 관리자 (`ADMIN`)
 
@@ -404,12 +411,12 @@
 
 * **Request Body**:
 
-  ```json
+  ```
   {
-    "code": "DIT-09",
-    "category": "DIET",
-    "title": "국·찌개 건더기 위주로 먹기",
-    "description": "포화지방과 나트륨이 녹아 있는 국물 섭취를 줄이고 채소·살코기 건더기 위주로 식사합니다.",
+    "code": "RST-14",
+    "category": "REST",
+    "title": "잠들기 전 조도 낮추고 휴식하기",
+    "description": "취침 전 밝은 화면과 조명을 줄이고 편안한 수면 준비 습관을 만듭니다.",
     "challenge_cycle": "WEEKLY",
     "goal_type": "WEEKLY_DAYS",
     "level_targets": {
@@ -419,25 +426,27 @@
       "unit": "일/주"
     },
     "safety_exclusion_rules": [],
-    "clinical_guideline_ref": "G1",
-    "source_label": "한국지질·동맥경화학회 이상지질혈증 진료지침",
+    "clinical_guideline_ref": "G4",
+    "source_label": "수면위생 건강관리 안내",
     "verify_method": "BUTTON",
     "is_physical": false,
     "is_active": true,
-    "change_reason": "챌린지 설계서 신규 개정 항목 마스터 반영"
+    "change_reason": "향후 챌린지 설계서 개정 항목 마스터 반영 예시"
   }
+  
   ```
 
 * **Response Body (`201 Created`)**:
 
-  ```json
+  ```
   {
-    "challenge_id": 109,
-    "code": "DIT-09",
-    "title": "국·찌개 건더기 위주로 먹기",
+    "challenge_id": 614,
+    "code": "RST-14",
+    "title": "잠들기 전 조도 낮추고 휴식하기",
     "is_active": true,
     "created_at": "2026-11-27T15:30:00+09:00"
   }
+  
   ```
 
 * **Status Code**:
@@ -464,26 +473,28 @@
 
 * **Request Body**:
 
-  ```json
+  ```
   {
-    "description": "식사 직후 가볍게 10분 이상 걸으며 신체활동 습관을 만들어 보세요.",
+    "description": "낮 시간대 가볍게 야외를 걸으며 일조 활동 습관을 만들어 보세요.",
     "is_active": false,
-    "change_reason": "안내 문구 다듬기 및 유사 활동 챌린지 통합 운영을 위한 신규 배정 중지"
+    "change_reason": "안내 문구 다듬기 및 계절 운영 조정에 따른 신규 배정 일시 중지"
   }
+  
   ```
 
 * **Response Body (`200 OK`)**:
 
-  ```json
+  ```
   {
-    "challenge_id": 202,
-    "code": "ACT-02",
-    "title": "식후 10분 걷기",
-    "description": "식사 직후 가볍게 10분 이상 걸으며 신체활동 습관을 만들어 보세요.",
+    "challenge_id": 510,
+    "code": "OUT-10",
+    "title": "낮 시간 가벼운 야외 활동하기",
+    "description": "낮 시간대 가볍게 야외를 걸으며 일조 활동 습관을 만들어 보세요.",
     "is_active": false,
     "audit_log_id": 515,
     "updated_at": "2026-11-27T15:35:00+09:00"
   }
+  
   ```
 
 * **Status Code**:
@@ -522,7 +533,7 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```json
+  ```
   {
     "items": [
       {
@@ -552,6 +563,7 @@
     "page": 1,
     "size": 20
   }
+  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden`
@@ -572,7 +584,7 @@
 
 * **Request Body**:
 
-  ```json
+  ```
   {
     "keyword": "한쪽 팔 마비",
     "kind": "EMERGENCY",
@@ -582,11 +594,12 @@
     "is_active": true,
     "change_reason": "뇌졸중 전조 응급 키워드 보강 (SR-033, SR-035)"
   }
+  
   ```
 
 * **Response Body (`201 Created`)**:
 
-  ```json
+  ```
   {
     "keyword_id": 25,
     "keyword": "한쪽 팔 마비",
@@ -596,6 +609,7 @@
     "is_active": true,
     "created_at": "2026-11-27T15:40:00+09:00"
   }
+  
   ```
 
 * **Status Code**:
@@ -622,18 +636,19 @@
 
 * **Request Body**:
 
-  ```json
+  ```
   {
     "severity": "HIGH",
     "template_code": "MSG-021",
     "is_active": true,
     "change_reason": "응급 고정 문구 템플릿(MSG-021) 매핑 확인"
   }
+  
   ```
 
 * **Response Body (`200 OK`)**:
 
-  ```json
+  ```
   {
     "keyword_id": 25,
     "keyword": "한쪽 팔 마비",
@@ -642,6 +657,7 @@
     "is_active": true,
     "updated_at": "2026-11-27T15:42:00+09:00"
   }
+  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` / `404 Not Found`
@@ -672,7 +688,7 @@
 
 * **Method / Endpoint**: `GET /api/v1/admin/operational-policies`
 
-* **Description**: ERD v3.0 `operational_policies` 테이블에 적용 중인 모델 적용 조건 판정 정책 버전(`policy_version`), **모델 1(`DR-014`: 나이 42~52, LDL 25~160, 허리 59~168, SBP 80~227, LDL 2년)·모델 2(`DR-029`: 나이 44~56, LDL 42~160, 허리 61~138, SBP 84~192, LDL 1년 및 단계 진입 이후) 검증 허용 범위**, 실측 허용 기간(허리둘레 2년·혈압 1년), TG 3상태 정책(`DR-021`), 임상 이상 소견(`LDL-C 160/190`) 및 **혈압 안전 경계값(`SBP > 180` 또는 `DBP > 120` 1~2분 재측정, 저혈압 `SBP < 90` 또는 `DBP < 60`, 응급 증상 시 119 최우선 `SR-035`)**, 관리자 최소 집계 인원 정책(`ADMIN_MIN_CELL_SIZE = 5`), 개별 예측 사용자 제공 제한 플래그(`SR-012`, `SR-040` — **검증 통과는 사용자 제공 승인이 아님 `REQ-PRED-008`**)를 조회한다(`NFR-107`).
+* **Description**: ERD v3.0 `operational_policies` 테이블에 적용 중인 모델 적용 조건 판정 정책 버전(`policy_version`), **모델 1(`DR-014`: 나이 42\~52, LDL 25\~160, 허리 59\~168, SBP 80\~227, LDL 2년)·모델 2(`DR-029`: 나이 44\~56, LDL 42\~160, 허리 61\~138, SBP 84\~192, LDL 1년 및 단계 진입 이후) 검증 허용 범위**, 실측 허용 기간(허리둘레 2년·혈압 1년), TG 3상태 정책(`DR-021`), 임상 이상 소견(`LDL-C 160/190`) 및 **혈압 안전 경계값(`SBP > 180` 또는 `DBP > 120` 1\~2분 재측정, 저혈압 `SBP < 90` 또는 `DBP < 60`, 응급 증상 시 119 최우선 `SR-035`)**, 관리자 최소 집계 인원 정책(`ADMIN_MIN_CELL_SIZE = 5`), 개별 예측 사용자 제공 제한 플래그(`SR-012`, `SR-040` — **검증 통과는 사용자 제공 승인이 아님 `REQ-PRED-008`**)를 조회한다(`NFR-107`).
 
 * **인증**: 관리자 (`ADMIN`)
 
@@ -684,7 +700,7 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```json
+  ```
   {
     "active_policy_version": "elig-v3.0",
     "items": [
@@ -777,6 +793,7 @@
       }
     ]
   }
+  
   ```
 
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden`
@@ -797,7 +814,7 @@
 
 * **Request Body**:
 
-  ```json
+  ```
   {
     "caution_value": 160.0,
     "danger_value": 190.0,
@@ -805,11 +822,12 @@
     "verification_ref": "PR #48 임상 지침 및 안전 기준 검토 합의본",
     "change_reason": "고LDL 진료 권유 경계값 검증 결과 반영"
   }
+  
   ```
 
 * **Response Body (`200 OK`)**:
 
-  ```json
+  ```
   {
     "policy_id": 1,
     "policy_key": "LDL_SAFETY_THRESHOLDS",
@@ -819,6 +837,7 @@
     "audit_log_id": 512,
     "updated_at": "2026-11-27T15:45:00+09:00"
   }
+  
   ```
 
 * **Status Code**:
@@ -833,8 +852,8 @@
 
 ### 📋 06 구역 미확정 사항(TBD) 및 팀 확인 포인트
 
-| # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
-| ----- | ----- | ----- | ----- |
-| 1 | 관리자 감사 로그 보관 기간 및 오류 로그 마스킹 규칙 | `TBD-020`, `TBD-030`, `REQ-ADMIN-002~003`, `REQ-ADMIN-006`, `SR-038` | 집계 `1~4`명 `LT_5` 및 2차 보완 마스킹(`COMPLEMENTARY`) 확정 반영 완료. 접속·감사 기록(`59-1번`, 탈퇴 후 보존) 법정 보관 기간(기준안 2년 이상) 및 오류 로그(`59번`) 마스킹 정규식 백엔드 확정 필요 |
-| 2 | 운영 기준(`67~68번`) 및 챌린지 마스터(`60~62번`) MVP 범위 | `NFR-107`, `REQ-ADMIN-007`, `TBD-026`, `TBD-028` | **요구사항(`REQ-ADMIN-007`)상 관리자 변경은 기존 챌린지의 '노출 여부·안내 문구'로 한정되어 `61번` 신규 등록과 `62번` 목표 수치(`level_targets`) 수정은 범위 밖**임. `60·62번`(문구·노출 한정) 및 `67~68번`(`operational_policies`) MVP 포함 여부 협의 필요 |
-| 3 | 외부 AI(LLM·OCR·이미지 인식) 사용량·비용 수집 기준 | `REQ-ADMIN-004`, `NFR-108` | ERD v3.0의 자체 `llm_usage_logs` 테이블 적재를 기본 기준으로 하며, Langfuse 등 외부 옵저버빌리티 도구 연동은 선택 사항으로 운영 |
+| \# | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 | 
+| ----- | ----- | ----- | ----- | 
+| 1 | 관리자 감사 로그 보관 기간 및 오류 로그 마스킹 규칙 | `TBD-020`, `TBD-030`, `REQ-ADMIN-002~003`, `REQ-ADMIN-006`, `SR-038` | 집계 `1~4`명 `LT_5` 및 2차 보완 마스킹(`COMPLEMENTARY`) 확정 반영 완료. 접속·감사 기록(`59-1번`, 탈퇴 후 보존) 법정 보관 기간(기준안 2년 이상) 및 오류 로그(`59번`) 마스킹 정규식 백엔드 확정 필요 | 
+| 2 | 운영 기준(`67~68번`) 및 챌린지 마스터(`60~62번`) MVP 범위 | `NFR-107`, `REQ-ADMIN-007`, `TBD-026`, `TBD-028` | **요구사항(`REQ-ADMIN-007`)상 관리자 변경은 기존 챌린지의 '노출 여부·안내 문구'로 한정되어 `61번` 신규 등록과 `62번` 목표 수치(`level_targets`) 수정은 범위 밖**임. `60·62번`(문구·노출 한정) 및 `67~68번`(`operational_policies`) MVP 포함 여부 협의 필요 | 
+| 3 | 외부 AI(LLM·OCR·이미지 인식) 사용량·비용 수집 기준 | `REQ-ADMIN-004`, `NFR-108` | ERD v3.0의 자체 `llm_usage_logs` 테이블 적재를 기본 기준으로 하며, Langfuse 등 외부 옵저버빌리티 도구 연동은 선택 사항으로 운영 | 

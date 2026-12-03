@@ -2,7 +2,7 @@
 
 ## 03. 모델 적용 조건 판정 · 예측 · 건강지표 기록 · 대시보드
 
-* **관련 테이블**: `users`(`gender` 참조), `model_determinations`, `determination_reasons`, `model_versions`, `risk_predictions`(내부 전용), `health_logs`, `blood_pressure_logs`, `record_change_logs`, `safety_alerts`, `checkup_records`, `questionnaires`, `weekly_summaries`
+* **관련 테이블**: `users`(`sex` 참조), `model_determinations`, `determination_reasons`, `model_versions`, `risk_predictions`(내부 전용), `health_logs`, `blood_pressure_logs`, `record_change_logs`, `safety_alerts`, `checkup_records`, `questionnaires`, `weekly_summaries`
 
 * **관련 요구사항**: `REQ-PRED-001~013`, `REQ-LOG-002`, `REQ-LOG-005~006`, `REQ-DASH-001~005`, `DR-004`, `DR-013~014`, `DR-021`, `DR-023`, `DR-029`, `NFR-103`, `SR-011~013`, `SR-025`, `SR-027~029`, `SR-035`, `SR-037`, `SR-040`
 
@@ -36,11 +36,9 @@
 
   * `Determination_trigger` *(ERD v3.0 · `REQ-PRED-005`)*: `INITIAL` (초기 평가 완료) / `CHECKUP_UPDATE` (검사 결과 입력·수정·삭제) / `PROFILE_UPDATE` (폐경 단계·Q0·진단·복약·생년월일·성별 변경) / `MEASUREMENT_UPDATE` (실측 허리둘레·혈압 갱신) / `LDL_EXPIRED` (LDL 유효기간 경과) / `USER_REQUEST` (사용자 요청 적용 조건 재평가 — 3개월마다 권장, 24번 위험도 재산출과 구분)
 
-  * `Reason_code` *(ERD v3.0 `determination_reasons` 13종 — 한 판정에 복수 반환 가능 `reason_codes[]`, 승인 상태는 `provision_status`로, 처리 실패는 `status = FAILED`로 분리)*:
+  * `Reason_code` *(ERD v3.0 `determination_reasons` 12종 — 한 판정에 복수 반환 가능 `reason_codes[]`, 승인 상태는 `provision_status`로, 처리 실패는 `status = FAILED`로 분리)*:
 
-    * `MALE`: **[C]** 남성 (12/2 결정에 따라 회원가입 시 필수 입력된 `users.gender == MALE` 기준 재사용)
-
-    * `SEX_UNKNOWN`: **[C]** 성별 확인 불가 (회원가입 시 `users.gender` 필수화로 일반 가입에서는 미발생 — 소셜 미확인·레거시 방어용으로 유지)
+    * `MALE`: **[C]** 남성 (12/2 결정에 따라 회원가입 시 필수 입력된 `users.sex == MALE` 기준 재사용)
 
     * `OUT_OF_AGE_RANGE`: **[C]** 적용 연령 범위 밖 (LDL-C 검사 당시 모델 1 만 42~52세, 모델 2 만 44~56세)
 
@@ -74,7 +72,7 @@
 
 | No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 |
 |---|---|---|---|---|---|
-| 20 | `POST` | `/api/v1/determinations` | 모델 적용 조건 판정(A/B/C 분기 · 가입 `gender` 재사용 · `reason_codes[]` · 기준 날짜 기록) | P0 | REQ-PRED-001~008, 011~013, DR-013, SR-012, SR-040 |
+| 20 | `POST` | `/api/v1/determinations` | 모델 적용 조건 판정(A/B/C 분기 · 가입 `sex` 재사용 · `reason_codes[]` · 기준 날짜 기록) | P0 | REQ-PRED-001~008, 011~013, DR-013, SR-012, SR-040 |
 | 21 | `GET` | `/api/v1/determinations/latest` | 최신 모델 적용 판정 및 건강관리 안내 결과 조회 (`FAILED` 시 과거 결과 대체 금지) | P0 | REQ-DASH-003, REQ-PRED-012, SR-012 |
 | 22 | `GET` | `/api/v1/determinations` | 모델 적용 판정 이력 목록 조회 (확률·등급·SHAP 필드 미포함) | P0 | REQ-PRED-011, REQ-PRED-013, REQ-DASH-003 |
 | 23 | `POST` | `/api/v1/determinations/recheck` | 건강정보·검사값 변경 또는 사용자 요청(`USER_REQUEST`)에 따른 적용 조건 재판정 | P0 | REQ-PRED-005 |
@@ -93,7 +91,7 @@
 
 * **Method / Endpoint**: `POST /api/v1/determinations` *(기존 `/api/v1/predictions` 경로 호환 별칭 지원 가능)*
 
-* **Description**: 회원가입 시 필수로 입력된 계정 성별·생년월일(`users.gender`, `users.birth_date`), 완료된 초기 건강 평가(`questionnaire_id`), 선택 연결된 검진 기록(`checkup_record_id`), 최신 유효 실측 허리둘레·수축기 혈압을 바탕으로 ERD v3.0 `model_determinations` 및 `determination_reasons` 구조에 맞춰 **판정 상태(`status`) + 사용자 제공 승인 상태(`provision_status`) + 내부 분기(`branch`: `A`/`B`/`C`) + 적용 모델·버전(`applied_model`, `model_version`) + 입력 기준 날짜·혈압 출처(`waist_measured_on`, `sbp_measured_on`, `sbp_source`) + 복수 사유 코드 배열(`reason_codes[]`)**을 저장·반환한다(`REQ-PRED-001~011`, `DR-013`). 공식 검토(`TBD-009`) 전까지 개인별 예측 확률(`risk_predictions.probability`)·등급·신호 단계·SHAP 필드는 응답·관리자·리포트·LLM 어디에도 노출하지 않는다(`REQ-PRED-006`, `REQ-PRED-013`, `SR-012`, `SR-040`).
+* **Description**: 회원가입 시 필수로 입력된 계정 성별·생년월일(`users.sex`, `users.birth_date`), 완료된 초기 건강 평가(`questionnaire_id`), 선택 연결된 검진 기록(`checkup_record_id`), 최신 유효 실측 허리둘레·수축기 혈압을 바탕으로 ERD v3.0 `model_determinations` 및 `determination_reasons` 구조에 맞춰 **판정 상태(`status`) + 사용자 제공 승인 상태(`provision_status`) + 내부 분기(`branch`: `A`/`B`/`C`) + 적용 모델·버전(`applied_model`, `model_version`) + 입력 기준 날짜·혈압 출처(`waist_measured_on`, `sbp_measured_on`, `sbp_source`) + 복수 사유 코드 배열(`reason_codes[]`)**을 저장·반환한다(`REQ-PRED-001~011`, `DR-013`). 공식 검토(`TBD-009`) 전까지 개인별 예측 확률(`risk_predictions.probability`)·등급·신호 단계·SHAP 필드는 응답·관리자·리포트·LLM 어디에도 노출하지 않는다(`REQ-PRED-006`, `REQ-PRED-013`, `SR-012`, `SR-040`).
 
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 미동의·철회 시 `403 CONSENT_REQUIRED`, 미성년 확인 계정 `status = RESTRICTED`는 `403 USER_RESTRICTED`)
 
@@ -236,11 +234,11 @@
 
 * **Status Code**: `201 Created` / `200 OK` (`status = FAILED` 대체 경로) / `400 Bad Request` (`status = INPUT_ERROR` 입력 수정 요청) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (존재하지 않거나 타인 소유의 `questionnaire_id`·`checkup_record_id` 접근 시 `SR-003`)
 
-* **관련 테이블 · 요구사항**: `users`(`gender`, `birth_date`), `model_determinations`, `determination_reasons`, `model_versions`, `risk_predictions`(내부 전용, `TBD-009`) · `REQ-PRED-001~013`, `DR-004`, `DR-013~014`, `DR-021`, `DR-023`, `DR-029`, `SR-011~013`, `SR-040`
+* **관련 테이블 · 요구사항**: `users`(`sex`, `birth_date`), `model_determinations`, `determination_reasons`, `model_versions`, `risk_predictions`(내부 전용, `TBD-009`) · `REQ-PRED-001~013`, `DR-004`, `DR-013~014`, `DR-021`, `DR-023`, `DR-029`, `SR-011~013`, `SR-040`
 
 * **비고**:
 
-  * **가입 성별(`users.gender`) 재사용 및 기준 날짜·출처 기록 (`REQ-ASMT-001`, `REQ-PRED-001`, `REQ-PRED-011`, `DR-013~014`, `DR-023`, `DR-029`)**: 성별은 회원가입 시 저장된 `users.gender`(`FEMALE` | `MALE`)를 그대로 재사용하여 남성(`MALE`)이면 `reason_codes`에 `MALE`(`branch = "C"`)을 부여한다. LDL-C 기준 날짜는 `checkup_record_id`의 `checkup_date`이며, 판정에 사용한 실측 허리둘레 측정일(`waist_measured_on`, 검사일 기준 2년 이내)과 수축기 혈압 측정일·출처(`sbp_measured_on`, 검사일 기준 1년 이내, `sbp_source`: `CLINIC` | `HOME`), `B` 분기 시 `model_version`을 반드시 기록·반환한다.
+  * **가입 성별(`users.sex`) 재사용 및 기준 날짜·출처 기록 (`REQ-ASMT-001`, `REQ-PRED-001`, `REQ-PRED-011`, `DR-013~014`, `DR-023`, `DR-029`)**: 성별은 회원가입 시 필수로 저장된 `users.sex`(`FEMALE` | `MALE`)를 그대로 재사용하여 남성(`MALE`)이면 `reason_codes`에 `MALE`(`branch = "C"`)을 부여한다. LDL-C 기준 날짜는 `checkup_record_id`의 `checkup_date`이며, 판정에 사용한 실측 허리둘레 측정일(`waist_measured_on`, 검사일 기준 2년 이내)과 수축기 혈압 측정일·출처(`sbp_measured_on`, 검사일 기준 1년 이내, `sbp_source`: `CLINIC` | `HOME`), `B` 분기 시 `model_version`을 반드시 기록·반환한다.
 
   * **처리 실패(`status = FAILED`) 표시 원칙 (`REQ-PRED-012`)**: 가장 최근 판정 시도가 `FAILED`이면 화면에는 처리 실패 상태와 일반 안내를 표시하며, 과거 `DONE` 결과를 현재 유효 결과인 것처럼 대체 표시하지 않는다(과거 `DONE`은 22번 이력으로만 조회).
 
@@ -329,7 +327,7 @@
 
 * **Method / Endpoint**: `POST /api/v1/determinations/recheck`
 
-* **Description**: 검사 결과 갱신(`CHECKUP_UPDATE`), 프로필·복약·폐경 단계·성별·생년월일 변경(`PROFILE_UPDATE`), 실측 허리둘레·혈압 갱신(`MEASUREMENT_UPDATE`), 유효기간 만료(`LDL_EXPIRED`) 또는 **사용자의 직접 적용 조건 재확인 요청(`USER_REQUEST`, 3개월 주기 권장 — 24번 위험도 재산출이 아님)** 시 전체 적용 조건을 재판정하고 새 판정 이력과 `reason_codes[]`를 저장한다(`REQ-PRED-005`). 자동 `A → B` 또는 `MODEL_1 → MODEL_2` 전환을 무작정 보장하지 않고 현 시점 유효 입력 기준으로 엄격히 다시 판정한다.
+* **Description**: 검사 결과 갱신(`CHECKUP_UPDATE`), 프로필·복약·폐경 단계·성별(`users.sex`)·생년월일 변경(`PROFILE_UPDATE`), 실측 허리둘레·혈압 갱신(`MEASUREMENT_UPDATE`), 유효기간 만료(`LDL_EXPIRED`) 또는 **사용자의 직접 적용 조건 재확인 요청(`USER_REQUEST`, 3개월 주기 권장 — 24번 위험도 재산출이 아님)** 시 전체 적용 조건을 재판정하고 새 판정 이력과 `reason_codes[]`를 저장한다(`REQ-PRED-005`). 자동 `A → B` 또는 `MODEL_1 → MODEL_2` 전환을 무작정 보장하지 않고 현 시점 유효 입력 기준으로 엄격히 다시 판정한다.
 
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 
@@ -373,7 +371,7 @@
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found`
 
-* **관련 테이블 · 요구사항**: `users`, `model_determinations`, `determination_reasons`, `questionnaires`, `checkup_records`, `health_logs`, `blood_pressure_logs`, `medication_status_logs` · `REQ-PRED-005`, `TBD-007`
+* **관련 테이블 · 요구사항**: `users`(`sex`), `model_determinations`, `determination_reasons`, `questionnaires`, `checkup_records`, `health_logs`, `blood_pressure_logs`, `medication_status_logs` · `REQ-PRED-005`, `TBD-007`
 
 ### 24. 최신 정보 기반 위험도 재평가 요청 · 사용 제한
 

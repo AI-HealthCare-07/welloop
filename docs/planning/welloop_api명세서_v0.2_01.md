@@ -37,10 +37,10 @@
 <!-- 01 START · 인증·회원·동의·알림 · 담당: 엄태은 -->
 ## 01. 인증 · 회원 · 동의 · 알림 설정
 
-- **관련 테이블**: `users`, `password_reset_tokens`, `consents`, `notification_settings`, `push_subscriptions`, `notifications`, `message_templates`
-- **관련 요구사항**: `REQ-AUTH-001~007`, `REQ-NOTI-001~007`, `SR-001~003`, `SR-008`, `SR-034`, `SR-036~039`, `SR-041`
+- **관련 테이블**: `users`(`sex` 포함), `password_reset_tokens`, `consents`, `notification_settings`, `push_subscriptions`, `notifications`, `message_templates`
+- **관련 요구사항**: `REQ-AUTH-001~007`, `REQ-ASMT-001`, `REQ-NOTI-001~007`, `SR-001~003`, `SR-008`, `SR-034`, `SR-036~039`, `SR-041`
 - **공통 Enum 정의**:
-  - `Gender` *(12/2 가입 필수 결정 반영)*: `FEMALE` (여성) / `MALE` (남성 — C 분기 안내 대상)
+  - `Sex` *(ERD v3.0 `users.sex` · 12/2 가입 필수 결정 반영)*: `FEMALE` (여성) / `MALE` (남성 — 모델 적용 제외 `MALE` 사유 코드로 C 분기 안내 `REQ-PRED-001`)
   - `Role` *(ERD v3.0)*: `USER` / `ADMIN`
   - `User_status` *(ERD v3.0)*: `ACTIVE` (이용 중) / `RESTRICTED` (생년월일 정정 결과 미성년 확인으로 건강 기능 중지 — 정보주체 권리 행사만 허용 `REQ-AUTH-004`) / `WITHDRAWN` (탈퇴 처리 중 `REQ-AUTH-005`)
   - `Consent_type` *(ERD v3.0 통일)*: `PRIVACY_GENERAL` (일반 개인정보 수집·이용 필수 동의 `IN-003`) / `HEALTH_DATA` (건강정보 별도 동의 `IN-004`) / `IMAGE_PROCESSING` (검진 결과지·음식 사진 처리 동의 `IN-005`) / `PUSH_NOTIFICATION` (외부 Push 알림 선택 동의 `IN-006`, P2 — 웹 내부 알림 켜기·끄기는 `notification_settings`에서 별도 관리) / `EXTERNAL_AI` (외부 LLM·OCR 처리 고지·동의 후보 `SR-041`, `TBD-030`)
@@ -50,14 +50,14 @@
 
 | No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 |
 |---|---|---|---|---|---|
-| 1 | `POST` | `/api/v1/auth/signup` | 회원가입 (만 19세 이상 성인 제한, 성별 필수 선택) | P0 | REQ-AUTH-001, REQ-ASMT-001, SR-002 |
+| 1 | `POST` | `/api/v1/auth/signup` | 회원가입 (만 19세 이상 성인 제한, 성별 `sex` 필수 선택) | P0 | REQ-AUTH-001, REQ-ASMT-001, SR-002 |
 | 2 | `POST` | `/api/v1/auth/login` | 로그인 (JWT 발급 · 429 요청 제한) | P0 | REQ-AUTH-002, SR-008 |
 | 3 | `POST` | `/api/v1/auth/refresh` | 액세스 토큰 재발급 (`refresh` 토큰 전용 검증) | P0 | REQ-AUTH-002, SR-008 |
 | 4 | `POST` | `/api/v1/auth/logout` | 로그아웃 (리프레시 토큰 폐기) | P0 | REQ-AUTH-002 |
 | 4-1 | `POST` | `/api/v1/auth/password-reset/request` | 비밀번호 재설정 요청 (계정 존재 여부 미노출) | P1 | REQ-AUTH-006, SR-008 |
 | 4-2 | `POST` | `/api/v1/auth/password-reset/confirm` | 비밀번호 재설정 확인 (1회용·만료 토큰 해시 검증) | P1 | REQ-AUTH-006, SR-008 |
 | 4-3 | `POST` | `/api/v1/auth/oauth/{provider}` | 소셜 로그인 (카카오·네이버, 성인·성별 미확인 시 직접 입력) | P2 | REQ-AUTH-007, REQ-AUTH-001 |
-| 5 | `GET` | `/api/v1/users/me` | 내 회원정보 조회 (`gender`, `status` 포함) | P0 | REQ-AUTH-004, SR-003 |
+| 5 | `GET` | `/api/v1/users/me` | 내 회원정보 조회 (`sex`, `status` 포함) | P0 | REQ-AUTH-004, SR-003 |
 | 6 | `PATCH` | `/api/v1/users/me` | 내 회원정보 수정 (미성년 확인 시 `status = RESTRICTED` 전환) | P0 | REQ-AUTH-004, SR-037 |
 | 7 | `DELETE` | `/api/v1/users/me` | 회원 탈퇴 및 건강정보 처리 | P0 | REQ-AUTH-005, SR-037, TBD-030 |
 | 8 | `POST` | `/api/v1/consents` | 일반·민감정보·이미지·Push·외부AI 동의/철회 이력 저장 | P0 | REQ-AUTH-003, SR-001, SR-036, SR-039, SR-041 |
@@ -71,7 +71,7 @@
 
 ### 1. 회원가입 · P0
 - **Method / Endpoint**: `POST /api/v1/auth/signup`
-- **Description**: 이메일 기반으로 서비스 계정을 생성한다. 만 19세 이상 성인만 가입할 수 있으며(`birth_date` 기준 미성년자 가입 차단), 12/2 결정 사항에 따라 **성별(`gender`: `FEMALE` | `MALE`)을 회원가입 시 필수로 선택**받는다(`REQ-AUTH-001`, `REQ-ASMT-001`, `SR-002` — 가입 시 입력한 성별은 초기 건강 평가 및 모델 적용 조건 판정에서 재사용하며 `users.name`은 수집하지 않음).
+- **Description**: 이메일 기반으로 서비스 계정을 생성한다. 만 19세 이상 성인만 가입할 수 있으며(`birth_date` 기준 미성년자 가입 차단), 12/2 결정 사항 및 ERD `users.sex` 컬럼에 따라 **성별(`sex`: `FEMALE` | `MALE`)을 회원가입 시 필수로 선택**받는다(`REQ-AUTH-001`, `REQ-ASMT-001`, `SR-002` — 가입 시 저장된 `users.sex`는 초기 건강 평가 및 모델 적용 조건 판정에서 그대로 재사용하며 `users.name`은 수집하지 않음).
 - **인증**: 불필요
 - **Request Header**: `Content-Type: application/json`
 - **Request Parameter**: -
@@ -81,7 +81,7 @@
     "email": "user@example.com",
     "password": "Welloop!2345",
     "birth_date": "1976-05-14",
-    "gender": "FEMALE",
+    "sex": "FEMALE",
     "terms_agreed": true,
     "privacy_agreed": true,
     "privacy_document_version": "v3.0"
@@ -93,7 +93,7 @@
     "user_id": 1,
     "email": "user@example.com",
     "birth_date": "1976-05-14",
-    "gender": "FEMALE",
+    "sex": "FEMALE",
     "role": "USER",
     "status": "ACTIVE",
     "created_at": "2026-11-26T10:00:00+09:00"
@@ -101,12 +101,12 @@
   ```
 - **Status Code**:
   - `201 Created`: 회원가입 성공
-  - `400 Bad Request`: 필수값(`email`, `password`, `birth_date`, `gender` 등) 누락, 허용되지 않은 `gender` 값, 이메일 형식 오류, 비밀번호 규칙 미충족(영문·숫자·특수문자 포함 8자 이상), 만 19세 미만 미성년자 생년월일(`UNDERAGE_RESTRICTED`), 필수 약관(`terms_agreed`, `privacy_agreed`) 미동의 (`VALIDATION_ERROR`)
+  - `400 Bad Request`: 필수값(`email`, `password`, `birth_date`, `sex` 등) 누락, 허용되지 않은 `sex` 값(`FEMALE` | `MALE` 외 입력), 이메일 형식 오류, 비밀번호 규칙 미충족(영문·숫자·특수문자 포함 8자 이상), 만 19세 미만 미성년자 생년월일(`UNDERAGE_RESTRICTED`), 필수 약관(`terms_agreed`, `privacy_agreed`) 미동의 (`VALIDATION_ERROR`)
   - `409 Conflict`: 이미 가입된 이메일 (`EMAIL_DUPLICATED`)
 - **관련 테이블 · 요구사항**: `users`, `consents` · `REQ-AUTH-001`, `REQ-ASMT-001`, `SR-002`, `SR-008`, `SR-036`
 - **비고**:
   - 비밀번호는 복원 불가능한 단방향 해시(`bcrypt` 등)로 암호화하여 저장한다(`SR-008`).
-  - 성별(`gender`: `FEMALE` | `MALE`) 일반 가입 제한은 없으며, 남성(`MALE`) 가입자는 이후 모델 적용 판정에서 `MALE`(C 분기 일반 건강관리)로 안내된다(`REQ-PRED-001`).
+  - 성별(`sex`: `FEMALE` | `MALE`)에 따른 일반 가입 제한은 없으며, 남성(`MALE`) 가입자는 이후 모델 적용 판정에서 사유 코드 `MALE`(C 분기 일반 건강관리)로 안내된다(`REQ-PRED-001`).
   - 가입 시 `privacy_agreed: true`는 `consents` 테이블에 `consent_type = 'PRIVACY_GENERAL'`, `document_version`과 함께 이력 행으로 기록한다.
 
 ---
@@ -135,7 +135,7 @@
     "user": {
       "user_id": 1,
       "email": "user@example.com",
-      "gender": "FEMALE",
+      "sex": "FEMALE",
       "role": "USER",
       "status": "ACTIVE"
     }
@@ -259,7 +259,7 @@
 
 ### 4-3. 소셜 로그인 (카카오·네이버) · P2
 - **Method / Endpoint**: `POST /api/v1/auth/oauth/{provider}`
-- **Description**: 카카오(`kakao`) 또는 네이버(`naver`) 인가 코드를 통해 로그인·연동을 수행한다. 신규 가입 시 소셜 프로필에서 만 19세 이상 성인 여부(`birth_date`) 또는 성별(`gender`)이 확인되지 않으면 직접 입력을 요구하며, 미성년으로 확인되면 가입을 차단한다(`REQ-AUTH-007`, `REQ-AUTH-001` — 도입 확정 시 소셜 계정 연동 테이블 추가).
+- **Description**: 카카오(`kakao`) 또는 네이버(`naver`) 인가 코드를 통해 로그인·연동을 수행한다. 신규 가입 시 소셜 프로필에서 만 19세 이상 성인 여부(`birth_date`) 또는 성별(`sex`: `FEMALE` | `MALE`)이 확인되지 않으면 직접 입력을 요구하며, 미성년으로 확인되면 가입을 차단한다(`REQ-AUTH-007`, `REQ-AUTH-001` — 도입 확정 시 소셜 계정 연동 테이블 추가).
 - **인증**: 불필요
 - **Request Header**: `Content-Type: application/json`
 - **Request Parameter (Path)**: `provider` (`kakao` | `naver`)
@@ -269,18 +269,18 @@
     "authorization_code": "4/0AeaYSH...",
     "redirect_uri": "https://welloop.example.com/oauth/callback",
     "birth_date": "1976-05-14",
-    "gender": "FEMALE",
+    "sex": "FEMALE",
     "terms_agreed": true,
     "privacy_agreed": true,
     "privacy_document_version": "v3.0"
   }
   ```
 - **Response Body (`200 OK` — 성인·성별 확인 완료 시 2번 로그인과 동일 JWT 발급 / 미확인 시 `202 Accepted`)**:
-  - 소셜 제공자에서 생년월일·성별이 제공되지 않고 요청에 `birth_date` 또는 `gender`가 없는 경우 `{ "requires_additional_info": true, "missing_fields": ["birth_date", "gender"], "oauth_signup_token": "tmp_..." }` 반환 후 직접 입력 유도
+  - 소셜 제공자에서 생년월일·성별이 제공되지 않고 요청에 `birth_date` 또는 `sex`가 없는 경우 `{ "requires_additional_info": true, "missing_fields": ["birth_date", "sex"], "oauth_signup_token": "tmp_..." }` 반환 후 직접 입력 유도
 - **Status Code**:
   - `200 OK`: 소셜 로그인(또는 신규 성인 가입) 성공
-  - `202 Accepted`: 성인 여부 또는 성별 미확인 — 추가 필수 정보(`birth_date`, `gender`) 직접 입력 및 필수 약관 동의 필요
-  - `400 Bad Request`: 지원하지 않는 `provider`, 만 19세 미만 생년월일(`UNDERAGE_RESTRICTED`), 유효하지 않은 인가 코드
+  - `202 Accepted`: 성인 여부 또는 성별 미확인 — 추가 필수 정보(`birth_date`, `sex`) 직접 입력 및 필수 약관 동의 필요
+  - `400 Bad Request`: 지원하지 않는 `provider`, 만 19세 미만 생년월일(`UNDERAGE_RESTRICTED`), 허용되지 않은 `sex` 값, 유효하지 않은 인가 코드
   - `429 Too Many Requests`: 반복 요청 제한 (`RATE_LIMIT_EXCEEDED`)
 - **관련 테이블 · 요구사항**: `users`, `consents` · `REQ-AUTH-007`, `REQ-AUTH-001`, `SR-008`
 
@@ -288,7 +288,7 @@
 
 ### 5. 내 회원정보 조회 · P0
 - **Method / Endpoint**: `GET /api/v1/users/me`
-- **Description**: 로그인한 사용자 본인의 기본 계정 정보(`users` 테이블 기준, 가입 시 선택한 `gender` 포함)를 조회한다. 타인의 정보는 조회할 수 없으며(`SR-003`), 가입 시 저장된 `gender`는 초기 건강 평가(02 구역) 및 모델 적용 조건 판정(03 구역)에서 그대로 재사용한다.
+- **Description**: 로그인한 사용자 본인의 기본 계정 정보(`users` 테이블 기준, 가입 시 선택한 필수 성별 `sex` 및 `status` 포함)를 조회한다. 타인의 정보는 조회할 수 없으며(`SR-003`), `users.sex`는 초기 건강 평가(02 구역)에서 중복 수집하지 않고 그대로 재사용하며 모델 적용 조건 판정(03 구역)의 기준값으로 활용한다(`REQ-ASMT-001`).
 - **인증**: 필요
 - **Request Header**: `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -299,7 +299,7 @@
     "user_id": 1,
     "email": "user@example.com",
     "birth_date": "1976-05-14",
-    "gender": "FEMALE",
+    "sex": "FEMALE",
     "role": "USER",
     "status": "ACTIVE",
     "created_at": "2026-11-26T10:00:00+09:00",
@@ -315,7 +315,7 @@
 
 ### 6. 내 회원정보 수정 · P0
 - **Method / Endpoint**: `PATCH /api/v1/users/me`
-- **Description**: 본인의 비밀번호 변경 또는 오입력된 생년월일(`birth_date`)·성별(`gender`) 정정 등 허용된 계정 정보를 수정한다. `birth_date` 또는 `gender` 변경 시 만 19세 이상 여부 재검증 및 모델 적용 조건 재판정(`trigger_type = PROFILE_UPDATE`, `REQ-PRED-005`)을 수행한다(`REQ-AUTH-004`).
+- **Description**: 본인의 비밀번호 변경 또는 오입력된 생년월일(`birth_date`)·성별(`sex`) 정정 등 허용된 계정 정보를 수정한다. `birth_date` 또는 `sex` 변경 시 만 19세 이상 여부 재검증 및 모델 적용 조건 재판정(`trigger_type = PROFILE_UPDATE`, `REQ-PRED-005`)을 수행한다(`REQ-AUTH-004`).
 - **인증**: 필요
 - **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -323,7 +323,7 @@
   ```json
   {
     "birth_date": "1976-05-14",
-    "gender": "FEMALE",
+    "sex": "FEMALE",
     "current_password": "Welloop!2345",
     "new_password": "NewPassword!987"
   }
@@ -333,7 +333,7 @@
   {
     "user_id": 1,
     "birth_date": "1976-05-14",
-    "gender": "FEMALE",
+    "sex": "FEMALE",
     "status": "ACTIVE",
     "restriction_notice": null,
     "updated_at": "2026-11-26T11:20:00+09:00"
@@ -341,7 +341,7 @@
   ```
 - **Status Code**:
   - `200 OK`: 수정 성공 (`birth_date` 정정 결과 만 19세 미만으로 확인된 경우 `users.status = "RESTRICTED"`로 전환, `push_subscriptions` 즉시 삭제 및 탈퇴 안내 문구를 `restriction_notice`로 함께 반환)
-  - `400 Bad Request`: 수정할 값 없음, 허용되지 않은 `gender` 값, 새 비밀번호 형식 오류 (`VALIDATION_ERROR`)
+  - `400 Bad Request`: 수정할 값 없음, 허용되지 않은 `sex` 값, 새 비밀번호 형식 오류 (`VALIDATION_ERROR`)
   - `401 Unauthorized`: 토큰 만료·비밀번호 변경 시 `current_password` 불일치 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
 - **관련 테이블 · 요구사항**: `users`, `push_subscriptions`, `model_determinations` · `REQ-AUTH-004`, `REQ-PRED-005`, `SR-037`, `TBD-028`
 - **비고**:
@@ -735,7 +735,7 @@
 
 | # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
 |---|---|---|---|
-| 1 | 이메일 인증·비밀번호 재설정 만료 및 소셜 로그인 도입 | `TBD-027`, `REQ-AUTH-006~007` | 12/2 결정분(`gender: FEMALE \| MALE` 가입 시 필수 선택 및 초기 평가 재사용) 반영 완료. 이메일 인증 방식(`TBD-027`), 1회용 비밀번호 재설정 토큰 만료 시간 및 P2 소셜 로그인(`4-3번`) 도입 시점 백엔드·기획 확인 필요 |
+| 1 | 이메일 인증·비밀번호 재설정 만료 및 소셜 로그인 도입 | `TBD-027`, `REQ-AUTH-006~007` | 12/2 결정 및 ERD `users.sex`(`not null`, `FEMALE \| MALE`) 일치 반영 완료. 이메일 인증 방식(`TBD-027`), 1회용 비밀번호 재설정 토큰 만료 시간 및 P2 소셜 로그인(`4-3번`) 도입 시점 백엔드·기획 확인 필요 |
 | 2 | 동의 문서 분리 여부 및 외부 AI 고지 | `TBD-030`, `TBD-035`, `REQ-AUTH-003`, `SR-036`, `SR-041` | ERD v3.0 5종(`PRIVACY_GENERAL`, `HEALTH_DATA`, `IMAGE_PROCESSING`, `PUSH_NOTIFICATION`, `EXTERNAL_AI`) 및 `document_version` 컬럼 일치 완료. `IMAGE_PROCESSING`·`EXTERNAL_AI` 별도 동의 최종 필요 여부는 `TBD-030` 확정 시 반영 |
 | 3 | 탈퇴 시 데이터 파기 및 알림 보관 만료 기간 | `TBD-030`, `REQ-AUTH-005`, `REQ-NOTI-001` | 탈퇴 시 즉시 파기 범위 및 `notifications.expires_at`(기준안 생성 후 30일) 최종 확정 필요 |
 | 4 | 외부 브라우저 Push 구독 API (P2) | `REQ-NOTI-005`, `push_subscriptions` | P2 외부 Push 도입 확정 시 `POST/DELETE /api/v1/users/me/push-subscriptions` 엔드포인트 추가(`PUSH_NOTIFICATION` 동의 필수) |

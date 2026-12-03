@@ -2,16 +2,15 @@
 
 ## 02. 초기 건강 평가 및 혈중 지질검사 입력
 
-* **관련 테이블**: `users`(`gender` 재사용), `questionnaires`, `checkup_records`, `record_change_logs`, `safety_alerts`, `model_determinations`, `determination_reasons`
+* **관련 테이블**: `users`(`sex` 재사용), `questionnaires`, `checkup_records`, `record_change_logs`, `safety_alerts`, `model_determinations`, `determination_reasons`
 * **관련 요구사항**: `REQ-ASMT-001~009`, `REQ-LOG-003~006`, `DR-014`, `DR-021~023`, `DR-029`, `NFR-103`, `SR-014`, `SR-020`, `SR-035`, `SR-037`, `SR-039`, `SR-041`, `SR-043`
 * **공통 Enum 정의**:
-  * `Gender` *(12/2 결정 · 회원가입 시 필수 입력된 `users.gender` 재사용)*: `FEMALE` (여성) / `MALE` (남성 — C 분기 안내 대상)
   * `Menopause_status` *(ERD v3.0 · 요구사항 §3.2 5단계)*: `PRE` (폐경 전) / `EARLY_PERI` (폐경 이행기 초기) / `LATE_PERI` (폐경 이행기 후기) / `POST` (폐경 후) / `UNDETERMINED` (판정 불가 — B 분기로 가지 않음, `MENOPAUSE_UNKNOWN` C 분기)
   * `Yes_no_unknown` *(ERD v3.0 · 3.3)*: `YES` (예 / 해당 / 현재 사용) / `NO` (아니오 / 미해당 / 미사용) / `UNKNOWN` (모름 — 미해당으로 처리하지 않음)
   * `Symptom_days_2w` *(ERD v3.0 · `IN-014~015` SWAN 5구간, 구간 단순화 금지)*: `NONE` (지난 2주 전혀 없었다) / `DAYS_1_5` (1~5일) / `DAYS_6_8` (6~8일) / `DAYS_9_13` (9~13일) / `DAILY` (매일)
   * `Smoking_status` *(ERD v3.0 · `IN-016`)*: `NEVER` (비흡연) / `FORMER` (과거 흡연) / `CURRENT` (현재 흡연)
   * `Intensity` *(ERD v3.0 · `IN-046`)*: `LIGHT` (가벼움) / `MODERATE` (중강도) / `VIGOROUS` (고강도)
-  * `Exercise_restriction` *(ERD v3.0 · `IN-048`, `SR-020`)*: `NONE` (제한 없음) / `LIGHT_WALK_OK` (가벼운 걷기 가능 → `LIGHT` 챌린지만) / `SEATED_ONLY` (앉아서만 가능 → `ACT-04`만) / `PROHIBITED` (운동하지 말라고 함 → 신체활동 추천·선택 차단) / `UNKNOWN` (잘 모름 → 신체활동 추천·선택 차단)
+  * `Exercise_restriction` *(ERD v3.0 · `IN-048`, `SR-020`)*: `NONE` (제한 없음) / `LIGHT_WALK_OK` (가벼운 걷기 가능 → `LIGHT` 챌린지만) / `SEATED_ONLY` (앉아서만 가능 → `ACT-14`만) / `PROHIBITED` (운동하지 말라고 함 → 신체활동 추천·선택 차단) / `UNKNOWN` (잘 모름 → 신체활동 추천·선택 차단)
   * `Bp_source` *(ERD v3.0 · `DR-014`)*: `CLINIC` (병원·검진기관 측정 `checkup_records`) / `HOME` (가정 측정 `blood_pressure_logs`)
   * `Tg_status` *(ERD v3.0 · `DR-021` 동일 검사 시점 TG 상태 — 원시 수치 미저장)*: `UNDER_400` (400 mg/dL 미만) / `OVER_400` (400 mg/dL 이상 — C 분기 및 진료 상담 안내) / `UNKNOWN` (미확인 — 400 미만으로 간주하지 않음, 확인 권장)
   * `Checkup_input_source` *(ERD v3.0 · `REQ-ASMT-004`, `REQ-ASMT-008~009`)*: `DIRECT` (직접 수치 입력 후 확인) / `OCR_CONFIRMED` (검진 결과지 사진·PDF 인식 후 사용자 확인)
@@ -20,7 +19,7 @@
 
 | No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 |
 |---|---|---|---|---|---|
-| 14 | `POST` | `/api/v1/questionnaires` | 초기 건강 평가 저장 (가입 시 입력한 `gender` 재사용 · Q0 통합 · ERD v3.0 컬럼 정합) | P0 (중간저장 P1) | REQ-ASMT-001~007, DR-014, DR-023, SR-043 |
+| 14 | `POST` | `/api/v1/questionnaires` | 초기 건강 평가 저장 (가입 시 입력한 `users.sex` 재사용 · Q0 통합 · ERD v3.0 컬럼 정합) | P0 (중간저장 P1) | REQ-ASMT-001~007, DR-014, DR-023, SR-043 |
 | 15 | `GET` | `/api/v1/questionnaires/draft` | 작성 중인 초기 건강 평가(임시 저장본) 조회 (30일 보관 후 파기) | P1 | REQ-ASMT-007 |
 | 16 | `GET` | `/api/v1/questionnaires/latest` | 가장 최근 완료된 초기 건강 평가 조회 | P0 | REQ-ASMT-001~006, SR-037 |
 | 16-1 | `POST` | `/api/v1/checkups/ocr-extract` | 검진 결과지 업로드·항목 추출 (메타데이터 제거 · 즉시/최대 30분 내 파기) | P0 | REQ-ASMT-008~009, SR-039, SR-041 |
@@ -33,7 +32,7 @@
 
 * **Method / Endpoint**: `POST /api/v1/questionnaires`
 * **Description**: 입력 사전(3장 `IN-013~016`, `IN-023~028`, `IN-041~052`) 및 ERD v3.0 `questionnaires` 테이블에 정의된 모델 적용 조건(폐경 단계 `menopause_status`, **Q0 월경 기반 분류 제한 조건 통합 문항 `menstrual_confounder`**, 고LDL 진단·현재 지질강하제 복용·모델 2 과거 지질 이력 `past_lipid_history`), SWAN 5구간 홍조·야간발한 빈도, 흡연, 키·체중, 식습관 5문항, 신체활동·운동 제한, 식이 제한, 간접흡연, 야외활동, 증상 불편도 3종을 수집한다(`REQ-ASMT-001~007`, `SR-043`).
-  * **성별(`users.gender`) 재사용 (12/2 결정)**: 성별은 회원가입(`POST /api/v1/auth/signup`) 시 필수로 입력받은 `users.gender`(`FEMALE` | `MALE`)를 그대로 재사용하므로 초기 건강 평가 요청 본문에서 중복 수집하지 않는다(남성 가입자는 폐경·월경 관련 여성 전용 문항 없이 필요한 생활습관 문항만 작성 가능 `REQ-ASMT-001`).
+  * **성별(`users.sex`) 재사용 (`REQ-ASMT-001`, 12/2 결정)**: 성별은 회원가입(`POST /api/v1/auth/signup`) 시 필수로 입력받은 `users.sex`(`FEMALE` | `MALE`)를 그대로 재사용하므로 초기 건강 평가 요청 및 응답 본문에는 성별 필드를 두지 않는다(남성 가입자는 폐경·월경 관련 여성 전용 문항 없이 필요한 생활습관 문항만 작성 가능).
   * *(참고: 모델 입력용 실측 허리둘레·수축기 혈압·LDL-C는 ERD v3.0 구조에 따라 `checkup_records`·`health_logs`·`blood_pressure_logs` 테이블에서 측정일·출처와 함께 관리하며, 초기 평가 흐름에서 현재 실측 허리둘레·혈압을 함께 입력받는 경우 해당 기록 API 또는 내부 트랜잭션으로 각각의 테이블에 분리 저장한다.)*
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 미동의·철회 시 `403 CONSENT_REQUIRED`, 미성년 확인 계정 `status = RESTRICTED`는 `403 USER_RESTRICTED`)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
@@ -83,7 +82,6 @@
   {
     "questionnaire_id": 105,
     "is_completed": true,
-    "gender": "FEMALE",
     "menopause_status": "EARLY_PERI",
     "menstrual_confounder": "NO",
     "bmi": 22.5,
@@ -99,9 +97,9 @@
   * `400 Bad Request`: 허용되지 않은 Enum 값, 물리적 허용 범위(§3.6 신체계측 기준) 밖 수치, `smoking_status != "CURRENT"`인데 `quit_intention`이 전달된 경우 (`VALIDATION_ERROR`)
   * `401 Unauthorized`: 토큰 없음·만료·토큰 종류 불일치 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
   * `403 Forbidden`: 건강정보 별도 동의(`HEALTH_DATA`) 미확보 (`CONSENT_REQUIRED`) 또는 미성년 확인 계정 기능 중지 (`USER_RESTRICTED`)
-* **관련 테이블 · 요구사항**: `users`(`gender`), `questionnaires`, `safety_alerts` · `REQ-ASMT-001~007`, `DR-014`, `DR-023`, `DR-029`, `NFR-103`, `SR-001`, `SR-020`, `SR-035`, `SR-043`
+* **관련 테이블 · 요구사항**: `users`(`sex`), `questionnaires`, `safety_alerts` · `REQ-ASMT-001~007`, `DR-014`, `DR-023`, `DR-029`, `NFR-103`, `SR-001`, `SR-020`, `SR-035`, `SR-043`
 * **비고**:
-  * **가입 성별 재사용 및 정정 경로 (`REQ-ASMT-001`, `REQ-AUTH-004`)**: 성별은 `users.gender`를 자동으로 불러와 적용하며(응답의 `gender`는 `users.gender` 조회값), 성별 정정이 필요한 경우 `PATCH /api/v1/users/me`(6번 API)를 통해 수정한다.
+  * **가입 성별 재사용 및 정정 경로 (`REQ-ASMT-001`, `REQ-AUTH-004`)**: 성별은 가입 때 받은 `users.sex`(`FEMALE` | `MALE`)를 그대로 재사용하며, 계정 성별 조회는 `GET /api/v1/users/me`(5번 API), 정정은 `PATCH /api/v1/users/me`(6번 API)를 통해 처리한다.
   * **Q0 월경 기반 분류 제한 조건 통합 및 최소 수집 (`REQ-ASMT-005`, `IN-024~025`, `SR-043`)**: 자궁·난소 수술, 호르몬제 복용, 임신·수유 등 월경 기반 폐경 분류 제한 조건은 개별 사유나 수술일·약물명을 묻거나 저장하지 않고 **`menstrual_confounder` 통합 문항 하나(`YES` / `NO` / `UNKNOWN`)**로만 수집한다. `YES` 또는 `UNKNOWN`이면 판정 사유 코드 `MENSTRUAL_CONFOUNDER`(C 분기)로 처리한다. 또한 Q1·Q2 원본 응답이나 마지막 월경 날짜는 저장하지 않고 산출된 `menopause_status` 5단계만 저장한다(`IN-013`, `IN-023`).
   * **미응답·모름 처리 및 초안 파기 (`REQ-ASMT-007`, 3.3)**: 모든 문항은 `nullable`(미응답)을 허용하되 미응답이나 `UNKNOWN`을 임의로 `0`·평균값·미해당(`NO`)으로 대치하지 않는다. 미완료 임시 저장 초안(`is_completed = false`)은 마지막 수정일(`updated_at`)로부터 **30일 경과 시 자동 파기**한다.
   * **응급 의심 증상 최우선 (`SR-035`)**: `has_emergency_symptom: true`인 경우 즉시 `safety_alerts`에 이력을 남기고 `alert_type: "EMERGENCY_119"` 안내를 최우선 반환한다.
@@ -109,17 +107,17 @@
 ### 15. 작성 중인 초기 건강 평가(임시 저장본) 조회 · P1
 
 * **Method / Endpoint**: `GET /api/v1/questionnaires/draft`
-* **Description**: 사용자가 초기 평가 도중 중간 저장(`is_completed: false`)한 뒤 30일 이내 재진입했을 때 작성 중이던 내용을 복원한다(`REQ-ASMT-007`, 가입 시 입력한 `users.gender` 함께 반환).
+* **Description**: 사용자가 초기 평가 도중 중간 저장(`is_completed: false`)한 뒤 30일 이내 재진입했을 때 작성 중이던 문진 내용을 복원한다(`REQ-ASMT-007` — 성별은 가입 시 저장된 `users.sex`를 재사용하므로 문진 초안 응답에는 포함하지 않음).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
-* **Response Body (`200 OK`)**: 작성 중인 임시 저장본이 있을 경우 14번 Request Body와 동일한 ERD `questionnaires` 필드 + `gender`(`users.gender`) + `updated_at` 반환, 없을 경우 `{ "draft": null }` 반환
+* **Response Body (`200 OK`)**: 작성 중인 임시 저장본이 있을 경우 14번 Request Body와 동일한 ERD `questionnaires` 필드 + `updated_at` 반환, 없을 경우 `{ "draft": null }` 반환
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-* **관련 테이블 · 요구사항**: `questionnaires`, `users` · `REQ-ASMT-007`
+* **관련 테이블 · 요구사항**: `questionnaires` · `REQ-ASMT-007`
 
 ### 16. 가장 최근 완료된 초기 건강 평가 조회 · P0
 
 * **Method / Endpoint**: `GET /api/v1/questionnaires/latest`
-* **Description**: 본인(`user_id`)의 완료된(`is_completed: true`) 가장 최신 초기 건강 평가 데이터를 가입 성별(`users.gender`)과 함께 조회한다. 동의 철회·미성년 제한(`status = RESTRICTED`) 계정이라도 정보주체 본인 열람 권리 행사로 조회할 수 있다(`SR-037`).
+* **Description**: 본인(`user_id`)의 완료된(`is_completed: true`) 가장 최신 초기 건강 평가 데이터를 조회한다(`REQ-ASMT-001~006` — 성별은 가입 때 받은 `users.sex`를 재사용하므로 `GET /api/v1/users/me`에서 확인). 동의 철회·미성년 제한(`status = RESTRICTED`) 계정이라도 정보주체 본인 열람 권리 행사로 조회할 수 있다(`SR-037`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK`)**:
@@ -128,7 +126,6 @@
   {
     "questionnaire_id": 105,
     "is_completed": true,
-    "gender": "FEMALE",
     "menopause_status": "EARLY_PERI",
     "menstrual_confounder": "NO",
     "high_ldl_diagnosed": "NO",
@@ -147,7 +144,7 @@
   ```
 
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found`
-* **관련 테이블 · 요구사항**: `questionnaires`, `users` · `REQ-ASMT-001~006`, `SR-003`, `SR-037`
+* **관련 테이블 · 요구사항**: `questionnaires` · `REQ-ASMT-001~006`, `SR-003`, `SR-037`
 
 ### 16-1. 검진 결과지 업로드 및 항목 추출 (원본 미보관 · 확인 화면용 임시 반환) · P0
 
