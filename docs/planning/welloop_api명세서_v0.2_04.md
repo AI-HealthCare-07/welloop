@@ -6,7 +6,7 @@
 * **관련 요구사항**: `REQ-CHAL-001~004`, `REQ-CHAL-006`, `REQ-CHAL-008`, `REQ-CHAL-010`, `REQ-LOG-001`, `REQ-LOG-005`, `REQ-LOG-007~008`, `REQ-PRED-005`, `REQ-GAME-001~003`, `REQ-FOOD-003`, `DR-023`, `SR-003`, `SR-017~026`, `SR-034~035`, `SR-037`, `SR-043`, `TBD-013`, `TBD-015~018`, `TBD-030`, `TBD-032`, `TBD-036`
 * **공통 Enum 정의**:
   * `Health_care_area` *(`REQ-CHAL-001` 4.5 건강관리 관심 영역 8종 — 챌린지 수행 영역과 구분)*: `DIET` / `ACTIVITY` / `WEIGHT_WAIST` / `SMOKING_CESSATION` / `SLEEP_REST` / `VITAMIN_D_OUTDOOR` / `MENOPAUSE_SYMPTOM` / `HEALTH_MONITORING`
-  * `Challenge_category` *(ERD v3.0 · 챌린지 설계서 5장 기준 MVP 챌린지 9개 + 기록 도구 1개: `DIT-10`, `ACT-11~14`, `SMK-10`, `OUT-10`, `RST-11~13`)*: `DIET` (식습관 `DIT-10`, 핵심) / `ACTIVITY` (신체활동 `ACT-11~14`, 핵심) / `WAIST` (체중·허리둘레 — 설계서 5.6.1에 따라 MVP 단독 챌린지 없음, 건강 기록 `health_logs`로 관리·코드만 유지) / `SMOKING` (금연 `SMK-10`, 핵심·흡연자 및 간접흡연 노출자) / `ALCOHOL` (절주 — MVP 제외, 값만 유지) / `OUTDOOR` (야외활동 `OUT-10`, 보조) / `REST` (수면·휴식 `RST-11~12` 및 수면 기록 도구 `RST-13`, 보조)
+  * `Challenge_category` *(ERD v3.0 · 챌린지 설계서 5장 기준 MVP 챌린지 9개 + 기록 도구 1개: `DIT-10`, `ACT-11~14`, `SMK-10`, `OUT-10`, `RST-11~13`)*: `DIET` (식습관 `DIT-10`, 핵심) / `ACTIVITY` (신체활동 `ACT-11~14`, 핵심) / `WAIST` (체중·허리둘레 — 설계서 5.6.1에 따라 MVP 단독 챌린지 없음, 건강 기록 `health_logs`로 관리·코드만 유지) / `SMOKING` (금연 `SMK-10`, 핵심·흡연자 대상 — 간접흡연은 안내 콘텐츠) / `ALCOHOL` (절주 — MVP 제외, 값만 유지) / `OUTDOOR` (야외활동 `OUT-10`, 보조) / `REST` (수면·휴식 `RST-11~12` 및 수면 기록 도구 `RST-13`, 보조)
   * `Challenge_cycle` *(ERD v3.0)*: `DAILY` (일간 챌린지) / `WEEKLY` (주간 챌린지 — `assigned_date`는 해당 주 월요일 고정)
   * `Goal_type` *(ERD v3.0 · 챌린지 설계서 v0.2)*: `WEEKLY_DAYS` (주 N일 실천) / `WEEKLY_COUNT` (주 N회 실천, 하루 최대 1회) / `WEEKLY_TOTAL` (주 N분 — 집 유산소 타이머 `source = TIMER` 시간(체감 강도 무관 휴식 포함 그대로 합산) + 직접 입력 `source = MANUAL` 기록 중 유산소·중강도 이상·10분 이상 기록(고강도 2배 환산)) / `ONCE` (한 번 하면 끝 — 달성률 제외) / `EVENT_RATIO` (상황 있는 날 중 N% — 기록 없는 주는 미집계) / `TOOL` (도구형 — 판정·달성률·연속 기록·단계 조정 및 동시 진행 개수 제외 `RST-13`) / `DAILY_CHECKLIST` (기록한 날마다 확인 항목 중 지킨 비율을 주 N일 분량 채우기 `DIT-10`, 항목 결과는 `challenge_log_items`) / `STREAK` (매일 지키기, 연속·누적 일수 `SMK-10`, `REQ-CHAL-006`, 단계 없음)
   * `Exercise_log_source` *(챌린지 설계서 5.2·5.2.1 · 차기 ERD `exercise_logs.source` 반영)*: `TIMER` (집 운동 타이머 완료 자동 생성 — `WEEKLY_TOTAL` 합산 시 체감 강도와 관계없이 휴식 포함 시간 그대로 반영) / `MANUAL` (사용자 직접 입력 — `WEEKLY_TOTAL` 합산 시 유산소·중강도 이상·10분 이상만 반영하며 고강도는 2배 환산)
@@ -105,7 +105,7 @@
         "challenge_id": 110,
         "code": "DIT-10",
         "category": "DIET",
-        "title": "오늘의 식단 수칙 확인하기",
+        "title": "식단 사진 기록",
         "challenge_cycle": "WEEKLY",
         "goal_type": "DAILY_CHECKLIST",
         "recommended_level": 1,
@@ -113,7 +113,7 @@
         "target_unit": "일/주",
         "role_type": "CORE",
         "is_physical": false,
-        "verify_method": "CHECKLIST,BUTTON",
+        "verify_method": "PHOTO,BUTTON",
         "source_label": "한국지질·동맥경화학회 이상지질혈증 진료지침",
         "priority_reason": "포화지방 줄이기·식이섬유 챙기기 등 핵심 식단 확인 항목(DIT-01~06)을 일상에서 점검합니다."
       },
@@ -141,7 +141,7 @@
         "category": "ACTIVITY",
         "title": "집에서 중강도 유산소 운동하기",
         "excluded_reason_code": "SEATED_ONLY",
-        "excluded_message": "의료진 안내에 따라 앉아서 가능한 운동(ACT-14)만 허용되어 본 챌린지는 추천·선택에서 제외되었습니다."
+        "excluded_message": "의료진 안내에 따라 앉아서 하는 운동(ACT-13)만 허용되어 본 챌린지는 추천·선택에서 제외되었습니다."
       }
     ]
   }
@@ -332,7 +332,7 @@
     "is_outdoor": false,
     "is_daytime": null,
     "is_after_meal": false,
-    "event_outcome": null,
+    "event_result": null,
     "has_exercise_discomfort": false,
     "has_emergency_symptom": false
   }
@@ -354,7 +354,7 @@
     "is_outdoor": true,
     "is_daytime": true,
     "is_after_meal": true,
-    "event_outcome": null,
+    "event_result": null,
     "has_exercise_discomfort": false,
     "has_emergency_symptom": false
   }
@@ -395,9 +395,9 @@
   * `400 Bad Request`: 운동 기록인데 `source`(`TIMER` | `MANUAL`) 누락, **`is_outdoor == false`인데 `is_daytime`에 `null`이 아닌 값(`true` 또는 `false`)을 보낸 경우**, 음수 `sets`·`reps`, 당일·전날 입력 허용 범위를 벗어난 날짜 입력 (`VALIDATION_ERROR`)
   * `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (타인의 `user_challenge_id` 참조 시)
 * **관련 테이블 · 요구사항**: `exercise_logs`(`source`, `sets`, `reps` 차기 ERD 반영 포함), `challenge_logs`, `user_challenges`, `weekly_challenge_results`, `safety_alerts` · `REQ-LOG-001`, `REQ-CHAL-004`, `REQ-CHAL-006`, `SR-033`, `SR-035`
-* **ERD `is_daytime` 컬럼 검증 및 `OUT-10` 판정 규칙 (`REQ-LOG-001` · ERD v3.0 · 설계서 5장 반영)**:
+* **ERD `is_daytime` 컬럼 검증 및 `OUT-10` 판정 규칙 (`REQ-LOG-001` · ERD v3.0 · 설계서 5.4 반영)**:
   1. `is_outdoor == false` (실내 활동): `is_daytime`은 반드시 `null`이어야 한다.
-  2. `is_outdoor == true` (실외 활동): `is_daytime`은 선택 입력(`true` / `false` / `null`) 가능하며, **`is_outdoor: true`이면서 `is_daytime: true`인 경우에만 `OUT-10`(낮 시간 야외 활동) 챌린지 달성 실적에 반영**한다.
+  2. `is_outdoor == true` (실외 활동): `is_daytime`은 선택 입력(`true` / `false` / `null`) 가능하며, **`is_outdoor: true`이면서 `is_daytime: true`이고 수행 시간 `minutes >= 15`(15분 이상)인 경우에만 `OUT-10`(낮 시간 야외 활동) 챌린지 달성 실적에 반영**한다.
 
 ### 36-1. 식단 확인 항목(`DIT-01~06`) 체크 상태 저장 · P1
 

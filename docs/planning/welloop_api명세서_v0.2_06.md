@@ -55,24 +55,22 @@
 
 * **Request Body**:
 
-  ```
+  ```json
   {
     "email": "admin@welloop.example.com",
     "password": "AdminSecure!2026"
   }
-  
   ```
 
 * **Response Body (`200 OK`)**:
 
-  ```
+  ```json
   {
     "access_token": "eyJhbGciOiJIUzI1NiIs...",
     "token_type": "bearer",
     "expires_in": 3600,
     "admin": { "user_id": 999, "email": "admin@welloop.example.com", "role": "ADMIN" }
   }
-  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` / `403 Forbidden` / `423 Locked` / `429 Too Many Requests` (`RATE_LIMIT_EXCEEDED`, 단시간 반복 로그인 시도 및 무작위 대입 방지)
@@ -101,7 +99,7 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```
+  ```json
   {
     "period": {
       "from_date": "2026-11-25",
@@ -160,7 +158,6 @@
       }
     ]
   }
-  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden`
@@ -263,7 +260,7 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```
+  ```json
   {
     "items": [
       {
@@ -299,7 +296,6 @@
     "page": 1,
     "size": 20
   }
-  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden`
@@ -330,14 +326,14 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```
+  ```json
   {
     "items": [
       {
         "challenge_id": 110,
         "code": "DIT-10",
         "category": "DIET",
-        "title": "오늘의 식단 수칙 확인하기",
+        "title": "식단 사진 기록",
         "description": "포화지방 줄이기·식이섬유 챙기기 등 핵심 식단 확인 항목(DIT-01~06)을 일상에서 점검합니다.",
         "challenge_cycle": "WEEKLY",
         "goal_type": "DAILY_CHECKLIST",
@@ -350,7 +346,7 @@
         "safety_exclusion_rules": [],
         "clinical_guideline_ref": "G1",
         "source_label": "한국지질·동맥경화학회 이상지질혈증 진료지침",
-        "verify_method": "CHECKLIST,BUTTON",
+        "verify_method": "PHOTO,BUTTON",
         "is_physical": false,
         "is_active": true,
         "updated_at": "2026-11-26T10:00:00+09:00"
@@ -382,7 +378,6 @@
     "page": 1,
     "size": 20
   }
-  
   ```
 
 * **Status Code**:
@@ -411,7 +406,7 @@
 
 * **Request Body**:
 
-  ```
+  ```json
   {
     "code": "RST-14",
     "category": "REST",
@@ -433,12 +428,11 @@
     "is_active": true,
     "change_reason": "향후 챌린지 설계서 개정 항목 마스터 반영 예시"
   }
-  
   ```
 
 * **Response Body (`201 Created`)**:
 
-  ```
+  ```json
   {
     "challenge_id": 614,
     "code": "RST-14",
@@ -446,7 +440,6 @@
     "is_active": true,
     "created_at": "2026-11-27T15:30:00+09:00"
   }
-  
   ```
 
 * **Status Code**:
@@ -473,18 +466,17 @@
 
 * **Request Body**:
 
-  ```
+  ```json
   {
     "description": "낮 시간대 가볍게 야외를 걸으며 일조 활동 습관을 만들어 보세요.",
     "is_active": false,
     "change_reason": "안내 문구 다듬기 및 계절 운영 조정에 따른 신규 배정 일시 중지"
   }
-  
   ```
 
 * **Response Body (`200 OK`)**:
 
-  ```
+  ```json
   {
     "challenge_id": 510,
     "code": "OUT-10",
@@ -494,7 +486,6 @@
     "audit_log_id": 515,
     "updated_at": "2026-11-27T15:35:00+09:00"
   }
-  
   ```
 
 * **Status Code**:
@@ -533,7 +524,7 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```
+  ```json
   {
     "items": [
       {
@@ -563,7 +554,6 @@
     "page": 1,
     "size": 20
   }
-  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden`
@@ -584,7 +574,7 @@
 
 * **Request Body**:
 
-  ```
+  ```json
   {
     "keyword": "한쪽 팔 마비",
     "kind": "EMERGENCY",
@@ -594,12 +584,11 @@
     "is_active": true,
     "change_reason": "뇌졸중 전조 응급 키워드 보강 (SR-033, SR-035)"
   }
-  
   ```
 
 * **Response Body (`201 Created`)**:
 
-  ```
+  ```json
   {
     "keyword_id": 25,
     "keyword": "한쪽 팔 마비",
@@ -609,7 +598,6 @@
     "is_active": true,
     "created_at": "2026-11-27T15:40:00+09:00"
   }
-  
   ```
 
 * **Status Code**:
@@ -636,19 +624,18 @@
 
 * **Request Body**:
 
-  ```
+  ```json
   {
     "severity": "HIGH",
     "template_code": "MSG-021",
     "is_active": true,
     "change_reason": "응급 고정 문구 템플릿(MSG-021) 매핑 확인"
   }
-  
   ```
 
 * **Response Body (`200 OK`)**:
 
-  ```
+  ```json
   {
     "keyword_id": 25,
     "keyword": "한쪽 팔 마비",
@@ -657,7 +644,6 @@
     "is_active": true,
     "updated_at": "2026-11-27T15:42:00+09:00"
   }
-  
   ```
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` / `404 Not Found`
@@ -700,7 +686,7 @@
 
 * **Response Body (`200 OK`)**:
 
-  ```
+  ```json
   {
     "active_policy_version": "elig-v3.0",
     "items": [
@@ -793,7 +779,6 @@
       }
     ]
   }
-  
   ```
 
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden`
@@ -814,7 +799,7 @@
 
 * **Request Body**:
 
-  ```
+  ```json
   {
     "caution_value": 160.0,
     "danger_value": 190.0,
@@ -822,12 +807,11 @@
     "verification_ref": "PR #48 임상 지침 및 안전 기준 검토 합의본",
     "change_reason": "고LDL 진료 권유 경계값 검증 결과 반영"
   }
-  
   ```
 
 * **Response Body (`200 OK`)**:
 
-  ```
+  ```json
   {
     "policy_id": 1,
     "policy_key": "LDL_SAFETY_THRESHOLDS",
@@ -837,7 +821,6 @@
     "audit_log_id": 512,
     "updated_at": "2026-11-27T15:45:00+09:00"
   }
-  
   ```
 
 * **Status Code**:

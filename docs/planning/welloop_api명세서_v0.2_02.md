@@ -10,7 +10,7 @@
   * `Symptom_days_2w` *(ERD v3.0 · `IN-014~015` SWAN 5구간, 구간 단순화 금지)*: `NONE` (지난 2주 전혀 없었다) / `DAYS_1_5` (1~5일) / `DAYS_6_8` (6~8일) / `DAYS_9_13` (9~13일) / `DAILY` (매일)
   * `Smoking_status` *(ERD v3.0 · `IN-016`)*: `NEVER` (비흡연) / `FORMER` (과거 흡연) / `CURRENT` (현재 흡연)
   * `Intensity` *(ERD v3.0 · `IN-046`)*: `LIGHT` (가벼움) / `MODERATE` (중강도) / `VIGOROUS` (고강도)
-  * `Exercise_restriction` *(ERD v3.0 · `IN-048`, `SR-020`)*: `NONE` (제한 없음) / `LIGHT_WALK_OK` (가벼운 걷기 가능 → `LIGHT` 챌린지만) / `SEATED_ONLY` (앉아서만 가능 → `ACT-14`만) / `PROHIBITED` (운동하지 말라고 함 → 신체활동 추천·선택 차단) / `UNKNOWN` (잘 모름 → 신체활동 추천·선택 차단)
+  * `Exercise_restriction` *(ERD v3.0 · `IN-048`, `SR-020`)*: `NONE` (제한 없음) / `LIGHT_WALK_OK` (가벼운 걷기 가능 → `LIGHT` 챌린지만) / `SEATED_ONLY` (앉아서만 가능 → `ACT-13`만) / `PROHIBITED` (운동하지 말라고 함 → 신체활동 추천·선택 차단) / `UNKNOWN` (잘 모름 → 신체활동 추천·선택 차단)
   * `Bp_source` *(ERD v3.0 · `DR-014`)*: `CLINIC` (병원·검진기관 측정 `checkup_records`) / `HOME` (가정 측정 `blood_pressure_logs`)
   * `Tg_status` *(ERD v3.0 · `DR-021` 동일 검사 시점 TG 상태 — 원시 수치 미저장)*: `UNDER_400` (400 mg/dL 미만) / `OVER_400` (400 mg/dL 이상 — C 분기 및 진료 상담 안내) / `UNKNOWN` (미확인 — 400 미만으로 간주하지 않음, 확인 권장)
   * `Checkup_input_source` *(ERD v3.0 · `REQ-ASMT-004`, `REQ-ASMT-008~009`)*: `DIRECT` (직접 수치 입력 후 확인) / `OCR_CONFIRMED` (검진 결과지 사진·PDF 인식 후 사용자 확인)

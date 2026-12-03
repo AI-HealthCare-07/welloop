@@ -24,7 +24,7 @@
 
   * `Care_track` *(ERD v3.0)*: `PREVENTION` (예방 흐름) / `MANAGEMENT` (관리 흐름 — 진단·복약자) / `PENDING_VISIT` (LDL-C 160 이상 진료 여부 재확인 대기 — 예측 보류)
 
-  * `Determination_status` *(ERD v3.0)*: `DONE` (판정 완료) / `INPUT_ERROR` (입력 오류 — 판정하지 않고 수정 요청) / `FAILED` (처리 실패·시스템 장애 `REQ-PRED-012` — 정상 결과로 표시 금지)
+  * `Determination_status` *(ERD v3.0)*: `DONE` (판정 완료) / `INPUT_ERROR` (입력 오류 — 판정하지 않고 수정 요청) / `FAILED` (처리 실패·시스템 장애 `REQ-PRED-012` — 정상 결과로 표시 금지) *(건강정보 동의 `HEALTH_DATA` 철회 시에는 새로 재판정하지 않고 미판정(동의 철회) 상태로 기록·안내)*
 
   * `Provision_status` *(ERD v3.0 · 분기·사유 코드와 별도 관리 `REQ-PRED-002`)*:
 
@@ -34,13 +34,13 @@
 
     * `APPROVED`: 사용자 제공 승인 (`TBD-009` 결정 전 미사용)
 
-  * `Determination_trigger` *(ERD v3.0 · `REQ-PRED-005`)*: `INITIAL` (초기 평가 완료) / `CHECKUP_UPDATE` (검사 결과 입력·수정·삭제) / `PROFILE_UPDATE` (폐경 단계·Q0·진단·복약·생년월일·성별 변경) / `MEASUREMENT_UPDATE` (실측 허리둘레·혈압 갱신) / `LDL_EXPIRED` (LDL 유효기간 경과) / `USER_REQUEST` (사용자 요청 적용 조건 재평가 — 3개월마다 권장, 24번 위험도 재산출과 구분)
+  * `Determination_trigger` *(ERD v3.0 · `REQ-PRED-005`)*: `INITIAL` (초기 평가 완료) / `CHECKUP_UPDATE` (검사 결과 입력·수정·삭제) / `PROFILE_UPDATE` (폐경 단계·Q0·진단·복약·과거 지질 이력 `IN-028`·안면홍조·야간발한 빈도·흡연 상태·생년월일·성별 변경) / `MEASUREMENT_UPDATE` (실측 허리둘레·혈압 갱신) / `LDL_EXPIRED` (LDL 유효기간 경과) / `AGE_BOUNDARY` (A 분기 현재 만 나이가 적용 연령 경계를 지날 때 — 확인 방식은 `TBD-019`) / `USER_REQUEST` (정기 자동 재평가 없이 사용자 직접 요청에 따른 적용 조건 재평가 — 24번 위험도 재산출과 구분)
 
   * `Reason_code` *(ERD v3.0 `determination_reasons` 12종 — 한 판정에 복수 반환 가능 `reason_codes[]`, 승인 상태는 `provision_status`로, 처리 실패는 `status = FAILED`로 분리)*:
 
     * `MALE`: **[C]** 남성 (12/2 결정에 따라 회원가입 시 필수 입력된 `users.sex == MALE` 기준 재사용)
 
-    * `OUT_OF_AGE_RANGE`: **[C]** 적용 연령 범위 밖 (LDL-C 검사 당시 모델 1 만 42~52세, 모델 2 만 44~56세)
+    * `OUT_OF_AGE_RANGE`: **[C]** 적용 연령 범위 밖 (LDL-C 검사 당시 모델 1 만 42~52세, 모델 2 만 44~56세 — 활용 가능한 LDL-C 미보유 A 분기 후보 시에는 현재 만 나이로 잠정 판정)
 
     * `MENOPAUSE_UNKNOWN`: **[C]** 폐경 단계 판단 불가 (`UNDETERMINED` 또는 `null`)
 
@@ -327,7 +327,7 @@
 
 * **Method / Endpoint**: `POST /api/v1/determinations/recheck`
 
-* **Description**: 검사 결과 갱신(`CHECKUP_UPDATE`), 프로필·복약·폐경 단계·성별(`users.sex`)·생년월일 변경(`PROFILE_UPDATE`), 실측 허리둘레·혈압 갱신(`MEASUREMENT_UPDATE`), 유효기간 만료(`LDL_EXPIRED`) 또는 **사용자의 직접 적용 조건 재확인 요청(`USER_REQUEST`, 3개월 주기 권장 — 24번 위험도 재산출이 아님)** 시 전체 적용 조건을 재판정하고 새 판정 이력과 `reason_codes[]`를 저장한다(`REQ-PRED-005`). 자동 `A → B` 또는 `MODEL_1 → MODEL_2` 전환을 무작정 보장하지 않고 현 시점 유효 입력 기준으로 엄격히 다시 판정한다.
+* **Description**: 검사 결과 갱신(`CHECKUP_UPDATE`), 프로필·복약·과거 지질 이력(`IN-028`)·폐경 단계·안면홍조/야간발한 빈도·흡연 상태·성별(`users.sex`)·생년월일 변경(`PROFILE_UPDATE`), 실측 허리둘레·혈압 갱신(`MEASUREMENT_UPDATE`), 유효기간 만료(`LDL_EXPIRED`), A 분기 현재 만 나이의 적용 연령 경계 경과(`AGE_BOUNDARY`, `TBD-019`) 또는 **정기 자동 재평가 없이 사용자의 직접 적용 조건 재확인 요청(`USER_REQUEST` — 24번 위험도 재산출이 아님)** 시 전체 적용 조건을 재판정하고 새 판정 이력과 `reason_codes[]`를 저장한다(`REQ-PRED-005`). 자동 `A → B` 또는 `MODEL_1 → MODEL_2` 전환을 무작정 보장하지 않고 현 시점 유효 입력 기준으로 엄격히 다시 판정한다.
 
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 
@@ -371,13 +371,15 @@
 
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found`
 
-* **관련 테이블 · 요구사항**: `users`(`sex`), `model_determinations`, `determination_reasons`, `questionnaires`, `checkup_records`, `health_logs`, `blood_pressure_logs`, `medication_status_logs` · `REQ-PRED-005`, `TBD-007`
+* **관련 테이블 · 요구사항**: `users`(`sex`), `model_determinations`, `determination_reasons`, `questionnaires`, `checkup_records`, `health_logs`, `blood_pressure_logs`, `medication_status_logs` · `REQ-PRED-005`, `TBD-007`, `TBD-019`
+
+* **비고**: **건강정보 동의(`HEALTH_DATA`) 철회 시 처리 원칙 (`REQ-AUTH-003`, `REQ-PRED-005`)**: 사용자가 `HEALTH_DATA` 동의를 철회한 경우에는 기존 건강정보를 읽어 새로 재판정(`POST /api/v1/determinations/recheck`)하지 않고, 현재 상태를 **"미판정(동의 철회)"**으로 구분 기록·표시하며 재동의 전까지 신규 판정을 차단(`403 CONSENT_REQUIRED`)한다.
 
 ### 24. 최신 정보 기반 위험도 재평가 요청 · 사용 제한
 
 * **Method / Endpoint**: `POST /api/v1/predictions/reevaluate`
 
-* **Description**: 최신 건강정보를 바탕으로 모델 예측 확률·위험도를 다시 산출하는 **위험도 재평가의 사용자 제공은 공식 법적·의학적 검토(`TBD-009`, `SR-040`) 완료 전까지 사용 제한(비활성)** 한다(`REQ-DASH-004`). 건강정보·검사값 변경이나 3개월 주기 사용자 요청에 따른 **모델 적용 조건 재판정(`USER_REQUEST`)은 본 API가 아닌 23번(`POST /api/v1/determinations/recheck`)을 사용**한다(`REQ-PRED-005`, `SR-028`).
+* **Description**: 최신 건강정보를 바탕으로 모델 예측 확률·위험도를 다시 산출하는 **위험도 재평가의 사용자 제공은 공식 법적·의학적 검토(`TBD-009`, `SR-040`) 완료 전까지 사용 제한(비활성)** 한다(`REQ-DASH-004`). 건강정보·검사값 변경이나 사용자 직접 요청에 따른 **모델 적용 조건 재판정(`USER_REQUEST`)은 본 API가 아닌 23번(`POST /api/v1/determinations/recheck`)을 사용**한다(`REQ-PRED-005`, `SR-028`).
 
 * **인증**: 필요
 
