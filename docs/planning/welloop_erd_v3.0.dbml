@@ -57,6 +57,8 @@
 //    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않음(REQ-PRED-006)
 // 6. PR #80 리뷰: coach_messages·llm_usage_logs 구현 보류(LLM 기능 보류), risk_predictions는 TBD-009 결정 전까지 행 생성 안 함(구조만 유지),
 //    health_reports는 요약 스냅샷을 저장하지 않고 조회 시 원본 기록으로 재계산(12/3 결정, REQ-RPT-002) — API 48~51 응답 구조는 유지, 저장만 안 함
+//    #76에서 미룬 항목 중 exercise_logs.source(Exercise_log_source TIMER·MANUAL, WEEKLY_TOTAL 합산용), sleep_logs.slept_at·woke_at(RST-13) 추가.
+//    남은 후속 항목(다음 정리 예정): exercise_logs 세트 수·횟수(선택), 외출·온도계 확인 방식과 값, 혈압 측정 팔·recheck_of, 간접흡연 장소·금연 시작일
 // 5. Q3(검사 당시 마지막 월경 경과 기간) 후보는 TBD-010 검증 전이라 컬럼 추가 안 함. MRS 미응답 null·0점 대체 금지(IN-066 개정 반영)
 //
 // ===== API 명세서 v0.2 3차 리뷰(PR #50, 12/2 18:16) 정합 (2026-12-03) =====
@@ -318,6 +320,12 @@ enum Exercise_class {
   AEROBIC [note: '유산소']
   STRENGTH [note: '근력 (요가·필라테스 포함)']
   FLEXIBILITY [note: '유연성 (스트레칭·체조)']
+}
+
+// WEEKLY_TOTAL은 출처별로 나눠 더함: TIMER는 체감 강도와 관계없이 시간 그대로(휴식 포함), MANUAL은 유산소·중강도 이상·10분 이상만 (챌린지 설계서 v0.2 6.1·6.2)
+enum Exercise_log_source {
+  TIMER [note: '집 운동 타이머 종료 시 자동 생성 (ACT-11~14, 챌린지 설계서 5.2·5.2.1)']
+  MANUAL [note: '운동 기록 직접 입력 (IN-062)']
 }
 
 // --- 건강 기록 ---
@@ -642,7 +650,9 @@ Table blood_pressure_logs {
 Table sleep_logs {
   user_id bigint [not null, note: '사용자 id']
   log_date date [not null, note: '기록일']
-  sleep_hours decimal(3,1) [not null, note: '수면 시간 (IN-067, P1)']
+  sleep_hours decimal(3,1) [not null, note: '수면 시간 (IN-067, P1) — 직접 입력하거나 잠든·일어난 시각이 모두 있으면 그 차이로 계산']
+  slept_at timestamp [note: '잠든 시각 (RST-13 "잘게요" 버튼 또는 직접 입력, IN-067, 챌린지 설계서 v0.2 5.5). 선택']
+  woke_at timestamp [note: '일어난 시각 (RST-13 "일어났어요" 버튼 또는 직접 입력). 선택. slept_at보다 늦어야 함']
   created_at timestamp [not null]
   updated_at timestamp
 
@@ -963,7 +973,8 @@ Table exercise_logs {
   exercise_type_id bigint [not null, note: '종목 id']
   custom_name varchar(30) [note: '기타 종목 직접 입력']
   minutes integer [not null, note: '실제 운동 시간 분 (1~300). 환산은 계산할 때만']
-  intensity Intensity [not null, note: '사용자가 고른 체감 강도 — 판정 기준']
+  intensity Intensity [not null, note: '사용자가 고른 체감 강도 — 판정 기준 (TIMER 기록은 설계 강도를 미리 선택, 사용자가 확인·변경)']
+  source Exercise_log_source [not null, default: 'MANUAL', note: '기록 출처 — WEEKLY_TOTAL 합산 규칙이 출처마다 다름 (챌린지 설계서 v0.2 6.1·6.2)']
   is_outdoor bool [note: '실외 여부']
   is_after_meal bool [note: '식후 여부 (걷기 종목만)']
   is_daytime bool [note: '낮 시간 여부 (실외일 때만, OUT-10)']
