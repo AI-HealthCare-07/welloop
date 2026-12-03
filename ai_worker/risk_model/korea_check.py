@@ -147,7 +147,10 @@ def virtual_cohort(train, feats, kn_all, eligible, k: int, bands: list[tuple[int
         mean_pred = np.average(pred[m], weights=eligible.wt_itvex[m]) if m.any() else np.nan
         print(f"    {lo}~{hi}세 | {m.sum()} | {mean_pred * 100:.1f}% | {est * 100:.1f}% | {est / mean_pred:.2f}")
     tot = np.average(pred, weights=eligible.wt_itvex)
+    model = make_model().fit(train[feats].to_numpy(dtype=float), train.y.to_numpy().astype(int))
+    swan = model.predict_proba(train[feats].to_numpy(dtype=float))[:, 1]
     print(f"  전체 적용 n={len(eligible)}, 모델 예측 가중 평균 {tot * 100:.1f}%")
+    print(f"  같은 통계량 비교: SWAN 학습 세트 예측 평균 {swan.mean() * 100:.1f}% (n={len(train)}, 가중치 없음)")
     n_age = kn_all[kn_all.case.notna()].groupby("age").size()
     print(
         f"  유병률 계산 나이별 n: 최소 {n_age.loc[ages.start : ages.stop - 1].min()}, 중앙 {int(n_age.loc[ages.start : ages.stop - 1].median())}"

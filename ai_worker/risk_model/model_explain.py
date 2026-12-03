@@ -12,7 +12,8 @@
     - 오즈비 단위: 나이 5세, 허리둘레 5cm, 수축기 혈압 10mmHg, LDL 10mg/dL, 증상 빈도 1단계, 이행기 초기·흡연 예/아니오.
     - 오즈비 CI: 학습 세트 부트스트랩 1,000회 재적합의 2.5·97.5 백분위(시드 20261202).
     - what-if: 입력이 모두 있는 학습 세트 사람에게 한 입력만 바꿔 예측 차이(%p)의 중앙값·사분위·|차이| ≥5%p 비율을 낸다.
-      ±5%p 기준은 v0.6 입력 정책 분석과 같다.
+      ±5%p 기준은 v0.6 입력 정책 분석과 같다. 바꾼 값이 학습 범위(학습 세트 최소~최대, DR-014·029)를 벗어나면
+      서비스에서는 C 분기라 예측하지 않으므로, 그 인원은 따로 세고 예측 변화 통계에서 뺀다(PR #79 리뷰).
 
 주의
     - 집계 수치만 출력한다 (DR-015·DR-016).
@@ -88,14 +89,18 @@ def what_if(train: pd.DataFrame, feats: list[str], label: str, col: str, delta: 
         ok &= mask
     base = x[ok]
     new = base.copy()
-    new[:, feats.index(col)] += delta
-    p0, p1 = fitted.predict_proba(base)[:, 1], fitted.predict_proba(new)[:, 1]
+    j = feats.index(col)
+    new[:, j] += delta
+    lo, hi = np.nanmin(x[:, j]), np.nanmax(x[:, j])
+    inside = (new[:, j] >= lo) & (new[:, j] <= hi)
+    p0, p1 = fitted.predict_proba(base[inside])[:, 1], fitted.predict_proba(new[inside])[:, 1]
     d = (p1 - p0) * 100
     q = np.percentile(d, [25, 50, 75])
     big = (np.abs(d) >= 5).mean() * 100
+    out = int((~inside).sum())
     print(
-        f"    {label}: n={ok.sum()}, 예측 변화 중앙값 {q[1]:+.1f}%p (사분위 {q[0]:+.1f}~{q[2]:+.1f}), "
-        f"|변화| ≥5%p {big:.1f}%"
+        f"    {label}: n={ok.sum()} 중 바꾼 값이 학습 범위({lo:g}~{hi:g}) 밖 {out}명({out / ok.sum() * 100:.1f}%, C 분기) 제외 → "
+        f"n={inside.sum()}, 예측 변화 중앙값 {q[1]:+.1f}%p (사분위 {q[0]:+.1f}~{q[2]:+.1f}), |변화| ≥5%p {big:.1f}%"
     )
 
 
@@ -120,13 +125,9 @@ def main() -> None:
         if "smoke_now" in feats:
             smokers = (train["smoke_now"] == 1).to_numpy()
             what_if(train, feats, "흡연자가 금연 (흡연 1→0)", "smoke_now", -1, smokers)
-        print("\n[3] 가정혈압 대체 민감도: 수축기 혈압이 진료실보다 낮게 입력될 때 (가정한 차이)")
+        print("\n[3] 가정혈압 대체 민감도: 수축기 혈압을 일부러 −5·−10mmHg 낮춘 조건 (실제 측정 출처 비교 아님)")
         what_if(train, feats, "수축기 혈압 −5mmHg", "sbp", -5)
         what_if(train, feats, "수축기 혈압 −10mmHg", "sbp", -10)
-        lo = np.nanmin(train["sbp"])
-        for shift in (5, 10):
-            out = (train["sbp"].dropna() - shift < lo).mean() * 100
-            print(f"    −{shift}mmHg 시 학습 범위 하한({lo:.0f}) 아래로 내려가 C가 되는 비율: {out:.1f}%")
 
 
 if __name__ == "__main__":
