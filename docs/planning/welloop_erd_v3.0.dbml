@@ -23,7 +23,7 @@
 //
 // ===== API 명세서 v0.2(PR #50) 정합 반영 (2026-12-02) =====
 // API 명세서를 기준으로 이름·구조를 맞춤. 요구사항과 충돌하는 부분은 반영하지 않고 note에 남김
-// 1. 판정 사유 코드(Reason_code)를 API Branch_reason_code 이름으로 변경. 승인 상태(MODEL_APPROVAL_PENDING·ELIGIBLE_APPROVED)는
+// 1. 판정 사유 코드(Reason_code)를 API Reason_code(v0.2 초안 Branch_reason_code) 이름으로 변경. 승인 상태(MODEL_APPROVAL_PENDING·ELIGIBLE_APPROVED)는
 //    사유 코드가 아니라 provision_status, 처리 실패(PREDICTION_FAILED)는 status = FAILED로 관리. Provision_status에 APPROVED 추가
 // 2. challenges: challenge_cycle(Challenge_cycle) 복원, level_targets를 {level_1~3, unit} 객체로(unit 컬럼 삭제),
 //    exclude_rule → safety_exclusion_rules(json 배열), evidence → clinical_guideline_ref
@@ -46,6 +46,30 @@
 // 4. TBD-021: 입력 허용 범위(요구사항 §3.5 혈압, §3.6 LDL-C·신체계측)를 컬럼 note에 기록
 // 5. PR #76 리뷰: 증상 기록을 MRS 11문항(mrs_logs)으로 변경(symptom_logs·Symptom_type 삭제, REQ-LOG-007), 모델 2 과거 이력
 //    통합 문항(questionnaires.past_lipid_history, IN-028), input_snapshot 모델별 변수 구분, 처리 실패 시 과거 결과 대체 표시 금지
+//
+// ===== 요구사항 정의서 PR #78 정합 (2026-12-02) =====
+// 1. 재판정 계기(Determination_trigger): TBD-007 트리거 목록 반영, AGE_BOUNDARY 추가(A 분기 현재 나이 연령 경계),
+//    USER_REQUEST의 '3개월마다 권장' 삭제(정기 자동 재평가 없음), 동의 철회는 재판정 계기가 아님 (REQ-PRED-005)
+// 2. 나이 산출: LDL-C·검사일 없음·유효기간 경과 시 현재 만 나이로 A 분기 잠정 판정 (IN-011)
+// 3. 성별 가입 시 필수(여성/남성, REQ-AUTH-001·IN-021·TBD-027): questionnaires.sex → users.sex(not null) 이동, 초기 평가에서 재사용
+//    (REQ-ASMT-001). Sex.NO_ANSWER·Reason_code.SEX_UNKNOWN 삭제. API #50은 questionnaires.sex·NO_ANSWER 기준이라 API 리뷰 요청
+// 4. 실제 서비스와 교육용 예측 시연 분리(12/2 팀 합의, SR-040, REQ-DASH-003~004): 교육용 시연은 실제 계정·건강기록과 분리된
+//    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. 실제 사용자 risk_predictions 생성 여부는 TBD-009
+// 5. Q3(검사 당시 마지막 월경 경과 기간) 후보는 TBD-010 검증 전이라 컬럼 추가 안 함. MRS 미응답 null·0점 대체 금지(IN-066 개정 반영)
+//
+// ===== API 명세서 v0.2 3차 리뷰(PR #50, 12/2 18:16) 정합 (2026-12-03) =====
+// 1. 추가: health_reports·Report_status·Report_section(API 48~51), coach_messages.guideline_sources·based_on_context(API 44),
+//    meal_logs.feedback_content(API 52·53), Alert_source.QUESTIONNAIRE(API 14), wording_rules.level·channels 기본값(API 64 미전달)
+// 2. 정리: Alert_source.SYMPTOM_LOG → MRS_LOG, API가 이미 반영한 항목의 '추가 요청' 문구 삭제(LDL_OVER_190, DAILY_CHECKLIST·STREAK,
+//    PERSONAL_DATA_*), Provision_status·MENSTRUAL_CONFOUNDER의 옛 API 이름 삭제, WAIST·WEEKLY·is_daytime(OUT-10) note를 챌린지 설계서 v0.2에 맞춤
+// 3. API 리뷰 요청(ERD에 반영하지 않음): 성별을 signup으로 옮기고 Sex.NO_ANSWER·SEX_UNKNOWN 삭제(API 01·02·03·06),
+//    Determination_trigger.AGE_BOUNDARY 추가·USER_REQUEST "3개월" 삭제(API 03 23·24번), user_categories에 Health_care_area 8종 저장(API 04 30·31번,
+//    챌린지 설계서 5.6.1은 Challenge_category), 챌린지 코드 예시(DIT-01·ACT-01·OUT-01·WST-01 → v0.2 코드), API 36번 is_done 필드 없음·event_outcome
+//    → event_result·custom_name 시 종목 id·log_id 대상, 사용자 단위 consecutive·cumulative_days, 달성률 단위(소수/정수) 통일,
+//    리포트 PDF 보관(has_pdf·pdf_url, REQ-RPT-003)·summary_snapshot 최신 수정 반영(REQ-RPT-002)·sleep_summary 섹션, operational_policies의
+//    expose_probability·expose_shap 플래그(REQ-PRED-013, SR-040)
+// 4. 백엔드 확인: refresh 토큰 서버 폐기(API 3·4·4-2) 저장 위치(DB 테이블 또는 Redis), API 55 active_users 정의(로그인 기준이면 users.last_login_at 필요),
+//    API 45 사용자별 LLM 일일 상한 카운터, 동의 철회 시 '미판정' 기록 방식(TBD-007)
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 내부 예측 수행 여부. 수행하지 않으면 risk_predictions는 만들지 않음(model_versions는 판정 이력 연결용으로 유지)
@@ -105,8 +129,8 @@ enum Bp_source {
 
 enum Sex {
   FEMALE [note: '여성']
-  MALE [note: '남성 — 모델 적용 제외 (REQ-PRED-001)']
-  NO_ANSWER [note: '응답 안 함 — 적용 조건 확인 불가. 선택지는 TBD-027']
+  MALE [note: '남성 — 모델 적용 제외(C), 일반 건강관리 기능은 이용 가능 (REQ-PRED-001)']
+  // v3.0 NO_ANSWER 삭제: 가입 시 여성/남성 필수 선택 (REQ-AUTH-001, IN-021, TBD-027 12/2 결정)
 }
 
 enum Menopause_status {
@@ -179,31 +203,31 @@ enum Determination_status {
 }
 
 enum Provision_status {
-  NOT_APPROVED [note: '사용자 제공 미승인 (현재 모든 판정의 기본값). API의 MODEL_APPROVAL_PENDING에 해당']
+  NOT_APPROVED [note: '사용자 제공 미승인 (현재 모든 판정의 기본값)']
   LEGAL_REVIEW_PENDING [note: '법적 검토 미완료 — 미승인과 동일 처리, 구분 기록 (REQ-PRED-002)']
-  APPROVED [note: '사용자 제공 승인 — TBD-009 결정 전에는 쓰지 않음. API의 ELIGIBLE_APPROVED에 해당']
+  APPROVED [note: '사용자 제공 승인 — TBD-009 결정 전에는 쓰지 않음']
 }
 
 enum Determination_trigger {
   INITIAL [note: '초기 평가 완료']
-  CHECKUP_UPDATE [note: '검사 결과 입력·수정']
-  PROFILE_UPDATE [note: '폐경 단계·Q0 월경 기반 분류 제한 조건·진단·복약·생년월일 변경']
-  MEASUREMENT_UPDATE [note: '허리둘레·혈압 갱신']
-  LDL_EXPIRED [note: 'LDL 유효기간 경과 (모델 1 2년, 모델 2 1년)']
-  USER_REQUEST [note: '사용자 요청 재평가 (REQ-PRED-005, 3개월마다 권장). 위험도 재산출이 아님 — API RISK_REEVALUATION과 구분']
+  CHECKUP_UPDATE [note: 'LDL-C·TG 상태·검사일 입력·수정·삭제']
+  PROFILE_UPDATE [note: '문진 변경 — 폐경 단계 문항(Q0~Q2, Q3는 검증 후)·진단·복약·과거 이력(IN-028)·안면홍조·야간발한 빈도·흡연 변경, 생년월일 정정']
+  MEASUREMENT_UPDATE [note: '허리둘레·SBP 입력·수정·삭제. 계측값 별도 만료는 없고 LDL 유효기간과 연계']
+  LDL_EXPIRED [note: 'LDL 유효기간 경과 (모델 1 2년, 모델 2 1년). 확인 방식(배치 또는 접속 시)은 TBD-019']
+  AGE_BOUNDARY [note: 'A 분기 잠정 판정에 쓴 현재 만 나이가 적용 연령 경계를 지남 (IN-011, REQ-PRED-005). API 명세서에 없음, 03구역 추가 요청. 확인 방식은 TBD-019']
+  USER_REQUEST [note: '사용자 요청 재판정 (REQ-PRED-005). 정기 자동 재평가는 하지 않음. 위험도 재산출이 아님 — API 24번(위험도 재평가, 사용 제한)과 구분. API는 아직 "3개월마다 권장" 표기 — API 리뷰 요청. 동의 철회는 재판정 계기가 아니라 모델 적용 중단·미판정 처리']
 }
 
-// API 명세서 v0.2 Branch_reason_code와 이름을 맞춤. 승인 상태는 provision_status, 처리 실패는 status = FAILED로 관리하므로 여기에 넣지 않음
+// API 명세서 v0.2 Reason_code와 이름을 맞춤(API의 SEX_UNKNOWN은 성별 가입 필수로 제외 — API 리뷰 요청). 승인 상태는 provision_status, 처리 실패는 status = FAILED로 관리하므로 여기에 넣지 않음
 // 각 조건 문항의 '모름'은 해당 사유 코드에 포함 (예: Q0 모름 → MENSTRUAL_CONFOUNDER)
 enum Reason_code {
   MALE [note: '[C] 남성 (v3.0 SEX_NOT_FEMALE)']
-  SEX_UNKNOWN [note: '[C] 성별 응답 없음 — API 명세서에 없음, 03구역 추가 요청']
-  OUT_OF_AGE_RANGE [note: '[C] 적용 연령 밖 — LDL-C 검사 당시 모델 1 만 42~52세, 모델 2 만 44~56세 (REQ-PRED-001, DR-029)']
+  OUT_OF_AGE_RANGE [note: '[C] 적용 연령 밖 — LDL-C 검사 당시 모델 1 만 42~52세, 모델 2 만 44~56세 (REQ-PRED-001, DR-029). LDL-C·검사일이 없거나 유효기간이 지났으면 현재 만 나이로 판단 (IN-011)']
   MENOPAUSE_UNKNOWN [note: '[C] 폐경 단계 판단 불가 (v3.0 MENOPAUSE_UNDETERMINED)']
-  MENSTRUAL_CONFOUNDER [note: '[C] Q0 월경 기반 분류 제한 조건(수술·호르몬제·임신·수유 등) 해당 또는 모름 (REQ-ASMT-005, IN-024~025). 개별 사유를 저장하지 않으므로 API의 SURGERY·HORMONE_THERAPY를 하나로 합침 — API 리뷰 요청']
+  MENSTRUAL_CONFOUNDER [note: '[C] Q0 월경 기반 분류 제한 조건(수술·호르몬제·임신·수유 등) 해당 또는 모름 (REQ-ASMT-005, IN-024~025). 개별 사유는 저장하지 않음']
   EXISTING_HIGH_LDL [note: '[C] 고LDL 진단·지질강하제 복용 또는 모름 → 관리 흐름. 모델 2는 과거 고LDL·지질강하제 이력(모름 포함)도 포함 (DR-029). v3.0 HIGH_LDL_DIAGNOSED·LIPID_MED 통합']
-  LDL_OVER_160 [note: '[C] LDL-C 160 이상 — 상담 안내, 예측 보류 (v3.0 LDL_160_OVER)']
-  LDL_OVER_190 [note: '[C] LDL-C 190 이상 — 진료 권유 강화 (REQ-PRED-001). API 명세서에 없음, 03구역 추가 요청']
+  LDL_OVER_160 [note: '[C] 160 ≤ LDL-C < 190 — 상담 안내, 예측 보류 (v3.0 LDL_160_OVER)']
+  LDL_OVER_190 [note: '[C] LDL-C 190 이상 — 진료 권유 강화, 예측 보류 (REQ-PRED-001, SR-014)']
   LDL_TG_OVER_400 [note: '[C] 같은 검사 TG 400 이상 — 진료 상담 안내 (DR-021, v3.0 TG_400_OVER)']
   INPUT_OUT_OF_RANGE [note: '[C] 허리둘레·SBP·LDL-C가 모델 학습 범위 밖 (DR-014, DR-029)']
   REQUIRED_INPUT_MISSING [note: '[C] LDL-C 외 필수 입력 결측, 허리둘레 추정값·기간 밖 실측값 (v3.0 WAIST_MISSING·MODEL_INPUT_MISSING 통합, DR-023)']
@@ -216,7 +240,7 @@ enum Reason_code {
 enum Challenge_category {
   DIET [note: '식습관 (핵심)']
   ACTIVITY [note: '신체활동 (핵심)']
-  WAIST [note: '체중·허리둘레 (핵심, 해당자만)']
+  WAIST [note: '체중·허리둘레 — 챌린지 없음, 건강 기록 영역 켜기·끄기용 값 (챌린지 설계서 v0.2 5.6.1)']
   SMOKING [note: '금연 (핵심, 흡연자·간접흡연 노출자)']
   ALCOHOL [note: '절주 — MVP 제외 (REQ-CHAL-002). 값만 유지']
   OUTDOOR [note: '야외활동 (보조)']
@@ -225,7 +249,7 @@ enum Challenge_category {
 
 enum Challenge_cycle {
   DAILY [note: '일간 챌린지']
-  WEEKLY [note: '주간 챌린지 (assigned_date는 해당 주 월요일, API 04 영역)']
+  WEEKLY [note: '주간 챌린지 (주 기준은 weekly_challenge_results.week_start 월요일, 시작일은 user_challenges.started_on)']
 }
 
 enum Goal_type {
@@ -235,8 +259,8 @@ enum Goal_type {
   ONCE [note: '한 번 하면 끝 — 달성률 제외']
   EVENT_RATIO [note: '상황 있는 날 중 N% — 기록 없는 주는 미집계']
   TOOL [note: '도구형 — 판정·달성률·연속 기록·단계 조정 제외. 동시 진행 개수에도 넣지 않음 (RST-13, 챌린지 설계서 v0.2 5장)']
-  DAILY_CHECKLIST [note: '기록한 날마다 확인 항목 중 지킨 비율을 주 N일 분량 채우기 (DIT-10, 챌린지 설계서 v0.2 5.1·6.1). 항목 결과는 challenge_log_items. API Goal_type에 없음 — 04구역 추가 요청']
-  STREAK [note: '매일 지키기, 연속·누적 일수 (SMK-10, REQ-CHAL-006). 단계 없음. API 04구역 추가 요청']
+  DAILY_CHECKLIST [note: '기록한 날마다 확인 항목 중 지킨 비율을 주 N일 분량 채우기 (DIT-10, 챌린지 설계서 v0.2 5.1·6.1). 항목 결과는 challenge_log_items']
+  STREAK [note: '매일 지키기, 연속·누적 일수 (SMK-10, REQ-CHAL-006). 단계 없음']
 }
 
 enum User_challenge_status {
@@ -330,7 +354,8 @@ enum Alert_source {
   BP_LOG [note: '가정혈압 기록']
   CHECKUP [note: '검사 결과 입력']
   EXERCISE_LOG [note: '운동 기록']
-  SYMPTOM_LOG [note: '증상 기록']
+  QUESTIONNAIRE [note: '초기 건강 평가 중 응급 의심 증상 확인 (API 14 has_emergency_symptom, SR-035). 증상 내용은 저장하지 않음']
+  MRS_LOG [note: '폐경 증상 기록(MRS) — 심장 불편감 추가 안내 (REQ-LOG-007). v3.0 SYMPTOM_LOG 대체']
   CHALLENGE_LOG [note: '챌린지 체크']
   COACH [note: 'AI 코치 입력 (LLM 앞단 규칙)']
 }
@@ -380,8 +405,8 @@ enum Admin_action_type {
   CHALLENGE_CHANGE [note: '챌린지 노출 여부·안내 문구 변경']
   SAFETY_KEYWORD_CHANGE [note: '안전 키워드(wording_rules) 등록·수정·삭제']
   POLICY_CHANGE [note: '운영·안전 기준 변경']
-  PERSONAL_DATA_VIEW [note: '개인정보·건강정보 조회 (REQ-ADMIN-006) — API 명세서에 없음, 06구역 추가 요청']
-  PERSONAL_DATA_DOWNLOAD [note: '개인정보 다운로드, 사유 필수 (REQ-ADMIN-006) — API 명세서에 없음, 06구역 추가 요청']
+  PERSONAL_DATA_VIEW [note: '개인정보·건강정보 조회 (REQ-ADMIN-006)']
+  PERSONAL_DATA_DOWNLOAD [note: '개인정보 다운로드, 사유 필수 (REQ-ADMIN-006)']
 }
 
 enum System_component {
@@ -403,7 +428,8 @@ Table users {
   user_id bigint [not null, note: 'users TBL id']
   email varchar [unique, not null, note: '이메일 (IN-001, 인증 방식 TBD-027)']
   password varchar [not null, note: '비밀번호 해시 (IN-002, SR-008)']
-  birth_date date [not null, note: '생년월일 (IN-007) — 만 19세 이상만 가입, 나이는 검사일 기준 산출 (IN-011)']
+  birth_date date [not null, note: '생년월일 (IN-007) — 만 19세 이상만 가입, 나이는 LDL-C 검사일 기준 산출, LDL-C·검사일이 없거나 유효기간 경과 시 현재 만 나이로 A 분기 잠정 판정 (IN-011). 정정 시 재판정 (REQ-AUTH-004)']
+  sex Sex [not null, note: '성별 (IN-021) — 가입 시 여성/남성 필수 선택, 초기 평가에서 재사용·중복 수집 안 함 (REQ-AUTH-001, REQ-ASMT-001). 남성은 모델 적용 C(일반 건강관리는 이용 가능)']
   role Role [not null, default: 'USER', note: '역할 (REQ-ADMIN-001)']
   status User_status [not null, default: 'ACTIVE', note: '이용 상태']
   failed_login_count integer [not null, default: 0, note: '로그인 연속 실패 횟수']
@@ -415,7 +441,7 @@ Table users {
   indexes {
     (user_id) [pk]
   }
-  Note: 'v3.0: name 삭제(입력 사전에 없음, SR-002). 성별은 가입 정보가 아니라 모델 적용 조건이므로 questionnaires.sex로 이동'
+  Note: 'v3.0: name 삭제(입력 사전에 없음, SR-002). 성별은 2026-12-02 기획 결정으로 가입 시 필수 수집(users.sex) — v3.0 초안의 questionnaires.sex에서 다시 이동'
 }
 
 Table password_reset_tokens {
@@ -485,11 +511,11 @@ Table push_subscriptions {
 // ===== 초기 건강 평가 =====
 
 Table questionnaires {
-  id bigint [not null, note: 'questionnaires TBL id (초기 건강 평가·재평가)']
+  id bigint [not null, note: 'questionnaires TBL id (API questionnaire_id) (초기 건강 평가·재평가)']
   user_id bigint [not null, note: '사용자 id']
   // ② 모델 적용 조건 (IN-021~027). 상세 수술명·수술일·약물명은 수집하지 않음 (SR-043)
-  sex Sex [note: '성별 (IN-021)']
-  menopause_status Menopause_status [note: '폐경 단계 — §3.2 Q0~Q2로 산출한 결과만 저장. 원본 Q1·Q2 응답·월경 날짜는 저장하지 않음 (IN-013, IN-023)']
+  // 성별은 users.sex를 재사용 (REQ-ASMT-001, 2026-12-02)
+  menopause_status Menopause_status [note: '폐경 단계 — §3.2 Q0~Q2로 산출한 결과만 저장. 원본 Q1·Q2 응답·월경 날짜는 저장하지 않음 (IN-013, IN-023). Q3(검사 당시 마지막 월경 경과 기간) 후보는 TBD-010 검증 후 컬럼 추가 검토']
   menstrual_confounder Yes_no_unknown [note: 'Q0 월경 기반 분류 제한 조건 통합 문항 (IN-024, IN-025 통합). 개별 사유(수술·호르몬제·임신 등) 저장 안 함 (REQ-ASMT-005, SR-043). API 14의 수술·호르몬 개별 필드는 요구사항과 충돌 — API 리뷰 요청']
   high_ldl_diagnosed Yes_no_unknown [note: '고LDL콜레스테롤혈증 진단 여부 (IN-026)']
   lipid_lowering_med Yes_no_unknown [note: '지질강하제 현재 복용 여부 (IN-027). 변경은 medication_status_logs']
@@ -536,7 +562,7 @@ Table questionnaires {
 // ===== 검사 결과·건강 기록 =====
 
 Table checkup_records {
-  id bigint [not null, note: 'checkup_records TBL id']
+  id bigint [not null, note: 'checkup_records TBL id (API record_id)']
   user_id bigint [not null, note: '사용자 id']
   checkup_date date [not null, note: '검사일 (IN-033) — 나이 산출, LDL 유효기간 기준. 신규 과거 입력은 최근 2년 (§3.6)']
   ldl_cholesterol integer [note: 'LDL-C mg/dL 실제 검사값, 정수 (IN-018, IN-031). 입력 허용 20~300, 오타 재확인 1~19·301~1000, 거부 0 이하·1000 초과 (§3.6, TBD-021). 모델 1 적용 범위 25 이상 160 미만은 별개 (REQ-PRED-001)']
@@ -647,7 +673,7 @@ Table mrs_logs {
     (id) [pk]
     (user_id, recorded_at)
   }
-  Note: 'REQ-LOG-007 MRS 11문항(각 0~4점). v3.0 symptom_logs(증상 3종 발생·빈도·불편도, IN-066) 대체 — IN-066은 요구사항 담당이 수정 예정. 문항명은 한국어판 이용 허락 후 확정, 공개 이용 전 이용 허락·근거 검증 필요(TBD-032 미결). 점수 구간(0~4 거의 없음, 5~8 경도, 9~15 중등도, 16~44 중증)은 화면 계산값이라 저장하지 않음. 점수로 질환·응급을 판단하지 않고 챌린지 효과로 해석하지 않음. SWAN 모델용 홍조·야간발한 빈도(questionnaires)와 수면 시간(sleep_logs)은 별도 유지. 달성률·게이미피케이션에 쓰지 않음'
+  Note: 'REQ-LOG-007 MRS 11문항(각 0~4점). v3.0 symptom_logs(증상 3종 발생·빈도·불편도) 대체 — IN-066 개정(PR #78): 문항별 0~4, 미응답 null·0점 대체 금지, 총점은 완료 시만. 문항명은 한국어판 이용 허락 후 확정, 공개 이용 전 이용 허락·근거 검증 필요(TBD-032 미결). 점수 구간(0~4 거의 없음, 5~8 경도, 9~15 중등도, 16~44 중증)은 화면 계산값이라 저장하지 않음. 점수로 질환·응급을 판단하지 않고 챌린지 효과로 해석하지 않음. SWAN 모델용 홍조·야간발한 빈도(questionnaires)와 수면 시간(sleep_logs)은 별도 유지. 달성률·게이미피케이션에 쓰지 않음'
 }
 
 Table medication_status_logs {
@@ -737,7 +763,7 @@ Table risk_predictions {
     (id) [pk]
     (determination_id) [unique]
   }
-  Note: '내부 추론을 수행할 때만 생성(TBD-009). v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
+  Note: '내부 추론을 수행할 때만 생성(TBD-009). 교육용 예측 시연(합성 데이터, 12/2 팀 합의)은 실제 계정과 분리하므로 이 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
 }
 
 // ===== 챌린지 =====
@@ -938,7 +964,7 @@ Table exercise_logs {
   intensity Intensity [not null, note: '사용자가 고른 체감 강도 — 판정 기준']
   is_outdoor bool [note: '실외 여부']
   is_after_meal bool [note: '식후 여부 (걷기 종목만)']
-  is_daytime bool [note: '낮 시간 여부 (실외일 때만, OUT-01)']
+  is_daytime bool [note: '낮 시간 여부 (실외일 때만, OUT-10)']
   created_at timestamp [not null]
   updated_at timestamp
 
@@ -958,6 +984,7 @@ Table meal_logs {
   meal_date date [not null, note: 'eaten_at의 한국 시간 날짜 (조회용)']
   meal_type Meal_type [not null, note: '식사 구분 (IN-084)']
   input_source Diet_input_source [not null, note: '직접 입력 / 사진 인식 후 확인 (IN-081)']
+  feedback_content text [note: '일반 식습관 참고 안내 (API 52·53) — 금지어 검사 통과 문구만 저장. 칼로리·영양소 수치·식사 등급 없음 (REQ-FOOD-001, SR-018)']
   created_at timestamp [not null]
   updated_at timestamp
 
@@ -989,6 +1016,8 @@ Table coach_messages {
   user_id bigint [not null, note: '사용자 id']
   message_date date [not null, note: '날짜 (하루 1회 생성 후 재사용)']
   message_content text [not null, note: '금지어 검사를 통과한 최종 문구만 저장']
+  guideline_sources json [note: 'RAG 근거 출처 배열 {guideline_title, publisher, published_year, section} — 캐시 재사용 때도 표시 (API 44, REQ-LLM-005, SR-031). RAG 전에는 null']
+  based_on_context json [note: '코칭에 쓴 맥락 코드 (API 44, 예: AREA_DIET). 건강 수치·예측 결과는 넣지 않음 (REQ-LLM-003)']
   created_at timestamp [not null]
 
   indexes {
@@ -1014,7 +1043,44 @@ Table llm_usage_logs {
     (id) [pk]
     (created_at)
   }
-  Note: '집계용 (REQ-ADMIN-004, NFR-108). user_id·건강정보·프롬프트 원문을 남기지 않음 (SR-004)'
+  Note: '집계용 (REQ-ADMIN-004, NFR-108). user_id·건강정보·프롬프트 원문을 남기지 않음 (SR-004). API 45의 사용자별 일일 호출 상한(429)은 DB가 아니라 TTL 캐시 카운터로 처리하는 안 — 백엔드 확인. 월 예산 기준(API 57)은 operational_policies 정책 키'
+}
+
+// ===== 의료진 상담 리포트 =====
+
+enum Report_status {
+  PENDING [note: '생성 중']
+  COMPLETED [note: '생성 완료']
+  FAILED [note: '생성 실패 — 정상 리포트로 표시하지 않음']
+}
+
+// API 48 include_sections 값. 수면·식단 섹션은 API 리뷰 요청(sleep_summary 응답과 불일치)
+enum Report_section {
+  LIPID_CHECKUPS [note: '지질검사 (LDL-C·TG 상태·검사일, 입력 출처)']
+  HEALTH_METRICS [note: '가정혈압·체중·실측 허리둘레']
+  MENOPAUSE_SYMPTOMS [note: 'MRS 요약 — 이용 허락 확인 후 (REQ-RPT-001, TBD-032)']
+  MEDICATIONS [note: '지질강하제 복용 상태']
+  LIFESTYLE_CHALLENGES [note: '챌린지·생활습관 기록']
+}
+
+Table health_reports {
+  id bigint [not null, note: 'health_reports TBL id (API report_id)']
+  user_id bigint [not null, note: '사용자 id']
+  period_start date [not null, note: '조회 시작일']
+  period_end date [not null, note: '조회 종료일 (미래 불가)']
+  status Report_status [not null, default: 'PENDING', note: '생성 상태']
+  include_sections json [note: '요청 섹션 (Report_section 배열)']
+  recorded_sections json [note: '기록 있는 섹션']
+  unrecorded_sections json [note: '미기록 섹션 — 0·정상으로 표시하지 않음 (REQ-RPT-002)']
+  is_partial_report bool [not null, default: false, note: '미기록 섹션이 있으면 true']
+  summary_snapshot json [note: '요약 스냅샷. 예측 결과·SHAP, TC·HDL·TG 수치, 목표 LDL, 약물명은 넣지 않음 (REQ-RPT-001, REQ-PRED-013). 원본 수정·삭제 시 재생성·무효 처리는 API 리뷰 요청(REQ-RPT-002, SR-037)']
+  created_at timestamp [not null, note: '생성일']
+
+  indexes {
+    (id) [pk]
+    (user_id, created_at)
+  }
+  Note: 'P1 (REQ-RPT-001~002, API 48~51). 생성 PDF는 서버에 계속 보관하지 않음 (REQ-RPT-003) — PDF 경로 컬럼 없음, API has_pdf·pdf_url은 리뷰 요청. 탈퇴·동의 철회 시 파기 (TBD-030)'
 }
 
 // ===== 안전 안내·알림 =====
@@ -1054,7 +1120,7 @@ Table message_templates {
 }
 
 Table notifications {
-  id bigint [not null, note: 'notifications TBL id (웹 내부 알림함)']
+  id bigint [not null, note: 'notifications TBL id (API notification_id) (웹 내부 알림함)']
   user_id bigint [not null, note: '사용자 id']
   ntf_type Notification_type [not null, note: '알림 종류']
   template_code varchar [not null, note: '문구 템플릿 코드']
@@ -1075,15 +1141,15 @@ Table notifications {
 
 Table wording_rules {
   id bigint [not null, note: 'wording_rules TBL id (API 63~66의 keyword_id)']
-  rule_code varchar [not null, note: '문구 표준표 ID (예: BAN-A02) 또는 응급 키워드 ID']
+  rule_code varchar [not null, note: '문구 표준표 ID (예: BAN-A02) 또는 응급 키워드 ID. API 64 등록 요청에는 없으므로 서버가 kind별로 부여']
   kind Wording_rule_kind [not null, note: '종류 (API Safety_keyword_kind)']
-  level Wording_rule_level [not null, note: '등급']
+  level Wording_rule_level [not null, default: 'BLOCK', note: '등급 (API 64 미전달 시 기본값)']
   keyword varchar [note: '대표 키워드 (API keyword, 예: 가슴 통증). 관리자 화면 표시·중복 확인용, 실제 검사는 pattern']
   pattern varchar [not null, note: '정규식 패턴 (관리자가 keyword만 입력하면 그 문자열로 생성)']
   severity Keyword_severity [note: '심각도 (API severity). EMERGENCY·MEDICAL_BAN·HORMONE_BAN에 사용']
   mapped_alert_type Alert_type [note: '연결된 안전 안내 종류 (API mapped_alert_type, 예: EMERGENCY_119)']
   template_code varchar [note: '걸렸을 때 보여줄 고정 문구 코드 (예: MSG-021). API guide_message 자유 입력 대신 사용 (REQ-NOTI-007, 문구 표준표 8.3)']
-  channels varchar [not null, note: '적용 채널 목록 (예: LLM,NOTIFICATION)']
+  channels varchar [not null, default: 'LLM', note: '적용 채널 목록 (예: LLM,NOTIFICATION). API 64 미전달 시 기본값']
   allow_context varchar [note: '허용 문맥 (오탐 방지, 예: 의료진에게 진단받은)']
   suggestion varchar [note: '대체 표현 안내']
   is_active bool [not null, default: true, note: '활성 여부 — 운영 중 일시 중지는 삭제 대신 false']
@@ -1202,6 +1268,7 @@ Ref: users.user_id < meal_logs.user_id
 Ref: meal_logs.id < meal_items.meal_log_id
 
 Ref: users.user_id < coach_messages.user_id
+Ref: users.user_id < health_reports.user_id
 Ref: users.user_id < safety_alerts.user_id
 Ref: users.user_id < notifications.user_id
 Ref: message_templates.template_code < notifications.template_code
