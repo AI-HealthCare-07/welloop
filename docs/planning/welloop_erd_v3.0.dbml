@@ -55,7 +55,8 @@
 //    (REQ-ASMT-001). Sex.NO_ANSWER·Reason_code.SEX_UNKNOWN 삭제. API #50은 questionnaires.sex·NO_ANSWER 기준이라 API 리뷰 요청
 // 4. 실제 서비스와 교육용 예측 시연 분리(12/2 팀 합의, SR-040, REQ-DASH-003~004): 교육용 시연은 실제 계정·건강기록과 분리된
 //    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않음(REQ-PRED-006)
-// 6. PR #80 리뷰: llm_usage_logs 구현 보류(LLM 기능 보류, coach_messages는 아래 API 5차 정합에서 삭제), risk_predictions는 TBD-009 결정 전까지 행 생성 안 함(구조만 유지),
+// 6. PR #80 리뷰: llm_usage_logs는 LLM 코칭 기록만 구현 보류, 외부 OCR·식단 사진 인식 사용량은 MVP에서 기록(요구사항 PR #81 (a)안, NFR-108)
+//    (coach_messages는 아래 API 5차 정합에서 삭제), risk_predictions는 TBD-009 결정 전까지 행 생성 안 함(구조만 유지),
 //    health_reports는 요약 스냅샷을 저장하지 않고 조회 시 원본 기록으로 재계산(12/3 결정, REQ-RPT-002) — API 48~51 응답 구조는 유지, 저장만 안 함
 //    #76에서 미룬 항목 중 exercise_logs.source(Exercise_log_source TIMER·MANUAL, WEEKLY_TOTAL 합산용), sleep_logs.slept_at·woke_at(RST-13) 추가.
 //    남은 후속 항목(다음 정리 예정, 세트 수·횟수는 API 5차 정합에서 반영): 외출·온도계 확인 방식과 값, 혈압 측정 팔·recheck_of, 간접흡연 장소·금연 시작일
@@ -1038,7 +1039,7 @@ Table meal_items {
 
 Table llm_usage_logs {
   id bigint [not null, note: 'llm_usage_logs TBL id']
-  feature varchar [not null, note: '기능 (COACH, FOOD_RECOGNITION, OCR 등)']
+  feature varchar [not null, note: '기능 (OCR 결과지 인식, FOOD_RECOGNITION 식단 사진 인식 — MVP 기록 / COACH LLM 코칭 — 구현 보류)']
   model_name varchar [not null, note: '모델명']
   input_tokens integer [note: '입력 토큰']
   output_tokens integer [note: '출력 토큰']
@@ -1052,7 +1053,7 @@ Table llm_usage_logs {
     (id) [pk]
     (created_at)
   }
-  Note: '구현 보류 — LLM 기능 구현 보류 상태(PR #80 리뷰, 요구사항 반영 예정). 집계용 (REQ-ADMIN-004, NFR-108). user_id·건강정보·프롬프트 원문을 남기지 않음 (SR-004). API 45의 사용자별 일일 호출 상한(429)은 DB가 아니라 TTL 캐시 카운터로 처리하는 안 — 백엔드 확인. 월 예산 기준(API 57)은 operational_policies 정책 키'
+  Note: '외부 AI 사용량 집계용 (REQ-ADMIN-004, NFR-108, API 57). 요구사항 PR #81 (a)안: 외부 OCR·식단 사진 인식 사용량은 MVP에서 기록, LLM 코칭(COACH) 기록만 구현 보류 — blocked_rule_codes·regenerated는 LLM 재개 시 사용. user_id·건강정보·프롬프트 원문을 남기지 않음 (SR-004). API 45의 사용자별 일일 호출 상한(429)은 DB가 아니라 TTL 캐시 카운터로 처리하는 안 — 백엔드 확인. 월 예산 기준(API 57)은 operational_policies 정책 키'
 }
 
 // ===== 의료진 상담 리포트 =====
