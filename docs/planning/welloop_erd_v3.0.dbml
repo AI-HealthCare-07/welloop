@@ -60,7 +60,7 @@
 //    health_reports는 요약 스냅샷을 저장하지 않고 조회 시 원본 기록으로 재계산(12/3 결정, REQ-RPT-002) — API 48~51 응답 구조는 유지, 저장만 안 함
 //    #76에서 미룬 항목 중 exercise_logs.source(Exercise_log_source TIMER·MANUAL, WEEKLY_TOTAL 합산용), sleep_logs.slept_at·woke_at(RST-13) 추가.
 //    남은 후속 항목(다음 정리 예정, 세트 수·횟수는 API 5차 정합에서 반영): 외출·온도계 확인 방식과 값, 혈압 측정 팔·recheck_of, 간접흡연 장소·금연 시작일
-// 5. Q3(검사 당시 마지막 월경 경과 기간) 후보는 TBD-010 검증 전이라 컬럼 추가 안 함. MRS 미응답 null·0점 대체 금지(IN-066 개정 반영)
+// 5. Q3(검사 당시 마지막 월경 경과 기간)는 PR #88에서 모델 2 조건부로 확정 → checkup_records.stage_at_checkup 추가(아래 #88 정합). MRS 미응답 null·0점 대체 금지(IN-066 개정 반영)
 //
 // ===== API 명세서 v0.2 3차 리뷰(PR #50, 12/2 18:16) 정합 (2026-12-03) =====
 // 1. 추가: health_reports·Report_section(API 48~51), coach_messages.guideline_sources·based_on_context(API 44 — 5차에서 테이블 삭제),
@@ -73,6 +73,10 @@
 //    리포트 sleep_summary 섹션, operational_policies의 expose_probability·expose_shap 플래그(REQ-PRED-013, SR-040),
 //    SEATED_ONLY 허용 챌린지 ACT-14 → ACT-13(API 02·04, 챌린지 설계서 4.3)
 //    (5차 리뷰에서 해결: 성별 signup 이동·NO_ANSWER/SEX_UNKNOWN 삭제, 챌린지 코드 예시 v0.2, 리포트 스냅샷·PDF 미저장)
+//    API 리뷰 요청 추가(2026-12-03, 요구사항 PR #88): Reason_code LDL_BEFORE_STAGE_ENTRY·CHECKUP_STAGE_UNKNOWN(API 20번 사유 코드),
+//    모델 2 조건부 Q3 결과(checkup_records.stage_at_checkup) 필드가 API 17·18·19(검사 결과 저장·수정·조회)와 20(판정)에 없음
+// 4. 백엔드 확인: refresh 토큰 서버 폐기(API 3·4·4-2) 저장 위치(DB 테이블 또는 Redis), API 55 active_users 정의(로그인 기준이면 users.last_login_at 필요),
+//    API 45 사용자별 LLM 일일 상한 카운터, 동의 철회 시 '미판정' 기록 방식(TBD-007)
 //
 // ===== API 명세서 v0.2 5차 리뷰(PR #50, 47118a4) 정합 (2026-12-03) =====
 // 1. health_reports.status·Report_status 삭제(API 48: 기간·섹션 조건만 저장, 요약·PDF는 조회 시 실시간 계산)
@@ -80,12 +84,19 @@
 // 3. sleep_logs.sleep_hours nullable("잘게요"만 누른 상태는 woke_at·sleep_hours 없음, API 39-1)
 // 4. coach_messages 삭제(REQ-LLM-003 요구사항 PR #81: 대화·응답 원문은 세션 종료 시 파기, 지속 저장 안 함 / API 44~46)
 // 5. note 정리: PROFILE_UPDATE에 성별 정정(API 6), Exercise_restriction·exercise_types의 옛 코드(ACT-02·04)를 설계서 v0.2 4.3 코드로
-// 4. 백엔드 확인: refresh 토큰 서버 폐기(API 3·4·4-2) 저장 위치(DB 테이블 또는 Redis), API 55 active_users 정의(로그인 기준이면 users.last_login_at 필요),
-//    API 45 사용자별 LLM 일일 상한 카운터, 동의 철회 시 '미판정' 기록 방식(TBD-007)
+//
+// ===== 요구사항 PR #88(PR #82 폐경 단계 문항)·#89(REQ-PRED-007) 정합 (2026-12-03) =====
+// 1. 모델 2 조건부 Q3: 원본 응답은 저장하지 않고 산출 결과만 checkup_records.stage_at_checkup(Checkup_stage_check)에 저장.
+//    모델 1은 Q3를 묻지 않음(null). 실제 수집은 TBD-009 결정 전까지 하지 않고 구조만 둠 (IN-023, REQ-ASMT-002, DR-029)
+// 2. Reason_code A 사유 분리(PR #90 리뷰): LDL_BEFORE_STAGE_ENTRY(Q3 ①)·CHECKUP_STAGE_UNKNOWN(Q3 ④) 추가 — LDL-C를 입력한 사용자에게
+//    LDL_MISSING("LDL-C 없음") 안내가 나가지 않도록 사유별 구분(REQ-PRED-004). A 공통: C 사유가 있으면 C 우선, 조건 미충족만으로 검사 권고 안 함(REQ-PRED-003·007)
+// 3. Determination_trigger.PROFILE_UPDATE에 모델 2 한정 Q3 변경 추가 (REQ-PRED-005), Menopause_status.UNDETERMINED에
+//    조건부 문항 정상 생략(Q0 해당·Q1 ②·③)과 필요한 문항 미응답 구분 명시
+// 4. Q0 호르몬제 기간(현재·최근 3개월, 피임 주사제 6개월)과 Q2 '더 규칙적으로 바뀜'은 문항 기준이라 컬럼 변경 없음(산출 결과만 저장)
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 내부 활용 여부 미결. 결정 전까지 실제 사용자 내부 추론을 하지 않으므로 risk_predictions 행을 만들지 않음(REQ-PRED-006, model_versions는 판정 이력 연결용으로 유지)
-// - TBD-010: 폐경 단계 문항 매핑 / TBD-032: MRS 한국어판 이용 허락·근거 검증 / TBD-012: 식습관 문항 선택지
+// - TBD-010: 폐경 단계 문항과 SWAN 코드북 대조 완료(모델 검증 아님, PR #82·#88), 검사 당시 Q0 미수집 등 한계는 계속 관리 / TBD-032: MRS 한국어판 이용 허락·근거 검증 / TBD-012: 식습관 문항 선택지
 // - TBD-021 잔여: mg/dL 외 단위, 수면·섭취량 허용 범위, 모델 2 유효기간 최종 / TBD-030: 보관·파기 기간, 동의 유형 분리, 암호화·키 관리
 // - TBD-035: 결과지 인식 처리 흐름 / TBD-036: 식단 단위 목록 / TBD-037: 피드백 저장 구조(DR-028)
 // - 소셜 로그인(REQ-AUTH-007, P2) 테이블은 도입 결정 후 추가
@@ -150,7 +161,7 @@ enum Menopause_status {
   EARLY_PERI [note: '폐경 이행기 초기']
   LATE_PERI [note: '폐경 이행기 후기']
   POST [note: '폐경 후']
-  UNDETERMINED [note: '판정 불가 (호르몬 요법 등) — B 분기로 가지 않음. 문항은 TBD-010']
+  UNDETERMINED [note: '판정 불가 — Q0 해당 있음·모름·미응답, Q1 ④(월경 경험 없음·기억나지 않음)·미응답, 또는 Q1 ①(3개월 미만)이라 Q2가 필요한데 Q2 ③(모름)·미응답 (§3.2, PR #82). Q0 해당 있음·모름이라 Q1·Q2를 묻지 않은 경우, Q1 ②·③이라 Q2를 묻지 않은 경우는 정상적인 조건부 생략이지 미응답이 아님(Q1 ②·③은 각각 후기 이행기·폐경 후로 판정). C 분기, 나이·증상으로 대체 판정하지 않음']
 }
 
 enum Symptom_days_2w {
@@ -189,6 +200,13 @@ enum Tg_status {
   UNKNOWN [note: '미확인 — 400 미만으로 간주하지 않음 (DR-021). API v0.2 이름 (v3.0 UNCONFIRMED)']
 }
 
+// 모델 2 조건부 Q3(LDL-C 검사일 기준 마지막 월경 경과 기간)의 산출 결과. 원본 응답(①~④)은 저장하지 않음 (요구사항 §3.2, PR #88)
+enum Checkup_stage_check {
+  ENTERED [note: 'Q3 ②·③ — 이행기 후기·폐경 후 진입 이후 검사. 나머지 모델 2 조건 확인']
+  BEFORE_ENTRY [note: 'Q3 ① — 진입 전 검사. 모델 2 사용 불가, 다른 C 사유 없으면 A (Reason_code.LDL_BEFORE_STAGE_ENTRY)']
+  UNKNOWN [note: 'Q3 ④ — 검사 당시 단계 확인 불가. 다른 C 사유 없으면 A (Reason_code.CHECKUP_STAGE_UNKNOWN)']
+}
+
 // --- 모델 적용 판정 ---
 
 enum Model_branch {
@@ -223,7 +241,7 @@ enum Provision_status {
 enum Determination_trigger {
   INITIAL [note: '초기 평가 완료']
   CHECKUP_UPDATE [note: 'LDL-C·TG 상태·검사일 입력·수정·삭제']
-  PROFILE_UPDATE [note: '문진 변경 — 폐경 단계 문항(Q0~Q2, Q3는 검증 후)·진단·복약·과거 이력(IN-028)·안면홍조·야간발한 빈도·흡연 변경, 생년월일·성별 정정(API 6)']
+  PROFILE_UPDATE [note: '문진 변경 — 폐경 단계 문항(Q0~Q2, 모델 2 한정 Q3 — stage_at_checkup)·진단·복약·과거 이력(IN-028)·안면홍조·야간발한 빈도·흡연 변경, 생년월일·성별 정정(API 6)']
   MEASUREMENT_UPDATE [note: '허리둘레·SBP 입력·수정·삭제. 계측값 별도 만료는 없고 LDL 유효기간과 연계']
   LDL_EXPIRED [note: 'LDL 유효기간 경과 (모델 1 2년, 모델 2 1년). 확인 방식(배치 또는 접속 시)은 TBD-019']
   AGE_BOUNDARY [note: 'A 분기 잠정 판정에 쓴 현재 만 나이가 적용 연령 경계를 지남 (IN-011, REQ-PRED-005). API 명세서에 없음, 03구역 추가 요청. 확인 방식은 TBD-019']
@@ -243,8 +261,10 @@ enum Reason_code {
   LDL_TG_OVER_400 [note: '[C] 같은 검사 TG 400 이상 — 진료 상담 안내 (DR-021, v3.0 TG_400_OVER)']
   INPUT_OUT_OF_RANGE [note: '[C] 허리둘레·SBP·LDL-C가 모델 학습 범위 밖 (DR-014, DR-029)']
   REQUIRED_INPUT_MISSING [note: '[C] LDL-C 외 필수 입력 결측, 허리둘레 추정값·기간 밖 실측값 (v3.0 WAIST_MISSING·MODEL_INPUT_MISSING 통합, DR-023)']
-  LDL_MISSING [note: '[A] LDL-C 없음. 모델 2는 이행기 후기 진입 전 검사·검사 시점 확인 불가도 포함 (DR-029). v3.0 NO_LDL']
+  LDL_MISSING [note: '[A] LDL-C 없음 (v3.0 NO_LDL). A 사유 공통: 다른 C 사유가 있으면 C 우선, 조건 미충족만으로 검사·재검사를 권하지 않음 (REQ-PRED-003·007)']
   LDL_EXPIRED [note: '[A] LDL-C 유효기간 초과 — 모델 1 2년, 모델 2 1년']
+  LDL_BEFORE_STAGE_ENTRY [note: '[A] 모델 2 — LDL-C가 이행기 후기 진입 전 검사 (Q3 ①, checkup_records.stage_at_checkup = BEFORE_ENTRY, DR-029). LDL-C는 입력했으므로 "검사 결과를 입력해 주세요"류 안내를 쓰지 않음 (REQ-PRED-004). API 20번 사유 코드 추가 요청']
+  CHECKUP_STAGE_UNKNOWN [note: '[A] 모델 2 — LDL-C 검사 당시 폐경 단계 확인 불가 (Q3 ④, stage_at_checkup = UNKNOWN, DR-029). API 20번 사유 코드 추가 요청']
 }
 
 // --- 챌린지 ---
@@ -533,7 +553,7 @@ Table questionnaires {
   user_id bigint [not null, note: '사용자 id']
   // ② 모델 적용 조건 (IN-021~027). 상세 수술명·수술일·약물명은 수집하지 않음 (SR-043)
   // 성별은 users.sex를 재사용 (REQ-ASMT-001, 2026-12-02)
-  menopause_status Menopause_status [note: '폐경 단계 — §3.2 Q0~Q2로 산출한 결과만 저장. 원본 Q1·Q2 응답·월경 날짜는 저장하지 않음 (IN-013, IN-023). Q3(검사 당시 마지막 월경 경과 기간) 후보는 TBD-010 검증 후 컬럼 추가 검토']
+  menopause_status Menopause_status [note: '폐경 단계 — §3.2 Q0~Q2로 산출한 결과만 저장. 원본 Q1·Q2 응답·월경 날짜는 저장하지 않음 (IN-013, IN-023). 모델 2 조건부 Q3 결과는 검사 단위라 checkup_records.stage_at_checkup에 저장']
   menstrual_confounder Yes_no_unknown [note: 'Q0 월경 기반 분류 제한 조건 통합 문항 (IN-024, IN-025 통합). 개별 사유(수술·호르몬제·임신 등) 저장 안 함 (REQ-ASMT-005, SR-043). API 14의 수술·호르몬 개별 필드는 요구사항과 충돌 — API 리뷰 요청']
   high_ldl_diagnosed Yes_no_unknown [note: '고LDL콜레스테롤혈증 진단 여부 (IN-026)']
   lipid_lowering_med Yes_no_unknown [note: '지질강하제 현재 복용 여부 (IN-027). 변경은 medication_status_logs']
@@ -587,6 +607,7 @@ Table checkup_records {
   tg_status Tg_status [not null, default: 'UNKNOWN', note: 'LDL-C와 같은 검사의 TG 상태 (IN-032). TG 수치는 저장하지 않음']
   waist_size decimal(4,1) [note: '검진 당시 허리둘레 cm 실측 (IN-012). 허용 범위는 §3.6 신체계측 기준']
   pressure_systolic integer [note: '검진 당시 수축기 혈압 mmHg (IN-017, 출처 = 검진기관). 허용 범위는 §3.5·NFR-103']
+  stage_at_checkup Checkup_stage_check [note: '검사 당시 폐경 단계 확인 결과 — 모델 2 조건부 Q3 산출값 (IN-023, REQ-ASMT-002, DR-029). 현재 후기 이행기·폐경 후이고 다른 모델 2 조건을 충족한 후보자에게만 묻고, 모델 1·비대상은 null. 원본 Q3 응답 미저장. 검사일·LDL 수정 시 다시 묻고 재판정 (REQ-PRED-005). 실제 수집은 TBD-009 결정 전까지 하지 않음(구조만). API 리뷰 요청']
   input_source Checkup_input_source [not null, note: '입력 경로 — 사진 원본·전체 인식 텍스트는 저장하지 않음 (SR-039)']
   confirmed_at timestamp [not null, note: '사용자 확인 시각 — 확인 전 값은 저장하지 않음 (REQ-ASMT-009)']
   created_at timestamp [not null]
