@@ -6,6 +6,11 @@
        서비스 Q0는 난소 절제를 '해당 있음'으로 보아 C 분기로 보내므로, BSO 출발자가 학습에 얼마나 있는지 센다.
     2. 모델 1의 이행기 초기 여부(peri) 오분류 영향: 서비스에서 검사 당시 폐경 전/이행기 초기를 구분하지 못해
        현재 응답(Q2)으로 대신할 경우를 가정해, peri를 0↔1로 뒤집었을 때 예측 변화(학습 세트, 입력 완비자)를 본다.
+    3. 모델 2에 단계 진입 '전' LDL 검사값이 들어가면 어떻게 되는가 (Q3 필요성, PR #82 리뷰).
+       학습 세트 여성의 출발(진입) 방문 LDL·나이를 직전 지질 검사 방문의 값으로 바꿔 넣고,
+       교차검증 예측의 변별력·예측 평균 변화를 본다.
+
+    2·3은 민감도 분석이다. 대체 입력의 예측 성능을 새 자료로 검증한 것이 아니다.
 
 주의
     - 집계 수치만 출력한다 (DR-015·DR-016). 모델 2 홀드아웃 구성은 인원만 세고 예측은 하지 않는다.
@@ -22,11 +27,14 @@ import io
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import train_test_split
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import StratifiedKFold, train_test_split
 
+from ai_worker.risk_model.eda.swan_eda import load_baseline
 from ai_worker.risk_model.lag_validation import FEATURES as M1_FEATURES
 from ai_worker.risk_model.lag_validation import load_train, make_model
 from ai_worker.risk_model.model2_cohort import LATE_PERI, POST, index_cohort
+from ai_worker.risk_model.model2_model import FINAL as M2_FEATURES
 from ai_worker.risk_model.model2_model import SPLIT_SEED as M2_SPLIT_SEED
 from ai_worker.risk_model.model2_model import build
 
@@ -72,9 +80,57 @@ def model1_peri_flip() -> None:
         )
 
 
+def model2_preentry_ldl() -> None:
+    with contextlib.redirect_stdout(io.StringIO()):
+        d, visits = build()
+        base = load_baseline()
+    train, _ = train_test_split(d, test_size=0.3, stratify=d.y, random_state=M2_SPLIT_SEED)
+    allv = pd.concat(visits).reset_index()[["SWANID", "visit", "ldl", "age0"]]
+    v0 = pd.DataFrame({"SWANID": base.index, "visit": 0, "ldl": base.LDLRESU0.to_numpy(), "age0": base.AGE0.to_numpy()})
+    hist = pd.concat([v0, allv], ignore_index=True)
+    hist = hist[hist.ldl.notna() & hist.age0.notna()].join(train.visit.rename("start"), on="SWANID", how="inner")
+    prev = hist[hist.visit < hist.start].sort_values("visit").groupby("SWANID").last()
+    t = train.join(prev[["ldl", "age0"]].rename(columns={"ldl": "prev_ldl", "age0": "prev_age"}))
+    t["gap"] = t.AGE0 - t.prev_age
+    has = t.prev_ldl.notna().to_numpy()
+
+    x, y = t[M2_FEATURES].to_numpy(dtype=float), t.y.to_numpy().astype(int)
+    alt = x.copy()
+    alt[:, M2_FEATURES.index("LDLRESU0")] = np.where(has, t.prev_ldl, x[:, M2_FEATURES.index("LDLRESU0")])
+    alt[:, M2_FEATURES.index("AGE0")] = np.where(has, t.prev_age, x[:, M2_FEATURES.index("AGE0")])
+    p_true, p_alt = np.zeros(len(y)), np.zeros(len(y))
+    for seed in range(10):
+        for fit_idx, test_idx in StratifiedKFold(5, shuffle=True, random_state=seed).split(x, y):
+            m = make_model().fit(x[fit_idx], y[fit_idx])
+            p_true[test_idx] += m.predict_proba(x[test_idx])[:, 1]
+            p_alt[test_idx] += m.predict_proba(alt[test_idx])[:, 1]
+    p_true, p_alt = p_true / 10, p_alt / 10
+
+    print("\n=== 모델 2: 진입 전 LDL 검사값을 넣었을 때 (학습 세트, 5겹×10회, 학습은 진입 시점 값으로) ===")
+    g = t.gap[has]
+    print(
+        f"  직전 지질 검사가 있는 사람 {int(has.sum())}/{len(t)}명, 진입까지 간격 중앙값 {g.median():.1f}년 "
+        f"(사분위 {g.quantile(0.25):.1f}~{g.quantile(0.75):.1f}), 1.5년 이하 {int((g <= 1.5).sum())}명"
+    )
+    print(f"  LDL 차이(진입 − 직전) 중앙값 {(t.LDLRESU0 - t.prev_ldl)[has].median():+.0f} mg/dL")
+    print(
+        "| 대상 | 인원 (발생) | AUROC 진입 시점 값 | AUROC 진입 전 값 | 예측 평균 변화 | 개인 변화 중앙값 (사분위) | 5%p 이상 변화 |"
+    )
+    print("|---|---|---|---|---|---|---|")
+    for name, m in (("직전 검사 있음", has), ("간격 1.5년 이하", has & (t.gap <= 1.5).to_numpy())):
+        yy, a, b = y[m], p_true[m], p_alt[m]
+        dd = (b - a) * 100
+        q = np.percentile(dd, [25, 50, 75])
+        print(
+            f"| {name} | {m.sum()} ({int(yy.sum())}) | {roc_auc_score(yy, a):.3f} | {roc_auc_score(yy, b):.3f} | "
+            f"{dd.mean():+.1f}%p | {q[1]:+.1f}%p ({q[0]:+.1f}~{q[2]:+.1f}) | {(np.abs(dd) >= 5).mean() * 100:.0f}% |"
+        )
+
+
 def main() -> None:
     model2_entry_status()
     model1_peri_flip()
+    model2_preentry_ldl()
 
 
 if __name__ == "__main__":
