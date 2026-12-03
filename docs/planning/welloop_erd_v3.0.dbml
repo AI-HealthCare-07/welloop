@@ -54,7 +54,9 @@
 // 3. 성별 가입 시 필수(여성/남성, REQ-AUTH-001·IN-021·TBD-027): questionnaires.sex → users.sex(not null) 이동, 초기 평가에서 재사용
 //    (REQ-ASMT-001). Sex.NO_ANSWER·Reason_code.SEX_UNKNOWN 삭제. API #50은 questionnaires.sex·NO_ANSWER 기준이라 API 리뷰 요청
 // 4. 실제 서비스와 교육용 예측 시연 분리(12/2 팀 합의, SR-040, REQ-DASH-003~004): 교육용 시연은 실제 계정·건강기록과 분리된
-//    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. 실제 사용자 risk_predictions 생성 여부는 TBD-009
+//    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. 실제 사용자 내부 추론은 허용하지 않음(TBD-009 12/2 결정)
+// 6. PR #80 리뷰: coach_messages·llm_usage_logs 구현 보류(LLM 기능 보류), risk_predictions는 내부 추론 불허로 행 생성 안 함(향후 별도 검토),
+//    health_reports.summary_snapshot 최신 수정·삭제 반영 방식은 API 담당과 협의
 // 5. Q3(검사 당시 마지막 월경 경과 기간) 후보는 TBD-010 검증 전이라 컬럼 추가 안 함. MRS 미응답 null·0점 대체 금지(IN-066 개정 반영)
 //
 // ===== API 명세서 v0.2 3차 리뷰(PR #50, 12/2 18:16) 정합 (2026-12-03) =====
@@ -72,7 +74,7 @@
 //    API 45 사용자별 LLM 일일 상한 카운터, 동의 철회 시 '미판정' 기록 방식(TBD-007)
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
-// - TBD-009: 내부 예측 수행 여부. 수행하지 않으면 risk_predictions는 만들지 않음(model_versions는 판정 이력 연결용으로 유지)
+// - TBD-009: 12/2 결정으로 실제 사용자 내부 추론 불허 → risk_predictions 행 생성 안 함(model_versions는 판정 이력 연결용으로 유지). 향후 활용은 별도 검토
 // - TBD-010: 폐경 단계 문항 매핑 / TBD-032: MRS 한국어판 이용 허락·근거 검증 / TBD-012: 식습관 문항 선택지
 // - TBD-021 잔여: mg/dL 외 단위, 수면·섭취량 허용 범위, 모델 2 유효기간 최종 / TBD-030: 보관·파기 기간, 동의 유형 분리, 암호화·키 관리
 // - TBD-035: 결과지 인식 처리 흐름 / TBD-036: 식단 단위 목록 / TBD-037: 피드백 저장 구조(DR-028)
@@ -763,7 +765,7 @@ Table risk_predictions {
     (id) [pk]
     (determination_id) [unique]
   }
-  Note: '내부 추론을 수행할 때만 생성(TBD-009). 교육용 예측 시연(합성 데이터, 12/2 팀 합의)은 실제 계정과 분리하므로 이 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
+  Note: 'TBD-009 12/2 결정: 실제 사용자 대상 내부 추론은 허용하지 않으므로 현재 이 테이블에 행을 만들지 않음. 향후 활용은 별도 검토 후 결정(구조만 유지). 교육용 예측 시연(합성 데이터, 12/2 팀 합의)은 실제 계정과 분리하므로 이 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
 }
 
 // ===== 챌린지 =====
@@ -1024,7 +1026,7 @@ Table coach_messages {
     (id) [pk]
     (user_id, message_date) [unique]
   }
-  Note: 'P1 (REQ-LLM-001). 예측 결과를 LLM 입력에 쓰지 않음. 사용자 자유 질문(IN-091) 저장 여부는 TBD-029·TBD-031 결정 후 추가. 토큰·비용은 llm_usage_logs로 분리'
+  Note: '구현 보류 — LLM 기능 구현 보류 상태(PR #80 리뷰, 요구사항 반영 예정). P1 (REQ-LLM-001). 예측 결과를 LLM 입력에 쓰지 않음. 사용자 자유 질문(IN-091) 저장 여부는 TBD-029·TBD-031 결정 후 추가. 토큰·비용은 llm_usage_logs로 분리'
 }
 
 Table llm_usage_logs {
@@ -1043,7 +1045,7 @@ Table llm_usage_logs {
     (id) [pk]
     (created_at)
   }
-  Note: '집계용 (REQ-ADMIN-004, NFR-108). user_id·건강정보·프롬프트 원문을 남기지 않음 (SR-004). API 45의 사용자별 일일 호출 상한(429)은 DB가 아니라 TTL 캐시 카운터로 처리하는 안 — 백엔드 확인. 월 예산 기준(API 57)은 operational_policies 정책 키'
+  Note: '구현 보류 — LLM 기능 구현 보류 상태(PR #80 리뷰, 요구사항 반영 예정). 집계용 (REQ-ADMIN-004, NFR-108). user_id·건강정보·프롬프트 원문을 남기지 않음 (SR-004). API 45의 사용자별 일일 호출 상한(429)은 DB가 아니라 TTL 캐시 카운터로 처리하는 안 — 백엔드 확인. 월 예산 기준(API 57)은 operational_policies 정책 키'
 }
 
 // ===== 의료진 상담 리포트 =====
@@ -1073,7 +1075,7 @@ Table health_reports {
   recorded_sections json [note: '기록 있는 섹션']
   unrecorded_sections json [note: '미기록 섹션 — 0·정상으로 표시하지 않음 (REQ-RPT-002)']
   is_partial_report bool [not null, default: false, note: '미기록 섹션이 있으면 true']
-  summary_snapshot json [note: '요약 스냅샷. 예측 결과·SHAP, TC·HDL·TG 수치, 목표 LDL, 약물명은 넣지 않음 (REQ-RPT-001, REQ-PRED-013). 원본 수정·삭제 시 재생성·무효 처리는 API 리뷰 요청(REQ-RPT-002, SR-037)']
+  summary_snapshot json [note: '요약 스냅샷. 예측 결과·SHAP, TC·HDL·TG 수치, 목표 LDL, 약물명은 넣지 않음 (REQ-RPT-001, REQ-PRED-013). 원본 기록의 최신 수정·삭제 반영과 기존 스냅샷 처리(조회 시 재계산 / 재생성 / 무효 표시)는 API 담당과 협의 중 (REQ-RPT-002, SR-037)']
   created_at timestamp [not null, note: '생성일']
 
   indexes {
