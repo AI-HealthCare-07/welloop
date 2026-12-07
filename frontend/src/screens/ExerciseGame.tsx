@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { challenges } from "../mocks/data";
-import { recommend, type Code } from "../logic/challenges";
+import { glassDailyCap, recommend, roundsOnDay, type Code } from "../logic/challenges";
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { ChalkErase } from "../components/ChalkErase";
@@ -15,7 +15,8 @@ type Phase = "notice" | "camera" | "nocamera" | "countdown" | "playing" | "betwe
 export default function ExerciseGame() {
   const { code } = useParams<{ code: Code }>();
   const nav = useNavigate();
-  const { assessment, profile, cameraNoticeSeen, markCameraNotice, setLogs } = useApp();
+  const { assessment, profile, cameraNoticeSeen, markCameraNotice, logs, setLogs } = useApp();
+  const cap = glassDailyCap();
   const c = challenges.find((x) => x.code === code);
   const view = recommend(assessment, profile).find((v) => v.code === code);
 
@@ -24,6 +25,7 @@ export default function ExerciseGame() {
   const [left, setLeft] = useState(60);
   const [count, setCount] = useState(3);
   const [rounds, setRounds] = useState(0);
+  const [gotMarble, setGotMarble] = useState(true);
   const [manualMin, setManualMin] = useState("");
   const [stream, setStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -55,6 +57,7 @@ export default function ExerciseGame() {
       if (left === 0) {
         setRounds((r) => r + 1);
         const day = todayKey();
+        setGotMarble(roundsOnDay(logs, day) < cap); // 상한에 닿아도 판은 기록하고 구슬만 멈춘다 (6.6)
         setLogs((l) => ({ ...l, rounds: { ...l.rounds, [day]: { ...l.rounds[day], [code!]: (l.rounds[day]?.[code!] ?? 0) + 1 } } }));
         setPhase("between");
         return;
@@ -121,9 +124,12 @@ export default function ExerciseGame() {
 
       {phase === "between" && (
         <div className="card" style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 28 }}>🔵</div>
-          <h2>한 판 끝! 유리구슬 1개를 받았어요</h2>
-          <p className="sub" style={{ margin: "0 0 10px" }}>오늘 이 화면에서 {rounds}판 했어요. 판 사이에는 원하는 만큼 쉬어도 돼요.</p>
+          <div style={{ fontSize: 28 }}>{gotMarble ? "🔵" : "✅"}</div>
+          <h2>{gotMarble ? "한 판 끝! 유리구슬 1개를 받았어요" : "한 판 끝! 오늘 구슬은 다 모았어요"}</h2>
+          <p className="sub" style={{ margin: "0 0 10px" }}>
+            오늘 이 화면에서 {rounds}판 했어요. 오늘 구슬 {Math.min(roundsOnDay(logs, todayKey()), cap)}/{cap}개
+            {!gotMarble && " · 더 해도 챌린지 시간에는 들어가요"}. 판 사이에는 원하는 만큼 쉬어도 돼요.
+          </p>
           <div className="grid2">
             <button className="primary" onClick={() => { setCount(3); setPhase("countdown"); }}>한 판 더</button>
             <button className="ghost" onClick={() => { stopCamera(); setPhase("pain"); }}>그만하기</button>
@@ -134,7 +140,7 @@ export default function ExerciseGame() {
       {phase === "nocamera" && (
         <div className="card">
           <h2>운동 기록으로 남기기</h2>
-          <p className="sub" style={{ margin: "0 0 10px" }}>카메라를 쓸 수 없으면 게임 대신 직접 입력으로 같은 챌린지를 채워요. 10분 이상 한 운동만 챌린지에 들어가요.</p>
+          <p className="sub" style={{ margin: "0 0 10px" }}>카메라를 쓸 수 없으면 게임 대신 직접 입력으로 같은 챌린지를 채워요. 10분 이상 한 운동만 챌린지에 들어가요. 직접 입력에는 구슬이 없어요.</p>
           <label className="field">운동한 시간 (분)
             <input inputMode="numeric" value={manualMin} onChange={(e) => setManualMin(e.target.value.replace(/\D/g, ""))} placeholder="예: 20" />
           </label>
