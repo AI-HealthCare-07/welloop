@@ -1,5 +1,7 @@
 # WELLOOP 교육용 시연 추론 모듈 안내
 
+> **국건영 자료 출처:** 국민건강영양조사, 2022-2024. 질병관리청 (The Korea National Health and Nutrition Examination Survey (KNHANES), 2022-2024. Korea Disease Control and Prevention Agency). 원시자료는 반출하지 않았고 집계 결과만 적었다(국건영 원시자료 이용지침 제8조).
+
 - 작성: 김도엽 (AI 모델링) · 2026-12-07
 - 대상: 프론트(시연 화면 `/demo`), 백엔드(참고)
 - 코드: `ai_worker/demo/predict.py`, `ai_worker/demo/personas.py`, 테스트 `ai_worker/demo/tests/test_predict.py`
@@ -134,7 +136,7 @@ C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 이 판정은 **시�
 ## 5. 검증
 
 - **학습 모델과 일치:** 통합 코호트 1,679명 전원을 이 모듈과 sklearn 파이프라인에 각각 넣었을 때 최대 확률 차이가 0.00005였다. 출력을 소수 넷째 자리에서 반올림해서 생기는 차이다.
-- **테스트 15개 통과** (`uv run pytest ai_worker/demo/tests`): 분기, 고정 표시, 기여도 합, LDL-C 증가에 따른 단조 증가, 측정 방법 정리(직접 140 ≈ 계산 130.5, 차이 2%p 미만), C 사유별 판정.
+- **테스트 16개 통과** (`uv run pytest ai_worker/demo/tests`): 분기, 고정 표시, 기여도 합, LDL-C 증가에 따른 단조 증가, 측정 방법 정리(직접 140 ≈ 계산 130.5, 차이 2%p 미만), C 사유별 판정, 백분위 5 단위 반올림(0.5는 올림, TS와 같게).
 - `ruff check`, `ruff format`, `mypy ai_worker/demo` 통과.
 - 이 테스트는 `app/tests`가 아니라서 CI(`scripts/ci/run_test.sh`)에는 아직 들어가지 않는다. CI에 넣을지는 명석님·승환님과 정한다.
 

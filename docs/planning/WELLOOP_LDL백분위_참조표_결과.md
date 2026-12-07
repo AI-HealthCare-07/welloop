@@ -1,5 +1,7 @@
 # WELLOOP 나이대별 LDL-C 백분위 참조표 (교육용 시연 모드)
 
+> **국건영 자료 출처:** 국민건강영양조사, 2022-2024. 질병관리청 (The Korea National Health and Nutrition Examination Survey (KNHANES), 2022-2024. Korea Disease Control and Prevention Agency). 원시자료는 반출하지 않았고 집계 결과만 적었다(국건영 원시자료 이용지침 제8조).
+
 - 작성: 김도엽 (AI 모델링) · 2026-12-07
 - 근거: 2026-12-03 2차 멘토링 의견("연령·LDL을 SWAN·국건영 백분위로 보여 주기"), REQ-PRED-014 교육용 시연 모드(PR #92, 제안)
 - 재현: `uv run python -m ai_worker.risk_model.ldl_percentile` (기준 커밋 `82d47d8` 위에서 실행, DR-025)

@@ -309,6 +309,8 @@ def main() -> None:
         json.dumps(
             {
                 "version": "ldl-pct-age-v1",
+                "citation": "국민건강영양조사, 2022-2024. 질병관리청",
+                "citation_en": "The Korea National Health and Nutrition Examination Survey (KNHANES), 2022-2024. Korea Disease Control and Prevention Agency",
                 "purpose": "통합 모델 탐색용 LDL-C 나이별 백분위 경계값 (집계값만)",
                 "source": "국건영 2022~2024 여성, 이상지질혈증 약 매일 복용 제외, 가중치 wt_itvex, 나이 ±2세 창",
                 "percentiles": QS,
@@ -332,6 +334,10 @@ def main() -> None:
             f"{s.age.min():.0f}~{s.age.max():.0f} | {s.ldl.median():.0f} |"
         )
     print(f"  단계별 인원 {u.stage.value_counts().to_dict()}, A·B 모두 포함된 사람 {int(u.sid.duplicated().sum())}명")
+    print(
+        f"  관측 {len(u):,}건 = 고유 참여자 {u.sid.nunique():,}명 / 발생: 관측 기준 {int(u.y.sum())}건, "
+        f"사람 기준 {int(u.groupby('sid').y.max().sum())}명"
+    )
     h = u.attrs["holdout"]
     print(f"  제외한 홀드아웃: 모델 1 {h['m1']}명 + 모델 2 {h['m2']}명 = 합집합 {h['union']}명 (A·B 모두에서 제외)")
     print(f"  허리·혈압 결측 {int(u[['waist', 'sbp']].isna().any(axis=1).sum())}명 (폴드 안 중앙값 대치)")
