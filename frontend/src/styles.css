@@ -160,3 +160,7 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 .emergency { background: #9b2c1c; color: #fff; border-radius: var(--radius); padding: 20px; text-align: center; margin-bottom: 12px; }
 .call { display: block; text-decoration: none; background: #fff; color: #9b2c1c; font-size: 18px; }
 ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.8; }
+
+.val-rows { display: grid; gap: 6px; }
+.val-rows div { display: flex; justify-content: space-between; font-size: 13px; border-bottom: 1px dashed var(--line); padding-bottom: 4px; }
+.val-rows b { font-family: Georgia, serif; font-size: 16px; }
