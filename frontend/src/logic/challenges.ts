@@ -1,0 +1,141 @@
+// 챌린지 추천·잠금·주간 진행·구슬 계산 (챌린지 설계서 v0.3 4장, 6장).
+// 백엔드(은지님 판정 로직) 연결 전 화면 확인용이다. AI 예측값·SHAP은 쓰지 않는다 (REQ-CHAL-001, 설계서 원칙 8).
+import { challenges } from "../mocks/data";
+import type { Assessment, Challenge, PracticeLogs, Profile } from "../types";
+import { addDays, todayKey, weekKeys } from "./dates";
+
+export type Code = Challenge["code"];
+
+export interface ChallengeView extends Challenge {
+  reason: string | null; // 사용자가 입력한 사실로만 쓴 추천 이유
+  recommended: boolean; // "함께 해 볼까요?" 표시
+  preselect: boolean; // 처음에 미리 골라 둠 (DIT-10만)
+  locked: string | null; // 잠금 사유. null이면 고를 수 있음
+  helpFirst?: boolean; // 금연 의향 없음 → 금연 도움말 먼저
+}
+
+// 운동 허용 범위(IN-048)별로 할 수 있는 집 운동 (설계서 4.3, 5.2.3)
+const allowedByRestriction: Record<Assessment["exercise_restriction"], Code[]> = {
+  NONE: ["ACT-11", "ACT-12", "ACT-13"],
+  WALK_ONLY: ["ACT-11", "ACT-13"],
+  SEATED_ONLY: ["ACT-13"],
+  PROHIBITED: [],
+  UNKNOWN: [],
+};
+
+/** 혈압 안전 제한 (SR-035: 수축기 180 초과 등) 중이면 몸을 움직이는 챌린지를 잠근다 (설계서 4.3) */
+export function bpSafetyHold(a: Assessment): boolean {
+  const s = a.checkup?.sbp;
+  return s != null && (s > 180 || s < 90);
+}
+
+export function recommend(a: Assessment, p: Profile): ChallengeView[] {
+  const allowed = allowedByRestriction[a.exercise_restriction];
+  const noExercise = allowed.length === 0;
+  const lowActivity = a.exercise_hours !== "GE_2H"; // 주 150분 미만
+  const waist = a.checkup?.waist_cm;
+  const centralObesity = waist != null && waist >= (p.sex === "FEMALE" ? 85 : 90); // 실측만 (DR-023)
+
+  const views: ChallengeView[] = [];
+  for (const c of challenges) {
+    if (c.code === "DIT-10") {
+      views.push({ ...c, reason: "식습관이 LDL 관리의 기본이라 먼저 권해요", recommended: true, preselect: true, locked: null });
+    } else if (c.code === "SMK-10") {
+      if (!a.smoking) continue; // 흡연자에게만 보임
+      const intent = a.quit_intent === true;
+      views.push({ ...c, reason: "흡연 중이라 금연을 함께 권해요", recommended: intent, preselect: false, locked: null, helpFirst: !intent });
+    } else {
+      let locked: string | null = null;
+      if (noExercise) locked = "운동 범위를 의료진과 상의해 보세요";
+      else if (!allowed.includes(c.code)) locked = "의료진과 상의 후 이용할 수 있어요";
+      else if (bpSafetyHold(a)) locked = "혈압이 안정될 때까지 몸을 움직이는 챌린지는 쉬어요";
+      views.push({
+        ...c,
+        reason: lowActivity ? "평소 운동 시간이 권장(주 150분)보다 적다고 하셨어요" : null,
+        recommended: !locked && lowActivity,
+        preselect: false,
+        locked,
+      });
+    }
+  }
+
+  // 정렬: ① DIT-10 ② SMK-10 ③ 집 운동 (복부비만이면 ACT-11 먼저). 잠긴 것은 뒤로.
+  const rank = (v: ChallengeView) => {
+    if (v.locked) return 100 + challenges.indexOf(v);
+    if (v.code === "DIT-10") return 0;
+    if (v.code === "SMK-10") return 1;
+    if (v.code === "ACT-11" && centralObesity) return 2;
+    return 3 + challenges.indexOf(v);
+  };
+  return views.sort((x, y) => rank(x) - rank(y));
+}
+
+/** 하루 식단 달성률 = 지켰어요 ÷ 5개 항목 (설계서 6.2) */
+export function dietDayRate(day: PracticeLogs["diet"][string] | undefined): number | null {
+  if (!day?.done) return null;
+  return Object.values(day.items).filter((v) => v === true).length / 5;
+}
+
+function exerciseMinutes(logs: PracticeLogs, day: string, code: Code): number {
+  const rounds = logs.rounds[day]?.[code] ?? 0;
+  const kind = code === "ACT-11" ? "AEROBIC" : code === "ACT-12" ? "STRENGTH" : "SEATED";
+  const manual = (logs.manualExercise[day] ?? []).filter((m) => m.kind === kind && m.minutes >= 10).reduce((s, m) => s + m.minutes, 0);
+  return rounds + manual; // 1판 = 1분. 직접 입력은 10분 이상만 (설계서 5.2)
+}
+
+export function smokingStreak(logs: PracticeLogs, today = todayKey()): { streak: number; total: number } {
+  let streak = 0;
+  // 오늘 기록이 없으면 어제부터 센다 (수정 허용 기간: 당일·전날)
+  let k = logs.smoking[today] ? today : addDays(today, -1);
+  while (logs.smoking[k] === "NO_SMOKE") { streak++; k = addDays(k, -1); }
+  const total = Object.values(logs.smoking).filter((v) => v === "NO_SMOKE").length;
+  return { streak, total };
+}
+
+export interface WeeklyProgress { value: number; target: number | null; rate: number | null; label: string }
+
+/** 이번 주 진행 (1단계 목표 기준). 기록이 하나도 없으면 rate는 null (0%가 아님, REQ-DASH-005) */
+export function weeklyProgress(code: Code, logs: PracticeLogs): WeeklyProgress {
+  const c = challenges.find((x) => x.code === code)!;
+  const week = weekKeys();
+  const target = c.levels?.[0] ?? null;
+  if (code === "SMK-10") {
+    const { streak, total } = smokingStreak(logs);
+    return { value: streak, target: null, rate: null, label: `개근 ${streak}일째 · 정근 ${total}일` };
+  }
+  if (code === "DIT-10") {
+    const rates = week.map((d) => dietDayRate(logs.diet[d])).filter((r): r is number => r != null);
+    if (!rates.length) return { value: 0, target, rate: null, label: `이번 주 기록 없음 · 목표 주 ${target}일` };
+    const rate = Math.min(rates.reduce((s, r) => s + r, 0) / target!, 1);
+    return { value: rates.length, target, rate, label: `${rates.length}일 기록 · 목표 주 ${target}일` };
+  }
+  if (c.type === "WEEKLY_TOTAL") {
+    const min = week.reduce((s, d) => s + exerciseMinutes(logs, d, code), 0);
+    return { value: min, target, rate: min ? Math.min(min / target!, 1) : null, label: `${min}분 / 주 ${target}분` };
+  }
+  const days = week.filter((d) => exerciseMinutes(logs, d, code) > 0).length;
+  return { value: days, target, rate: days ? Math.min(days / target!, 1) : null, label: `${days}일 / 주 ${target}일` };
+}
+
+/** 구슬 (설계서 6.6). 실천 기록에서만 계산하고, 모은 구슬 수는 줄지 않는다. */
+export function marbleCounts(logs: PracticeLogs) {
+  let glass = 0;
+  for (const day of Object.values(logs.rounds)) for (const n of Object.values(day)) glass += n ?? 0;
+  glass += Object.values(logs.manualExercise).filter((list) => list.length > 0).length; // 직접 입력은 그날 1개
+  const cider = Object.values(logs.diet).filter((d) => d.done).length;
+
+  // 호박색: 개근 5·10·15…일째마다 1개 + 정근 100·200…일째마다 1개
+  let amber = 0, run = 0, total = 0;
+  const keys = Object.keys(logs.smoking).sort();
+  let prev: string | null = null;
+  for (const k of keys) {
+    if (prev && addDays(prev, 1) !== k) run = 0; // 기록 없는 날로 끊김
+    if (logs.smoking[k] === "NO_SMOKE") {
+      run++; total++;
+      if (run % 5 === 0) amber++;
+      if (total % 100 === 0) amber++;
+    } else run = 0;
+    prev = k;
+  }
+  return { glass, cider, amber, total: glass + cider + amber };
+}

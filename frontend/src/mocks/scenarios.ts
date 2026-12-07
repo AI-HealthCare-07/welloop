@@ -1,0 +1,17 @@
+// 데모 시안의 "데모 상황 고르기"와 같은 목록. 개발 중 화면 확인용이다.
+import type { Assessment } from "../types";
+import { defaultAssessment } from "./data";
+
+const base: Assessment = { ...defaultAssessment, consent_health_data: true };
+
+export const scenarios: { label: string; patch: (a: Assessment) => Assessment }[] = [
+  { label: "검사 결과 없음", patch: () => ({ ...base, checkup: null }) },
+  { label: "이행기 초기 · 검사 있음", patch: () => ({ ...base, last_period: "LT_3M", cycle_change: "CHANGED" }) },
+  { label: "폐경 후 · 검사 있음", patch: () => ({ ...base, last_period: "GE_12M", cycle_change: "NO_CHANGE" }) },
+  { label: "중성지방 400 이상", patch: () => ({ ...base, cycle_change: "CHANGED", checkup: { ...base.checkup!, tg_status: "GE_400" } }) },
+  { label: "LDL 172", patch: () => ({ ...base, cycle_change: "CHANGED", checkup: { ...base.checkup!, ldl: 172 } }) },
+  { label: "폐경 단계 판정 불가", patch: () => ({ ...base, cycle_change: "UNKNOWN" }) },
+  { label: "콜레스테롤 약 복용", patch: () => ({ ...base, cycle_change: "CHANGED", lipid_med: "YES" }) },
+  { label: "건강정보 미동의", patch: () => ({ ...base, consent_health_data: false }) },
+  { label: "혈압이 높게 나온 상황", patch: () => ({ ...base, cycle_change: "CHANGED", checkup: { ...base.checkup!, sbp: 186 } }) },
+];

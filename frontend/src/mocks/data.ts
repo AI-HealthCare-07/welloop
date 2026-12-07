@@ -1,0 +1,120 @@
+// 백엔드 연결 전 가짜 데이터. 실제 사용자 데이터가 아니다.
+import type { Assessment, Challenge, PracticeLogs, Profile } from "../types";
+import { addDays, todayKey } from "../logic/dates";
+
+export const defaultProfile: Profile = { sex: "FEMALE", birth_date: "1975-03-15" };
+
+export const defaultAssessment: Assessment = {
+  consent_health_data: false,
+  menstrual_confounder: "NONE",
+  last_period: "LT_3M",
+  cycle_change: "UNKNOWN",
+  high_ldl_dx: "NO",
+  lipid_med: "NO",
+  hot_flash_days: "1_5",
+  night_sweat_days: "NONE",
+  vasomotor_discomfort: true,
+  smoking: true,
+  quit_intent: true,
+  exercise_hours: "1H",
+  exercise_restriction: "NONE",
+  checkup: { ldl: 142, exam_date: "2026-06-12", tg_status: "LT_400", waist_cm: 84, sbp: 128 },
+};
+
+// 챌린지 설계서 v0.3 MVP 5개 (DIT-10, ACT-11·12·13, SMK-10). 목록 순서는 추천 순서와 별개다.
+export const challenges: Challenge[] = [
+  {
+    code: "DIT-10", title: "식단 사진 기록", category: "DIET", type: "DAILY_CHECKLIST", levels: [3, 5, 7], unit: "일",
+    how: "하루 식단을 기록하고 확인 항목 5개를 체크해요. 사진은 음식명을 찾는 데만 쓰고 남기지 않아요.",
+    evidence: "G1 이상지질혈증 진료지침(포화지방·트랜스지방·식이섬유), G2 영양소 섭취기준(나트륨)",
+  },
+  {
+    code: "ACT-11", title: "제자리 걷기", category: "ACTIVITY", type: "WEEKLY_TOTAL", levels: [60, 100, 150], unit: "분",
+    game: { name: "연탄재 밟아 부수기", prop: "⚫", posture: "STANDING" },
+    how: "1분 동안 팔을 흔들며 제자리 걷기를 이어 하면 한 판이에요. 의자 등받이를 잡아도 돼요.",
+    evidence: "G6·G7 신체활동 지침(주 150분 중강도 유산소)",
+  },
+  {
+    code: "ACT-12", title: "스쿼트", category: "ACTIVITY", type: "WEEKLY_DAYS", levels: [1, 2, 3], unit: "일",
+    game: { name: "딱지치기", prop: "🟥", posture: "STANDING" },
+    how: "1분 동안 자기 속도로 가볍게 앉았다 일어나요. 무릎이 발끝을 넘지 않게 얕게 앉아요.",
+    evidence: "G5 근력 운동 주 2일 이상",
+  },
+  {
+    code: "ACT-13", title: "앉아서 팔 들기", category: "ACTIVITY", type: "WEEKLY_DAYS", levels: [3, 5, 5], unit: "일",
+    game: { name: "주번의 칠판 지우기", prop: "🧽", posture: "SEATED" },
+    how: "의자에 앉아 1분 동안 팔을 들었다 내려요. 운동 범위가 제한된 분도 할 수 있어요.",
+    evidence: "운동 제한자용 대체 활동 (설계서 5.2)",
+  },
+  {
+    code: "SMK-10", title: "금연 연속 일수", category: "SMOKING", type: "STREAK", levels: null, unit: "일",
+    how: "하루 한 번 \"피우지 않았어요 / 피웠어요\"를 눌러 출석부에 남겨요. 개비 수는 받지 않아요.",
+    evidence: "G1 금연 강력 권고 (I, A)",
+  },
+];
+
+// 식단 확인 항목 (설계서 5.1). DIT-05 등푸른 생선은 주간 횟수라 하루 달성률에 넣지 않는다.
+export const dietItems = [
+  { code: "DIT-01", label: "기름진 고기 대신 살코기·생선·콩", rule: "한 끼 이상 바꿈" },
+  { code: "DIT-02", label: "튀김·과자·빵 쉬는 날", rule: "그날 먹지 않음" },
+  { code: "DIT-03", label: "잡곡밥·통곡물 한 끼", rule: "한 끼 이상" },
+  { code: "DIT-04", label: "채소 반찬", rule: "두 끼 이상" },
+  { code: "DIT-06", label: "국물은 먹지 않거나 반만", rule: "국·찌개 국물 반 이하" },
+];
+
+export const weeklyRates: { week: string; rate: number | null }[] = [
+  { week: "11/2", rate: 55 },
+  { week: "11/9", rate: null }, // 미기록은 0%가 아니다 (REQ-DASH-005)
+  { week: "11/16", rate: 72 },
+  { week: "11/23", rate: 100 },
+  { week: "11/30", rate: 80 },
+];
+
+export const bpSeries: { date: string; sbp: number | null; dbp: number | null }[] = [
+  { date: "11/21", sbp: null, dbp: null },
+  { date: "11/23", sbp: 126, dbp: 80 },
+  { date: "11/24", sbp: 128, dbp: 81 },
+  { date: "11/27", sbp: 124, dbp: 79 },
+  { date: "11/28", sbp: 126, dbp: 80 },
+  { date: "11/30", sbp: null, dbp: null },
+  { date: "12/1", sbp: 131, dbp: 82 },
+  { date: "12/2", sbp: 129, dbp: 80 },
+  { date: "12/3", sbp: 130, dbp: 81 },
+];
+
+export const records = {
+  bp: { sbp: 130, dbp: 81 },
+  waist_cm: 84,
+  waist_delta: -1,
+  mrs_total: 14, // MRS 11문항 × 0~4점 = 최대 44
+  ldl: { value: 142, exam_date: "2026-06-12" },
+  sleep: { slept: "23:10", woke: "06:40" },
+};
+
+export const notifications = [
+  { id: 1, kind: "CHALLENGE", text: "오늘 제자리 걷기 한 판 어때요? 1분이면 돼요.", at: "오늘 09:00" },
+  { id: 2, kind: "RECORD", text: "이번 주 혈압을 2일 더 재면 평균을 볼 수 있어요.", at: "어제 20:00" },
+  { id: 3, kind: "CHECKUP", text: "지난 검사가 6개월 전이에요. 다음 건강검진 때 결과를 등록해 주세요.", at: "12/1" },
+  { id: 4, kind: "WEEKLY", text: "지난주 생활통지표가 나왔어요.", at: "12/1" },
+];
+
+// 화면에 숫자가 보이도록 지난 기록 몇 개를 미리 넣어 둔다 (가짜).
+function seedLogs(): PracticeLogs {
+  const t = todayKey();
+  const d = (n: number) => addDays(t, -n);
+  const smoking: PracticeLogs["smoking"] = {};
+  for (let i = 1; i <= 40; i++) if (i !== 13 && i !== 27) smoking[d(i)] = "NO_SMOKE";
+  smoking[d(13)] = "SMOKED";
+  return {
+    rounds: { [d(1)]: { "ACT-11": 6, "ACT-12": 2 }, [d(2)]: { "ACT-11": 10 }, [d(4)]: { "ACT-11": 8, "ACT-13": 3 }, [d(9)]: { "ACT-11": 9 } },
+    manualExercise: { [d(3)]: [{ kind: "AEROBIC", minutes: 20 }] },
+    diet: {
+      [d(1)]: { items: { "DIT-01": true, "DIT-02": true, "DIT-03": false, "DIT-04": true, "DIT-06": true }, done: true },
+      [d(2)]: { items: { "DIT-01": true, "DIT-02": false, "DIT-03": true, "DIT-04": true, "DIT-06": false }, done: true },
+      [d(8)]: { items: { "DIT-01": true, "DIT-02": true, "DIT-03": true, "DIT-04": true, "DIT-06": true }, done: true },
+    },
+    fish: { [d(2)]: 1 },
+    smoking,
+  };
+}
+export const seededLogs = seedLogs();
