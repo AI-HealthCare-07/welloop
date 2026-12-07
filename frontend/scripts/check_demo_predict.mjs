@@ -1,5 +1,5 @@
 // 시연 추론 TS 이식본(src/logic/demoPredict.ts)이 파이썬 원본(ai_worker/demo/predict.py)과 같은 결과를 내는지 확인한다.
-// 기대값: scripts/demo_predict_expected.json (파이썬 모듈로 만든 2,164개 입력: 나이·폐경 단계·LDL-C·측정 방법·제외 조건 조합)
+// 기대값: scripts/demo_predict_expected.json (파이썬 모듈로 만든 2,244개 입력: 나이·폐경 단계·LDL-C·측정 방법·제외 조건 조합 2,164개 + 백분위가 x.5로 떨어지는 반올림 경계 80개)
 // 실행: cd frontend && npm install && npm run check:demo
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";

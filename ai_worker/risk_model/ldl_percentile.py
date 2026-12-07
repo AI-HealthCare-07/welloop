@@ -142,7 +142,7 @@ def percentile_rank(ldl: float | None, age: int, table: dict) -> dict:
         return {"band": key, "rank": "<5", "label": "같은 나이대 여성 100명을 LDL-C 낮은 순으로 세우면 앞쪽 5명 안"}
     if ldl > vals[-1]:
         return {"band": key, "rank": ">95", "label": "같은 나이대 여성 100명을 LDL-C 낮은 순으로 세우면 뒤쪽 5명 안"}
-    rank = int(round(float(np.interp(ldl, vals, qs)) / 5) * 5)
+    rank = int(np.floor(float(np.interp(ldl, vals, qs)) / 5 + 0.5) * 5)  # 0.5는 올림 (TS Math.round와 같게)
     return {"band": key, "rank": rank, "label": f"같은 나이대 여성 100명을 LDL-C 낮은 순으로 세우면 {rank}번째쯤"}
 
 

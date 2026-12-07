@@ -116,7 +116,7 @@ def percentile_display(pct: float) -> dict[str, Any]:
         return {"rank": "<5", "label": "같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 앞쪽 5명 안"}
     if pct > 95:
         return {"rank": ">95", "label": "같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 뒤쪽 5명 안"}
-    rank = int(round(pct / 5) * 5)
+    rank = int(math.floor(pct / 5 + 0.5) * 5)  # 0.5는 올림 (TS Math.round와 같게, 파이썬 round는 짝수 쪽)
     return {"rank": rank, "label": f"같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 {rank}번째쯤"}
 
 

@@ -89,3 +89,12 @@ def test_percentile_shown_outside_model_age_but_inside_table() -> None:
     assert r["branch"] == "C"
     assert r["ldl_percentile"] is not None
     assert predict_demo(DemoInput(age=62, stage="post", ldl=122))["ldl_percentile"] is None
+
+
+def test_percentile_rounds_half_up_like_typescript() -> None:
+    """백분위가 정확히 12.5·22.5처럼 떨어질 때 TS Math.round와 같이 올려야 한다 (#98 리뷰)."""
+    from ai_worker.demo.predict import percentile_display
+
+    assert percentile_display(12.5)["rank"] == 15
+    assert percentile_display(22.5)["rank"] == 25
+    assert percentile_display(12.4)["rank"] == 10

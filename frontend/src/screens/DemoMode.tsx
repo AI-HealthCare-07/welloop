@@ -78,9 +78,11 @@ export default function DemoMode() {
           <div style={{ textAlign: "center", fontSize: 17, fontWeight: 700, margin: "4px 0 6px" }}>
             {r.ldlPercentile ? r.ldlPercentile.label : ldl == null ? "LDL-C 값이 없어요" : "이 나이는 기준표가 없어요 (40~59세)"}
           </div>
-          <p className="sub" style={{ margin: 0 }}>
-            국건영 2022~2024 여성 {r.ldlPercentile?.table === "friedewald" ? "계산값" : "직접 측정값"} 기준 집단 통계예요. 예측이나 위험도가 아니에요.
-          </p>
+          {r.ldlPercentile && (
+            <p className="sub" style={{ margin: 0 }}>
+              국건영 2022~2024 여성 {r.ldlPercentile.table === "friedewald" ? "계산값" : "직접 측정값"} 기준 집단 통계예요. 예측이나 위험도가 아니에요.
+            </p>
+          )}
         </div>
 
         {/* 외부 검증 카드: 태은님 PR #97의 카드를 그대로 옮겼다. 근거는 docs/planning/WELLOOP_CHARLS_외부검증_결과.md */}
