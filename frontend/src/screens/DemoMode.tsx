@@ -1,87 +1,89 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Segmented, TopBar } from "../components/ui";
-import { ldlPercentile } from "../mocks/ldlPercentile";
+import { PERSONAS, STAGE_KO, predictDemo } from "../logic/demoPredict";
 
 // 교육용 예측 시연 모드 (REQ-PRED-014, #92 제안).
 // - 실제 계정 데이터와 분리된 가상 인물만 쓴다. 실제 기록을 불러오거나 저장하지 않는다.
-// - 상단 표시는 항상 고정한다.
-// - 예측값은 ai_worker 시연용 엔드포인트(도엽님 담당)가 연결되면 채운다. 그 전에는 숫자를 만들지 않는다.
-const personas = [
-  { id: "A", name: "가상 인물 A", age: 48, waist: 84, sbp: 128, smoking: false, ldl: 142 },
-  { id: "B", name: "가상 인물 B", age: 51, waist: 91, sbp: 136, smoking: true, ldl: 150 },
-];
+// - 계산은 브라우저에서 한다 (logic/demoPredict.ts, 통합 후보 unified-pct-v0.1-candidate, PR #94).
+// - 상단 표시와 모델 버전은 항상 보여 준다.
+// - LDL-C 슬라이더는 "출발 LDL-C가 다른 가상 인물"을 보여 주는 것이다. 같은 사람의 변화나 생활습관 효과로 쓰지 않는다 (SR-028·029).
 
-/** 같은 나이대 여성 LDL-C 분포에서의 위치 (모델 아님, #94). 5 미만·95 초과는 묶어서 보여준다. */
-export function percentileText(age: number, ldl: number): string | null {
-  const lo = Math.floor(age / 5) * 5;
-  const band = ldlPercentile.bands[`${lo}-${lo + 4}`];
-  if (!band || band.n < 100) return null;
-  const pts = Object.entries(band.pcts).map(([p, v]) => [Number(p), v] as const).sort((a, b) => a[0] - b[0]);
-  if (ldl < pts[0][1]) return "100명 중 5번째보다 낮은 쪽";
-  if (ldl > pts[pts.length - 1][1]) return "100명 중 95번째보다 높은 쪽";
-  for (let i = 1; i < pts.length; i++) {
-    const [p0, v0] = pts[i - 1], [p1, v1] = pts[i];
-    if (ldl <= v1) {
-      const p = v1 === v0 ? p1 : p0 + ((ldl - v0) / (v1 - v0)) * (p1 - p0);
-      return `100명 중 ${Math.round(p)}번째쯤`;
-    }
-  }
-  return null;
-}
-
-async function predictDemo(_input: { model: "MODEL_1" | "MODEL_2"; ldl: number; personaId: string }): Promise<number | null> {
-  // TODO(ai_worker): POST /api/v1/demo/predict 연결. 연결 전에는 null.
-  return null;
-}
+const methodKo = { direct: "직접 측정", friedewald: "계산값", unknown: "측정 방법 모름" } as const;
 
 export default function DemoMode() {
   const nav = useNavigate();
-  const [pid, setPid] = useState("A");
-  const [model, setModel] = useState<"MODEL_1" | "MODEL_2">("MODEL_1");
-  const p = personas.find((x) => x.id === pid)!;
-  const [ldl, setLdl] = useState(p.ldl);
-  const [prob, setProb] = useState<number | null>(null);
+  const [key, setKey] = useState(PERSONAS[1].key);
+  const persona = PERSONAS.find((x) => x.key === key)!;
+  const [ldl, setLdl] = useState<number | null>(persona.data.ldl);
 
-  const run = async (v: number) => { setLdl(v); setProb(await predictDemo({ model, ldl: v, personaId: pid })); };
+  const choose = (k: string) => {
+    setKey(k);
+    setLdl(PERSONAS.find((x) => x.key === k)!.data.ldl);
+  };
+  const r = useMemo(() => predictDemo({ ...persona.data, ldl }), [persona, ldl]);
+  const canSlide = persona.data.ldl != null;
 
   return (
     <div className="phone">
-      <div className="demo-banner">가상 데이터 · 교육용 · 예방 효과 아님 · 검증되지 않은 연구용 모델</div>
+      <div className="demo-banner">{r.labels.join(" · ")}</div>
       <TopBar onBack={() => nav(-1)} />
       <div className="content">
         <h1>AI 예측 시연</h1>
-        <p className="sub">실제 계정·건강기록과 분리된 가상 인물로 모델 동작을 보여 줘요.</p>
+        <p className="sub">실제 계정·건강기록과 분리된 가상 인물로 연구용 모델이 어떻게 계산하는지 보여 줘요.</p>
+
         <div className="card">
           <h2>가상 인물</h2>
-          <Segmented options={personas.map((x) => ({ value: x.id, label: x.name }))} value={pid} onChange={(v) => { setPid(v); const np = personas.find((x) => x.id === v)!; setLdl(np.ldl); setProb(null); }} />
-          <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>만 {p.age}세 · 허리 {p.waist}cm · 수축기 {p.sbp} · {p.smoking ? "흡연" : "비흡연"}</p>
-        </div>
-        <div className="card">
-          <h2>모델</h2>
-          <Segmented options={[{ value: "MODEL_1", label: "모델 1 (5년)" }, { value: "MODEL_2", label: "모델 2 (3년)" }]} value={model} onChange={(v) => { setModel(v); setProb(null); }} />
-          {model === "MODEL_2" && <div className="notice warn" style={{ marginTop: 10 }}>모델 2는 확률이 실제보다 높게 잡혀 있을 수 있어요 (DR-010).</div>}
-        </div>
-        <div className="card">
-          <h2>LDL-C를 바꿔 보세요: {ldl} mg/dL</h2>
-          <input type="range" min={80} max={159} value={ldl} onChange={(e) => run(Number(e.target.value))} />
-          <div style={{ textAlign: "center", marginTop: 12 }}>
-            {prob == null ? (
-              <p className="sub" style={{ margin: 0 }}>예측값은 ai_worker 시연 엔드포인트 연결 후 표시돼요.</p>
-            ) : (
-              <span className="big-num">{(prob * 100).toFixed(1)}<span className="sub"> %</span></span>
-            )}
-          </div>
-        </div>
-        <div className="card">
-          <h2>같은 나이대 여성과 비교 (모델 아님)</h2>
-          <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, margin: "4px 0 6px" }}>
-            {percentileText(p.age, ldl) ?? "이 나이대는 기준표가 없어요"}
-          </div>
-          <p className="sub" style={{ margin: 0 }}>
-            LDL-C가 낮은 쪽부터 줄을 세웠을 때의 위치예요. {ldlPercentile.label} 기준 집단 통계이고, 예측이나 위험도가 아니에요.
+          <Segmented options={PERSONAS.map((x, i) => ({ value: x.key, label: String(i + 1) }))} value={key} onChange={choose} />
+          <p style={{ margin: "10px 0 4px", fontWeight: 700 }}>{persona.title}</p>
+          <p className="sub" style={{ margin: 0 }}>{persona.story}</p>
+          <p className="sub" style={{ margin: "6px 0 0" }}>
+            검사 당시 만 {persona.data.age}세 · {STAGE_KO[persona.data.stage]}
+            {persona.data.ldl != null && ` · LDL-C ${methodKo[persona.data.ldlMethod ?? "unknown"]}`}
           </p>
         </div>
+
+        {canSlide && (
+          <div className="card">
+            <h2>출발 LDL-C가 다른 가상 인물: {ldl} mg/dL</h2>
+            <input type="range" min={80} max={170} value={ldl ?? 0} onChange={(e) => setLdl(Number(e.target.value))} aria-label="가상 인물의 LDL-C" />
+            <p className="sub" style={{ margin: "6px 0 0" }}>같은 사람의 LDL-C가 바뀐 게 아니라, 나이·폐경 단계는 같고 검사 결과만 다른 가상 인물이에요.</p>
+          </div>
+        )}
+
+        <div className="card">
+          <h2>연구용 모델 계산 ({r.horizonYears}년)</h2>
+          {r.branch === "B" && r.probability != null ? (
+            <>
+              <div style={{ textAlign: "center", marginTop: 4 }}>
+                <span className="big-num">{(r.probability * 100).toFixed(1)}<span className="sub"> %</span></span>
+              </div>
+              <p className="sub" style={{ margin: "6px 0 0" }}>{r.outcome}에 대해 모델이 계산한 값이에요. 이 사람의 위험이나 발병 확률이라는 뜻이 아니에요.</p>
+            </>
+          ) : (
+            <>
+              <p style={{ margin: "4px 0", fontWeight: 700 }}>{r.branch === "A" ? "예측하지 않아요 (A)" : "예측하지 않아요 (C)"}</p>
+              {r.reasons.map((x) => (
+                <p key={x.code} className="sub" style={{ margin: "2px 0" }}>{x.message}</p>
+              ))}
+              <p className="sub" style={{ margin: "6px 0 0" }}>
+                {r.branch === "A" ? "실제 서비스라면 검진을 안내해요." : "실제 서비스라면 사유별 안내와 진료 상담을 안내해요."}
+              </p>
+            </>
+          )}
+        </div>
+
+        <div className="card">
+          <h2>같은 나이 한국 여성과 비교 (모델 아님)</h2>
+          <div style={{ textAlign: "center", fontSize: 17, fontWeight: 700, margin: "4px 0 6px" }}>
+            {r.ldlPercentile ? r.ldlPercentile.label : ldl == null ? "LDL-C 값이 없어요" : "이 나이는 기준표가 없어요 (40~59세)"}
+          </div>
+          <p className="sub" style={{ margin: 0 }}>
+            국건영 2022~2024 여성 {r.ldlPercentile?.table === "friedewald" ? "계산값" : "직접 측정값"} 기준 집단 통계예요. 예측이나 위험도가 아니에요.
+          </p>
+        </div>
+
+        {/* 외부 검증 카드: 태은님 PR #97의 카드를 그대로 옮겼다. 근거는 docs/planning/WELLOOP_CHARLS_외부검증_결과.md */}
         <div className="card">
           <h2>이 모델을 믿기 어려운 이유</h2>
           <div className="val-rows">
@@ -95,9 +97,16 @@ export default function DemoMode() {
             검진 결과와 진료지침 기준(160·190) 안내로 가요. (도엽님 세 자료 정리, 2026-12-07 · 한국인 검증은 아님)
           </p>
         </div>
+
+        {r.notes.map((n) => (
+          <div key={n} className="notice"><span>ⓘ</span><span>{n}</span></div>
+        ))}
         <div className="notice">
           <span>ⓘ</span>
-          <span>이 숫자는 가상 인물의 연구용 계산이에요. 생활습관이나 챌린지의 효과가 아니며, LDL-C 수치만으로 판단하는 것보다 낫다는 뜻도 아니에요.</span>
+          <span>
+            이 숫자는 가상 인물의 연구용 계산이에요. 생활습관이나 챌린지의 효과가 아니며, LDL-C 수치만으로 판단하는 것보다 낫다는 뜻도 아니에요.
+            모델 {r.modelVersion} · 미국 SWAN 자료로 학습했어요.
+          </span>
         </div>
       </div>
     </div>
