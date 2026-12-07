@@ -17,8 +17,10 @@
 방법
     - 나이대: 40~44, 45~49, 50~54, 55~59세 (SWAN은 42~44부터).
     - 가중 백분위: 값을 정렬하고 누적 가중치 중간점으로 경험분포를 만든 뒤 선형 보간한다.
-    - 공개 범위: 5~95 백분위(5 단위)만 저장한다. 양 끝(1·99 백분위 등)은 개인 값에 가까워 저장하지 않고
-      시연 화면에서는 "5 미만 / 95 초과"로 묶는다 (DR-016).
+    - 공개 범위: 5~95 백분위(5 단위)만 저장한다. 양 끝은 개인 값에 가까워 저장하지 않고
+      시연 화면에서는 "5 미만 / 95 초과"로 묶는다 (DR-016). 화면 표시는 5 단위면 충분하다.
+      통합 모델 입력용 표(unified_pct_model.py)는 고LDL 쪽 구분이 필요해 나이별 2~98 백분위를 저장하고,
+      1·99 백분위는 같은 이유로 저장하지 않는다.
     - 나이대 인원이 MIN_N 미만이면 표에서 뺀다.
 
 출력
@@ -124,11 +126,13 @@ def summarize(values: pd.Series, weights: pd.Series, band: pd.Series) -> dict:
     return table
 
 
-def percentile_rank(ldl: float, age: int, table: dict) -> dict:
+def percentile_rank(ldl: float | None, age: int, table: dict) -> dict:
     """시연 화면용: 같은 나이대 여성 100명 중 몇 번째쯤인지 5 단위로 돌려준다.
 
-    table은 JSON의 references[*].bands 하나. 나이대 밖이면 None을 돌려준다.
+    table은 JSON의 references[*].bands 하나. LDL-C가 없거나(None·NaN) 나이대 밖이면 rank None을 돌려준다.
     """
+    if ldl is None or (isinstance(ldl, float) and np.isnan(ldl)):
+        return {"band": None, "rank": None, "label": "LDL-C 값 없음"}
     key = next((f"{lo}-{hi}" for lo, hi in BANDS if lo <= age <= hi), None)
     if key is None or key not in table:
         return {"band": key, "rank": None, "label": "비교 자료 없음"}

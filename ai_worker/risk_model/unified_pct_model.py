@@ -6,15 +6,17 @@
 
 설계
     1. 백분위 기준 분포: 국건영 2022~2024 여성(이상지질혈증 약 매일 복용 제외, 가중치 wt_itvex).
-       나이 a의 분포는 a ± 2세 창으로 만든다(만 40~59세 표, 1~99 백분위).
+       나이 a의 분포는 a ± 2세 창으로 만든다(만 40~59세 표, 2~98 백분위).
        - SWAN 학습 LDL(Friedewald 계산값)은 국건영 **계산값** 분포로 백분위를 구한다.
        - 서비스 입력(직접 측정값일 수 있음)은 국건영 **직접값** 분포로 백분위를 구한다.
          같은 백분위 = 같은 위치이므로 측정 방법 차이(DR-022, 평균 +9.3 mg/dL)가 분위 맞춤으로 정리된다.
        - 모델 입력은 백분위를 표준정규 점수로 바꾼 값(z)이다. 백분위(0~100)를 그대로 넣으면 양 끝이 눌려
          고LDL 쪽 구분이 약해진다(3절에서 둘을 비교).
     2. 통합 코호트 (홀드아웃 제외, DR-019):
-       - A (폐경 전·이행기 초기): 기저(V0) 출발. swan_eda.build_cohort와 같은 제외 기준. 모델 1 홀드아웃 참여자 제외.
-       - B (이행기 후기·폐경 후): model2_model.build()와 같은 출발점·제외 기준. 모델 2 홀드아웃 참여자 제외.
+       - **모델 1·2 홀드아웃 참여자의 합집합을 A·B 모두에서 뺀다.** 같은 사람이 A·B에 둘 다 들어갈 수 있어서,
+         한쪽 홀드아웃만 빼면 다른 모델의 홀드아웃 참여자가 학습 행으로 섞인다(PR #94 리뷰).
+       - A (폐경 전·이행기 초기): 기저(V0) 출발. swan_eda.build_cohort와 같은 제외 기준.
+       - B (이행기 후기·폐경 후): model2_model.build()와 같은 출발점·제외 기준.
          **출발 회차 V4 이하만** 쓴다. V5 이후 출발자는 지질 검사가 V7에서 끝나 발생자만 남는 선택 편향이 있다
          (DR-010, 모델 2 편향 완화 결과: V4 이하 16.5%, 생존분석 15.6%로 비슷).
        - 같은 사람이 A·B에 둘 다 들어갈 수 있다(다른 시점). 교차검증은 사람 단위로 묶는다.
@@ -35,7 +37,9 @@
       채택하면 새 모델이므로 DR-026에 따라 검증 범위를 따로 정해야 한다.
     - 백분위는 국건영 기준이지만, 발생 위험(결과)은 SWAN(미국 여성)에서 배운 것이다.
       백분위 입력이 한국 여성의 발생률을 보정해 주지는 않는다(5절·결과 문서 한계).
-    - 집계 수치만 출력한다(DR-015·016). 저장하는 백분위 표에는 나이별 1~99 백분위 경계값만 있다.
+    - 집계 수치만 출력한다(DR-015·016). 저장하는 백분위 표에는 나이별 2~98 백분위 경계값만 있다.
+      1·99 백분위는 창(약 700명)마다 양 끝 약 7명 근처의 값이라 개인 값에 가까워 저장하지 않는다
+      (ldl_percentile.py와 같은 이유). 2 미만·98 초과는 1·99로 묶는다.
 
 실행
     uv run python -m ai_worker.risk_model.unified_pct_model
@@ -73,7 +77,8 @@ REPEATS = 20
 N_BOOT = 2000
 AGES = range(40, 60)
 AGE_HALF = 2
-QS = list(range(1, 100))
+QS = list(range(2, 99))  # 저장 범위 2~98 (양 끝은 개인 값에 가까워 제외, DR-016)
+PCT_FLOOR, PCT_CEIL = 1.0, 99.0  # 2 미만·98 초과를 묶는 값
 PCT_OUT = Path(__file__).parent / "artifacts" / "ldl_pct_by_age_v1.json"
 MODEL_OUT = Path(__file__).parent / "artifacts" / "unified_pct_candidate_v0.1.json"
 CANDIDATE_VERSION = "unified-pct-v0.1-candidate"
@@ -134,14 +139,14 @@ def pct_table(kn: pd.DataFrame, col: str) -> dict[int, list[float]]:
 
 
 def to_pct(ldl: np.ndarray, age: np.ndarray, table: dict[int, list[float]]) -> np.ndarray:
-    """LDL을 같은 나이 백분위(0.5~99.5)로 바꾼다. 나이는 40~59로 자르고, 1·99 백분위 밖은 0.5·99.5로 묶는다."""
+    """LDL을 같은 나이 백분위(1~99)로 바꾼다. 나이는 40~59로 자르고, 2·98 백분위 밖은 1·99로 묶는다."""
     out = np.full(len(ldl), np.nan)
     ages = np.clip(np.round(age), AGES[0], AGES[-1])
     for i, (v, a) in enumerate(zip(ldl, ages, strict=True)):
         if np.isnan(v) or np.isnan(a):
             continue
         cuts = np.array(table[int(a)])
-        out[i] = 0.5 if v < cuts[0] else 99.5 if v > cuts[-1] else float(np.interp(v, cuts, QS))
+        out[i] = PCT_FLOOR if v < cuts[0] else PCT_CEIL if v > cuts[-1] else float(np.interp(v, cuts, QS))
     return out
 
 
@@ -150,14 +155,23 @@ def to_z(pct: np.ndarray) -> np.ndarray:
 
 
 # ---------- 2. 통합 코호트 ----------
-def cohort_a() -> pd.DataFrame:
+def holdout_ids() -> tuple[set, set]:
+    """모델 1·2 홀드아웃 참여자 SWANID (각 모델의 원래 분할 시드·방식 그대로)."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        base, fu = load_baseline(), load_followup()
+        c5 = label_m1(fu, build_cohort(base, fu), window=5, include_med=True)
+        d, _ = build_m2()
+    _, h1 = train_test_split(c5, test_size=0.3, stratify=c5.y, random_state=M1_SPLIT_SEED)
+    _, h2 = train_test_split(d, test_size=0.3, stratify=d.y, random_state=M2_SPLIT_SEED)
+    return set(h1.index), set(h2.index)
+
+
+def cohort_a(exclude: set) -> pd.DataFrame:
     with contextlib.redirect_stdout(io.StringIO()):
         base, fu = load_baseline(), load_followup()
         cohort = build_cohort(base, fu)
-        c5 = label_m1(fu, cohort, window=5, include_med=True)
         c3 = label_m1(fu, cohort, window=WINDOW, include_med=True)
-    _, hold = train_test_split(c5, test_size=0.3, stratify=c5.y, random_state=M1_SPLIT_SEED)
-    a = c3[~c3.index.isin(hold.index)]
+    a = c3[~c3.index.isin(exclude)]
     stage = a.STATUS0.map({5: "pre", 4: "early", 3: "late"})
     return pd.DataFrame(
         {
@@ -174,11 +188,10 @@ def cohort_a() -> pd.DataFrame:
     )
 
 
-def cohort_b() -> pd.DataFrame:
+def cohort_b(exclude: set) -> pd.DataFrame:
     with contextlib.redirect_stdout(io.StringIO()):
         d, _ = build_m2()
-    _, hold = train_test_split(d, test_size=0.3, stratify=d.y, random_state=M2_SPLIT_SEED)
-    b = d[~d.index.isin(hold.index) & (d.visit <= MAX_START_VISIT)]
+    b = d[~d.index.isin(exclude) & (d.visit <= MAX_START_VISIT)]
     return pd.DataFrame(
         {
             "sid": b.index,
@@ -195,7 +208,10 @@ def cohort_b() -> pd.DataFrame:
 
 
 def build_unified(fried_table: dict[int, list[float]]) -> pd.DataFrame:
-    u = pd.concat([cohort_a(), cohort_b()], ignore_index=True)
+    h1, h2 = holdout_ids()
+    exclude = h1 | h2
+    u = pd.concat([cohort_a(exclude), cohort_b(exclude)], ignore_index=True)
+    u.attrs["holdout"] = {"m1": len(h1), "m2": len(h2), "union": len(exclude)}
     u["y"] = u.y.astype(int)
     u["pct"] = to_pct(u.ldl.to_numpy(float), u.age.to_numpy(float), fried_table)
     u["z"] = to_z(u.pct.to_numpy())
@@ -280,7 +296,7 @@ def korea_check(u: pd.DataFrame, kn: pd.DataFrame, tables: dict[str, dict[int, l
         print(
             f"| {name} | {' + '.join(cols)} | {np.average(res['fried'], weights=w) * 100:.1f}% | "
             f"{np.average(res['direct'], weights=w) * 100:.1f}% | {np.median(d):+.1f}%p | "
-            f"{(np.abs(d) >= 5).mean() * 100:.0f}% |"
+            f"{np.average(np.abs(d) >= 5, weights=w) * 100:.0f}% |"
         )
     print("  (원값 모델은 각 LDL을 그대로, 백분위 모델은 계산값→계산값 표, 직접값→직접값 표로 백분위를 구했다)")
 
@@ -316,6 +332,8 @@ def main() -> None:
             f"{s.age.min():.0f}~{s.age.max():.0f} | {s.ldl.median():.0f} |"
         )
     print(f"  단계별 인원 {u.stage.value_counts().to_dict()}, A·B 모두 포함된 사람 {int(u.sid.duplicated().sum())}명")
+    h = u.attrs["holdout"]
+    print(f"  제외한 홀드아웃: 모델 1 {h['m1']}명 + 모델 2 {h['m2']}명 = 합집합 {h['union']}명 (A·B 모두에서 제외)")
     print(f"  허리·혈압 결측 {int(u[['waist', 'sbp']].isna().any(axis=1).sum())}명 (폴드 안 중앙값 대치)")
 
     k = kn[kn.direct.notna() & kn.fried.notna() & kn.age.between(40, 59)]
@@ -355,7 +373,14 @@ def export_candidate(u: pd.DataFrame) -> None:
         "scaler_scale": [round(float(v), 6) for v in sc.scale_],
         "coef": [round(float(v), 6) for v in lr.coef_[0]],
         "intercept": round(float(lr.intercept_[0]), 6),
-        "train": {"n": len(u), "events": int(u.y.sum()), "age_range": [int(u.age.min()), int(u.age.max())]},
+        "train": {
+            "n": len(u),
+            "events": int(u.y.sum()),
+            "age_range": [int(u.age.min()), int(u.age.max())],
+            "ldl_friedewald_range": [round(float(u.ldl.min()), 1), round(float(u.ldl.max()), 1)],
+            "stages": sorted(u.stage.unique().tolist()),
+            "excluded_holdout_ids": "모델 1·2 홀드아웃 합집합",
+        },
     }
     MODEL_OUT.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     per_sd = dict(zip(cols, np.exp(lr.coef_[0]).round(2), strict=True))
