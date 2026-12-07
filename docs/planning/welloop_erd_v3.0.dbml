@@ -54,7 +54,7 @@
 // 3. 성별 가입 시 필수(여성/남성, REQ-AUTH-001·IN-021·TBD-027): questionnaires.sex → users.sex(not null) 이동, 초기 평가에서 재사용
 //    (REQ-ASMT-001). Sex.NO_ANSWER·Reason_code.SEX_UNKNOWN 삭제. API #50은 questionnaires.sex·NO_ANSWER 기준이라 API 리뷰 요청
 // 4. 실제 서비스와 교육용 예측 시연 분리(12/2 팀 합의, SR-040, REQ-DASH-003~004): 교육용 시연은 실제 계정·건강기록과 분리된
-//    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않음(REQ-PRED-006)
+//    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않음(REQ-PRED-006, 12/7 #92에서 실제 서비스 비활성화로 바뀜 — 아래 #92 정합)
 // 6. PR #80 리뷰: llm_usage_logs는 LLM 코칭 기록만 구현 보류, 외부 OCR·식단 사진 인식 사용량은 MVP에서 기록(요구사항 PR #81 (a)안, NFR-108)
 //    (coach_messages는 아래 API 5차 정합에서 삭제), risk_predictions는 TBD-009 결정 전까지 행 생성 안 함(구조만 유지),
 //    health_reports는 요약 스냅샷을 저장하지 않고 조회 시 원본 기록으로 재계산(12/3 결정, REQ-RPT-002) — API 48~51 응답 구조는 유지, 저장만 안 함
@@ -94,8 +94,16 @@
 //    조건부 문항 정상 생략(Q0 해당·Q1 ②·③)과 필요한 문항 미응답 구분 명시
 // 4. Q0 호르몬제 기간(현재·최근 3개월, 피임 주사제 6개월)과 Q2 '더 규칙적으로 바뀜'은 문항 기준이라 컬럼 변경 없음(산출 결과만 저장)
 //
+// ===== 요구사항 PR #92(교육용 시연 모드)·#93(검진 PDF) 정합 (2026-12-07) =====
+// 1. #92: 실제 서비스는 모델 1·2 예측 기능 비활성화(내부 추론 포함, REQ-PRED-006). risk_predictions는 행 생성 안 함(향후 승인 대비 구조만 유지).
+//    교육용 시연 모드(REQ-PRED-014)는 가상 인물 데이터만 쓰고 실제 계정에 저장하지 않으므로 이 ERD에 시연용 테이블을 두지 않음.
+//    시연 데이터를 정적 파일로 둘지 시연용 엔드포인트로 둘지는 API·ERD·모델 담당 협의(TBD-009 잔여)
+// 2. #93: IN-005 동의 범위에 PDF 포함(Consent_type.IMAGE_PROCESSING note). 암호화 PDF 비밀번호는 인증 목적으로만 쓰고 즉시 폐기 —
+//    저장 컬럼 없음, system_error_logs에도 남기지 않음(SR-039, NFR-105). Checkup_input_source.OCR_CONFIRMED는 이미 사진·PDF 포함이라 변경 없음
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
-// - TBD-009: 내부 활용 여부 미결. 결정 전까지 실제 사용자 내부 추론을 하지 않으므로 risk_predictions 행을 만들지 않음(REQ-PRED-006, model_versions는 판정 이력 연결용으로 유지)
+// - TBD-009: 실제 서비스 예측 비활성화(내부 추론 포함, REQ-PRED-006 — 요구사항 PR #92)라 risk_predictions 행을 만들지 않음(model_versions는 판정 이력 연결용으로 유지).
+//   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(IN-014·015, Q3) 실제 수집 여부
 // - TBD-010: 폐경 단계 문항과 SWAN 코드북 대조 완료(모델 검증 아님, PR #82·#88), 검사 당시 Q0 미수집 등 한계는 계속 관리 / TBD-032: MRS 한국어판 이용 허락·근거 검증 / TBD-012: 식습관 문항 선택지
 // - TBD-021 잔여: mg/dL 외 단위, 수면·섭취량 허용 범위, 모델 2 유효기간 최종 / TBD-030: 보관·파기 기간, 동의 유형 분리, 암호화·키 관리
 // - TBD-035: 결과지 인식 처리 흐름 / TBD-036: 식단 단위 목록 / TBD-037: 피드백 저장 구조(DR-028)
@@ -119,7 +127,7 @@ enum User_status {
 enum Consent_type {
   PRIVACY_GENERAL [note: '일반 개인정보 수집·이용 (IN-003, 필수)']
   HEALTH_DATA [note: '건강정보(민감정보) 수집·이용 별도 동의 (IN-004)']
-  IMAGE_PROCESSING [note: '검진 결과지·음식 사진 처리 (IN-005, 분리 여부 TBD-030·TBD-035)']
+  IMAGE_PROCESSING [note: '검진 결과지(사진·PDF)·음식 사진 처리 (IN-005, 분리 여부 TBD-030·TBD-035)']
   PUSH_NOTIFICATION [note: '외부 Push 알림 선택 동의 (IN-006, P2). 웹 내부 알림은 동의가 아닌 설정']
   EXTERNAL_AI [note: '외부 LLM·OCR 처리 고지·동의 후보 (SR-041, 필요 여부 TBD-030)']
 }
@@ -235,7 +243,7 @@ enum Determination_status {
 enum Provision_status {
   NOT_APPROVED [note: '사용자 제공 미승인 (현재 모든 판정의 기본값)']
   LEGAL_REVIEW_PENDING [note: '법적 검토 미완료 — 미승인과 동일 처리, 구분 기록 (REQ-PRED-002)']
-  APPROVED [note: '사용자 제공 승인 — TBD-009 결정 전에는 쓰지 않음']
+  APPROVED [note: '사용자 제공 승인 — 실제 서비스는 예측 기능 비활성화라 쓰지 않음(REQ-PRED-006, 향후 활용은 TBD-009)']
 }
 
 enum Determination_trigger {
@@ -608,7 +616,7 @@ Table checkup_records {
   waist_size decimal(4,1) [note: '검진 당시 허리둘레 cm 실측 (IN-012). 허용 범위는 §3.6 신체계측 기준']
   pressure_systolic integer [note: '검진 당시 수축기 혈압 mmHg (IN-017, 출처 = 검진기관). 허용 범위는 §3.5·NFR-103']
   stage_at_checkup Checkup_stage_check [note: '검사 당시 폐경 단계 확인 결과 — 모델 2 조건부 Q3 산출값 (IN-023, REQ-ASMT-002, DR-029). 현재 후기 이행기·폐경 후이고 다른 모델 2 조건을 충족한 후보자에게만 묻고, 모델 1·비대상은 null. 원본 Q3 응답 미저장. 검사일·LDL 수정 시 다시 묻고 재판정 (REQ-PRED-005). 실제 수집은 TBD-009 결정 전까지 하지 않음(구조만). API 리뷰 요청']
-  input_source Checkup_input_source [not null, note: '입력 경로 — 사진 원본·전체 인식 텍스트는 저장하지 않음 (SR-039)']
+  input_source Checkup_input_source [not null, note: '입력 경로 — 사진·PDF 원본·전체 인식 텍스트와 암호화 PDF 비밀번호는 저장하지 않음 (SR-039, REQ-ASMT-008)']
   confirmed_at timestamp [not null, note: '사용자 확인 시각 — 확인 전 값은 저장하지 않음 (REQ-ASMT-009)']
   created_at timestamp [not null]
   updated_at timestamp
@@ -804,7 +812,7 @@ Table risk_predictions {
     (id) [pk]
     (determination_id) [unique]
   }
-  Note: 'TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않으므로 행을 만들지 않음(REQ-PRED-006, 구조만 유지). 교육용 예측 시연(합성 데이터, 12/2 팀 합의)은 실제 계정과 분리하므로 이 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
+  Note: '실제 서비스는 모델 1·2 예측 기능을 비활성화(내부 추론 포함)하므로 행을 만들지 않음(REQ-PRED-006·011). 향후 내부 예측이 승인될 때(TBD-009)를 위해 구조만 유지. 교육용 예측 시연 모드(REQ-PRED-014)의 가상 입력·결과는 실제 계정과 분리하므로 이 테이블과 사용자 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
 }
 
 // ===== 챌린지 =====
@@ -1242,7 +1250,7 @@ Table system_error_logs {
     (id) [pk]
     (component, level, occurred_at)
   }
-  Note: 'API v0.2 58~59 모니터링 (REQ-ADMIN-005, NFR-105). 개인 식별정보·user_id, 검사·TG 수치, 결과지·식단 사진 경로, OCR 전체 텍스트, 개인별 추론 결과를 남기지 않음 (SR-004, SR-039, REQ-PRED-013). 외부 로깅 도구를 쓰면 이 테이블은 만들지 않음(백엔드 결정), 보관 기간 TBD-030'
+  Note: 'API v0.2 58~59 모니터링 (REQ-ADMIN-005, NFR-105). 개인 식별정보·user_id, 검사·TG 수치, 결과지·식단 사진 경로, OCR 전체 텍스트, 암호화 PDF 비밀번호, 개인별 추론 결과를 남기지 않음 (SR-004, SR-039, NFR-105, REQ-PRED-013). 외부 로깅 도구를 쓰면 이 테이블은 만들지 않음(백엔드 결정), 보관 기간 TBD-030'
 }
 
 // ===== 관계 =====
