@@ -1,35 +1,92 @@
 import { useNavigate } from "react-router-dom";
-import { marbles } from "../mocks/data";
+import { challengeIcon } from "./ChallengePicker";
+import { dietDayRate, marbleCounts, recommend, weeklyProgress, type Code } from "../logic/challenges";
+import { todayKey } from "../logic/dates";
+import { useApp } from "../state/AppState";
 
-function today() {
+function todayLabel() {
   const d = new Date();
-  const w = "일월화수목금토"[d.getDay()];
-  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${w})`;
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]})`;
 }
 
-// "우리 반 교실" 챌린지 홈. 구슬은 다른 사람과 비교하지 않는다.
+const route: Record<Code, string> = {
+  "DIT-10": "/challenges/diet",
+  "SMK-10": "/challenges/smoking",
+  "ACT-11": "/challenges/play/ACT-11",
+  "ACT-12": "/challenges/play/ACT-12",
+  "ACT-13": "/challenges/play/ACT-13",
+};
+
+// 챌린지 탭 "우리 반 교실" (설계서 v0.3 5.8). 뉴트로 테마는 이 탭에만 쓴다.
 export default function Challenges() {
   const nav = useNavigate();
+  const { assessment, profile, selectedChallenges, logs } = useApp();
+  const views = recommend(assessment, profile).filter((v) => selectedChallenges.includes(v.code) && !v.locked);
+  const t = todayKey();
+
+  const todayStatus = (code: Code): string => {
+    if (code === "DIT-10") { const r = dietDayRate(logs.diet[t]); return r == null ? "오늘 확인 전" : `오늘 ${Math.round(r * 5)}/5 지켰어요`; }
+    if (code === "SMK-10") return logs.smoking[t] === "NO_SMOKE" ? "오늘 출석" : logs.smoking[t] === "SMOKED" ? "내일 다시 출석해요" : "오늘 기록 전";
+    const n = logs.rounds[t]?.[code] ?? 0;
+    return n ? `오늘 ${n}판` : "오늘 아직";
+  };
+
   return (
     <>
       <div className="board">
         <h1>우리 반 교실</h1>
-        <p style={{ fontSize: 13, opacity: 0.85 }}>오늘 할 일을 칠판에 적어 뒀어요.</p>
-        <p style={{ fontWeight: 700 }}>· 오늘의 할 일 · {today()}</p>
-        <p style={{ fontSize: 12, opacity: 0.7 }}>아직 고른 챌린지가 없어요.</p>
+        <p style={{ fontSize: 13, opacity: 0.85, margin: "4px 0 10px" }}>오늘 할 일을 칠판에 적어 뒀어요.</p>
+        <p style={{ fontWeight: 700, margin: "0 0 6px" }}>· 오늘의 할 일 · {todayLabel()}</p>
+        {views.length === 0 ? (
+          <p style={{ fontSize: 12, opacity: 0.7 }}>아직 고른 챌린지가 없어요.</p>
+        ) : (
+          views.map((v) => (
+            <div key={v.code} style={{ fontSize: 13, display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
+              <span>{challengeIcon[v.category]} {v.title}</span>
+              <span style={{ opacity: 0.8 }}>{todayStatus(v.code)}</span>
+            </div>
+          ))
+        )}
       </div>
+
+      {views.map((v) => {
+        const p = weeklyProgress(v.code, logs);
+        return (
+          <button key={v.code} className="card list-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav(route[v.code])}>
+            <div className="ico">{challengeIcon[v.category]}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="t">{v.title}</div>
+              <div className="d">{p.label}</div>
+              {p.target != null && (
+                <div className="meter" aria-label={`이번 주 ${p.rate == null ? "기록 없음" : Math.round(p.rate * 100) + "%"}`}>
+                  <span style={{ width: `${(p.rate ?? 0) * 100}%` }} />
+                </div>
+              )}
+            </div>
+            <span className="chip solid">{v.game ? "한 판 하기" : v.code === "DIT-10" ? "기록하기" : "출석"}</span>
+          </button>
+        );
+      })}
+
       <MarbleBag />
       <div className="choices">
-        <button className="ghost" onClick={() => nav("/community")}>구슬 모으기 (커뮤니티) →</button>
-        <button className="ghost">생활통지표 보기 →</button>
         <button className="ghost" onClick={() => nav("/challenges/pick")}>챌린지 고르기·바꾸기 →</button>
-        <button className="ghost">챌린지 안내서 (근거·설명) →</button>
+        <button className="ghost" onClick={() => nav("/challenges/report-card")}>생활통지표 보기 →</button>
+        <button className="ghost" onClick={() => nav("/challenges/guide")}>챌린지 안내서 (근거·설명) →</button>
+        <button className="ghost" onClick={() => nav("/community")}>구슬 모으기 (커뮤니티, P2) →</button>
       </div>
     </>
   );
 }
 
-export function MarbleBag({ title = "구슬 주머니", note = "모으기만 해요" }: { title?: string; note?: string }) {
+export function MarbleBag({ title = "구슬 주머니", note = "실천하면 모여요" }: { title?: string; note?: string }) {
+  const { logs, jar } = useApp();
+  const m = marbleCounts(logs);
+  const items = [
+    { kind: "유리구슬", count: m.glass, desc: "운동 한 판마다", color: "#5b8db8" },
+    { kind: "사이다 구슬", count: m.cider, desc: "도시락 확인한 날", color: "#7fae5a" },
+    { kind: "호박색 구슬", count: m.amber, desc: "개근 5일 · 정근 100일", color: "#d9822b" },
+  ];
   return (
     <div className="card">
       <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -37,18 +94,20 @@ export function MarbleBag({ title = "구슬 주머니", note = "모으기만 해
         <span className="sub" style={{ margin: 0 }}>{note}</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, textAlign: "center" }}>
-        {marbles.map((m) => (
-          <div key={m.kind}>
+        {items.map((x) => (
+          <div key={x.kind}>
             <div style={{ background: "var(--board)", border: "4px solid var(--board-frame)", borderRadius: 6, height: 64, display: "grid", placeItems: "center" }}>
-              <span style={{ width: 28, height: 28, borderRadius: "50%", background: m.color, display: "block" }} />
+              <span style={{ width: 28, height: 28, borderRadius: "50%", background: x.color, display: "block", boxShadow: "inset -4px -4px 0 rgba(0,0,0,.15)" }} />
             </div>
-            <div style={{ fontSize: 18, fontFamily: "Georgia, serif" }}>{m.count}</div>
-            <div style={{ fontSize: 11, fontWeight: 600 }}>{m.kind}</div>
-            <div style={{ fontSize: 10, color: "var(--muted)" }}>{m.desc}</div>
+            <div style={{ fontSize: 18, fontFamily: "Georgia, serif" }}>{x.count}</div>
+            <div style={{ fontSize: 11, fontWeight: 600 }}>{x.kind}</div>
+            <div style={{ fontSize: 10, color: "var(--muted)" }}>{x.desc}</div>
           </div>
         ))}
       </div>
-      <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>구슬은 바꾸거나 쓰지 않고, 다른 사람과 비교하지 않아요.</p>
+      <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>
+        모은 구슬 {m.total}개{jar.moved > 0 && ` (항아리로 옮긴 ${jar.moved}개 포함)`} · 돈이나 경품으로 바꾸지 않고, 모은 구슬 수는 줄지 않아요.
+      </p>
     </div>
   );
 }

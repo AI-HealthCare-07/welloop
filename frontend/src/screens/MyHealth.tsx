@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { GuidanceCard } from "../components/ui";
 import { api } from "../api/client";
 import { buildGuidance } from "../logic/guidance";
@@ -7,6 +8,7 @@ import { useApp } from "../state/AppState";
 
 // 내 건강(대시보드, 4.7). 실측·기록 기반이며 예측 확률·추이는 표시하지 않는다 (REQ-DASH-001~005).
 export default function MyHealth() {
+  const nav = useNavigate();
   const { assessment } = useApp();
   const [weekly, setWeekly] = useState(w0);
   const [bp, setBp] = useState(bp0);
@@ -48,8 +50,8 @@ export default function MyHealth() {
         <div className="stat"><div className="k">LDL · {r.ldl.exam_date.slice(2).split("-").join(".")}</div><div className="v">{r.ldl.value}<span className="u">mg/dL</span></div></div>
         <div className="stat"><div className="k">허리둘레</div><div className="v">{r.waist_cm}<span className="u">cm</span></div><div className="k">{r.waist_delta > 0 ? "+" : ""}{r.waist_delta} cm</div></div>
       </div>
-      <button className="card list-row" style={{ width: "100%", textAlign: "left" }}>
-        <div className="ico">📄</div><div className="t">진료용 리포트</div><span style={{ marginLeft: "auto" }}>›</span>
+      <button className="card list-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav("/report")}>
+        <div className="ico">📄</div><div className="t">건강관리 리포트 (의료진 상담용)</div><span style={{ marginLeft: "auto" }}>›</span>
       </button>
     </>
   );

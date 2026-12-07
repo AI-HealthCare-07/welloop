@@ -8,7 +8,7 @@ const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확�
 // 평가 결과·오늘 화면. 예측 확률·등급은 표시하지 않는다 (REQ-PRED-006, REQ-DASH-003).
 export default function Today() {
   const nav = useNavigate();
-  const { assessment } = useApp();
+  const { assessment, selectedChallenges } = useApp();
   const c = assessment.checkup;
 
   return (
@@ -31,7 +31,16 @@ export default function Today() {
           </div>
         </div>
       )}
-      <button className="primary" style={{ width: "100%" }} onClick={() => nav("/challenges/pick")}>맞춤 챌린지 보기</button>
+      {assessment.consent_health_data && (
+        <button className="card list-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav("/checkup")}>
+          <div className="ico">🩺</div>
+          <div><div className="t">{c?.ldl != null ? "검진 결과 고치기·새로 넣기" : "검진 결과 넣기"}</div><div className="d">결과지 사진·PDF 또는 직접 입력</div></div>
+          <span style={{ marginLeft: "auto" }}>›</span>
+        </button>
+      )}
+      <button className="primary" style={{ width: "100%" }} onClick={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}>
+        {selectedChallenges.length > 1 ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
+      </button>
     </>
   );
 }

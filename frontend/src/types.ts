@@ -2,6 +2,7 @@
 export type Sex = "FEMALE" | "MALE";
 export type YesNoUnknown = "YES" | "NO" | "UNKNOWN";
 export type TgStatus = "LT_400" | "GE_400" | "UNKNOWN";
+export type ExerciseRestriction = "NONE" | "WALK_ONLY" | "SEATED_ONLY" | "PROHIBITED" | "UNKNOWN";
 
 export interface Profile {
   sex: Sex;
@@ -22,7 +23,7 @@ export interface Assessment {
   smoking: boolean;
   quit_intent: boolean | null;
   exercise_hours: "RARELY" | "1H" | "1_2H" | "GE_2H";
-  exercise_restriction: "NONE" | "WALK_ONLY" | "SEATED_ONLY" | "PROHIBITED" | "UNKNOWN";
+  exercise_restriction: ExerciseRestriction; // IN-048 운동 허용 범위
   checkup: Checkup | null;
 }
 
@@ -41,11 +42,26 @@ export interface GuidanceItem {
   text: string;
 }
 
+// 챌린지 설계서 v0.3 5장 (MVP 5개)
+export type ChallengeType = "DAILY_CHECKLIST" | "WEEKLY_TOTAL" | "WEEKLY_DAYS" | "STREAK";
+
 export interface Challenge {
-  code: string; // 챌린지 설계서 v0.2 코드
+  code: "DIT-10" | "SMK-10" | "ACT-11" | "ACT-12" | "ACT-13";
   title: string;
-  category: "DIET" | "ACTIVITY" | "SMOKING" | "OUTDOOR" | "REST";
-  goal: string;
-  reason: string;
-  suggested: boolean;
+  category: "DIET" | "ACTIVITY" | "SMOKING";
+  type: ChallengeType;
+  levels: number[] | null; // 1→2→3단계 목표. STREAK은 단계 없음
+  unit: string;
+  game?: { name: string; prop: string; posture: "STANDING" | "SEATED" };
+  how: string;
+  evidence: string;
+}
+
+/** 날짜 키 YYYY-MM-DD 기준 실천 기록 (백엔드 challenge_logs 연결 전 화면 확인용) */
+export interface PracticeLogs {
+  rounds: Record<string, Partial<Record<Challenge["code"], number>>>; // 1분을 채운 판 수
+  manualExercise: Record<string, { kind: "AEROBIC" | "STRENGTH" | "SEATED"; minutes: number }[]>; // 운동 기록 직접 입력
+  diet: Record<string, { items: Record<string, boolean | null>; done: boolean }>;
+  fish: Record<string, number>; // DIT-05 등푸른 생선 (주간 횟수)
+  smoking: Record<string, "NO_SMOKE" | "SMOKED">;
 }

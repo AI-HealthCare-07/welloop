@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Segmented, TopBar } from "../components/ui";
+import { ldlPercentile } from "../mocks/ldlPercentile";
 
 // 교육용 예측 시연 모드 (REQ-PRED-014, #92 제안).
 // - 실제 계정 데이터와 분리된 가상 인물만 쓴다. 실제 기록을 불러오거나 저장하지 않는다.
@@ -10,6 +11,24 @@ const personas = [
   { id: "A", name: "가상 인물 A", age: 48, waist: 84, sbp: 128, smoking: false, ldl: 142 },
   { id: "B", name: "가상 인물 B", age: 51, waist: 91, sbp: 136, smoking: true, ldl: 150 },
 ];
+
+/** 같은 나이대 여성 LDL-C 분포에서의 위치 (모델 아님, #94). 5 미만·95 초과는 묶어서 보여준다. */
+export function percentileText(age: number, ldl: number): string | null {
+  const lo = Math.floor(age / 5) * 5;
+  const band = ldlPercentile.bands[`${lo}-${lo + 4}`];
+  if (!band || band.n < 100) return null;
+  const pts = Object.entries(band.pcts).map(([p, v]) => [Number(p), v] as const).sort((a, b) => a[0] - b[0]);
+  if (ldl < pts[0][1]) return "100명 중 5번째보다 낮은 쪽";
+  if (ldl > pts[pts.length - 1][1]) return "100명 중 95번째보다 높은 쪽";
+  for (let i = 1; i < pts.length; i++) {
+    const [p0, v0] = pts[i - 1], [p1, v1] = pts[i];
+    if (ldl <= v1) {
+      const p = v1 === v0 ? p1 : p0 + ((ldl - v0) / (v1 - v0)) * (p1 - p0);
+      return `100명 중 ${Math.round(p)}번째쯤`;
+    }
+  }
+  return null;
+}
 
 async function predictDemo(_input: { model: "MODEL_1" | "MODEL_2"; ldl: number; personaId: string }): Promise<number | null> {
   // TODO(ai_worker): POST /api/v1/demo/predict 연결. 연결 전에는 null.
@@ -53,6 +72,15 @@ export default function DemoMode() {
               <span className="big-num">{(prob * 100).toFixed(1)}<span className="sub"> %</span></span>
             )}
           </div>
+        </div>
+        <div className="card">
+          <h2>같은 나이대 여성과 비교 (모델 아님)</h2>
+          <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, margin: "4px 0 6px" }}>
+            {percentileText(p.age, ldl) ?? "이 나이대는 기준표가 없어요"}
+          </div>
+          <p className="sub" style={{ margin: 0 }}>
+            LDL-C가 낮은 쪽부터 줄을 세웠을 때의 위치예요. {ldlPercentile.label} 기준 집단 통계이고, 예측이나 위험도가 아니에요.
+          </p>
         </div>
         <div className="notice">
           <span>ⓘ</span>

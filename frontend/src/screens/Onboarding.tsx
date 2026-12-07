@@ -29,11 +29,12 @@ function ageOn(birth: string, today = new Date()): number {
 
 export default function Onboarding() {
   const nav = useNavigate();
-  const { profile, setProfile, assessment: a, update } = useApp();
+  const { profile, setProfile, assessment: a, update, finishOnboarding } = useApp();
   const [step, setStep] = useState(0);
   const [showExample, setShowExample] = useState(false);
 
-  const next = () => (step < STEPS - 1 ? setStep(step + 1) : nav("/today"));
+  const finish = (to = "/today") => { finishOnboarding(); nav(to); };
+  const next = () => (step < STEPS - 1 ? setStep(step + 1) : finish());
   const prev = () => setStep(Math.max(0, step - 1));
   const tooYoung = profile.birth_date !== "" && ageOn(profile.birth_date) < 19; // 만 19세 미만 가입 불가 (REQ-AUTH-001)
   const checkup = a.checkup;
@@ -216,7 +217,7 @@ export default function Onboarding() {
           </div>
           {checkup && (
             <div className="card">
-              {/* TODO(REQ-ASMT-008·010): 결과지 사진·PDF 인식과 조회·발급 안내 진입점 */}
+              <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => finish("/checkup")}>결과지 사진·PDF로 넣기 (REQ-ASMT-008) ›</button>
               <div className="grid2">
                 <label className="field">LDL (mg/dL)
                   <input inputMode="numeric" value={checkup.ldl ?? ""} onChange={(e) => update("checkup", { ...checkup, ldl: e.target.value ? Number(e.target.value) : null })} />
@@ -261,13 +262,13 @@ export default function Onboarding() {
         {step === 0 ? (
           <div className="links">
             <button className="link" onClick={() => setStep(1)}>가입 건너뛰기 ›</button>
-            <button className="link" onClick={() => nav("/today")}>평가까지 건너뛰기 »</button>
+            <button className="link" onClick={() => finish()}>평가까지 건너뛰기 »</button>
           </div>
         ) : step === 1 ? (
-          <button className="link" onClick={() => { update("consent_health_data", false); nav("/today"); }}>동의하지 않음</button>
+          <button className="link" onClick={() => { update("consent_health_data", false); finish(); }}>동의하지 않음</button>
         ) : (
           <>
-            <button className="link" onClick={() => nav("/today")}>평가 건너뛰기 ›</button>
+            <button className="link" onClick={() => finish()}>평가 건너뛰기 ›</button>
             <button className="link" onClick={prev}>이전</button>
           </>
         )}
