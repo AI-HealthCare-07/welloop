@@ -48,6 +48,7 @@ FIXED_LABELS = (
     "외부 검증(한국인 포함)을 거치지 않은 연구용 모델",
 )
 STAGE_KO = {"pre": "폐경 전", "early": "이행기 초기", "late": "이행기 후기", "post": "폐경 후", "unknown": "판정 불가"}
+PCT_FLOOR, PCT_CEIL = 1.0, 99.0  # 저장 범위(2~98) 밖을 묶는 값
 LDL_MIN, LDL_MAX_EXCL = 25.0, 160.0  # 학습 범위 25~159 (계산값), 160은 결과 기준이라 적용 제외
 
 REASONS = {
@@ -87,7 +88,10 @@ def _pct_tables() -> dict[str, Any]:
 
 
 def ldl_percentile(ldl: float, age: int, method: Method) -> tuple[float, str] | None:
-    """같은 나이 한국 여성 분포에서의 백분위(0.5~99.5)와 사용한 표 이름. 나이가 40~59 밖이면 None."""
+    """같은 나이 한국 여성 분포에서의 백분위(1~99)와 사용한 표 이름. 나이가 40~59 밖이면 None.
+
+    표는 2~98 백분위만 저장돼 있어 그 밖은 1·99로 묶는다(unified_pct_model.to_pct와 같은 규칙).
+    """
     if not 40 <= age <= 59:
         return None
     tables = _pct_tables()
@@ -95,15 +99,15 @@ def ldl_percentile(ldl: float, age: int, method: Method) -> tuple[float, str] | 
     cuts: list[float] = tables[table][str(age)]
     qs: list[int] = tables["percentiles"]
     if ldl < cuts[0]:
-        return 0.5, table
+        return PCT_FLOOR, table
     if ldl > cuts[-1]:
-        return 99.5, table
+        return PCT_CEIL, table
     for i in range(1, len(cuts)):
         if ldl <= cuts[i]:
             lo, hi = cuts[i - 1], cuts[i]
             frac = 0.0 if hi == lo else (ldl - lo) / (hi - lo)
             return qs[i - 1] + frac * (qs[i] - qs[i - 1]), table
-    return 99.5, table
+    return PCT_CEIL, table
 
 
 def percentile_display(pct: float) -> dict[str, Any]:
