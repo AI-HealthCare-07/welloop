@@ -82,6 +82,19 @@ export default function DemoMode() {
             LDL-C가 낮은 쪽부터 줄을 세웠을 때의 위치예요. {ldlPercentile.label} 기준 집단 통계이고, 예측이나 위험도가 아니에요.
           </p>
         </div>
+        <div className="card">
+          <h2>이 모델을 믿기 어려운 이유</h2>
+          <div className="val-rows">
+            <div><span>미국 자료(SWAN) 안에서</span><b>0.81</b></div>
+            <div><span>중국 자료(CHARLS)로 외부 점검</span><b>0.61</b></div>
+            <div><span>LDL 수치 하나만 썼을 때</span><b>0.62</b></div>
+          </div>
+          <p className="sub" style={{ margin: "8px 0 0", lineHeight: 1.6 }}>
+            맞히는 힘(AUROC, 0.5는 찍기)은 외부 자료에서 미리 정한 기준 0.75에 못 미쳤고, LDL 수치 하나만 쓴 것과 같았어요.
+            예측이 높은 상위 10%는 실제(15.0%)보다 약 3배 높게(42.7%) 예측했어요. 그래서 실제 서비스에서는 개인 예측을 끄고
+            검진 결과와 진료지침 기준(160·190) 안내로 가요. (도엽님 세 자료 정리, 2026-12-07 · 한국인 검증은 아님)
+          </p>
+        </div>
         <div className="notice">
           <span>ⓘ</span>
           <span>이 숫자는 가상 인물의 연구용 계산이에요. 생활습관이나 챌린지의 효과가 아니며, LDL-C 수치만으로 판단하는 것보다 낫다는 뜻도 아니에요.</span>

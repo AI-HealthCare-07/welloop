@@ -4,6 +4,7 @@ import { challenges } from "../mocks/data";
 import { recommend, type Code } from "../logic/challenges";
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
+import { ChalkErase } from "../components/ChalkErase";
 
 // 집 운동 카메라 게임 (챌린지 설계서 v0.3 5.2.2·5.2.3).
 // - 달성은 1분 타이머로만 판정한다. 카메라 횟수·점수는 달성률·구슬에 쓰지 않는다 (REQ-CHAL-005, REQ-GAME-004).
@@ -24,6 +25,7 @@ export default function ExerciseGame() {
   const [count, setCount] = useState(3);
   const [rounds, setRounds] = useState(0);
   const [manualMin, setManualMin] = useState("");
+  const [stream, setStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -36,7 +38,7 @@ export default function ExerciseGame() {
     if (!navigator.mediaDevices?.getUserMedia) { setPhase("nocamera"); return; }
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "user" }, audio: false })
-      .then((s) => { streamRef.current = s; if (videoRef.current) videoRef.current.srcObject = s; setPhase("countdown"); })
+      .then((s) => { streamRef.current = s; setStream(s); if (videoRef.current) videoRef.current.srcObject = s; setPhase("countdown"); })
       .catch(() => setPhase("nocamera"));
   }, [phase]);
 
@@ -92,7 +94,13 @@ export default function ExerciseGame() {
         </div>
       )}
 
-      {(phase === "camera" || phase === "countdown" || phase === "playing" || phase === "between") && (
+      {code === "ACT-13" && (phase === "countdown" || phase === "playing" || phase === "between") ? (
+        <div className="game-stage">
+          <ChalkErase stream={stream} running={phase === "playing"} roundKey={rounds} />
+          {phase === "countdown" && <div className="game-center big">{count || "시작"}</div>}
+          {phase === "playing" && <div className="game-timer">{left}초</div>}
+        </div>
+      ) : (phase === "camera" || phase === "countdown" || phase === "playing" || phase === "between") && (
         <div className="game-stage">
           <video ref={videoRef} autoPlay playsInline muted className="mirror" />
           <div className="silhouette">{c.game.posture === "SEATED" ? "🪑 의자에 앉아 화면 안에 상체가 보이게" : "🧍 몸 전체가 화면에 보이게"}</div>
