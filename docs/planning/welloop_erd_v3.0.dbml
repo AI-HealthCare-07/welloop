@@ -106,8 +106,8 @@
 // 1. MVP 챌린지 5개(DIT-10, ACT-11 제자리 걷기, ACT-12 스쿼트, ACT-13 앉아서 팔 들기, SMK-10). v0.2의 ACT-14 스트레칭·OUT-10·RST-11~13 챌린지 삭제
 //    (ACT-14 코드는 P2 앉아서 박수치기로 다시 씀). challenges 초기 데이터 메모 갱신, Challenge_category OUTDOOR·REST와 Goal_type TOOL·WEEKLY_COUNT는 값만 유지
 // 2. 운동 허용 범위: LIGHT_WALK_OK → ACT-11·13(LIGHT만, ACT-12는 MODERATE라 제외), SEATED_ONLY → ACT-13. ACT-12 goal_type WEEKLY_DAYS
-// 3. 집 운동 1분 한 판: exercise_logs.rounds(판 수) 추가, TIMER 기록 minutes = 판 수 × 1분(판 사이 쉰 시간 제외). WEEKLY_TOTAL·TIMER 메모의 "휴식 포함" 삭제,
-//    WEEKLY_TOTAL = 판 시간 + 운동 기록 유산소 10분 이상(강도 무관, 시간 그대로). 고강도 2배는 중강도 이상 운동 시간 집계에만. sets는 직접 입력 세트 수로 유지
+// 3. 집 운동 1분 한 판: exercise_logs.rounds(판 수) 추가, TIMER 기록 minutes = 판 수 × 1분(판 사이 쉰 시간 제외, 수정 불가·체감 강도와 횟수만 수정). WEEKLY_TOTAL·TIMER 메모의 "휴식 포함" 삭제,
+//    WEEKLY_TOTAL = 제자리 걷기(ACT-11) 판 시간 + 운동 기록 유산소 10분 이상(강도 무관, 시간 그대로). 고강도 2배는 중강도 이상 운동 시간 집계에만. sets는 직접 입력 세트 수로 유지
 // 4. 수면·기상 시간(sleep_logs)은 RST-13 챌린지가 아니라 건강 기록(v0.3 8장). 간접흡연(shs_*)은 SMK-05 추천이 아니라 금연 도움말·안내서 표시용
 // 5. 식단 사진 앨범 도입 안 함(v0.3 5.1, TBD-036): 사진은 인식·확인 후 삭제, 지난 날 기록은 challenge_log_items로 도시락 그림을 다시 그림. DIT-05는 하루 1회까지·주간 횟수만
 // 6. 구슬 보상(v0.3 6.6, 제안): MVP에 새 테이블 없이 계산 — 유리구슬 = 그날 TIMER 기록 rounds 합(1분 채운 판, ACT-11–13 합산),
@@ -314,7 +314,7 @@ enum Challenge_cycle {
 enum Goal_type {
   WEEKLY_DAYS [note: '주 N일 실천']
   WEEKLY_COUNT [note: '주 N회 실천 (하루 최대 1회). v0.3 MVP 사용 챌린지 없음(ACT-12 → WEEKLY_DAYS), 값만 유지']
-  WEEKLY_TOTAL [note: '주 N분 — 집 운동 판 시간(1판 = 1분, 판 사이 쉰 시간 제외) + 운동 기록 중 유산소 10분 이상 기록. 강도와 관계없이 시간 그대로(고강도 2배 환산은 중강도 이상 운동 시간 집계에만) (ACT-11, 챌린지 설계서 v0.3 5.2·6.1)']
+  WEEKLY_TOTAL [note: '주 N분 — 제자리 걷기(ACT-11) 판 시간(1판 = 1분, 판 사이 쉰 시간 제외. 스쿼트·팔 들기 판은 넣지 않음) + 운동 기록 중 유산소 10분 이상 기록. 강도와 관계없이 시간 그대로(고강도 2배 환산은 중강도 이상 운동 시간 집계에만) (ACT-11, 챌린지 설계서 v0.3 5.2·6.1)']
   ONCE [note: '한 번 하면 끝 — 달성률 제외']
   EVENT_RATIO [note: '상황 있는 날 중 N% — 기록 없는 주는 미집계']
   TOOL [note: '도구형 — 판정·달성률·연속 기록·단계 조정 제외. 동시 진행 개수에도 넣지 않음. v0.3 MVP 사용 챌린지 없음(RST-13은 건강 기록으로), 값만 유지']
@@ -377,7 +377,7 @@ enum Exercise_class {
   FLEXIBILITY [note: '유연성 (스트레칭·체조)']
 }
 
-// WEEKLY_TOTAL은 출처별로 나눠 더함: TIMER는 체감 강도와 관계없이 판 시간 그대로(판 수 × 1분, 쉰 시간 제외), MANUAL은 유산소 10분 이상만 (챌린지 설계서 v0.3 5.2·6.1)
+// WEEKLY_TOTAL은 출처별로 나눠 더함: TIMER는 제자리 걷기(ACT-11) 기록만 체감 강도와 관계없이 판 시간 그대로(판 수 × 1분, 쉰 시간 제외. ACT-12·13 판은 넣지 않음), MANUAL은 유산소 10분 이상만 (챌린지 설계서 v0.3 5.2·6.1)
 enum Exercise_log_source {
   TIMER [note: '집 운동 "그만하기" 때 자동 생성 — 끝낸 판 수(rounds) × 1분 (ACT-11~13, 챌린지 설계서 v0.3 5.2·5.2.1)']
   MANUAL [note: '운동 기록 직접 입력 (IN-062)']
@@ -1029,7 +1029,7 @@ Table exercise_logs {
   log_date date [not null, note: '운동한 날 — 당일과 전날까지만 입력·수정']
   exercise_type_id bigint [not null, note: '종목 id']
   custom_name varchar(30) [note: '기타 종목 직접 입력']
-  minutes integer [not null, note: '실제 운동 시간 분 (1~300). TIMER는 판 수 × 1분(쉰 시간 제외, 사용자가 고칠 수 있음). 환산은 계산할 때만']
+  minutes integer [not null, note: '실제 운동 시간 분 (1~300). TIMER는 판 수 × 1분으로 고정(쉰 시간 제외, 수정 불가 — 카메라로 타이머를 채운 기록이 1분부터 세는 근거, v0.3 5.2.2. 체감 강도·횟수만 수정, PR #99 리뷰 제안). 환산은 계산할 때만']
   intensity Intensity [not null, note: '사용자가 고른 체감 강도 — 판정 기준 (TIMER 기록은 설계 강도를 미리 선택, 사용자가 확인·변경)']
   source Exercise_log_source [not null, default: 'MANUAL', note: '기록 출처 — WEEKLY_TOTAL 합산 규칙이 출처마다 다름 (챌린지 설계서 v0.3 5.2·6.1)']
   is_outdoor bool [note: '실외 여부']
