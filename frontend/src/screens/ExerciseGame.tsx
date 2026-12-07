@@ -1,0 +1,167 @@
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { challenges } from "../mocks/data";
+import { recommend, type Code } from "../logic/challenges";
+import { todayKey } from "../logic/dates";
+import { useApp } from "../state/AppState";
+
+// 집 운동 카메라 게임 (챌린지 설계서 v0.3 5.2.2·5.2.3).
+// - 달성은 1분 타이머로만 판정한다. 카메라 횟수·점수는 달성률·구슬에 쓰지 않는다 (REQ-CHAL-005, REQ-GAME-004).
+// - 영상은 기기 안에서만 보여 주고 저장·전송하지 않는다. 자세 인식(MediaPipe Pose 등)은 TODO.
+// - 시간 압박·점프 동작 없음. "통증·불편함이 있어요" 버튼은 항상 보인다.
+type Phase = "notice" | "camera" | "nocamera" | "countdown" | "playing" | "between" | "pain" | "done";
+
+export default function ExerciseGame() {
+  const { code } = useParams<{ code: Code }>();
+  const nav = useNavigate();
+  const { assessment, profile, cameraNoticeSeen, markCameraNotice, setLogs } = useApp();
+  const c = challenges.find((x) => x.code === code);
+  const view = recommend(assessment, profile).find((v) => v.code === code);
+
+  const [phase, setPhase] = useState<Phase>(cameraNoticeSeen ? "camera" : "notice");
+  const [roundSec, setRoundSec] = useState(60);
+  const [left, setLeft] = useState(60);
+  const [count, setCount] = useState(3);
+  const [rounds, setRounds] = useState(0);
+  const [manualMin, setManualMin] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopCamera = () => { streamRef.current?.getTracks().forEach((t) => t.stop()); streamRef.current = null; };
+  useEffect(() => stopCamera, []);
+
+  // 카메라 켜기
+  useEffect(() => {
+    if (phase !== "camera") return;
+    if (!navigator.mediaDevices?.getUserMedia) { setPhase("nocamera"); return; }
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: "user" }, audio: false })
+      .then((s) => { streamRef.current = s; if (videoRef.current) videoRef.current.srcObject = s; setPhase("countdown"); })
+      .catch(() => setPhase("nocamera"));
+  }, [phase]);
+
+  useEffect(() => { if (videoRef.current && streamRef.current) videoRef.current.srcObject = streamRef.current; });
+
+  // 카운트다운 → 1분 한 판
+  useEffect(() => {
+    if (phase === "countdown") {
+      if (count === 0) { setLeft(roundSec); setPhase("playing"); return; }
+      const t = setTimeout(() => setCount(count - 1), 1000);
+      return () => clearTimeout(t);
+    }
+    if (phase === "playing") {
+      if (left === 0) {
+        setRounds((r) => r + 1);
+        const day = todayKey();
+        setLogs((l) => ({ ...l, rounds: { ...l.rounds, [day]: { ...l.rounds[day], [code!]: (l.rounds[day]?.[code!] ?? 0) + 1 } } }));
+        setPhase("between");
+        return;
+      }
+      const t = setTimeout(() => setLeft(left - 1), 1000);
+      return () => clearTimeout(t);
+    }
+  }, [phase, count, left]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!c || !c.game) return <p>챌린지를 찾을 수 없어요.</p>;
+  if (view?.locked) {
+    return (
+      <>
+        <h1>{c.title}</h1>
+        <div className="notice warn"><span>🔒</span><span>{view.locked}</span></div>
+        <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
+      </>
+    );
+  }
+
+  const painButton = (
+    <button className="ghost danger" onClick={() => { stopCamera(); setPhase("pain"); }}>통증·불편함이 있어요</button>
+  );
+
+  return (
+    <>
+      <h1>{c.title} · {c.game.name}</h1>
+      <p className="sub">{c.how}</p>
+
+      {phase === "notice" && (
+        <div className="card">
+          <h2>카메라를 켜고 게임을 해요</h2>
+          <div className="notice"><span>📷</span><span>영상은 기기 안에서 횟수를 세는 데만 쓰고 저장하거나 보내지 않아요.</span></div>
+          <p className="sub" style={{ margin: "8px 0" }}>달성은 1분 타이머로만 정해요. 자기 속도로 하고, 힘들면 언제든 멈춰도 돼요.</p>
+          <button className="primary" style={{ width: "100%" }} onClick={() => { markCameraNotice(); setPhase("camera"); }}>알겠어요, 카메라 켜기</button>
+          <button className="link" style={{ width: "100%", marginTop: 8 }} onClick={() => { markCameraNotice(); setPhase("nocamera"); }}>카메라 없이 운동 기록으로 남길게요</button>
+        </div>
+      )}
+
+      {(phase === "camera" || phase === "countdown" || phase === "playing" || phase === "between") && (
+        <div className="game-stage">
+          <video ref={videoRef} autoPlay playsInline muted className="mirror" />
+          <div className="silhouette">{c.game.posture === "SEATED" ? "🪑 의자에 앉아 화면 안에 상체가 보이게" : "🧍 몸 전체가 화면에 보이게"}</div>
+          <div className="game-prop">{c.game.prop.repeat(phase === "playing" ? Math.max(1, Math.ceil(left / 12)) : 5)}</div>
+          {phase === "camera" && <div className="game-center">카메라를 켜는 중…</div>}
+          {phase === "countdown" && <div className="game-center big">{count || "시작"}</div>}
+          {phase === "playing" && <div className="game-timer">{left}초</div>}
+        </div>
+      )}
+
+      {(phase === "notice" || phase === "nocamera" || phase === "countdown" || phase === "between") && (
+        <label className="dev-toggle">
+          <input type="checkbox" checked={roundSec === 10} onChange={(e) => setRoundSec(e.target.checked ? 10 : 60)} /> 개발용: 한 판을 10초로 줄여 보기
+        </label>
+      )}
+
+      {phase === "playing" && <div className="choices">{painButton}</div>}
+
+      {phase === "between" && (
+        <div className="card" style={{ textAlign: "center" }}>
+          <div style={{ fontSize: 28 }}>🔵</div>
+          <h2>한 판 끝! 유리구슬 1개를 받았어요</h2>
+          <p className="sub" style={{ margin: "0 0 10px" }}>오늘 이 화면에서 {rounds}판 했어요. 판 사이에는 원하는 만큼 쉬어도 돼요.</p>
+          <div className="grid2">
+            <button className="primary" onClick={() => { setCount(3); setPhase("countdown"); }}>한 판 더</button>
+            <button className="ghost" onClick={() => { stopCamera(); setPhase("pain"); }}>그만하기</button>
+          </div>
+        </div>
+      )}
+
+      {phase === "nocamera" && (
+        <div className="card">
+          <h2>운동 기록으로 남기기</h2>
+          <p className="sub" style={{ margin: "0 0 10px" }}>카메라를 쓸 수 없으면 게임 대신 직접 입력으로 같은 챌린지를 채워요. 10분 이상 한 운동만 챌린지에 들어가요.</p>
+          <label className="field">운동한 시간 (분)
+            <input inputMode="numeric" value={manualMin} onChange={(e) => setManualMin(e.target.value.replace(/\D/g, ""))} placeholder="예: 20" />
+          </label>
+          <button
+            className="primary" style={{ width: "100%", marginTop: 10 }} disabled={!manualMin}
+            onClick={() => {
+              const day = todayKey();
+              const kind = code === "ACT-11" ? "AEROBIC" : code === "ACT-12" ? "STRENGTH" : "SEATED";
+              setLogs((l) => ({ ...l, manualExercise: { ...l.manualExercise, [day]: [...(l.manualExercise[day] ?? []), { kind, minutes: Number(manualMin) }] } }));
+              setPhase("pain");
+            }}
+          >기록하기</button>
+          <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>카카오톡 안에서 열었다면 기본 브라우저로 열어야 카메라를 쓸 수 있어요.</p>
+          <button className="link" style={{ padding: 0, marginTop: 6 }} onClick={() => { setCount(3); setPhase("countdown"); }}>개발용: 카메라 없이 게임 화면 확인하기</button>
+        </div>
+      )}
+
+      {phase === "pain" && (
+        <div className="card">
+          <h2>통증·불편함이 있나요?</h2>
+          <div className="choices">
+            <button className="choice" onClick={() => setPhase("done")}>괜찮아요</button>
+            <button className="choice" onClick={() => setPhase("done")}>조금 불편해요 (오늘은 쉴게요)</button>
+            <button className="choice danger" onClick={() => nav("/emergency")}>가슴 통증·숨이 참·어지러움·한쪽 팔다리 힘 빠짐</button>
+          </div>
+        </div>
+      )}
+
+      {phase === "done" && (
+        <div className="card" style={{ textAlign: "center" }}>
+          <h2>오늘 운동을 기록했어요</h2>
+          <p className="sub" style={{ margin: "0 0 10px" }}>{rounds ? `${rounds}판 · ${rounds}분` : "직접 입력한 운동"}이 이번 주 챌린지에 들어갔어요.</p>
+          <button className="primary" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
+        </div>
+      )}
+    </>
+  );
+}
