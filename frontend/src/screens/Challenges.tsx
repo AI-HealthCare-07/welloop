@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { challengeIcon } from "./ChallengePicker";
-import { dietDayRate, marbleCounts, recommend, weeklyProgress, type Code } from "../logic/challenges";
+import { dietDayRate, glassDailyCap, marbleCounts, recommend, weeklyProgress, type Code } from "../logic/challenges";
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 
@@ -83,7 +83,7 @@ export function MarbleBag({ title = "구슬 주머니", note = "실천하면 모
   const { logs, jar } = useApp();
   const m = marbleCounts(logs);
   const items = [
-    { kind: "유리구슬", count: m.glass, desc: "운동 한 판마다", color: "#5b8db8" },
+    { kind: "유리구슬", count: m.glass, desc: `게임 한 판마다 · 하루 ${glassDailyCap()}개까지`, color: "#5b8db8" },
     { kind: "사이다 구슬", count: m.cider, desc: "도시락 확인한 날", color: "#7fae5a" },
     { kind: "호박색 구슬", count: m.amber, desc: "개근 5일 · 정근 100일", color: "#d9822b" },
   ];

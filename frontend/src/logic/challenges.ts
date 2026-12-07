@@ -117,11 +117,26 @@ export function weeklyProgress(code: Code, logs: PracticeLogs): WeeklyProgress {
   return { value: days, target, rate: days ? Math.min(days / target!, 1) : null, label: `${days}일 / 주 ${target}일` };
 }
 
+/**
+ * 유리구슬 하루 상한 (설계서 v0.3 6.6): 집 운동 3개(ACT-11~13) 합산, 현재 ACT-11 단계 주간 목표 ÷ 5일.
+ * 1단계 12개 · 2단계 20개 · 3단계 30개. ACT-11을 하지 않아도 12개. 프로토타입은 단계 조정이 없어 1단계로 계산한다.
+ */
+export function glassDailyCap(act11Level: 1 | 2 | 3 = 1): number {
+  const levels = challenges.find((x) => x.code === "ACT-11")!.levels!;
+  return Math.floor(levels[act11Level - 1] / 5);
+}
+
+/** 그날 게임에서 끝낸 판 수 (3개 게임 합산). 직접 입력은 넣지 않는다. */
+export function roundsOnDay(logs: PracticeLogs, day: string): number {
+  return Object.values(logs.rounds[day] ?? {}).reduce((s: number, n) => s + (n ?? 0), 0);
+}
+
 /** 구슬 (설계서 6.6). 실천 기록에서만 계산하고, 모은 구슬 수는 줄지 않는다. */
 export function marbleCounts(logs: PracticeLogs) {
+  const cap = glassDailyCap();
+  // 유리구슬: 게임 1분 한 판마다 1개, 하루 상한까지. 운동 기록 직접 입력은 구슬 없음(챌린지 달성에는 반영)
   let glass = 0;
-  for (const day of Object.values(logs.rounds)) for (const n of Object.values(day)) glass += n ?? 0;
-  glass += Object.values(logs.manualExercise).filter((list) => list.length > 0).length; // 직접 입력은 그날 1개
+  for (const day of Object.keys(logs.rounds)) glass += Math.min(roundsOnDay(logs, day), cap);
   const cider = Object.values(logs.diet).filter((d) => d.done).length;
 
   // 호박색: 개근 5·10·15…일째마다 1개 + 정근 100·200…일째마다 1개
