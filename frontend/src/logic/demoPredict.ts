@@ -53,6 +53,8 @@ export const STAGE_KO: Record<Stage, string> = {
   post: "폐경 후",
   unknown: "판정 불가",
 };
+/** 국건영 이용지침 제8조 7호: 결과물 공표 시 출처 표기 */
+export const pctCitation: string = pctTables.citation;
 const PCT_FLOOR = 1.0;
 const PCT_CEIL = 99.0; // 표는 2~98 백분위만 저장, 밖은 1·99로 묶는다
 const LDL_MIN = 25;

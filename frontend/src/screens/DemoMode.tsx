@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Segmented, TopBar } from "../components/ui";
-import { PERSONAS, STAGE_KO, predictDemo } from "../logic/demoPredict";
+import { PERSONAS, STAGE_KO, pctCitation, predictDemo } from "../logic/demoPredict";
 
 // 교육용 예측 시연 모드 (REQ-PRED-014, #92 제안).
 // - 실제 계정 데이터와 분리된 가상 인물만 쓴다. 실제 기록을 불러오거나 저장하지 않는다.
@@ -81,6 +81,8 @@ export default function DemoMode() {
           {r.ldlPercentile && (
             <p className="sub" style={{ margin: 0 }}>
               국건영 2022~2024 여성 {r.ldlPercentile.table === "friedewald" ? "계산값" : "직접 측정값"} 기준 집단 통계예요. 예측이나 위험도가 아니고, 정상·비정상 판단도 아니에요.
+              <br />
+              출처: {pctCitation}
             </p>
           )}
         </div>

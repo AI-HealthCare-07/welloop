@@ -1,5 +1,7 @@
 # WELLOOP 통합 모델 탐색 — LDL-C 한국 여성 백분위 입력 (모델 1·2 통합)
 
+> **국건영 자료 출처:** 국민건강영양조사, 2022-2024. 질병관리청 (The Korea National Health and Nutrition Examination Survey (KNHANES), 2022-2024. Korea Disease Control and Prevention Agency). 원시자료는 반출하지 않았고 집계 결과만 적었다(국건영 원시자료 이용지침 제8조).
+
 - 작성: 김도엽 (AI 모델링) · 2026-12-07
 - 근거: 12/3 2차 멘토링 의견에 따른 탐색(모델 1·2를 하나로, LDL-C를 한국인 기준 백분위로). **팀 결정 전 후보**이며, 요구사항 정의서는 아직 모델 1·2 구조를 유지한다(REQ-PRED-006, DR-026). 채택 여부는 팀 결정 안건(TBD-009·DR-026)으로 올린다
 - 재현: `uv run python -m ai_worker.risk_model.unified_pct_model` (기준 커밋 `82d47d8` 위에서 실행, DR-025)

@@ -1,5 +1,7 @@
 # WELLOOP 모델 해석·한국인 적용성 점검 결과 (탐색 분석)
 
+> **국건영 자료 출처:** 국민건강영양조사, 2021-2024. 질병관리청 (The Korea National Health and Nutrition Examination Survey (KNHANES), 2021-2024. Korea Disease Control and Prevention Agency). 원시자료는 반출하지 않았고 집계 결과만 적었다(국건영 원시자료 이용지침 제8조).
+
 | | |
 |---|---|
 | 작성 | 김도엽 (AI 모델링) |

@@ -1,5 +1,7 @@
 # WELLOOP 고LDL 예측 후보 입력 탐색 — 세 자료 결과
 
+> **국건영 자료 출처:** 국민건강영양조사, 2022-2024. 질병관리청 (The Korea National Health and Nutrition Examination Survey (KNHANES), 2022-2024. Korea Disease Control and Prevention Agency). 원시자료는 반출하지 않았고 집계 결과만 적었다(국건영 원시자료 이용지침 제8조).
+
 - 작성: 김도엽 (AI 모델링) · 2026-12-07
 - 상태: **탐색.** 모델은 바꾸지 않았다(DR-026). 결과는 다음 모델 후보와 서비스 설계 참고로만 쓴다
 - 자료와 역할: **SWAN = 발견**(학습 자료, 두 홀드아웃 합집합 제외) → **CHARLS = 확인**(사전 기록 `0d75e5f` 후 1회 실행, 스크립트 `0850eac`) → **국건영 = 한국 여성 방향 점검**(단면)

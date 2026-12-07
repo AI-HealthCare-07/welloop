@@ -157,6 +157,8 @@ def main() -> None:
 
     result = {
         "version": VERSION,
+        "citation": "국민건강영양조사, 2022-2024. 질병관리청",
+        "citation_en": "The Korea National Health and Nutrition Examination Survey (KNHANES), 2022-2024. Korea Disease Control and Prevention Agency",
         "purpose": "교육용 시연 모드 전용 집단 통계 (예측·위험도 아님)",
         "unit": "mg/dL",
         "percentiles_stored": PCTS,

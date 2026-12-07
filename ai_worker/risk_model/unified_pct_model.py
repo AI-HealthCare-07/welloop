@@ -309,6 +309,8 @@ def main() -> None:
         json.dumps(
             {
                 "version": "ldl-pct-age-v1",
+                "citation": "국민건강영양조사, 2022-2024. 질병관리청",
+                "citation_en": "The Korea National Health and Nutrition Examination Survey (KNHANES), 2022-2024. Korea Disease Control and Prevention Agency",
                 "purpose": "통합 모델 탐색용 LDL-C 나이별 백분위 경계값 (집계값만)",
                 "source": "국건영 2022~2024 여성, 이상지질혈증 약 매일 복용 제외, 가중치 wt_itvex, 나이 ±2세 창",
                 "percentiles": QS,
