@@ -40,7 +40,12 @@ export interface DemoResult {
   notes: string[];
 }
 
-export const FIXED_LABELS = ["가상 데이터 · 교육용 · 예방 효과 아님", "외부 검증(한국인 포함)을 거치지 않은 연구용 모델"];
+// REQ-PRED-014 (#92 머지본, e76a25d)의 고정 표시
+export const FIXED_LABELS = [
+  "가상 데이터 · 교육용 · 예방 효과 아님",
+  "검증되지 않은 연구용 모델",
+  "외부 자료(중국 CHARLS) 점검에서 기준 미달 · 한국인 검증 아님",
+];
 export const STAGE_KO: Record<Stage, string> = {
   pre: "폐경 전",
   early: "이행기 초기",
