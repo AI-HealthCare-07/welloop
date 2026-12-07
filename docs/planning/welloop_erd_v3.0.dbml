@@ -54,12 +54,12 @@
 // 3. 성별 가입 시 필수(여성/남성, REQ-AUTH-001·IN-021·TBD-027): questionnaires.sex → users.sex(not null) 이동, 초기 평가에서 재사용
 //    (REQ-ASMT-001). Sex.NO_ANSWER·Reason_code.SEX_UNKNOWN 삭제. API #50은 questionnaires.sex·NO_ANSWER 기준이라 API 리뷰 요청
 // 4. 실제 서비스와 교육용 예측 시연 분리(12/2 팀 합의, SR-040, REQ-DASH-003~004): 교육용 시연은 실제 계정·건강기록과 분리된
-//    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않음(REQ-PRED-006)
+//    합성 데이터로 하므로 시연 입력·결과를 이 ERD의 사용자 테이블에 저장하지 않음. TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않음(REQ-PRED-006, 12/7 #92에서 실제 서비스 비활성화로 바뀜 — 아래 #92 정합)
 // 6. PR #80 리뷰: llm_usage_logs는 LLM 코칭 기록만 구현 보류, 외부 OCR·식단 사진 인식 사용량은 MVP에서 기록(요구사항 PR #81 (a)안, NFR-108)
 //    (coach_messages는 아래 API 5차 정합에서 삭제), risk_predictions는 TBD-009 결정 전까지 행 생성 안 함(구조만 유지),
 //    health_reports는 요약 스냅샷을 저장하지 않고 조회 시 원본 기록으로 재계산(12/3 결정, REQ-RPT-002) — API 48~51 응답 구조는 유지, 저장만 안 함
 //    #76에서 미룬 항목 중 exercise_logs.source(Exercise_log_source TIMER·MANUAL, WEEKLY_TOTAL 합산용), sleep_logs.slept_at·woke_at(RST-13) 추가.
-//    남은 후속 항목(다음 정리 예정, 세트 수·횟수는 API 5차 정합에서 반영): 외출·온도계 확인 방식과 값, 혈압 측정 팔·recheck_of, 간접흡연 장소·금연 시작일
+//    남은 후속 항목(다음 정리 예정, 세트 수·횟수는 API 5차 정합에서 반영): 혈압 측정 팔·recheck_of, 간접흡연 장소·금연 시작일 (외출·온도계는 v0.3에서 철회)
 // 5. Q3(검사 당시 마지막 월경 경과 기간)는 PR #88에서 모델 2 조건부로 확정 → checkup_records.stage_at_checkup 추가(아래 #88 정합). MRS 미응답 null·0점 대체 금지(IN-066 개정 반영)
 //
 // ===== API 명세서 v0.2 3차 리뷰(PR #50, 12/2 18:16) 정합 (2026-12-03) =====
@@ -94,8 +94,35 @@
 //    조건부 문항 정상 생략(Q0 해당·Q1 ②·③)과 필요한 문항 미응답 구분 명시
 // 4. Q0 호르몬제 기간(현재·최근 3개월, 피임 주사제 6개월)과 Q2 '더 규칙적으로 바뀜'은 문항 기준이라 컬럼 변경 없음(산출 결과만 저장)
 //
+// ===== 요구사항 PR #92(교육용 시연 모드)·#93(검진 PDF) 정합 (2026-12-07) =====
+// 1. #92: 실제 서비스는 모델 1·2 예측 기능 비활성화(내부 추론 포함, REQ-PRED-006). risk_predictions는 행 생성 안 함(향후 승인 대비 구조만 유지).
+//    교육용 시연 모드(REQ-PRED-014)는 가상 인물 데이터만 쓰고 실제 계정에 저장하지 않으므로 이 ERD에 시연용 테이블을 두지 않음.
+//    시연 데이터를 정적 파일로 둘지 시연용 엔드포인트로 둘지는 API·ERD·모델 담당 협의(TBD-009 잔여)
+// 2. #93: IN-005 동의 범위에 PDF 포함(Consent_type.IMAGE_PROCESSING note). 암호화 PDF 비밀번호는 인증 목적으로만 쓰고 즉시 폐기 —
+//    저장 컬럼 없음, system_error_logs에도 남기지 않음(SR-039, NFR-105). Checkup_input_source.OCR_CONFIRMED는 이미 사진·PDF 포함이라 변경 없음
+//
+// ===== 챌린지 설계 v0.3(PR #96)·프론트 프로토타입(PR #95) 정합 (2026-12-07) =====
+// 근거: 챌린지 설계서 v0.3 9장 ERD 요청. #96 머지 전이라 이 변경은 #96 머지 후 머지한다. 프로토타입(frontend/, v0.3 기준)과 대조해 빠진 것을 함께 정리
+// 1. MVP 챌린지 5개(DIT-10, ACT-11 제자리 걷기, ACT-12 스쿼트, ACT-13 앉아서 팔 들기, SMK-10). v0.2의 ACT-14 스트레칭·OUT-10·RST-11~13 챌린지 삭제
+//    (ACT-14 코드는 P2 앉아서 박수치기로 다시 씀). challenges 초기 데이터 메모 갱신, Challenge_category OUTDOOR·REST와 Goal_type TOOL·WEEKLY_COUNT는 값만 유지
+// 2. 운동 허용 범위: LIGHT_WALK_OK → ACT-11·13(LIGHT만, ACT-12는 MODERATE라 제외), SEATED_ONLY → ACT-13. ACT-12 goal_type WEEKLY_DAYS
+// 3. 집 운동 1분 한 판: exercise_logs.rounds(판 수) 추가, TIMER 기록 minutes = 판 수 × 1분(판 사이 쉰 시간 제외, 수정 불가·체감 강도와 횟수만 수정). WEEKLY_TOTAL·TIMER 메모의 "휴식 포함" 삭제,
+//    WEEKLY_TOTAL = 제자리 걷기(ACT-11) 판 시간 + 운동 기록 유산소 10분 이상(강도 무관, 시간 그대로). 고강도 2배는 중강도 이상 운동 시간 집계에만. sets는 직접 입력 세트 수로 유지
+// 4. 수면·기상 시간(sleep_logs)은 RST-13 챌린지가 아니라 건강 기록(v0.3 8장). 간접흡연(shs_*)은 SMK-05 추천이 아니라 금연 도움말·안내서 표시용
+// 5. 식단 사진 앨범 도입 안 함(v0.3 5.1, TBD-036): 사진은 인식·확인 후 삭제, 지난 날 기록은 challenge_log_items로 도시락 그림을 다시 그림. DIT-05는 하루 1회까지·주간 횟수만
+// 6. 구슬 보상(v0.3 6.6, 제안): MVP에 새 테이블 없이 계산 — 유리구슬 = 그날 TIMER 기록 rounds 합(1분 채운 판, ACT-11–13 합산),
+//    하루 상한 = 현재 ACT-11 단계 주간 목표 ÷ 5일(1단계 12·2단계 20·3단계 30개, ACT-11 미참여 12개). 상한 뒤에도 게임은 계속하고 구슬만 멈춤.
+//    운동 기록 직접 입력(MANUAL)은 구슬 없음(챌린지 달성에는 반영). 사이다 구슬 = checklist_closed_at 있는 날 1개,
+//    호박색 구슬 = SMK-10 개근 5일·정근 100일마다 1개. 수정 기간(당일·전날)에 기록을 지우면 그날 구슬도 빠짐. P2 구슬 모으기(항아리·구슬치기·구슬 왕·안부 구슬)는
+//    커뮤니티 담당·기획 결정(REQ-GAME-003 예외) 후 테이블 추가
+// 7. 동시 진행 챌린지 수: v0.3 4.1 제안은 제한 없음(TBD-012). user_challenges 메모의 "처음 2주 3개, 이후 5개"를 결정 전 보류로 바꿈
+// 8. API 리뷰 요청(ERD에 반영하지 않음): API 32 max_selectable_count 3·챌린지 목록 v0.2 9개 → v0.3 5개, API 36 집 운동 세션에 rounds 추가,
+//    구슬 주머니 조회(일별 구슬 수, 유리구슬 하루 상한 적용·MANUAL 제외) 추가, 외출·심호흡·온도계 기록 API 삭제, 16-1 결과지 인식에 암호화 PDF 비밀번호(요청 본문, 저장 안 함) 추가,
+//    교육용 시연 예측 엔드포인트(프로토타입 POST /api/v1/demo/predict, TBD-009 잔여)
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
-// - TBD-009: 내부 활용 여부 미결. 결정 전까지 실제 사용자 내부 추론을 하지 않으므로 risk_predictions 행을 만들지 않음(REQ-PRED-006, model_versions는 판정 이력 연결용으로 유지)
+// - TBD-009: 실제 서비스 예측 비활성화(내부 추론 포함, REQ-PRED-006 — 요구사항 PR #92)라 risk_predictions 행을 만들지 않음(model_versions는 판정 이력 연결용으로 유지).
+//   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(IN-014·015, Q3) 실제 수집 여부
 // - TBD-010: 폐경 단계 문항과 SWAN 코드북 대조 완료(모델 검증 아님, PR #82·#88), 검사 당시 Q0 미수집 등 한계는 계속 관리 / TBD-032: MRS 한국어판 이용 허락·근거 검증 / TBD-012: 식습관 문항 선택지
 // - TBD-021 잔여: mg/dL 외 단위, 수면·섭취량 허용 범위, 모델 2 유효기간 최종 / TBD-030: 보관·파기 기간, 동의 유형 분리, 암호화·키 관리
 // - TBD-035: 결과지 인식 처리 흐름 / TBD-036: 식단 단위 목록 / TBD-037: 피드백 저장 구조(DR-028)
@@ -119,7 +146,7 @@ enum User_status {
 enum Consent_type {
   PRIVACY_GENERAL [note: '일반 개인정보 수집·이용 (IN-003, 필수)']
   HEALTH_DATA [note: '건강정보(민감정보) 수집·이용 별도 동의 (IN-004)']
-  IMAGE_PROCESSING [note: '검진 결과지·음식 사진 처리 (IN-005, 분리 여부 TBD-030·TBD-035)']
+  IMAGE_PROCESSING [note: '검진 결과지(사진·PDF)·음식 사진 처리 (IN-005, 분리 여부 TBD-030·TBD-035)']
   PUSH_NOTIFICATION [note: '외부 Push 알림 선택 동의 (IN-006, P2). 웹 내부 알림은 동의가 아닌 설정']
   EXTERNAL_AI [note: '외부 LLM·OCR 처리 고지·동의 후보 (SR-041, 필요 여부 TBD-030)']
 }
@@ -186,8 +213,8 @@ enum Intensity {
 
 enum Exercise_restriction {
   NONE [note: '제한 없음']
-  LIGHT_WALK_OK [note: '가벼운 걷기 가능 → ACT-13·14, OUT-10 (챌린지 설계서 v0.2 4.3)']
-  SEATED_ONLY [note: '앉아서만 가능 → ACT-13(앉아서 하는 운동)만 (챌린지 설계서 v0.2 4.3)']
+  LIGHT_WALK_OK [note: '가벼운 걷기 가능 → LIGHT 챌린지 ACT-11·13만. ACT-12(MODERATE) 제외 (챌린지 설계서 v0.3 4.3)']
+  SEATED_ONLY [note: '앉아서만 가능 → ACT-13(앉아서 팔 들기)만 (챌린지 설계서 v0.3 4.3)']
   PROHIBITED [note: '운동하지 말라고 함 → 신체활동 챌린지 추천·선택 차단']
   UNKNOWN [note: '잘 모름 → 신체활동 챌린지 추천·선택 차단 (SR-020)']
 }
@@ -235,7 +262,7 @@ enum Determination_status {
 enum Provision_status {
   NOT_APPROVED [note: '사용자 제공 미승인 (현재 모든 판정의 기본값)']
   LEGAL_REVIEW_PENDING [note: '법적 검토 미완료 — 미승인과 동일 처리, 구분 기록 (REQ-PRED-002)']
-  APPROVED [note: '사용자 제공 승인 — TBD-009 결정 전에는 쓰지 않음']
+  APPROVED [note: '사용자 제공 승인 — 실제 서비스는 예측 기능 비활성화라 쓰지 않음(REQ-PRED-006, 향후 활용은 TBD-009)']
 }
 
 enum Determination_trigger {
@@ -272,11 +299,11 @@ enum Reason_code {
 enum Challenge_category {
   DIET [note: '식습관 (핵심)']
   ACTIVITY [note: '신체활동 (핵심)']
-  WAIST [note: '체중·허리둘레 — 챌린지 없음, 건강 기록 영역 켜기·끄기용 값 (챌린지 설계서 v0.2 5.6.1)']
+  WAIST [note: '체중·허리둘레 — 챌린지 없음, 건강 기록 영역 켜기·끄기용 값 (챌린지 설계서 v0.3 5.6.1)']
   SMOKING [note: '금연 (핵심, 흡연자·간접흡연 노출자)']
   ALCOHOL [note: '절주 — MVP 제외 (REQ-CHAL-002). 값만 유지']
-  OUTDOOR [note: '야외활동 (보조)']
-  REST [note: '수면·휴식 (보조)']
+  OUTDOOR [note: '야외활동 — v0.3 MVP 챌린지 없음(OUT-10 삭제). 값만 유지']
+  REST [note: '수면·휴식 — v0.3 MVP 챌린지 없음(RST-11~13 삭제, 수면 시간은 건강 기록 sleep_logs). 값만 유지']
 }
 
 enum Challenge_cycle {
@@ -286,12 +313,12 @@ enum Challenge_cycle {
 
 enum Goal_type {
   WEEKLY_DAYS [note: '주 N일 실천']
-  WEEKLY_COUNT [note: '주 N회 실천 (하루 최대 1회)']
-  WEEKLY_TOTAL [note: '주 N분 — 집 유산소 타이머 시간(휴식 포함, 체감 강도와 관계없이 그대로) + 운동 기록 중 유산소·중강도 이상·10분 이상 기록(고강도 2배 환산) (챌린지 설계서 v0.2 6.1·6.2)']
+  WEEKLY_COUNT [note: '주 N회 실천 (하루 최대 1회). v0.3 MVP 사용 챌린지 없음(ACT-12 → WEEKLY_DAYS), 값만 유지']
+  WEEKLY_TOTAL [note: '주 N분 — 제자리 걷기(ACT-11) 판 시간(1판 = 1분, 판 사이 쉰 시간 제외. 스쿼트·팔 들기 판은 넣지 않음) + 운동 기록 중 유산소 10분 이상 기록. 강도와 관계없이 시간 그대로(고강도 2배 환산은 중강도 이상 운동 시간 집계에만) (ACT-11, 챌린지 설계서 v0.3 5.2·6.1)']
   ONCE [note: '한 번 하면 끝 — 달성률 제외']
   EVENT_RATIO [note: '상황 있는 날 중 N% — 기록 없는 주는 미집계']
-  TOOL [note: '도구형 — 판정·달성률·연속 기록·단계 조정 제외. 동시 진행 개수에도 넣지 않음 (RST-13, 챌린지 설계서 v0.2 5장)']
-  DAILY_CHECKLIST [note: '기록한 날마다 확인 항목 중 지킨 비율을 주 N일 분량 채우기 (DIT-10, 챌린지 설계서 v0.2 5.1·6.1). 항목 결과는 challenge_log_items']
+  TOOL [note: '도구형 — 판정·달성률·연속 기록·단계 조정 제외. 동시 진행 개수에도 넣지 않음. v0.3 MVP 사용 챌린지 없음(RST-13은 건강 기록으로), 값만 유지']
+  DAILY_CHECKLIST [note: '기록한 날마다 확인 항목 중 지킨 비율을 주 N일 분량 채우기 (DIT-10, 챌린지 설계서 v0.3 5.1·6.1). 항목 결과는 challenge_log_items']
   STREAK [note: '매일 지키기, 연속·누적 일수 (SMK-10, REQ-CHAL-006). 단계 없음']
 }
 
@@ -321,7 +348,7 @@ enum Checklist_result {
   NOT_KEPT [note: '못 지켰어요 — 「오늘 확인 마치기」 때 체크하지 않은 항목. 분모에만 넣음']
 }
 // 미기록은 날 단위로만 둠 — 「오늘 확인 마치기」를 누르지 않은 날(challenge_logs.checklist_closed_at = null)은 그날 전체 미기록.
-// 항목 단위 미기록·해당 없음은 두지 않음 (챌린지 설계서 v0.2 5.1·6.2)
+// 항목 단위 미기록·해당 없음은 두지 않음 (챌린지 설계서 v0.3 5.1·6.2)
 
 enum Weekly_result {
   ACHIEVED [note: '달성 (100%)']
@@ -350,9 +377,9 @@ enum Exercise_class {
   FLEXIBILITY [note: '유연성 (스트레칭·체조)']
 }
 
-// WEEKLY_TOTAL은 출처별로 나눠 더함: TIMER는 체감 강도와 관계없이 시간 그대로(휴식 포함), MANUAL은 유산소·중강도 이상·10분 이상만 (챌린지 설계서 v0.2 6.1·6.2)
+// WEEKLY_TOTAL은 출처별로 나눠 더함: TIMER는 제자리 걷기(ACT-11) 기록만 체감 강도와 관계없이 판 시간 그대로(판 수 × 1분, 쉰 시간 제외. ACT-12·13 판은 넣지 않음), MANUAL은 유산소 10분 이상만 (챌린지 설계서 v0.3 5.2·6.1)
 enum Exercise_log_source {
-  TIMER [note: '집 운동 타이머 종료 시 자동 생성 (ACT-11~14, 챌린지 설계서 5.2·5.2.1)']
+  TIMER [note: '집 운동 "그만하기" 때 자동 생성 — 끝낸 판 수(rounds) × 1분 (ACT-11~13, 챌린지 설계서 v0.3 5.2·5.2.1)']
   MANUAL [note: '운동 기록 직접 입력 (IN-062)']
 }
 
@@ -577,7 +604,7 @@ Table questionnaires {
   exercise_restriction Exercise_restriction [note: '의료진의 운동 제한·허용 범위 (IN-048, SR-020)']
   diet_restriction Yes_no_unknown [note: '의료진의 식이 제한 (IN-049)']
   quit_intention Yes_no_unknown [note: '금연 의향 — 현재 흡연자에게만 묻는 조건부 문항 (IN-050)']
-  shs_home bool [note: '간접흡연 노출: 가정 (IN-050, SMK-05 추천)']
+  shs_home bool [note: '간접흡연 노출: 가정 (IN-050). v0.3: 추천이 아니라 금연 도움말·챌린지 안내서의 간접흡연 부분을 먼저 펼치는 데 씀 (4.2, 5.3)']
   shs_work bool [note: '간접흡연 노출: 직장']
   shs_other bool [note: '간접흡연 노출: 기타']
   outdoor_activity_freq integer [note: '낮 시간 야외활동 빈도 (IN-051)']
@@ -608,7 +635,7 @@ Table checkup_records {
   waist_size decimal(4,1) [note: '검진 당시 허리둘레 cm 실측 (IN-012). 허용 범위는 §3.6 신체계측 기준']
   pressure_systolic integer [note: '검진 당시 수축기 혈압 mmHg (IN-017, 출처 = 검진기관). 허용 범위는 §3.5·NFR-103']
   stage_at_checkup Checkup_stage_check [note: '검사 당시 폐경 단계 확인 결과 — 모델 2 조건부 Q3 산출값 (IN-023, REQ-ASMT-002, DR-029). 현재 후기 이행기·폐경 후이고 다른 모델 2 조건을 충족한 후보자에게만 묻고, 모델 1·비대상은 null. 원본 Q3 응답 미저장. 검사일·LDL 수정 시 다시 묻고 재판정 (REQ-PRED-005). 실제 수집은 TBD-009 결정 전까지 하지 않음(구조만). API 리뷰 요청']
-  input_source Checkup_input_source [not null, note: '입력 경로 — 사진 원본·전체 인식 텍스트는 저장하지 않음 (SR-039)']
+  input_source Checkup_input_source [not null, note: '입력 경로 — 사진·PDF 원본·전체 인식 텍스트와 암호화 PDF 비밀번호는 저장하지 않음 (SR-039, REQ-ASMT-008)']
   confirmed_at timestamp [not null, note: '사용자 확인 시각 — 확인 전 값은 저장하지 않음 (REQ-ASMT-009)']
   created_at timestamp [not null]
   updated_at timestamp
@@ -680,8 +707,8 @@ Table sleep_logs {
   user_id bigint [not null, note: '사용자 id']
   log_date date [not null, note: '기록일']
   sleep_hours decimal(3,1) [note: '수면 시간 (IN-067, P1) — 잠든·일어난 시각이 모두 있을 때 그 차이로 계산. "잘게요"만 누른 상태는 null (API 39-1)']
-  slept_at timestamp [note: '잠든 시각 (RST-13 "잘게요" 버튼 또는 직접 입력, IN-067, 챌린지 설계서 v0.2 5.5). 선택']
-  woke_at timestamp [note: '일어난 시각 (RST-13 "일어났어요" 버튼 또는 직접 입력). 선택. slept_at보다 늦어야 함']
+  slept_at timestamp [note: '잠든 시각 (건강 기록 "잘게요" 버튼 또는 직접 입력, IN-067). 선택. v0.3에서 RST-13 챌린지가 아니라 건강 기록 (챌린지 설계서 v0.3 8장)']
+  woke_at timestamp [note: '일어난 시각 ("일어났어요" 버튼 또는 직접 입력). 선택. slept_at보다 늦어야 함']
   created_at timestamp [not null]
   updated_at timestamp
 
@@ -804,14 +831,14 @@ Table risk_predictions {
     (id) [pk]
     (determination_id) [unique]
   }
-  Note: 'TBD-009 결정 전까지 실제 사용자 내부 추론을 하지 않으므로 행을 만들지 않음(REQ-PRED-006, 구조만 유지). 교육용 예측 시연(합성 데이터, 12/2 팀 합의)은 실제 계정과 분리하므로 이 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
+  Note: '실제 서비스는 모델 1·2 예측 기능을 비활성화(내부 추론 포함)하므로 행을 만들지 않음(REQ-PRED-006·011). 향후 내부 예측이 승인될 때(TBD-009)를 위해 구조만 유지. 교육용 예측 시연 모드(REQ-PRED-014)의 가상 입력·결과는 실제 계정과 분리하므로 이 테이블과 사용자 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
 }
 
 // ===== 챌린지 =====
 
 Table challenges {
   challenge_id bigint [not null, note: 'challenges TBL id']
-  code varchar [unique, not null, note: '챌린지 코드 (예: ACT-01)']
+  code varchar [unique, not null, note: '챌린지 코드 (예: ACT-11). MVP 초기 데이터 5개는 테이블 Note 참고']
   category Challenge_category [not null, note: '카테고리']
   title varchar(20) [not null, note: '화면 이름 (20자 이내)']
   description varchar [not null, note: '왜 하는지 한두 문장 — 문구 표준표 금지어 검사 (관리자 수정 가능)']
@@ -820,13 +847,13 @@ Table challenges {
   level_targets json [note: '1~3단계 목표값과 단위 (예: {"level_1": 60, "level_2": 100, "level_3": 150, "unit": "분"}). ONCE·TOOL은 null']
   intensity Intensity [note: '강도 (신체활동만)']
   is_core bool [not null, default: true, note: '핵심(true)·보조(false)']
-  is_high_volume bool [not null, default: false, note: '운동량이 많은 챌린지 (ACT-05) — 운동 제한 시 제외']
+  is_high_volume bool [not null, default: false, note: '운동량이 많은 챌린지 — 운동 제한 시 제외. v0.3 MVP 대상 없음(ACT-05 삭제), 컬럼만 유지']
   recommend_rule varchar [note: '추천 조건 ID (예: R-ACT)']
   safety_exclusion_rules json [note: '안전 제외 조건 배열 (예: ["PROHIBITED", "SEATED_ONLY", "UNKNOWN"] — Exercise_restriction 값). 관리자 변경·해제 불가 (REQ-ADMIN-007)']
   clinical_guideline_ref varchar [note: '근거 지침 (챌린지 설계서 11장 근거 ID, 예: G1)']
-  source_label varchar [note: '화면에 보여줄 출처 문구 (REQ-CHAL-010, 챌린지 설계서 v0.2 1.2 초안·TBD-025). 연구 자료는 "참고:"로 시작']
-  verify_method varchar [note: '실천 확인 방식 목록 (예: TIMER,BUTTON). 버튼·직접 입력은 항상 포함 (챌린지 설계서 v0.2 5.7)']
-  is_physical bool [not null, default: false, note: '몸을 움직이는 챌린지 — 운동 허용 범위·이상 혈압 안전 제한 대상 (챌린지 설계서 v0.2 4.3, SR-035)']
+  source_label varchar [note: '챌린지 안내서에 보여줄 출처 문구. 챌린지 화면·추천 카드에는 쓰지 않음 (챌린지 설계서 v0.3 1.2, REQ-CHAL-010 변경 요청·TBD-025). 연구 자료는 "참고:"로 시작']
+  verify_method varchar [note: '실천 확인 방식 목록 (예: CAMERA,TIMER,BUTTON). 버튼·직접 입력은 항상 포함. 집 운동은 카메라 게임 + 1분 타이머가 MVP (챌린지 설계서 v0.3 5.2.2·5.7)']
+  is_physical bool [not null, default: false, note: '몸을 움직이는 챌린지(ACT-11~13) — 운동 허용 범위·이상 혈압 안전 제한 대상 (챌린지 설계서 v0.3 4.3, SR-035)']
   is_active bool [not null, default: true, note: '노출 여부 (관리자 비활성화)']
   updated_by bigint [note: '마지막으로 수정한 관리자 id']
   created_at timestamp [not null]
@@ -835,7 +862,7 @@ Table challenges {
   indexes {
     (challenge_id) [pk]
   }
-  Note: '챌린지 설계서 3장. 관리자는 노출 여부·안내 문구만 바꿀 수 있고 목표·추천·제외 조건은 설계서 개정으로만 변경 (REQ-ADMIN-007). v3.0 삭제: content, target_item. API v0.2 정합: challenge_cycle 복원, unit → level_targets.unit, exclude_rule → safety_exclusion_rules, evidence → clinical_guideline_ref'
+  Note: '챌린지 설계서 3장. 관리자는 노출 여부·안내 문구만 바꿀 수 있고 목표·추천·제외 조건은 설계서 개정으로만 변경 (REQ-ADMIN-007). MVP 초기 데이터(v0.3 5장): DIT-10 식단 사진 기록(DIET, DAILY_CHECKLIST 주 3·5·7일), ACT-11 제자리 걷기(ACTIVITY, WEEKLY_TOTAL 60·100·150분, LIGHT), ACT-12 스쿼트(ACTIVITY, WEEKLY_DAYS 1·2·3일, MODERATE), ACT-13 앉아서 팔 들기(ACTIVITY, WEEKLY_DAYS 3·5·5일, LIGHT), SMK-10 금연 연속 일수(SMOKING, STREAK, 단계 없음). P2 ACT-14 앉아서 박수치기·ACT-15 한 발 균형잡기(한 판 30초)는 목표·근거 확정 전까지 넣지 않음. v3.0 삭제: content, target_item. API v0.2 정합: challenge_cycle 복원, unit → level_targets.unit, exclude_rule → safety_exclusion_rules, evidence → clinical_guideline_ref'
 }
 
 Table user_categories {
@@ -871,7 +898,7 @@ Table user_challenges {
     (id) [pk]
     (user_id, status)
   }
-  Note: 'v3.0: daily_challenges 대체. 사용자가 수락한 챌린지만 생성(IN-094). 동시 진행 수(처음 2주 최대 3개, 이후 5개)는 서버에서 검사. 챌린지별 연속·누적 일수는 challenge_logs가 원본이고 streak_days 등은 계산 결과 캐시 — 허용 기간 안의 기록 수정 시 다시 계산(REQ-CHAL-006). 서비스 전체 연속 표시는 user_streaks(REQ-GAME-001)'
+  Note: 'v3.0: daily_challenges 대체. 사용자가 수락한 챌린지만 생성(IN-094). 동시 진행 수 제한은 v0.3 4.1 제안이 "제한 없음"(TBD-012 결정 전, API 32는 최대 3개 — API 리뷰). v0.2의 처음 2주 3개·이후 5개 규칙은 결정 전까지 보류. 챌린지별 연속·누적 일수는 challenge_logs가 원본이고 streak_days 등은 계산 결과 캐시 — 허용 기간 안의 기록 수정 시 다시 계산(REQ-CHAL-006). 서비스 전체 연속 표시는 user_streaks(REQ-GAME-001)'
 }
 
 Table challenge_logs {
@@ -881,7 +908,7 @@ Table challenge_logs {
   is_done bool [note: '했다/안 했다 (WEEKLY_DAYS·WEEKLY_COUNT·ONCE·TOOL)']
   event_result Event_result [note: 'EVENT_RATIO 기록']
   exercise_log_id bigint [note: '운동 기록에서 자동 반영된 경우 운동 기록 id']
-  checklist_closed_at timestamp [note: 'DAILY_CHECKLIST 「오늘 확인 마치기」 시각. null = 확인 전 → 그날 전체 미기록, 달성률 미계산·0%로 보지 않음 (챌린지 설계서 v0.2 5.1, REQ-CHAL-004)']
+  checklist_closed_at timestamp [note: 'DAILY_CHECKLIST 「오늘 확인 마치기」 시각. null = 확인 전 → 그날 전체 미기록, 달성률 미계산·0%로 보지 않음 (챌린지 설계서 v0.3 5.1, REQ-CHAL-004)']
   created_at timestamp [not null]
   updated_at timestamp
 
@@ -894,7 +921,7 @@ Table challenge_logs {
 
 Table challenge_log_items {
   challenge_log_id bigint [not null, note: '챌린지 기록 id (DIT-10 식단 사진 기록)']
-  item_code varchar(6) [not null, note: '확인 항목 코드 DIT-01~06. 하루 달성률은 DIT-01·02·03·04·06 5개, DIT-05는 주간 횟수로만 집계']
+  item_code varchar(6) [not null, note: '확인 항목 코드 DIT-01~06. 하루 달성률은 DIT-01·02·03·04·06 5개, DIT-05(등푸른 생선)는 하루 1회까지 기록하고 주간 횟수(주 2회)로만 표시 — 주간 달성률에도 넣지 않음 (v0.3 5.1)']
   result Checklist_result [not null, note: '항목 상태 — 확인 전에는 눌러 둔 KEPT만 있고, 「오늘 확인 마치기」 때 나머지 항목을 NOT_KEPT로 채움']
   was_suggested bool [not null, default: false, note: '식단 기록에서 체크를 제안한 항목인지 — 제안만으로 달성 확정 금지 (REQ-FOOD-003)']
   updated_at timestamp
@@ -902,7 +929,7 @@ Table challenge_log_items {
   indexes {
     (challenge_log_id, item_code) [pk]
   }
-  Note: '챌린지 설계서 v0.2 5.1·9장 요청. 식단 기록(meal_logs)과의 자동 연동 범위는 TBD-036 결정 후'
+  Note: '챌린지 설계서 v0.3 5.1·9장 요청. 지난 날의 도시락 그림은 이 기록으로 다시 그림(사진·앨범 없음). 사진 인식 → 체크 제안 → 사용자 확인 항목만 저장(v0.3 제안, TBD-036)'
 }
 
 Table weekly_challenge_results {
@@ -993,6 +1020,7 @@ Table exercise_types {
   indexes {
     (id) [pk]
   }
+  Note: '챌린지 설계서 v0.3 5.2·5.2.1. 집 운동 3종 초기 데이터: 제자리 걷기(AEROBIC, LIGHT, ACT-11), 스쿼트(STRENGTH, MODERATE, ACT-12), 앉아서 하는 운동(STRENGTH, LIGHT, is_seated — ACT-13 앉아서 팔 들기 타이머 포함). v0.2 ACT-14 스트레칭 타이머 종목은 뺌(스트레칭·체조는 운동 기록 종목으로만). 그 밖의 종목 목록은 5.2.1 초안(10장 팀 검토)'
 }
 
 Table exercise_logs {
@@ -1001,13 +1029,14 @@ Table exercise_logs {
   log_date date [not null, note: '운동한 날 — 당일과 전날까지만 입력·수정']
   exercise_type_id bigint [not null, note: '종목 id']
   custom_name varchar(30) [note: '기타 종목 직접 입력']
-  minutes integer [not null, note: '실제 운동 시간 분 (1~300). 환산은 계산할 때만']
+  minutes integer [not null, note: '실제 운동 시간 분 (1~300). TIMER는 판 수 × 1분으로 고정(쉰 시간 제외, 수정 불가 — 카메라로 타이머를 채운 기록이 1분부터 세는 근거, v0.3 5.2.2. 체감 강도·횟수만 수정, PR #99 리뷰 제안). 환산은 계산할 때만']
   intensity Intensity [not null, note: '사용자가 고른 체감 강도 — 판정 기준 (TIMER 기록은 설계 강도를 미리 선택, 사용자가 확인·변경)']
-  source Exercise_log_source [not null, default: 'MANUAL', note: '기록 출처 — WEEKLY_TOTAL 합산 규칙이 출처마다 다름 (챌린지 설계서 v0.2 6.1·6.2)']
+  source Exercise_log_source [not null, default: 'MANUAL', note: '기록 출처 — WEEKLY_TOTAL 합산 규칙이 출처마다 다름 (챌린지 설계서 v0.3 5.2·6.1)']
   is_outdoor bool [note: '실외 여부']
   is_after_meal bool [note: '식후 여부 (걷기 종목만)']
-  is_daytime bool [note: '낮 시간 여부 (실외일 때만, OUT-10)']
-  sets integer [note: '세트 수 (선택, 0 이상) — 집 근력·앉아서 하는 운동 ACT-12·13 (API 36, 챌린지 설계서 v0.2 5.2)']
+  is_daytime bool [note: '낮 시간 여부 (실외일 때만). v0.3에서 OUT-10 삭제로 판정에 쓰지 않음 — 컬럼 유지 여부 API 리뷰']
+  rounds integer [note: '집 운동 판 수 (TIMER 기록만, 1 이상). 1분을 채운 판 수 — 유리구슬 계산 원본(하루 상한 적용, 챌린지 설계서 v0.3 5.2·6.6). MANUAL은 null. API 36 추가 요청']
+  sets integer [note: '세트 수 (선택, 0 이상) — 운동 기록 직접 입력용 (API 36). 집 운동 판 수는 rounds']
   reps integer [note: '횟수 (선택, 0 이상) — 직접 입력 (API 36). 달성 판정에는 쓰지 않음']
   created_at timestamp [not null]
   updated_at timestamp
@@ -1036,7 +1065,7 @@ Table meal_logs {
     (id) [pk]
     (user_id, meal_date)
   }
-  Note: 'P1 (REQ-FOOD-001~002). 사진 원본·이미지 경로는 서버에 저장하지 않음(IN-085, SR-039). 식단 앨범은 사용자 휴대폰 안에만 두는 안(챌린지 설계서 v0.2 5.1, TBD-036 합의 전)이라 테이블 없음. 식사 단위 위험·등급 판정 없음. 챌린지 달성 자동 확정 금지(REQ-FOOD-003)'
+  Note: 'P1 (REQ-FOOD-001~002). 사진 원본·이미지 경로는 서버에 저장하지 않음(IN-085, SR-039). 식단 사진 앨범은 두지 않음 — 사진은 인식·확인 후 삭제, 지난 날 기록은 challenge_log_items로 도시락 그림을 다시 그림 (챌린지 설계서 v0.3 5.1, TBD-036). 식사 단위 위험·등급 판정 없음. 챌린지 달성 자동 확정 금지(REQ-FOOD-003)'
 }
 
 Table meal_items {
@@ -1242,7 +1271,7 @@ Table system_error_logs {
     (id) [pk]
     (component, level, occurred_at)
   }
-  Note: 'API v0.2 58~59 모니터링 (REQ-ADMIN-005, NFR-105). 개인 식별정보·user_id, 검사·TG 수치, 결과지·식단 사진 경로, OCR 전체 텍스트, 개인별 추론 결과를 남기지 않음 (SR-004, SR-039, REQ-PRED-013). 외부 로깅 도구를 쓰면 이 테이블은 만들지 않음(백엔드 결정), 보관 기간 TBD-030'
+  Note: 'API v0.2 58~59 모니터링 (REQ-ADMIN-005, NFR-105). 개인 식별정보·user_id, 검사·TG 수치, 결과지·식단 사진 경로, OCR 전체 텍스트, 암호화 PDF 비밀번호, 개인별 추론 결과를 남기지 않음 (SR-004, SR-039, NFR-105, REQ-PRED-013). 외부 로깅 도구를 쓰면 이 테이블은 만들지 않음(백엔드 결정), 보관 기간 TBD-030'
 }
 
 // ===== 관계 =====
