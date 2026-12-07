@@ -11,10 +11,8 @@ class TestLoginAPI(TestCase):
         signup_data = {
             "email": "login_test@example.com",
             "password": "Password123!",
-            "name": "로그인테스터",
-            "gender": "FEMALE",
+            "sex": "FEMALE",
             "birth_date": "1995-05-05",
-            "phone_number": "01011112222",
         }
         login_data = {"email": "login_test@example.com", "password": "Password123!"}
 
