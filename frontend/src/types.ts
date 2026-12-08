@@ -17,18 +17,13 @@ export interface Assessment {
   cycle_change: "NO_CHANGE" | "CHANGED" | "UNKNOWN";
   high_ldl_dx: YesNoUnknown;
   lipid_med: YesNoUnknown;
-  // 모델 전용 입력(SWAN 빈도). 실제 서비스 수집 여부는 TBD-009 결정 대기 → 시연 모드 이관 후보
-  hot_flash_days: Freq;
-  night_sweat_days: Freq;
-  vasomotor_discomfort: boolean;
-  smoking: boolean;
-  quit_intent: boolean | null;
-  exercise_hours: "RARELY" | "1H" | "1_2H" | "GE_2H";
+  // 초기 문진 간소화(TBD-012, #104, 챌린지 설계서 v0.3 4.2): 홍조·야간발한 빈도(IN-014·015), 불편도(IN-052),
+  // 운동 습관(IN-044~046)은 묻지 않는다. 금연 의향(IN-050)은 초기 문진이 아니라 SMK-10을 시작할 때 묻는다.
+  smoking: boolean; // IN-016 현재 흡연
+  quit_intent: boolean | null; // IN-050. null = 아직 묻지 않음 (SMK-10 시작 화면에서 받는다)
   exercise_restriction: ExerciseRestriction; // IN-048 운동 허용 범위
   checkup: Checkup | null;
 }
-
-export type Freq = "NONE" | "1_5" | "6_8" | "9_13" | "DAILY";
 
 export interface Checkup {
   ldl: number | null;
@@ -66,4 +61,5 @@ export interface PracticeLogs {
   fish: Record<string, number>; // DIT-05 등푸른 생선 (주간 횟수)
   smoking: Record<string, "NO_SMOKE" | "SMOKED">;
   homeBp?: Record<string, { sbp: number; dbp: number; at: string }>; // 가정혈압 (그날 마지막 측정, SR-035)
+  smokingStartedOn?: string; // SMK-10 시작일 YYYY-MM-DD (시작 화면에서 고름, 설계서 v0.3 5.3)
 }
