@@ -230,5 +230,92 @@
         "abs_ge5_pct": 10.1
       }
     }
+  },
+  "sensitivity_same_population": {
+    "by_actual": {
+      "직접": {
+        "direct": {
+          "mean_err_pp": 0.0,
+          "abs_ge5_pct": 0.0
+        },
+        "fried": {
+          "mean_err_pp": -3.78,
+          "abs_ge5_pct": 30.1
+        }
+      },
+      "계산": {
+        "direct": {
+          "mean_err_pp": 4.81,
+          "abs_ge5_pct": 41.4
+        },
+        "fried": {
+          "mean_err_pp": 0.0,
+          "abs_ge5_pct": 0.0
+        }
+      },
+      "통합 0.5": {
+        "direct": {
+          "mean_err_pp": 2.16,
+          "abs_ge5_pct": 5.7
+        },
+        "fried": {
+          "mean_err_pp": -2.06,
+          "abs_ge5_pct": 9.7
+        }
+      }
+    },
+    "mixed": {
+      "직접": {
+        "0.3": {
+          "mean_err_pp": -2.64,
+          "abs_ge5_pct": 21.0,
+          "abs_p90_pp": 8.08
+        },
+        "0.5": {
+          "mean_err_pp": -1.89,
+          "abs_ge5_pct": 15.0,
+          "abs_p90_pp": 6.82
+        },
+        "0.7": {
+          "mean_err_pp": -1.13,
+          "abs_ge5_pct": 9.0,
+          "abs_p90_pp": 4.57
+        }
+      },
+      "계산": {
+        "0.3": {
+          "mean_err_pp": 1.44,
+          "abs_ge5_pct": 12.4,
+          "abs_p90_pp": 6.42
+        },
+        "0.5": {
+          "mean_err_pp": 2.41,
+          "abs_ge5_pct": 20.7,
+          "abs_p90_pp": 8.6
+        },
+        "0.7": {
+          "mean_err_pp": 3.37,
+          "abs_ge5_pct": 29.0,
+          "abs_p90_pp": 9.33
+        }
+      },
+      "통합 0.5": {
+        "0.3": {
+          "mean_err_pp": -0.79,
+          "abs_ge5_pct": 8.5,
+          "abs_p90_pp": 4.79
+        },
+        "0.5": {
+          "mean_err_pp": 0.05,
+          "abs_ge5_pct": 7.7,
+          "abs_p90_pp": 4.71
+        },
+        "0.7": {
+          "mean_err_pp": 0.9,
+          "abs_ge5_pct": 6.9,
+          "abs_p90_pp": 4.63
+        }
+      }
+    }
   }
 }

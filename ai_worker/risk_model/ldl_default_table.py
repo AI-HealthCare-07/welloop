@@ -147,6 +147,28 @@ def report_by_stage(err: dict, names: list[str], w: np.ndarray) -> dict:
     return out
 
 
+def same_population_check(kn: pd.DataFrame, k: pd.DataFrame, m: dict, w: np.ndarray) -> dict:
+    """민감도 (#116 태은님 리뷰): 직접·계산 표도 통합 표와 같은 모집단(두 값이 모두 있는 사람)으로 만들어 다시 비교.
+
+    본 분석의 직접값 표는 서비스 기본값(DR-022)과 같이 직접값만 있으면 포함해 TG 400 이상도 들어 있다.
+    여기서는 표 사이 차이가 모집단이 아니라 측정 방법에서만 나오도록 맞춘다. 이 경우 통합 1.0 = 직접, 0.0 = 계산.
+    """
+    both = kn[kn.direct.notna() & kn.fried.notna()]
+    # 키 이름은 compute_errors가 정답 표로 쓰는 "직접"·"계산" 그대로 (여기서는 같은 모집단 표)
+    tables = {"직접": U.pct_table(both, "direct"), "계산": U.pct_table(both, "fried")}
+    tables["통합 0.5"] = pooled_table(kn, 0.5)
+    print(
+        f"\n=== 4. 민감도: 같은 모집단으로 만든 표 (직접값 표 {len(kn[kn.direct.notna()]):,}명 → {len(both):,}명) ==="
+    )
+    with contextlib.redirect_stdout(io.StringIO()):
+        err, truth_mean = compute_errors(k, tables, m)
+    names = list(tables)
+    return {
+        "by_actual": report_by_actual(err, truth_mean, names, w),
+        "mixed": report_mixed(err, names, w),
+    }
+
+
 def main() -> None:
     warnings.filterwarnings("ignore")
     m = load_model()
@@ -168,6 +190,7 @@ def main() -> None:
         "by_actual": report_by_actual(err, truth_mean, names, w),
         "mixed": report_mixed(err, names, w),
         "by_stage_mixed05": report_by_stage(err, names, w),
+        "sensitivity_same_population": same_population_check(kn, k, m, w),
     }
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
