@@ -44,7 +44,9 @@ def main() -> None:
     conf, disc, unc = int(st.get("confirmed", 0)), int(st.get("disconfirmed", 0)), int(st.get("unconfirmable", 0))
     print("상태별:", st.to_dict())
     print(f"확인 비율 — 주 분석: {conf}/{conf + disc} = {conf / (conf + disc):.1%}")
-    print(f"확인 비율 — 민감도(확인 불가 = 발생): {conf + unc}/{conf + disc + unc} = {(conf + unc) / (conf + disc + unc):.1%}")
+    print(
+        f"확인 비율 — 민감도(확인 불가 = 발생): {conf + unc}/{conf + disc + unc} = {(conf + unc) / (conf + disc + unc):.1%}"
+    )
     for name, ymap in [("주 분석", np.nan), ("민감도", 1.0)]:
         y = tr.y_p1a.where(tr.p1_status != "unconfirmable", ymap)
         d = tr[y.notna()]
