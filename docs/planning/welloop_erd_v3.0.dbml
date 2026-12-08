@@ -75,8 +75,10 @@
 //    (5차 리뷰에서 해결: 성별 signup 이동·NO_ANSWER/SEX_UNKNOWN 삭제, 챌린지 코드 예시 v0.2, 리포트 스냅샷·PDF 미저장)
 //    API 리뷰 요청 추가(2026-12-03, 요구사항 PR #88): Reason_code LDL_BEFORE_STAGE_ENTRY·CHECKUP_STAGE_UNKNOWN(API 20번 사유 코드),
 //    모델 2 조건부 Q3 결과(checkup_records.stage_at_checkup) 필드가 API 17·18·19(검사 결과 저장·수정·조회)와 20(판정)에 없음
-// 4. 백엔드 확인: refresh 토큰 서버 폐기(API 3·4·4-2) 저장 위치(DB 테이블 또는 Redis), API 55 active_users 정의(로그인 기준이면 users.last_login_at 필요),
+// 4. 백엔드 확인: API 55 active_users 정의,
 //    API 45 사용자별 LLM 일일 상한 카운터, 동의 철회 시 '미판정' 기록 방식(TBD-007)
+//    (해결, PR #103): refresh 토큰 서버 폐기(API 3·4·4-2)는 DB 테이블 없이 Redis 블랙리스트(토큰 남은 만료시간 TTL)로 처리 — 백엔드 결정,
+//    로그인 요청 제한(429)도 Redis 사용. users.last_login_at은 REQ-AUTH-005로 추가됨(active_users 정의 시 활용 가능)
 //
 // ===== API 명세서 v0.2 5차 리뷰(PR #50, 47118a4) 정합 (2026-12-03) =====
 // 1. health_reports.status·Report_status 삭제(API 48: 기간·섹션 조건만 저장, 요약·PDF는 조회 시 실시간 계산)
