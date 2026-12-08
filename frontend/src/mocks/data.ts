@@ -6,6 +6,7 @@ export const defaultProfile: Profile = { sex: "FEMALE", birth_date: "1975-03-15"
 
 export const defaultAssessment: Assessment = {
   consent_health_data: false,
+  consent_image_processing: false,
   menstrual_confounder: "NONE",
   last_period: "LT_3M",
   cycle_change: "UNKNOWN",
