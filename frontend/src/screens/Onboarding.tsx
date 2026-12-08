@@ -3,21 +3,15 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Choices, Pills, Progress, Segmented, TopBar } from "../components/ui";
 import { useApp } from "../state/AppState";
-import type { Freq, TgStatus } from "../types";
+import type { TgStatus } from "../types";
 
 const yn = [
   { value: "YES" as const, label: "예" },
   { value: "NO" as const, label: "아니오" },
   { value: "UNKNOWN" as const, label: "모름" },
 ];
-const freq: { value: Freq; label: string }[] = [
-  { value: "NONE", label: "없음" },
-  { value: "1_5", label: "1~5일" },
-  { value: "6_8", label: "6~8일" },
-  { value: "9_13", label: "9~13일" },
-  { value: "DAILY", label: "매일" },
-];
-const STEPS = 8;
+// 초기 문진 간소화(TBD-012, #104, 챌린지 설계서 v0.3 4.2): 홍조·야간발한·불편도, 운동 습관, 금연 의향은 여기서 묻지 않는다.
+const STEPS = 7;
 
 function ageOn(birth: string, today = new Date()): number {
   const b = new Date(birth);
@@ -155,55 +149,14 @@ export default function Onboarding() {
     case 5:
       body = (
         <>
-          {/* TODO(TBD-009): 아래 두 빈도 문항은 모델 전용 입력(IN-014·015). 실제 서비스에서 AI를 끄면 수집하지 않고 시연 모드로 옮길 후보 */}
-          <p className="sub" style={{ marginTop: 0 }}>지난 2주 기준</p>
-          <div className="card">
-            <h2>얼굴이 화끈거린 날</h2>
-            <Pills options={freq} value={a.hot_flash_days} onChange={(v) => update("hot_flash_days", v)} />
-          </div>
-          <div className="card">
-            <h2>밤에 땀이 난 날</h2>
-            <Pills options={freq} value={a.night_sweat_days} onChange={(v) => update("night_sweat_days", v)} />
-          </div>
-          <div className="card">
-            <h2>열감·땀·잠 때문에 불편한가요?</h2>
-            <Segmented
-              options={[{ value: "Y", label: "불편해요" }, { value: "N", label: "괜찮아요" }]}
-              value={a.vasomotor_discomfort ? "Y" : "N"}
-              onChange={(v) => update("vasomotor_discomfort", v === "Y")}
-            />
-          </div>
-        </>
-      );
-      break;
-    case 6:
-      body = (
-        <>
           <div className="card">
             <h2>담배를 피우시나요?</h2>
             <Segmented
               options={[{ value: "Y", label: "피워요" }, { value: "N", label: "안 피워요" }]}
               value={a.smoking ? "Y" : "N"}
-              onChange={(v) => { update("smoking", v === "Y"); if (v === "N") update("quit_intent", null); }}
+              onChange={(v) => { update("smoking", v === "Y"); update("quit_intent", null); }}
             />
-            {a.smoking && (
-              <>
-                <p className="sub" style={{ margin: "10px 0 6px" }}>금연할 생각이 있으세요?</p>
-                <Segmented
-                  options={[{ value: "Y", label: "있어요" }, { value: "N", label: "아직 없어요" }]}
-                  value={a.quit_intent ? "Y" : "N"}
-                  onChange={(v) => update("quit_intent", v === "Y")}
-                />
-              </>
-            )}
-          </div>
-          <div className="card">
-            <h2>숨이 찰 정도의 운동, 일주일에</h2>
-            <Pills
-              options={[{ value: "RARELY", label: "거의 안 해요" }, { value: "1H", label: "1시간" }, { value: "1_2H", label: "1~2시간" }, { value: "GE_2H", label: "2시간 반+" }]}
-              value={a.exercise_hours}
-              onChange={(v) => update("exercise_hours", v)}
-            />
+            {a.smoking && <p className="sub" style={{ margin: "10px 0 0" }}>금연 챌린지를 시작할 때 금연 생각을 한 번 여쭤볼게요.</p>}
           </div>
           <div className="card">
             <h2>의료진이 운동을 제한했나요?</h2>

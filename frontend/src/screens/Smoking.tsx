@@ -1,20 +1,60 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { smokingStreak } from "../logic/challenges";
 import { addDays, todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
+import { Segmented } from "../components/ui";
 
 // 금연 출석부 SMK-10 (챌린지 설계서 v0.3 5.3).
 // - 흡연한 날·기록 없는 날은 표시 없는 빈칸. "결석·실패" 같은 표현을 쓰지 않는다 (SR-034).
 // - "피웠다 / 안 피웠다"만 받는다. 개비 수는 받지 않는다.
+// - 금연 의향(IN-050)은 초기 문진이 아니라 처음 시작할 때 한 번 묻는다. "없음"이어도 시작할 수 있다.
 export default function Smoking() {
   const nav = useNavigate();
-  const { logs, setLogs } = useApp();
+  const { logs, setLogs, assessment, update } = useApp();
   const t = todayKey();
   const yesterday = addDays(t, -1);
   const { streak, total } = smokingStreak(logs);
   const weeks = [-21, -14, -7, 0].map((off) => weekKeys(addDays(t, off)));
+  const [intent, setIntent] = useState<"Y" | "N" | null>(null);
+  const [startOn, setStartOn] = useState(t);
 
   const mark = (day: string, v: "NO_SMOKE" | "SMOKED") => setLogs((l) => ({ ...l, smoking: { ...l.smoking, [day]: v } }));
+
+  // 시작 화면: 금연 의향 → 시작일 (설계서 v0.3 5.3 "시작")
+  if (assessment.quit_intent == null) {
+    return (
+      <>
+        <h1>금연 출석부 시작하기</h1>
+        <div className="card">
+          <h2>지금 금연할 생각이 있으세요?</h2>
+          <Segmented<"Y" | "N" | ""> options={[{ value: "Y", label: "있어요" }, { value: "N", label: "아직 없어요" }]} value={intent ?? ""} onChange={(v) => setIntent(v || null)} />
+          {intent === "N" && (
+            <div className="notice" style={{ marginTop: 10 }}>
+              <span>☎</span>
+              <span>
+                괜찮아요, 그래도 출석부는 시작할 수 있어요. 금연 상담을 받아 볼까요?
+                <button className="link" style={{ padding: 0, marginLeft: 4, color: "var(--accent)" }} onClick={() => nav("/challenges/smoking-help")}>금연 도움말 보기 ›</button>
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="card">
+          <h2>언제부터 시작할까요?</h2>
+          <label className="field">시작일
+            <input type="date" value={startOn} min={yesterday} onChange={(e) => setStartOn(e.target.value || t)} />
+          </label>
+        </div>
+        <button
+          className="primary" style={{ width: "100%" }} disabled={intent == null}
+          onClick={() => { update("quit_intent", intent === "Y"); setLogs((l) => ({ ...l, smokingStartedOn: startOn })); }}
+        >출석부 시작하기</button>
+      </>
+    );
+  }
+
+  // 3일 이상 이어서 피웠다고 기록하면 도움말 버튼을 보여준다 (설계서 v0.3 5.3 "다시 피움")
+  const smokedRun = [0, 1, 2].every((n) => logs.smoking[addDays(t, -n)] === "SMOKED") || [1, 2, 3].every((n) => logs.smoking[addDays(t, -n)] === "SMOKED");
 
   return (
     <>
@@ -24,6 +64,7 @@ export default function Smoking() {
           <button className="chip" onClick={() => nav("/challenges/smoking-help")}>금연 도움말</button>
         </div>
         <p style={{ margin: "6px 0 10px", fontWeight: 700 }}>개근 {streak}일째 · 정근 {total}일</p>
+        {logs.smokingStartedOn && logs.smokingStartedOn > t && <p className="sub" style={{ margin: "0 0 8px" }}>{logs.smokingStartedOn}부터 시작해요.</p>}
         <div className="attend">
           {"월화수목금토일".split("").map((d) => <span key={d} className="h">{d}</span>)}
           {weeks.flat().map((k) => (
@@ -54,6 +95,15 @@ export default function Smoking() {
           </p>
         )}
       </div>
+      {smokedRun && (
+        <div className="notice">
+          <span>☎</span>
+          <span>
+            금연 상담을 받아 볼까요?
+            <button className="link" style={{ padding: 0, marginLeft: 4, color: "var(--accent)" }} onClick={() => nav("/challenges/smoking-help")}>금연 도움말 보기 ›</button>
+          </span>
+        </div>
+      )}
       <p className="sub">개근 5일마다, 정근 100일마다 호박색 구슬을 받아요. 다시 피워도 받은 구슬은 그대로예요.</p>
     </>
   );
