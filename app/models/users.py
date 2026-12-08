@@ -3,24 +3,38 @@ from enum import StrEnum
 from tortoise import fields, models
 
 
-class Gender(StrEnum):
-    MALE = "MALE"
+class Sex(StrEnum):
     FEMALE = "FEMALE"
+    MALE = "MALE"
+
+
+class Role(StrEnum):
+    USER = "USER"
+    ADMIN = "ADMIN"
+
+
+class UserStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    RESTRICTED = "RESTRICTED"  # 생년월일 수정 결과 미성년 (REQ-AUTH-004)
+    WITHDRAWN = "WITHDRAWN"  # 탈퇴 처리 중 (REQ-AUTH-005, 파기 시점 TBD-030)
 
 
 class User(models.Model):
-    id = fields.BigIntField(primary_key=True)
-    email = fields.CharField(max_length=40)
-    hashed_password = fields.CharField(max_length=128)
-    name = fields.CharField(max_length=20)
-    gender = fields.CharEnumField(enum_type=Gender)
-    birthday = fields.DateField()
-    phone_number = fields.CharField(max_length=11)
-    is_active = fields.BooleanField(default=True)
-    is_admin = fields.BooleanField(default=False)
-    last_login = fields.DatetimeField(null=True)
+    """ERD v3.0 users. 이름·전화번호는 수집하지 않음(SR-002)."""
+
+    id = fields.BigIntField(primary_key=True, source_field="user_id")
+    email = fields.CharField(max_length=40, unique=True)
+    hashed_password = fields.CharField(max_length=128, source_field="password")
+    birth_date = fields.DateField()
+    sex = fields.CharEnumField(enum_type=Sex)
+    role = fields.CharEnumField(enum_type=Role, default=Role.USER)
+    status = fields.CharEnumField(enum_type=UserStatus, default=UserStatus.ACTIVE)
+    failed_login_count = fields.IntField(default=0)
+    locked_until = fields.DatetimeField(null=True)  # 임시 기준: 5회 실패 시 10분
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)
+    last_login_at = fields.DatetimeField(null=True)  # 2년 미접속 삭제 기산일 (REQ-AUTH-005)
+    withdrawn_at = fields.DatetimeField(null=True)
 
     class Meta:
         table = "users"

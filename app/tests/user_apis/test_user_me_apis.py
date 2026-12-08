@@ -12,10 +12,8 @@ class TestUserMeApis(TestCase):
         signup_data = {
             "email": email,
             "password": "Password123!",
-            "name": "내정보테스터",
-            "gender": "FEMALE",
+            "sex": "FEMALE",
             "birth_date": "1992-02-02",
-            "phone_number": "01055556666",
         }
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             await client.post("/api/v1/auth/signup", json=signup_data)
@@ -28,7 +26,8 @@ class TestUserMeApis(TestCase):
             response = await client.get("/api/v1/users/me", headers=headers)
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["email"] == email
-        assert response.json()["name"] == "내정보테스터"
+        assert response.json()["sex"] == "FEMALE"
+        assert response.json()["status"] == "ACTIVE"
 
     async def test_update_user_me_success(self):
         # 사용자 등록 및 로그인
@@ -36,12 +35,10 @@ class TestUserMeApis(TestCase):
         signup_data = {
             "email": email,
             "password": "Password123!",
-            "name": "수정전",
-            "gender": "MALE",
+            "sex": "MALE",
             "birth_date": "1990-10-10",
-            "phone_number": "01077778888",
         }
-        update_data = {"name": "수정후"}
+        update_data = {"sex": "FEMALE", "email": "hijack@example.com"}
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             await client.post("/api/v1/auth/signup", json=signup_data)
 
@@ -52,7 +49,8 @@ class TestUserMeApis(TestCase):
             headers = {"Authorization": f"Bearer {access_token}"}
             response = await client.patch("/api/v1/users/me", json=update_data, headers=headers)
         assert response.status_code == status.HTTP_200_OK
-        assert response.json()["name"] == "수정후"
+        assert response.json()["sex"] == "FEMALE"
+        assert response.json()["email"] == email  # 이메일은 PATCH로 바뀌지 않는다
 
     async def test_get_user_me_unauthorized(self):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
