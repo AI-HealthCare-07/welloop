@@ -33,6 +33,7 @@ class User(models.Model):
     locked_until = fields.DatetimeField(null=True)  # 임시 기준: 5회 실패 시 10분
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)
+    last_login_at = fields.DatetimeField(null=True)  # 2년 미접속 삭제 기산일 (REQ-AUTH-005)
     withdrawn_at = fields.DatetimeField(null=True)
 
     class Meta:

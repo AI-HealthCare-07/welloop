@@ -40,6 +40,9 @@ class UserRepository:
     async def exists_by_email(self, email: str) -> bool:
         return await self._model.filter(email=email).exists()
 
+    async def update_last_login(self, user_id: int) -> None:
+        await self._model.filter(id=user_id).update(last_login_at=datetime.now(config.TIMEZONE))
+
     async def update_instance(self, user: User, data: dict[str, Any]) -> None:
         update_fields = []
         for key, value in data.items():

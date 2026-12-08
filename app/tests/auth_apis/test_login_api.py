@@ -3,6 +3,7 @@ from starlette import status
 from tortoise.contrib.test import TestCase
 
 from app.main import app
+from app.models.users import User
 
 
 class TestLoginAPI(TestCase):
@@ -25,6 +26,9 @@ class TestLoginAPI(TestCase):
         assert "access_token" in response.json()
         # 쿠키 검증 대신 응답 헤더 확인
         assert any("refresh_token" in header for header in response.headers.get_list("set-cookie"))
+        # 2년 미접속 삭제 기산일 갱신 (REQ-AUTH-005)
+        user = await User.get(email="login_test@example.com")
+        assert user.last_login_at is not None
 
     async def test_login_invalid_credentials(self):
         login_data = {"email": "nonexistent@example.com", "password": "WrongPassword123!"}

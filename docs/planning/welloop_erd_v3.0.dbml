@@ -120,6 +120,9 @@
 //    구슬 주머니 조회(일별 구슬 수, 유리구슬 하루 상한 적용·MANUAL 제외) 추가, 외출·심호흡·온도계 기록 API 삭제, 16-1 결과지 인식에 암호화 PDF 비밀번호(요청 본문, 저장 안 함) 추가,
 //    교육용 시연 예측 엔드포인트(프로토타입 POST /api/v1/demo/predict, TBD-009 잔여)
 //
+// ===== 백엔드 PR #103(users·consents 구현) 리뷰 반영 (2026-12-08) =====
+// 1. users.last_login_at 추가: REQ-AUTH-005 "마지막 로그인(없으면 가입일)부터 2년 미접속 시 계정 삭제, 로그인 시 기산일 갱신"에 필요
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 실제 서비스 예측 비활성화(내부 추론 포함, REQ-PRED-006 — 요구사항 PR #92)라 risk_predictions 행을 만들지 않음(model_versions는 판정 이력 연결용으로 유지).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(IN-014·015, Q3) 실제 수집 여부
@@ -501,6 +504,7 @@ Table users {
   locked_until timestamp [note: '잠금 해제 시각 (임시 기준: 5회 실패 시 10분)']
   created_at timestamp [not null, note: '가입 일시']
   updated_at timestamp [note: '수정 일시']
+  last_login_at timestamp [note: '마지막 로그인 일시 — 2년 미접속 계정 삭제 기산일(없으면 created_at), 로그인 시 갱신 (REQ-AUTH-005)']
   withdrawn_at timestamp [note: '탈퇴 요청 일시 (파기 시점 TBD-030)']
 
   indexes {
