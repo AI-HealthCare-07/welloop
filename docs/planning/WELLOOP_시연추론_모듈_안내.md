@@ -69,7 +69,7 @@ rows = compare_ldl(LDL_COMPARISON_BASE, LDL_COMPARISON_VALUES)  # 출발 LDL-C�
       {"feature": "폐경 단계 (이행기 후기)", "value": 0.5203}
     ]
   },
-  "ldl_percentile": {"rank": 75, "label": "같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 80번째쯤", "table": "pooled"},
+  "ldl_percentile": {"rank": 80, "label": "같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 80번째쯤", "table": "pooled"},
   "notes": []
 }
 ```
