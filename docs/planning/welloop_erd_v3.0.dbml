@@ -128,7 +128,7 @@
 // 4. medication_status_logs 테이블 삭제 (IN-068 폐기). 지질강하제 복용 여부는 questionnaires.lipid_lowering_med(IN-027)를 갱신 (REQ-LOG-008)
 // 5. questionnaires 폐기 문항 삭제: past_lipid_history(IN-028), hot_flash_days·night_sweat_days(IN-014·015, enum Symptom_days_2w 함께 삭제),
 //    diet_* 5개(IN-043), outdoor_activity_freq(IN-051), hot_flash·night_sweat·sleep_disturbance_discomfort(IN-052), shs_home·shs_work·shs_other(IN-050 간접흡연 문항 삭제).
-//    증상은 MRS(mrs_logs)로 기록. quit_intention(IN-050)은 유지하되 금연 챌린지 참여 때만 확인
+//    증상은 MRS(mrs_logs)로 기록. quit_intention(IN-050)은 금연 챌린지 참여 때만 확인 → #117 정합에서 user_challenges로 이동
 // 6. 유지: checkup_records.waist_size·pressure_systolic(IN-012·017 모델 전용 수집만 폐기, 결과지 인식 일반 건강기록으로 사용 REQ-ASMT-008)
 // 7. Q3 삭제(IN-023·DR-030 검사 당시 단계 미수집, #102·#104): checkup_records.stage_at_checkup, enum Checkup_stage_check,
 //    Reason_code LDL_BEFORE_STAGE_ENTRY·CHECKUP_STAGE_UNKNOWN, PROFILE_UPDATE·menopause_status 메모의 Q3 참조. TBD 목록의 "TBD-036 식단 단위 목록" 삭제(IN-083 폐기)
@@ -152,6 +152,12 @@
 //    REQUIRED_INPUT_MISSING은 통합 모델에서 쓰지 않음(값 유지 여부 API 리뷰)
 // 3. model_versions.description: 계수·표준화 기준값·국건영 백분위 표가 버전에 묶임
 // 4. 보류: 결과지 측정 방법 표기 저장 칸(checkup_records)과 input_snapshot의 기본 표 사용 여부 — #113 코멘트 답변·입력 사전 등재 후
+//
+// ===== 프론트 PR #117(초기 문진·추천 v0.3) 정합 (2026-12-08) =====
+// 1. quit_intention(IN-050) questionnaires → user_challenges 이동: 금연 의향은 초기 문진이 아니라 금연 출석부(SMK-10) 시작 때 시작일과 함께
+//    한 번 묻는다(챌린지 설계서 v0.3 5.3, #112). 다시 시작하면 새 행에 기록되므로 문진을 고쳐도 의향·시작일이 덮어쓰이지 않음(#117 리뷰)
+// 2. "피웠어요" 3일 연속 시 금연 상담 안내는 challenge_logs에서 계산(저장 칸 없음)
+// 3. API 리뷰 요청(ERD에 반영하지 않음): API v0.2_02 초기 문진 요청의 quit_intention과 smoking_status 조건 검증을 챌린지 수락 요청으로 옮기기
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -605,7 +611,6 @@ Table questionnaires {
   exercise_intensity Intensity [note: '운동 강도 (IN-046). 초기 문진에서는 수집하지 않음 — 필요 시 챌린지에서 수집(#104). 칸 위치·유지는 은지님 확인 후']
   exercise_restriction Exercise_restriction [note: '의료진의 운동 제한·허용 범위 (IN-048, SR-020)']
   diet_restriction Yes_no_unknown [note: '의료진의 식이 제한 (IN-049)']
-  quit_intention Yes_no_unknown [note: '금연 의향 — 현재 흡연자가 금연 챌린지에 참여할 때 필요한 경우만 확인, 초기 문진에서는 묻지 않음 (IN-050, #104)']
   // 상태
   is_completed bool [not null, default: false, note: '작성 완료 여부 (중간 저장, REQ-ASMT-007)']
   completed_at timestamp [note: '작성 완료 일시']
@@ -860,9 +865,10 @@ Table user_challenges {
   challenge_id bigint [not null, note: '챌린지 id']
   current_level integer [not null, default: 1, note: '현재 단계 1~3']
   status User_challenge_status [not null, default: 'ACTIVE', note: '진행 상태']
-  started_on date [not null, note: '시작일 (주 중간 시작 시 일할 조정)']
+  started_on date [not null, note: '시작일 (주 중간 시작 시 일할 조정). 금연 출석부는 시작 화면에서 사용자가 정한 날(기본 오늘)']
   ended_on date [note: '종료일']
   end_reason Challenge_end_reason [note: '종료 사유 (status = ENDED일 때만). 사유와 관계없이 종료 전 기록은 유지']
+  quit_intention Yes_no_unknown [note: '금연 의향 — 금연 출석부(SMK-10)를 시작할 때 시작일과 함께 한 번 묻는 값 (IN-050, 챌린지 설계서 v0.3 5.3, #112·#117). NO("아직 없어요")여도 시작할 수 있고 금연 도움말·상담 안내를 함께 보여 줌. 다시 시작하면 새 행에 다시 기록. SMK-10 외 챌린지는 null']
   streak_days integer [note: '연속 일수형 챌린지(금연 등)의 현재 연속 일수 (REQ-CHAL-006). 그 밖의 챌린지는 null']
   total_days integer [note: '연속 일수형 챌린지의 누적 일수 — 연속이 멈춰도 유지 (REQ-CHAL-006)']
   best_streak_days integer [note: '연속 일수형 챌린지의 최고 연속 일수']
