@@ -1,0 +1,85 @@
+,importance
+waist,0.2846
+age,0.2283
+meno_nat,0.1601
+bpmed,0.0803
+bmi,0.0745
+fhx,0.0730
+dbp,0.0603
+meno_nat & htn,0.0593
+menarche,0.0561
+dm,0.0550
+meno_oth,0.0465
+htn,0.0456
+dm & fhx,0.0433
+smoke & bpmed,0.0410
+oc,0.0364
+alc,0.0316
+sbp,0.0308
+inc & bpmed,0.0300
+smoke,0.0288
+ysm,0.0281
+dbp & aerobic,0.0261
+aerobic,0.0256
+menarche & oc,0.0253
+age & dm,0.0237
+preg,0.0236
+age & waist,0.0235
+dbp & htn,0.0229
+waist & dbp,0.0222
+alc & fhx,0.0220
+ysm & edu,0.0217
+waist & aerobic,0.0212
+edu & dm,0.0202
+age & meno_nat,0.0199
+dbp & bpmed,0.0198
+bmi & smoke,0.0197
+ysm & bmi,0.0194
+age & bmi,0.0190
+sbp & htn,0.0183
+bmi & inc,0.0174
+age & inc,0.0158
+age & meno_oth,0.0149
+waist & preg,0.0145
+sbp & fhx,0.0144
+age & sbp,0.0144
+waist & inc,0.0141
+edu & preg,0.0136
+bmi & dbp,0.0133
+bmi & edu,0.0132
+edu,0.0128
+ysm & menarche,0.0126
+waist & menarche,0.0125
+dbp & edu,0.0124
+waist & sbp,0.0120
+ysm & dbp,0.0119
+bmi & preg,0.0119
+bmi & alc,0.0119
+ysm & alc,0.0118
+age & ysm,0.0117
+alc & inc,0.0117
+bmi & waist,0.0112
+waist & edu,0.0110
+age & fhx,0.0109
+ysm & inc,0.0109
+ysm & fhx,0.0106
+ysm & waist,0.0104
+sbp & dbp,0.0104
+age & menarche,0.0103
+meno_surg,0.0101
+age & dbp,0.0100
+ysm & sbp,0.0100
+sbp & edu,0.0098
+dbp & inc,0.0094
+sbp & alc,0.0092
+alc & menarche,0.0089
+bmi & menarche,0.0086
+bmi & sbp,0.0085
+dbp & menarche,0.0082
+fhx & menarche,0.0081
+inc & preg,0.0080
+dbp & fhx,0.0078
+menarche & preg,0.0074
+sbp & menarche,0.0071
+inc,0.0066
+dbp & preg,0.0060
