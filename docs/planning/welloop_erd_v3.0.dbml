@@ -137,8 +137,16 @@
 //    exercise_logs.is_outdoor·is_after_meal·is_daytime(IN-062 삭제 제안)
 // 9. API 리뷰 요청(ERD에 반영하지 않음): 위에서 지운 칸을 쓰는 API 명세(v0.2_02·03·04·05)의 요청·응답 필드 정리
 //
+// ===== 요구사항 PR #109(4.4·4.7 단일 서비스) 정합 (2026-12-08) =====
+// #108 다음, #109 머지 후 머지한다. 교육 프로젝트는 B 분기에 통합 모델 예측·SHAP 제공, 실제 출시 시 제외(SR-040)
+// 1. Model_name.UNIFIED 추가(DR-030). MODEL_1·MODEL_2는 연구 이력 보존, 서비스 계산에 쓰지 않음
+// 2. risk_predictions: B 분기 예측마다 행 생성, 재산출은 새 행(REQ-DASH-004). probability는 본인 화면·대시보드에만 표시(REQ-PRED-013).
+//    input_snapshot을 통합 모델 입력(LDL-C·측정 방법·백분위 z·검사일, 검사 당시 나이, 현재 폐경 단계·응답일)으로. SHAP은 저장하지 않고 다시 계산
+// 3. model_determinations.waist_measured_on·sbp_measured_on·sbp_source 삭제(통합 모델 입력 아님). Determination_trigger.MEASUREMENT_UPDATE, 쓰는 곳이 없어진 Bp_source enum 삭제
+// 4. 보류: Provision_status(사용자 제공 승인)의 프로젝트 내 의미, operational_policies 모델 정책 키·extra_config, LDL_EXPIRED 기간 — 도엽님·태은님 확인 후
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
-// - TBD-009: 실제 서비스 예측 비활성화(내부 추론 포함, REQ-PRED-006 — 요구사항 PR #92)라 risk_predictions 행을 만들지 않음(model_versions는 판정 이력 연결용으로 유지).
+// - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
 // - TBD-010: 폐경 단계 문항과 SWAN 코드북 대조 완료(모델 검증 아님, PR #82·#88), 검사 당시 Q0 미수집 등 한계는 계속 관리 / TBD-032: MRS 한국어판 이용 허락·근거 검증
 // - TBD-021 잔여: mg/dL 외 단위, 수면 허용 범위, 모델 2 유효기간 최종 / TBD-030: 보관·파기 기간, 동의 유형 분리, 암호화·키 관리
@@ -185,11 +193,6 @@ enum Checkup_input_source {
 enum Diet_input_source {
   DIRECT [note: '직접 입력 (REQ-FOOD-002)']
   PHOTO_CONFIRMED [note: '음식 사진 인식 후 사용자 확인·수정 (REQ-FOOD-001, P1)']
-}
-
-enum Bp_source {
-  CLINIC [note: '병원·검진기관 측정 (checkup_records)']
-  HOME [note: '가정 측정 (blood_pressure_logs)']
 }
 
 // --- 초기 건강 평가 ---
@@ -245,8 +248,9 @@ enum Model_branch {
 }
 
 enum Model_name {
-  MODEL_1 [note: 'C3 8변수 로지스틱 회귀 (폐경 전·이행기 초기)']
-  MODEL_2 [note: '이행기 후기·폐경 후 (개발·검토 단계). 활용 승인 전은 C 사유가 아니라 provision_status로 관리 (REQ-PRED-002)']
+  MODEL_1 [note: 'C3 8변수 로지스틱 회귀 (폐경 전·이행기 초기). 연구 이력으로 보존, 서비스 계산에 쓰지 않음 (REQ-PRED-006, DR-004)']
+  MODEL_2 [note: '이행기 후기·폐경 후. 연구 이력으로 보존, 서비스 계산에 쓰지 않음 (REQ-PRED-006, DR-029)']
+  UNIFIED [note: '통합 모델 unified-pct-v0.1-candidate — B 분기 예측·SHAP에 사용 (DR-030, REQ-PRED-006). 실제 출시 시 제외 (SR-040)']
 }
 
 enum Care_track {
@@ -271,8 +275,7 @@ enum Determination_trigger {
   INITIAL [note: '초기 평가 완료']
   CHECKUP_UPDATE [note: 'LDL-C·TG 상태·검사일 입력·수정·삭제']
   PROFILE_UPDATE [note: '문진 변경 — 폐경 단계 문항(Q0~Q2)·진단·복약·흡연 변경, 생년월일·성별 정정(API 6)']
-  MEASUREMENT_UPDATE [note: '허리둘레·SBP 입력·수정·삭제. 계측값 별도 만료는 없고 LDL 유효기간과 연계']
-  LDL_EXPIRED [note: 'LDL 유효기간 경과 (모델 1 2년, 모델 2 1년). 확인 방식(배치 또는 접속 시)은 TBD-019']
+  LDL_EXPIRED [note: 'LDL 유효기간 경과 (통합 모델 기간 미확정 — 1년 제안, 도엽님 검토). 확인 방식(배치 또는 접속 시)은 TBD-019']
   AGE_BOUNDARY [note: 'A 분기 잠정 판정에 쓴 현재 만 나이가 적용 연령 경계를 지남 (IN-011, REQ-PRED-005). API 명세서에 없음, 03구역 추가 요청. 확인 방식은 TBD-019']
   USER_REQUEST [note: '사용자 요청 재판정 (REQ-PRED-005). 정기 자동 재평가는 하지 않음. 위험도 재산출이 아님 — API 24번(위험도 재평가, 사용 제한)과 구분. API는 아직 "3개월마다 권장" 표기 — API 리뷰 요청. 동의 철회는 재판정 계기가 아니라 모델 적용 중단·미판정 처리']
 }
@@ -748,13 +751,10 @@ Table model_determinations {
   trigger_type Determination_trigger [not null, note: '판정 계기 (REQ-PRED-005)']
   status Determination_status [not null, note: '판정 처리 상태']
   branch Model_branch [note: '내부 분기 A/B/C (status = DONE일 때만)']
-  applied_model Model_name [note: 'B 분기일 때 선택된 모델']
+  applied_model Model_name [note: 'B 분기일 때 적용 모델 — 현재는 UNIFIED만 (DR-030)']
   care_track Care_track [note: '예방·관리·진료 확인 대기 흐름']
   provision_status Provision_status [not null, default: 'NOT_APPROVED', note: '사용자 제공 승인 상태 — 분기와 별도 기록. 미승인은 C 사유가 아님 (REQ-PRED-002)']
-  model_version varchar [note: 'B 분기일 때 적용 모델 버전 (DR-013). 예측 수행 여부(TBD-009)와 관계없이 기록']
-  waist_measured_on date [note: '판정에 쓴 허리둘레 측정일 (REQ-PRED-011)']
-  sbp_measured_on date [note: '판정에 쓴 수축기 혈압 측정일 (REQ-PRED-011)']
-  sbp_source Bp_source [note: '판정에 쓴 수축기 혈압 출처 (REQ-PRED-011). LDL-C 기준 날짜는 checkup_record_id의 검사일']
+  model_version varchar [note: 'B 분기일 때 적용 모델 버전 (DR-013). 입력 기준 날짜: LDL-C 검사일은 checkup_record_id, 폐경 단계는 questionnaire_id (REQ-PRED-011)']
   policy_version varchar [not null, note: '적용 조건 정책 버전 (NFR-107)']
   determined_at timestamp [not null, note: '판정 일시']
 
@@ -788,18 +788,18 @@ Table model_versions {
 }
 
 Table risk_predictions {
-  id bigint [not null, note: 'risk_predictions TBL id (예측 이력, 내부 전용)']
+  id bigint [not null, note: 'risk_predictions TBL id (B 분기 예측 이력)']
   determination_id bigint [not null, note: '판정 id (B 분기)']
   model_version varchar [not null, note: '모델 버전']
-  probability decimal(5,4) [note: '예측 확률 0~1 — 사용자·관리자·알림·리포트·LLM 어디에도 노출 금지 (REQ-PRED-013)']
-  input_snapshot json [not null, note: '재현용 최소 입력 — 모델별로 구분: 모델 1은 8변수(DR-014), 모델 2는 6변수(LDL-C 검사 당시 나이, 실측 허리둘레, 안면홍조 빈도, 야간발한 빈도, 실측 SBP, LDL-C, DR-029). 각 기준 날짜와 혈압 출처 포함. 어느 모델인지는 model_version으로 구분. 보존 범위는 TBD-018']
+  probability decimal(5,4) [note: '예측 확률 0~1 — 본인 결과 화면·대시보드에만 표시 (REQ-PRED-006·013, REQ-DASH-003). 관리자·운영 로그·알림·리포트·LLM에는 개인별로 노출 금지. 등급·점수로 바꾸지 않음 (SR-012)']
+  input_snapshot json [not null, note: '재현용 최소 입력 (REQ-PRED-011, DR-030): LDL-C 값·측정 방법·국건영 백분위 표준정규 점수(z)와 LDL-C 검사일, 검사 당시 만 나이, 현재 폐경 단계와 그 응답일. 모델 버전은 model_version 칸. 보존 범위·원본 삭제 시 처리는 TBD-018']
   created_at timestamp [not null]
 
   indexes {
     (id) [pk]
     (determination_id) [unique]
   }
-  Note: '실제 서비스는 모델 1·2 예측 기능을 비활성화(내부 추론 포함)하므로 행을 만들지 않음(REQ-PRED-006·011). 향후 내부 예측이 승인될 때(TBD-009)를 위해 구조만 유지. 교육용 예측 시연 모드(REQ-PRED-014)의 가상 입력·결과는 실제 계정과 분리하므로 이 테이블과 사용자 테이블에 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
+  Note: '교육 프로젝트: B 분기 판정에서 예측할 때마다 1행 생성. 입력이 바뀌어 다시 계산하면 새 판정·새 행으로 저장하고 이전 행을 덮어쓰지 않음 (REQ-DASH-004). SHAP은 저장하지 않고 input_snapshot·model_version으로 다시 계산(로지스틱 회귀라 같은 입력·버전이면 같은 값, REQ-PRED-009). 실제 출시 시 예측·내부 추론을 하지 않으므로 행을 만들지 않음 (SR-040). 교육용 시연 모드(REQ-PRED-014)의 가상 입력·결과는 저장하지 않음. v3.0 삭제: risk_level, shap_values, is_managed, major_factor, 그리고 risk_thresholds 테이블·Risk_level enum (REQ-PRED-006, 009, SR-012)'
 }
 
 // ===== 챌린지 =====
