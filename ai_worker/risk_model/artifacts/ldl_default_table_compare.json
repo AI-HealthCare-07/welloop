@@ -1,0 +1,321 @@
+{
+  "n": 1827,
+  "by_actual": {
+    "직접": {
+      "direct": {
+        "mean_err_pp": 0.0,
+        "abs_ge5_pct": 0.0
+      },
+      "fried": {
+        "mean_err_pp": -3.73,
+        "abs_ge5_pct": 29.7
+      }
+    },
+    "계산": {
+      "direct": {
+        "mean_err_pp": 4.78,
+        "abs_ge5_pct": 41.2
+      },
+      "fried": {
+        "mean_err_pp": 0.0,
+        "abs_ge5_pct": 0.0
+      }
+    },
+    "통합 0.3": {
+      "direct": {
+        "mean_err_pp": 3.12,
+        "abs_ge5_pct": 25.6
+      },
+      "fried": {
+        "mean_err_pp": -1.29,
+        "abs_ge5_pct": 0.1
+      }
+    },
+    "통합 0.5": {
+      "direct": {
+        "mean_err_pp": 2.13,
+        "abs_ge5_pct": 5.8
+      },
+      "fried": {
+        "mean_err_pp": -2.06,
+        "abs_ge5_pct": 9.7
+      }
+    },
+    "통합 0.7": {
+      "direct": {
+        "mean_err_pp": 1.22,
+        "abs_ge5_pct": 0.0
+      },
+      "fried": {
+        "mean_err_pp": -2.78,
+        "abs_ge5_pct": 20.2
+      }
+    }
+  },
+  "mixed": {
+    "직접": {
+      "0.3": {
+        "mean_err_pp": -2.61,
+        "abs_ge5_pct": 20.8,
+        "abs_p90_pp": 8.03
+      },
+      "0.5": {
+        "mean_err_pp": -1.86,
+        "abs_ge5_pct": 14.8,
+        "abs_p90_pp": 6.76
+      },
+      "0.7": {
+        "mean_err_pp": -1.12,
+        "abs_ge5_pct": 8.9,
+        "abs_p90_pp": 4.49
+      }
+    },
+    "계산": {
+      "0.3": {
+        "mean_err_pp": 1.43,
+        "abs_ge5_pct": 12.4,
+        "abs_p90_pp": 6.4
+      },
+      "0.5": {
+        "mean_err_pp": 2.39,
+        "abs_ge5_pct": 20.6,
+        "abs_p90_pp": 8.56
+      },
+      "0.7": {
+        "mean_err_pp": 3.35,
+        "abs_ge5_pct": 28.9,
+        "abs_p90_pp": 9.33
+      }
+    },
+    "통합 0.3": {
+      "0.3": {
+        "mean_err_pp": 0.04,
+        "abs_ge5_pct": 7.7,
+        "abs_p90_pp": 4.36
+      },
+      "0.5": {
+        "mean_err_pp": 0.92,
+        "abs_ge5_pct": 12.9,
+        "abs_p90_pp": 5.56
+      },
+      "0.7": {
+        "mean_err_pp": 1.8,
+        "abs_ge5_pct": 18.0,
+        "abs_p90_pp": 6.13
+      }
+    },
+    "통합 0.5": {
+      "0.3": {
+        "mean_err_pp": -0.8,
+        "abs_ge5_pct": 8.6,
+        "abs_p90_pp": 4.8
+      },
+      "0.5": {
+        "mean_err_pp": 0.03,
+        "abs_ge5_pct": 7.8,
+        "abs_p90_pp": 4.72
+      },
+      "0.7": {
+        "mean_err_pp": 0.87,
+        "abs_ge5_pct": 7.0,
+        "abs_p90_pp": 4.65
+      }
+    },
+    "통합 0.7": {
+      "0.3": {
+        "mean_err_pp": -1.58,
+        "abs_ge5_pct": 14.2,
+        "abs_p90_pp": 5.96
+      },
+      "0.5": {
+        "mean_err_pp": -0.78,
+        "abs_ge5_pct": 10.1,
+        "abs_p90_pp": 5.03
+      },
+      "0.7": {
+        "mean_err_pp": 0.02,
+        "abs_ge5_pct": 6.1,
+        "abs_p90_pp": 3.59
+      }
+    }
+  },
+  "by_stage_mixed05": {
+    "직접": {
+      "pre": {
+        "mean_err_pp": -1.59,
+        "abs_ge5_pct": 11.7
+      },
+      "early": {
+        "mean_err_pp": -1.7,
+        "abs_ge5_pct": 12.7
+      },
+      "late": {
+        "mean_err_pp": -2.32,
+        "abs_ge5_pct": 20.6
+      },
+      "post": {
+        "mean_err_pp": -1.85,
+        "abs_ge5_pct": 14.4
+      }
+    },
+    "계산": {
+      "pre": {
+        "mean_err_pp": 2.09,
+        "abs_ge5_pct": 17.2
+      },
+      "early": {
+        "mean_err_pp": 2.21,
+        "abs_ge5_pct": 18.2
+      },
+      "late": {
+        "mean_err_pp": 2.88,
+        "abs_ge5_pct": 27.0
+      },
+      "post": {
+        "mean_err_pp": 2.38,
+        "abs_ge5_pct": 20.1
+      }
+    },
+    "통합 0.3": {
+      "pre": {
+        "mean_err_pp": 0.8,
+        "abs_ge5_pct": 9.7
+      },
+      "early": {
+        "mean_err_pp": 0.85,
+        "abs_ge5_pct": 11.5
+      },
+      "late": {
+        "mean_err_pp": 1.11,
+        "abs_ge5_pct": 16.7
+      },
+      "post": {
+        "mean_err_pp": 0.91,
+        "abs_ge5_pct": 13.5
+      }
+    },
+    "통합 0.5": {
+      "pre": {
+        "mean_err_pp": 0.04,
+        "abs_ge5_pct": 4.2
+      },
+      "early": {
+        "mean_err_pp": 0.04,
+        "abs_ge5_pct": 5.5
+      },
+      "late": {
+        "mean_err_pp": 0.03,
+        "abs_ge5_pct": 13.9
+      },
+      "post": {
+        "mean_err_pp": 0.04,
+        "abs_ge5_pct": 7.5
+      }
+    },
+    "통합 0.7": {
+      "pre": {
+        "mean_err_pp": -0.67,
+        "abs_ge5_pct": 7.6
+      },
+      "early": {
+        "mean_err_pp": -0.71,
+        "abs_ge5_pct": 8.8
+      },
+      "late": {
+        "mean_err_pp": -0.98,
+        "abs_ge5_pct": 13.9
+      },
+      "post": {
+        "mean_err_pp": -0.78,
+        "abs_ge5_pct": 10.1
+      }
+    }
+  },
+  "sensitivity_same_population": {
+    "by_actual": {
+      "직접": {
+        "direct": {
+          "mean_err_pp": 0.0,
+          "abs_ge5_pct": 0.0
+        },
+        "fried": {
+          "mean_err_pp": -3.78,
+          "abs_ge5_pct": 30.1
+        }
+      },
+      "계산": {
+        "direct": {
+          "mean_err_pp": 4.81,
+          "abs_ge5_pct": 41.4
+        },
+        "fried": {
+          "mean_err_pp": 0.0,
+          "abs_ge5_pct": 0.0
+        }
+      },
+      "통합 0.5": {
+        "direct": {
+          "mean_err_pp": 2.16,
+          "abs_ge5_pct": 5.7
+        },
+        "fried": {
+          "mean_err_pp": -2.06,
+          "abs_ge5_pct": 9.7
+        }
+      }
+    },
+    "mixed": {
+      "직접": {
+        "0.3": {
+          "mean_err_pp": -2.64,
+          "abs_ge5_pct": 21.0,
+          "abs_p90_pp": 8.08
+        },
+        "0.5": {
+          "mean_err_pp": -1.89,
+          "abs_ge5_pct": 15.0,
+          "abs_p90_pp": 6.82
+        },
+        "0.7": {
+          "mean_err_pp": -1.13,
+          "abs_ge5_pct": 9.0,
+          "abs_p90_pp": 4.57
+        }
+      },
+      "계산": {
+        "0.3": {
+          "mean_err_pp": 1.44,
+          "abs_ge5_pct": 12.4,
+          "abs_p90_pp": 6.42
+        },
+        "0.5": {
+          "mean_err_pp": 2.41,
+          "abs_ge5_pct": 20.7,
+          "abs_p90_pp": 8.6
+        },
+        "0.7": {
+          "mean_err_pp": 3.37,
+          "abs_ge5_pct": 29.0,
+          "abs_p90_pp": 9.33
+        }
+      },
+      "통합 0.5": {
+        "0.3": {
+          "mean_err_pp": -0.79,
+          "abs_ge5_pct": 8.5,
+          "abs_p90_pp": 4.79
+        },
+        "0.5": {
+          "mean_err_pp": 0.05,
+          "abs_ge5_pct": 7.7,
+          "abs_p90_pp": 4.71
+        },
+        "0.7": {
+          "mean_err_pp": 0.9,
+          "abs_ge5_pct": 6.9,
+          "abs_p90_pp": 4.63
+        }
+      }
+    }
+  }
+}
