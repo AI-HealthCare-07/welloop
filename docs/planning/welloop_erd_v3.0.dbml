@@ -159,6 +159,10 @@
 // 2. "피웠어요" 3일 연속 시 금연 상담 안내는 challenge_logs에서 계산(저장 칸 없음)
 // 3. API 리뷰 요청(ERD에 반영하지 않음): API v0.2_02 초기 문진 요청의 quit_intention과 smoking_status 조건 검증을 챌린지 수락 요청으로 옮기기
 //
+// ===== API 명세서 PR #119(v0.2 최신화) 정합 (2026-12-08) =====
+// 1. users.last_login_at 추가: 로그인(API 2·54) 성공 시 갱신, 2년 미접속 파기 기산일·활성 사용자 집계(API 55). 위 PR #50 리뷰 "4. 백엔드 확인"의 active_users 해결
+// 2. refresh 토큰 폐기(API 3·4·4-2)는 Redis 블랙리스트로 처리 — DB 테이블 두지 않음. 같은 항목의 저장 위치 해결
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -516,6 +520,7 @@ Table users {
   status User_status [not null, default: 'ACTIVE', note: '이용 상태']
   failed_login_count integer [not null, default: 0, note: '로그인 연속 실패 횟수']
   locked_until timestamp [note: '잠금 해제 시각 (임시 기준: 5회 실패 시 10분)']
+  last_login_at timestamp [note: '마지막 로그인 일시 — 로그인(API 2·54) 성공 시 갱신. 2년 미접속 파기 기산일(TBD-030), 관리자 활성 사용자 집계(API 55)']
   created_at timestamp [not null, note: '가입 일시']
   updated_at timestamp [note: '수정 일시']
   withdrawn_at timestamp [note: '탈퇴 요청 일시 (파기 시점 TBD-030)']
