@@ -127,7 +127,8 @@
 // 3. questionnaires.sedentary_long 삭제 (IN-047 폐기)
 // 4. medication_status_logs 테이블 삭제 (IN-068 폐기). 지질강하제 복용 여부는 questionnaires.lipid_lowering_med(IN-027)를 갱신 (REQ-LOG-008)
 // 5. questionnaires 폐기 문항 삭제: past_lipid_history(IN-028), hot_flash_days·night_sweat_days(IN-014·015, enum Symptom_days_2w 함께 삭제),
-//    diet_* 5개(IN-043), outdoor_activity_freq(IN-051), hot_flash·night_sweat·sleep_disturbance_discomfort(IN-052). 증상은 MRS(mrs_logs)로 기록
+//    diet_* 5개(IN-043), outdoor_activity_freq(IN-051), hot_flash·night_sweat·sleep_disturbance_discomfort(IN-052), shs_home·shs_work·shs_other(IN-050 간접흡연 문항 삭제).
+//    증상은 MRS(mrs_logs)로 기록. quit_intention(IN-050)은 유지하되 금연 챌린지 참여 때만 확인
 // 6. 유지: checkup_records.waist_size·pressure_systolic(IN-012·017 모델 전용 수집만 폐기, 결과지 인식 일반 건강기록으로 사용 REQ-ASMT-008)
 // 7. 보류(다음 정리): 모델 2 조건부 Q3(checkup_records.stage_at_checkup, Checkup_stage_check, Reason_code LDL_BEFORE_STAGE_ENTRY·CHECKUP_STAGE_UNKNOWN)와
 //    모델 1·2 기준 note(LDL_EXPIRED 등)의 통합 모델(DR-030) 정합 — 도엽님 데이터·AI 요구사항 현행화 후 반영
@@ -601,10 +602,7 @@ Table questionnaires {
   exercise_intensity Intensity [note: '운동 강도 (IN-046)']
   exercise_restriction Exercise_restriction [note: '의료진의 운동 제한·허용 범위 (IN-048, SR-020)']
   diet_restriction Yes_no_unknown [note: '의료진의 식이 제한 (IN-049)']
-  quit_intention Yes_no_unknown [note: '금연 의향 — 현재 흡연자에게만 묻는 조건부 문항 (IN-050)']
-  shs_home bool [note: '간접흡연 노출: 가정 (IN-050). v0.3: 추천이 아니라 금연 도움말·챌린지 안내서의 간접흡연 부분을 먼저 펼치는 데 씀 (4.2, 5.3)']
-  shs_work bool [note: '간접흡연 노출: 직장']
-  shs_other bool [note: '간접흡연 노출: 기타']
+  quit_intention Yes_no_unknown [note: '금연 의향 — 현재 흡연자가 금연 챌린지에 참여할 때 필요한 경우만 확인, 초기 문진에서는 묻지 않음 (IN-050, #104)']
   // 상태
   is_completed bool [not null, default: false, note: '작성 완료 여부 (중간 저장, REQ-ASMT-007)']
   completed_at timestamp [note: '작성 완료 일시']
