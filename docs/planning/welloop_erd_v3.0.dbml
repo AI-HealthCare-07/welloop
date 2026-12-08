@@ -147,11 +147,12 @@
 // 4. 보류: Provision_status(사용자 제공 승인)의 프로젝트 내 의미, operational_policies 모델 정책 키 — 도엽님·태은님 확인 후 (extra_config·LDL_EXPIRED 기간은 아래 #113 정합에서 반영)
 //
 // ===== 요구사항 PR #113(DR-030 프로젝트 B 분기 적용) 정합 (2026-12-08) =====
-// 1. LDL-C 유효기간 1년(DR-030, #102 B④): Determination_trigger·Reason_code LDL_EXPIRED, operational_policies.extra_config. 지나면 A, 이전 예측 이력 유지
+// 1. LDL-C 유효기간 1년(DR-030, #102 B④) → 2년으로 변경(아래 #122 정합): Determination_trigger·Reason_code LDL_EXPIRED, operational_policies.extra_config. 지나면 A, 이전 예측 이력 유지
 // 2. 사유 코드 통합 모델 기준: OUT_OF_AGE_RANGE 42~56세, INPUT_OUT_OF_RANGE LDL-C 25 미만, EXISTING_HIGH_LDL 모델 2 과거 이력 삭제,
 //    REQUIRED_INPUT_MISSING은 통합 모델에서 쓰지 않음(값 유지 여부 API 리뷰)
 // 3. model_versions.description: 계수·표준화 기준값·국건영 백분위 표가 버전에 묶임
 // 4. 보류: 결과지 측정 방법 표기 저장 칸(checkup_records)과 input_snapshot의 기본 표 사용 여부 — #113 코멘트 답변·입력 사전 등재 후
+//    → 불필요(측정 방법 미수집, 통합 표 v0.2, 아래 #122 정합)
 //
 // ===== 프론트 PR #117(초기 문진·추천 v0.3) 정합 (2026-12-08) =====
 // 1. quit_intention(IN-050) questionnaires → user_challenges 이동: 금연 의향은 초기 문진이 아니라 금연 출석부(SMK-10) 시작 때 시작일과 함께
@@ -162,6 +163,12 @@
 // ===== API 명세서 PR #119(v0.2 최신화) 정합 (2026-12-08) =====
 // 1. users.last_login_at 추가: 로그인(API 2·54) 성공 시 갱신, 2년 미접속 파기 기산일·활성 사용자 집계(API 55). 위 PR #50 리뷰 "4. 백엔드 확인"의 active_users 해결
 // 2. refresh 토큰 폐기(API 3·4·4-2)는 Redis 블랙리스트로 처리 — DB 테이블 두지 않음. 같은 항목의 저장 위치 해결
+//
+// ===== AI PR #122(통합 백분위 표 v0.2·유효기간 2년) 정합 (2026-12-08) =====
+// 1. LDL-C 측정 방법 미수집(IN-036 폐기)·통합 백분위 표 일괄 적용: checkup_records에 측정 방법 칸 두지 않음(위 #113 보류 4 종료),
+//    risk_predictions.input_snapshot에서 측정 방법 제외, 사용한 백분위 표는 model_version으로 구분
+// 2. Model_name.UNIFIED 설명 버전 unified-pct-v0.1-candidate → v0.2-candidate (계수 동일, 표만 변경)
+// 3. LDL-C 유효기간 1년 → 2년(DR-030, TBD-005): Determination_trigger·Reason_code LDL_EXPIRED, operational_policies.extra_config (API 67 ldl_valid_years: 2)
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -268,7 +275,7 @@ enum Model_branch {
 enum Model_name {
   MODEL_1 [note: 'C3 8변수 로지스틱 회귀 (폐경 전·이행기 초기). 연구 이력으로 보존, 서비스 계산에 쓰지 않음 (REQ-PRED-006, DR-004)']
   MODEL_2 [note: '이행기 후기·폐경 후. 연구 이력으로 보존, 서비스 계산에 쓰지 않음 (REQ-PRED-006, DR-029)']
-  UNIFIED [note: '통합 모델 unified-pct-v0.1-candidate — B 분기 예측·SHAP에 사용 (DR-030, REQ-PRED-006). 실제 출시 시 제외 (SR-040)']
+  UNIFIED [note: '통합 모델 unified-pct-v0.2-candidate(통합 백분위 표, #122) — B 분기 예측·SHAP에 사용 (DR-030, REQ-PRED-006). 실제 출시 시 제외 (SR-040)']
 }
 
 enum Care_track {
@@ -293,7 +300,7 @@ enum Determination_trigger {
   INITIAL [note: '초기 평가 완료']
   CHECKUP_UPDATE [note: 'LDL-C·TG 상태·검사일 입력·수정·삭제']
   PROFILE_UPDATE [note: '문진 변경 — 폐경 단계 문항(Q0~Q2)·진단·복약·흡연 변경, 생년월일·성별 정정(API 6)']
-  LDL_EXPIRED [note: 'LDL-C 유효기간(검사일부터 1년, DR-030) 경과 → A로 재판정, 이전 예측 이력은 유지. 확인 방식(배치 또는 접속 시)은 TBD-019']
+  LDL_EXPIRED [note: 'LDL-C 유효기간(검사일부터 2년, DR-030) 경과 → A로 재판정, 이전 예측 이력은 유지. 확인 방식(배치 또는 접속 시)은 TBD-019']
   AGE_BOUNDARY [note: 'A 분기 잠정 판정에 쓴 현재 만 나이가 적용 연령 경계를 지남 (IN-011, REQ-PRED-005). API 명세서에 없음, 03구역 추가 요청. 확인 방식은 TBD-019']
   USER_REQUEST [note: '사용자 요청 재판정 (REQ-PRED-005). 정기 자동 재평가는 하지 않음. 위험도 재산출이 아님 — API 24번(위험도 재평가, 사용 제한)과 구분. API는 아직 "3개월마다 권장" 표기 — API 리뷰 요청. 동의 철회는 재판정 계기가 아니라 모델 적용 중단·미판정 처리']
 }
@@ -312,7 +319,7 @@ enum Reason_code {
   INPUT_OUT_OF_RANGE [note: '[C] LDL-C 25 미만 — 통합 모델 학습 범위 밖 (DR-030). 160 이상은 LDL_OVER_160·LDL_OVER_190. 허리둘레·SBP는 통합 모델 입력이 아님']
   REQUIRED_INPUT_MISSING [note: '[C] 통합 모델(DR-030)에서는 쓰지 않음 — 입력 3개 중 LDL-C 없음은 A(LDL_MISSING), 폐경 단계 판정 불가는 MENOPAUSE_UNKNOWN, 나이는 생년월일(필수)로 산출. 값 유지 여부는 API 20번 사유 코드와 함께 리뷰 (v3.0 WAIST_MISSING·MODEL_INPUT_MISSING 통합)']
   LDL_MISSING [note: '[A] LDL-C 없음 (v3.0 NO_LDL). A 사유 공통: 다른 C 사유가 있으면 C 우선, 조건 미충족만으로 검사·재검사를 권하지 않음 (REQ-PRED-003·007)']
-  LDL_EXPIRED [note: '[A] LDL-C 유효기간 초과 — 검사일부터 1년 (DR-030). 이전 예측 이력은 유지, 새 검사 등록 안내']
+  LDL_EXPIRED [note: '[A] LDL-C 유효기간 초과 — 검사일부터 2년 (DR-030). 이전 예측 이력은 유지, 새 검사 등록 안내']
 }
 
 // --- 챌린지 ---
@@ -810,7 +817,7 @@ Table risk_predictions {
   determination_id bigint [not null, note: '판정 id (B 분기)']
   model_version varchar [not null, note: '모델 버전']
   probability decimal(5,4) [note: '예측 확률 0~1 — 본인 결과 화면·대시보드에만 표시 (REQ-PRED-006·013, REQ-DASH-003). 관리자·운영 로그·알림·리포트·LLM에는 개인별로 노출 금지. 등급·점수로 바꾸지 않음 (SR-012)']
-  input_snapshot json [not null, note: '재현용 최소 입력 (REQ-PRED-011, DR-030): LDL-C 값·측정 방법·국건영 백분위 표준정규 점수(z)와 LDL-C 검사일, 검사 당시 만 나이, 현재 폐경 단계와 그 응답일. 모델 버전은 model_version 칸. 보존 범위·원본 삭제 시 처리는 TBD-018']
+  input_snapshot json [not null, note: '재현용 최소 입력 (REQ-PRED-011, DR-030): LDL-C 값·국건영 백분위 표준정규 점수(z)와 LDL-C 검사일, 검사 당시 만 나이, 현재 폐경 단계와 그 응답일. 모델 버전은 model_version 칸 — 백분위 표는 모델 버전에 묶여 있어 따로 저장하지 않음(통합 표 일괄 적용, 측정 방법 미수집, #122). 보존 범위·원본 삭제 시 처리는 TBD-018']
   created_at timestamp [not null]
 
   indexes {
@@ -1203,7 +1210,7 @@ Table operational_policies {
   unit varchar [note: '단위 (mg/dL, mmHg)']
   caution_value decimal(6,1) [note: '주의 기준값 (예: LDL-C 160)']
   danger_value decimal(6,1) [note: '위험 기준값 (예: LDL-C 190)']
-  extra_config json [note: '추가 설정 — 혈압: SBP>180 또는 DBP>120, 저혈압 SBP<90 또는 DBP<60, 1~2분 재측정 (SR-035). 모델: 통합 모델 연령(LDL-C 검사 당시 42~56세)·LDL-C(25 이상 160 미만) 범위, LDL-C 유효기간 1년 (DR-030)']
+  extra_config json [note: '추가 설정 — 혈압: SBP>180 또는 DBP>120, 저혈압 SBP<90 또는 DBP<60, 1~2분 재측정 (SR-035). 모델: 통합 모델 연령(LDL-C 검사 당시 42~56세)·LDL-C(25 이상 160 미만) 범위, LDL-C 유효기간 2년 (DR-030, API 67 ldl_valid_years: 2)']
   policy_version varchar [not null, note: '정책 버전 (model_determinations.policy_version과 같은 값, NFR-107)']
   verification_ref varchar [not null, note: '검증 근거 문서 (API 68, NFR-107)']
   description varchar [note: '설명']
