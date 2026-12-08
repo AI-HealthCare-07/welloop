@@ -1,11 +1,11 @@
-"""교육용 시연 추론 — 통합 후보 모델(unified-pct-v0.1-candidate)로 가상 인물의 3년 예측을 계산한다.
+"""교육용 시연 추론 — 통합 모델(unified-pct-v0.2-candidate)로 가상 인물의 3년 예측을 계산한다.
 
 쓰는 곳
     교육용 예측 시연 모드(REQ-PRED-014, PR #92 제안)에서 **가상 인물 데이터만** 넣는다.
     실제 사용자의 입력·건강기록을 넣거나, 결과를 실제 계정에 저장하지 않는다(REQ-PRED-006·011).
 
 모델
-    ai_worker/risk_model/artifacts/unified_pct_candidate_v0.1.json (PR #94, 팀 채택 전 후보)
+    ai_worker/risk_model/artifacts/unified_pct_candidate_v0.2.json (계수는 v0.1·커밋 7f34ad8과 같고 백분위 표만 통합 표로 바꿈)
     입력: LDL-C 나이별 백분위(z) + 검사 당시 나이 + 폐경 단계 / 결과: 3년 내 LDL-C 160 이상 또는 지질강하제 시작
     학습 파이프라인(중앙값 대치 → 표준화 → 로지스틱 회귀)을 계수 그대로 다시 계산한다. sklearn이 필요 없다.
 
@@ -14,15 +14,16 @@
        폐경 단계 판정 불가, 나이·LDL-C가 학습 범위 밖
     A: 다른 조건은 충족하고 LDL-C만 없음 → 예측하지 않음
     B: 모두 충족 → 확률 계산
-    실제 서비스 적용 조건(REQ-PRED-001·002)은 아직 기존 모델 1·2 기준이다. 통합 후보가 채택되면 다시 정한다.
+    시연과 프로젝트 B 분기 예측은 같은 모델·같은 적용 조건을 쓴다(DR-030).
 
 기여도
     로지스틱 회귀의 SHAP 값은 계수 × (표준화된 값 − 학습 평균)으로 정확히 계산된다(holdout.py linear_shap과 같은 식).
     폐경 단계 3개 열은 하나로 합친다. 값은 로그 오즈 단위이며 인과 효과가 아니다.
 
 백분위 표시
-    ldl_pct_by_age_v1.json(국건영 2022~2024 여성, 나이 ±2세 창)으로 구한 백분위를 5 단위로 반올림해 보여 준다.
-    5 미만·95 초과는 묶는다. 측정 방법이 직접값이면 직접값 표, 계산값이면 계산값 표, 모르면 직접값 표(기본, 안내 문구 추가).
+    ldl_pct_by_age_v2.json(국건영 2022~2024 여성, 나이 ±2세 창)으로 구한 백분위를 5 단위로 반올림해 보여 준다.
+    5 미만·95 초과는 묶는다. LDL-C 측정 방법은 받지 않고, 모든 입력에 직접값·계산값을 반반 합친 통합 표를 쓴다
+    (2026-12-08 팀 결정, #116). DemoInput.ldl_method는 예전 호출과의 호환을 위해 남겨 두었고 계산에는 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -36,8 +37,9 @@ from statistics import NormalDist
 from typing import Any, Literal
 
 ARTIFACTS = Path(__file__).resolve().parent.parent / "risk_model" / "artifacts"
-MODEL_FILE = ARTIFACTS / "unified_pct_candidate_v0.1.json"
-PCT_FILE = ARTIFACTS / "ldl_pct_by_age_v1.json"
+MODEL_FILE = ARTIFACTS / "unified_pct_candidate_v0.2.json"
+PCT_FILE = ARTIFACTS / "ldl_pct_by_age_v2.json"
+PCT_TABLE = "pooled"  # 측정 방법 구분 없는 통합 표 (DR-022·030)
 
 Stage = Literal["pre", "early", "late", "post", "unknown"]
 Method = Literal["direct", "friedewald", "unknown"]
@@ -71,7 +73,7 @@ class DemoInput:
     age: int  # LDL-C 검사 당시 만 나이
     stage: Stage
     ldl: float | None  # mg/dL
-    ldl_method: Method = "unknown"
+    ldl_method: Method = "unknown"  # v0.2부터 계산에 쓰지 않음 (측정 방법 미수집, 호환용)
     tg_status: TgStatus = "unknown"
     diagnosed: bool = False  # 고LDL콜레스테롤혈증 진단
     on_lipid_drug: bool = False  # 지질강하제 현재 복용
@@ -88,15 +90,17 @@ def _pct_tables() -> dict[str, Any]:
     return json.loads(PCT_FILE.read_text(encoding="utf-8"))
 
 
-def ldl_percentile(ldl: float, age: int, method: Method) -> tuple[float, str] | None:
+def ldl_percentile(ldl: float, age: int, method: Method | None = None) -> tuple[float, str] | None:
     """같은 나이 한국 여성 분포에서의 백분위(1~99)와 사용한 표 이름. 나이가 40~59 밖이면 None.
+
+    method는 호환용 인자로 무시한다. 모든 입력에 통합 표를 쓴다.
 
     표는 2~98 백분위만 저장돼 있어 그 밖은 1·99로 묶는다(unified_pct_model.to_pct와 같은 규칙).
     """
     if not 40 <= age <= 59:
         return None
     tables = _pct_tables()
-    table = "friedewald" if method == "friedewald" else "direct"
+    table = PCT_TABLE
     cuts: list[float] = tables[table][str(age)]
     qs: list[int] = tables["percentiles"]
     if ldl < cuts[0]:
@@ -148,7 +152,7 @@ def judge(inp: DemoInput) -> tuple[str, list[str]]:
 
 def _features(inp: DemoInput) -> tuple[list[float], float, str]:
     assert inp.ldl is not None
-    found = ldl_percentile(inp.ldl, inp.age, inp.ldl_method)
+    found = ldl_percentile(inp.ldl, inp.age)
     assert found is not None  # B 분기 나이는 학습 범위(42~56) 안이라 표(40~59)가 있다
     pct, table = found
     z = NormalDist().inv_cdf(pct / 100)
@@ -163,11 +167,7 @@ def predict_demo(inp: DemoInput) -> dict[str, Any]:
     m = _model()
     branch, codes = judge(inp)
     age_lo, age_hi = m["train"]["age_range"]
-    notes = []
-    if inp.ldl is not None and inp.ldl_method == "unknown":
-        notes.append(
-            "측정 방법을 몰라 직접 측정값 기준표로 백분위를 구했어요. 계산값이면 위치가 조금 높게 나올 수 있어요."
-        )
+    notes: list[str] = []
     result: dict[str, Any] = {
         "model_version": m["version"],
         "labels": list(FIXED_LABELS),
@@ -180,7 +180,7 @@ def predict_demo(inp: DemoInput) -> dict[str, Any]:
         "ldl_percentile": None,
         "notes": notes,
     }
-    if inp.ldl is not None and (found := ldl_percentile(inp.ldl, inp.age, inp.ldl_method)) is not None:
+    if inp.ldl is not None and (found := ldl_percentile(inp.ldl, inp.age)) is not None:
         pct, table = found
         result["ldl_percentile"] = {**percentile_display(pct), "table": table}
     if branch != "B":

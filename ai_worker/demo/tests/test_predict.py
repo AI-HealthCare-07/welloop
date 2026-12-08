@@ -20,7 +20,7 @@ def test_fixed_labels_and_version_always_present() -> None:
     for p in PERSONAS:
         r = predict_demo(p.data)
         assert r["labels"] == list(FIXED_LABELS)
-        assert r["model_version"] == "unified-pct-v0.1-candidate"
+        assert r["model_version"] == "unified-pct-v0.2-candidate"
 
 
 def test_only_b_gets_probability_and_contributions() -> None:
@@ -48,17 +48,38 @@ def test_probability_rises_with_starting_ldl() -> None:
     assert LDL_COMPARISON_BASE.ldl is None  # 기준 입력을 바꾸지 않는다
 
 
-def test_measurement_method_is_harmonized() -> None:
-    """같은 위치(백분위)면 직접값·계산값 입력의 예측이 거의 같아야 한다 (직접값이 평균 9~10 높음)."""
-    direct = predict_demo(DemoInput(age=50, stage="early", ldl=140, ldl_method="direct"))
-    fried = predict_demo(DemoInput(age=50, stage="early", ldl=130.5, ldl_method="friedewald"))
-    assert abs(direct["probability"] - fried["probability"]) < 0.02
+def test_measurement_method_is_ignored_and_pooled_table_used() -> None:
+    """측정 방법을 받지 않고 모든 입력에 통합 표를 쓴다 (2026-12-08 팀 결정, #116)."""
+    base = predict_demo(DemoInput(age=48, stage="early", ldl=130))
+    for method in ("direct", "friedewald"):
+        r = predict_demo(DemoInput(age=48, stage="early", ldl=130, ldl_method=method))
+        assert r["probability"] == base["probability"]
+    assert base["ldl_percentile"]["table"] == "pooled"
+    assert base["notes"] == []
 
 
-def test_unknown_method_uses_direct_table_with_note() -> None:
-    r = predict_demo(DemoInput(age=48, stage="early", ldl=130))
-    assert r["ldl_percentile"]["table"] == "direct"
-    assert r["notes"]
+def test_pooled_table_sits_between_direct_and_calculated() -> None:
+    """통합 표의 같은 백분위 경계는 직접값 표와 계산값 표 사이에 있다 (직접값이 평균 9~10 높음)."""
+    import json
+
+    from ai_worker.demo.predict import ARTIFACTS
+
+    v1 = json.loads((ARTIFACTS / "ldl_pct_by_age_v1.json").read_text(encoding="utf-8"))
+    v2 = json.loads((ARTIFACTS / "ldl_pct_by_age_v2.json").read_text(encoding="utf-8"))
+    for age in map(str, range(42, 57)):
+        for d, f, p in zip(v1["direct"][age], v1["friedewald"][age], v2["pooled"][age], strict=True):
+            assert min(d, f) - 1 <= p <= max(d, f) + 1
+
+
+def test_v02_keeps_v01_coefficients() -> None:
+    import json
+
+    from ai_worker.demo.predict import ARTIFACTS
+
+    a = json.loads((ARTIFACTS / "unified_pct_candidate_v0.1.json").read_text(encoding="utf-8"))
+    b = json.loads((ARTIFACTS / "unified_pct_candidate_v0.2.json").read_text(encoding="utf-8"))
+    for k in ("features", "imputer_median", "scaler_mean", "scaler_scale", "coef", "intercept", "train"):
+        assert a[k] == b[k]
 
 
 def test_exclusions_take_precedence_over_missing_ldl() -> None:
@@ -85,7 +106,7 @@ def test_c_branch_reasons(inp: DemoInput, code: str) -> None:
 
 
 def test_percentile_shown_outside_model_age_but_inside_table() -> None:
-    r = predict_demo(DemoInput(age=58, stage="post", ldl=122, ldl_method="direct"))
+    r = predict_demo(DemoInput(age=58, stage="post", ldl=122))
     assert r["branch"] == "C"
     assert r["ldl_percentile"] is not None
     assert predict_demo(DemoInput(age=62, stage="post", ldl=122))["ldl_percentile"] is None

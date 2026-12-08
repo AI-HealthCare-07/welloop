@@ -5,7 +5,7 @@
 - 작성: 김도엽 (AI 모델링) · 2026-12-07
 - 대상: 프론트(시연 화면 `/demo`), 백엔드(참고)
 - 코드: `ai_worker/demo/predict.py`, `ai_worker/demo/personas.py`, 테스트 `ai_worker/demo/tests/test_predict.py`
-- 모델: `unified-pct-v0.1-candidate` (PR #94 리뷰 반영본 7f34ad8 기준, **팀 결정 전 탐색 후보**). 채택 결과에 따라 모델 파일만 바뀌고 함수 사용법은 그대로 둔다
+- 모델: `unified-pct-v0.2-candidate` (계수는 v0.1·커밋 7f34ad8과 같고, 백분위 표만 직접·계산 통합 표로 바꿈, 2026-12-08 팀 결정·DR-030). 모델이 바뀌어도 함수 사용법은 그대로 둔다
 - 근거: REQ-PRED-014 교육용 시연 모드(PR #92 제안), #92 리뷰의 DR-030 제안(시연 모델·데이터 조건)
 
 ---
@@ -43,7 +43,7 @@ rows = compare_ldl(LDL_COMPARISON_BASE, LDL_COMPARISON_VALUES)  # 출발 LDL-C�
 | `age` | int | LDL-C 검사 당시 만 나이 |
 | `stage` | `pre` / `early` / `late` / `post` / `unknown` | 폐경 전 / 이행기 초기 / 이행기 후기 / 폐경 후 / 판정 불가 |
 | `ldl` | float 또는 None | LDL-C (mg/dL). 없으면 A 분기 |
-| `ldl_method` | `direct` / `friedewald` / `unknown` | 측정 방법. 모르면 직접값 기준표를 쓰고 안내 문구를 붙인다 |
+| `ldl_method` | `direct` / `friedewald` / `unknown` | v0.2부터 계산에 쓰지 않는다(측정 방법 미수집, 모든 입력에 통합 표). 예전 호출과의 호환을 위해 남겨 둔 필드 |
 | `tg_status` | `lt400` / `ge400` / `unknown` | 같은 검사의 중성지방 상태 |
 | `diagnosed` | bool | 고LDL콜레스테롤혈증 진단 |
 | `on_lipid_drug` | bool | 지질강하제 현재 복용 |
@@ -53,23 +53,23 @@ rows = compare_ldl(LDL_COMPARISON_BASE, LDL_COMPARISON_VALUES)  # 출발 LDL-C�
 
 ```json
 {
-  "model_version": "unified-pct-v0.1-candidate",
+  "model_version": "unified-pct-v0.2-candidate",
   "labels": ["가상 데이터 · 교육용 · 예방 효과 아님", "검증되지 않은 연구용 모델", "외부 자료(중국 CHARLS) 점검에서 기준 미달 · 한국인 검증 아님"],
   "branch": "B",
   "reasons": [],
   "horizon_years": 3,
   "outcome": "3년 내 LDL-C 160 mg/dL 이상 또는 지질강하제 시작 (연구용 복합 결과)",
-  "probability": 0.4278,
+  "probability": 0.4676,
   "contributions": {
     "unit": "로그 오즈 (학습 평균 대비, 인과 효과 아님)",
     "baseline_probability": 0.0474,
     "items": [
-      {"feature": "LDL-C 백분위", "value": 1.3706},
+      {"feature": "LDL-C 백분위", "value": 1.5318},
       {"feature": "나이", "value": 0.8193},
       {"feature": "폐경 단계 (이행기 후기)", "value": 0.5203}
     ]
   },
-  "ldl_percentile": {"rank": 75, "label": "같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 75번째쯤", "table": "direct"},
+  "ldl_percentile": {"rank": 80, "label": "같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 80번째쯤", "table": "pooled"},
   "notes": []
 }
 ```
@@ -91,7 +91,7 @@ rows = compare_ldl(LDL_COMPARISON_BASE, LDL_COMPARISON_VALUES)  # 출발 LDL-C�
 | C | `ldl_out_of_range` | LDL-C 25 미만 |
 | A | `ldl_missing` | 다른 조건은 충족하고 LDL-C만 없음 |
 
-C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 이 판정은 **시연용(통합 후보 기준)**이다. 실제 서비스의 적용 조건(REQ-PRED-001·002)은 아직 기존 모델 1·2 기준이다.
+C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 시연과 프로젝트 B 분기 예측은 같은 적용 조건을 쓴다(DR-030).
 
 ---
 
@@ -101,20 +101,20 @@ C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 이 판정은 **시�
 
 | key | 인물 | 분기 | 3년 확률 | LDL-C 위치 |
 |---|---|---|---|---|
-| `p44_pre_low` | 44세 · 폐경 전 · LDL-C 105 (직접) | B | 1.8% | 35번째쯤 |
-| `p48_early_mid` | 48세 · 이행기 초기 · 138 (직접) | B | 15.4% | 70번째쯤 |
-| `p51_late_high` | 51세 · 이행기 후기 · 152 (직접) | B | 42.8% | 75번째쯤 |
-| `p54_post_fried` | 54세 · 폐경 후 · 128 (계산값) | B | 23.8% | 55번째쯤 |
+| `p44_pre_low` | 44세 · 폐경 전 · LDL-C 105 | B | 2.4% | 40번째쯤 |
+| `p48_early_mid` | 48세 · 이행기 초기 · 138 | B | 18.9% | 75번째쯤 |
+| `p51_late_high` | 51세 · 이행기 후기 · 152 | B | 46.8% | 80번째쯤 |
+| `p54_post_mid` | 54세 · 폐경 후 · 128 | B | 19.6% | 50번째쯤 |
 | `p47_early_noldl` | 47세 · 이행기 초기 · LDL-C 없음 | A | — | — |
 | `p50_late_ge160` | 50세 · 이행기 후기 · 168 | C (`ldl_ge_160`) | — | 90번째쯤 |
-| `p58_post_age` | 58세 · 폐경 후 · 122 | C (`age_out_of_range`) | — | 35번째쯤 |
+| `p58_post_age` | 58세 · 폐경 후 · 122 | C (`age_out_of_range`) | — | 40번째쯤 |
 
-**출발 LDL-C 비교** (`compare_ldl`, 48세 · 이행기 초기 · 직접값)
+**출발 LDL-C 비교** (`compare_ldl`, 48세 · 이행기 초기)
 
 | LDL-C | 100 | 115 | 130 | 145 | 155 |
 |---|---|---|---|---|---|
-| 3년 확률 | 1.9% | 5.5% | 11.5% | 19.8% | 30.3% |
-| 위치 | 20번째쯤 | 40번째쯤 | 60번째쯤 | 75번째쯤 | 85번째쯤 |
+| 3년 확률 | 2.7% | 6.8% | 14.0% | 24.5% | 34.4% |
+| 위치 | 25번째쯤 | 45번째쯤 | 65번째쯤 | 80번째쯤 | 85번째쯤 |
 
 ---
 
@@ -125,7 +125,7 @@ C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 이 판정은 **시�
 | 고정 표시 | `labels` 세 문구와 `model_version`을 시연 화면에 항상 보여 준다 | REQ-PRED-014, DR-013 |
 | 분리 | 실제 서비스 탭(예: "내 건강")이 아니라 분리된 시연 화면에서만 보여 준다. 실제 계정 데이터를 불러오지 않는다 | REQ-PRED-014 |
 | LDL-C 비교 표현 | `compare_ldl`은 "출발 LDL-C가 다른 가상 인물끼리 비교"로 설명한다. "LDL이 내려가서 위험이 줄었다", 같은 사람의 월별 추이처럼 그리지 않는다 | SR-028·029, REQ-DASH-004 |
-| 생활습관 효과 | 허리둘레·혈압·챌린지 달성률을 예측 변화와 나란히 놓지 않는다. 통합 후보는 이 값들을 입력으로 쓰지 않는다 | SR-029, 통합 모델 탐색 결과 |
+| 생활습관 효과 | 허리둘레·혈압·챌린지 달성률을 예측 변화와 나란히 놓지 않는다. 통합 모델은 이 값들을 입력으로 쓰지 않는다 | SR-029, 통합 모델 탐색 결과 |
 | 기여도 | "주요 요인" 정도로 표시하고 원인으로 쓰지 않는다. LDL-C 백분위가 가장 크게 나오는 것이 정상이다 | SR-027, REQ-PRED-009 |
 | 백분위 문구 | "같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 ○번째쯤". "상위 ○%", "위험군"은 쓰지 않는다 | 법률·의학적 검토서 3.2 |
 | A·C 예시 | B 인물만 보여 주지 말고 A·C 예시를 함께 둔다 | #92 리뷰 |
@@ -135,8 +135,8 @@ C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 이 판정은 **시�
 
 ## 5. 검증
 
-- **학습 모델과 일치:** 통합 코호트 1,679명 전원을 이 모듈과 sklearn 파이프라인에 각각 넣었을 때 최대 확률 차이가 0.00005였다. 출력을 소수 넷째 자리에서 반올림해서 생기는 차이다.
-- **테스트 16개 통과** (`uv run pytest ai_worker/demo/tests`): 분기, 고정 표시, 기여도 합, LDL-C 증가에 따른 단조 증가, 측정 방법 정리(직접 140 ≈ 계산 130.5, 차이 2%p 미만), C 사유별 판정, 백분위 5 단위 반올림(0.5는 올림, TS와 같게).
+- **학습 모델과 일치 (v0.1 확인, v0.2도 계수·계산식이 같음):** 통합 코호트 1,679명 전원을 이 모듈과 sklearn 파이프라인에 각각 넣었을 때 최대 확률 차이가 0.00005였다. 출력을 소수 넷째 자리에서 반올림해서 생기는 차이다.
+- **테스트 17개 통과** (`uv run pytest ai_worker/demo/tests`): 분기, 고정 표시, 기여도 합, LDL-C 증가에 따른 단조 증가, 측정 방법 무시·통합 표 사용, 통합 표가 직접·계산 표 사이에 있음, v0.2가 v0.1 계수를 그대로 씀, C 사유별 판정, 백분위 5 단위 반올림(0.5는 올림, TS와 같게).
 - `ruff check`, `ruff format`, `mypy ai_worker/demo` 통과.
 - 이 테스트는 `app/tests`가 아니라서 CI(`scripts/ci/run_test.sh`)에는 아직 들어가지 않는다. CI에 넣을지는 명석님·승환님과 정한다.
 
