@@ -21,7 +21,7 @@ const route: Record<Code, string> = {
 export default function Challenges() {
   const nav = useNavigate();
   const { assessment, profile, selectedChallenges, logs } = useApp();
-  const views = recommend(assessment, profile).filter((v) => selectedChallenges.includes(v.code) && !v.locked);
+  const views = recommend(assessment, profile, logs).filter((v) => selectedChallenges.includes(v.code) && !v.locked);
   const t = todayKey();
 
   const todayStatus = (code: Code): string => {

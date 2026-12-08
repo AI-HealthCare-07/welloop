@@ -9,7 +9,7 @@ import { useApp } from "../state/AppState";
 // - 사용자가 확인한 항목만 달성으로 센다. 등급·칼로리·영양소를 계산하지 않는다.
 export default function DietCheck() {
   const nav = useNavigate();
-  const { logs, setLogs, assessment } = useApp();
+  const { logs, setLogs, assessment, update } = useApp();
   const t = todayKey();
   const day = logs.diet[t] ?? { items: {}, done: false };
   const [photoNote, setPhotoNote] = useState<string | null>(null);
@@ -27,7 +27,12 @@ export default function DietCheck() {
       <div className="card">
         <h2>사진으로 음식 찾기 <span className="chip">P1</span></h2>
         {!assessment.consent_health_data ? (
-          <div className="notice"><span>ⓘ</span><span>사진 인식은 이미지 처리에 동의한 분만 쓸 수 있어요. 아래 항목은 직접 체크할 수 있어요.</span></div>
+          <div className="notice"><span>ⓘ</span><span>사진 인식은 건강정보 동의 후 쓸 수 있어요. 아래 항목은 직접 체크할 수 있어요.</span></div>
+        ) : !assessment.consent_image_processing ? (
+          <>
+            <div className="notice"><span>ⓘ</span><span>음식 사진은 음식 이름을 찾는 데만 쓰고 바로 지워요. 처음 한 번 사진 처리 동의가 필요해요. 동의하지 않아도 아래 항목은 직접 체크할 수 있어요.</span></div>
+            <button className="ghost" style={{ width: "100%" }} onClick={() => update("consent_image_processing", true)}>사진 처리에 동의하기</button>
+          </>
         ) : (
         <label className="ghost upload">
           📷 아침·점심·저녁·간식 사진 올리기

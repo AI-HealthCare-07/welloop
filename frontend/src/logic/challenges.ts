@@ -23,13 +23,28 @@ const allowedByRestriction: Record<Assessment["exercise_restriction"], Code[]> =
   UNKNOWN: [],
 };
 
-/** 혈압 안전 제한 (SR-035: 수축기 180 초과 등) 중이면 몸을 움직이는 챌린지를 잠근다 (설계서 4.3) */
-export function bpSafetyHold(a: Assessment): boolean {
-  const s = a.checkup?.sbp;
-  return s != null && (s > 180 || s < 90);
+/**
+ * 혈압 수치 구분 (SR-035). 높음: 수축기 >180 또는 이완기 >120 (엄격 초과, AHA).
+ * 낮음: 수축기 <90 또는 이완기 <60 (질병관리청). 이완기를 모르면 수축기만 본다.
+ */
+export function bpLevel(sbp: number | null | undefined, dbp?: number | null): "HIGH" | "LOW" | "OK" | null {
+  if (sbp == null && dbp == null) return null;
+  if ((sbp != null && sbp > 180) || (dbp != null && dbp > 120)) return "HIGH";
+  if ((sbp != null && sbp < 90) || (dbp != null && dbp < 60)) return "LOW";
+  return "OK";
 }
 
-export function recommend(a: Assessment, p: Profile): ChallengeView[] {
+/**
+ * 혈압 안전 제한 중이면 몸을 움직이는 챌린지를 잠근다 (설계서 4.3, SR-035).
+ * 오늘 잰 가정혈압이 있으면 그것을, 없으면 검진 수축기를 본다. 과거 혈압으로 응급을 판단하지는 않는다.
+ */
+export function bpSafetyHold(a: Assessment, logs?: PracticeLogs): boolean {
+  const today = logs?.homeBp?.[todayKey()];
+  const level = today ? bpLevel(today.sbp, today.dbp) : bpLevel(a.checkup?.sbp);
+  return level === "HIGH" || level === "LOW";
+}
+
+export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): ChallengeView[] {
   const allowed = allowedByRestriction[a.exercise_restriction];
   const noExercise = allowed.length === 0;
   const lowActivity = a.exercise_hours !== "GE_2H"; // 주 150분 미만
@@ -48,7 +63,7 @@ export function recommend(a: Assessment, p: Profile): ChallengeView[] {
       let locked: string | null = null;
       if (noExercise) locked = "운동 범위를 의료진과 상의해 보세요";
       else if (!allowed.includes(c.code)) locked = "의료진과 상의 후 이용할 수 있어요";
-      else if (bpSafetyHold(a)) locked = "혈압이 안정될 때까지 몸을 움직이는 챌린지는 쉬어요";
+      else if (bpSafetyHold(a, logs)) locked = "혈압이 안정될 때까지 몸을 움직이는 챌린지는 쉬어요";
       views.push({
         ...c,
         reason: lowActivity ? "평소 운동 시간이 권장(주 150분)보다 적다고 하셨어요" : null,
