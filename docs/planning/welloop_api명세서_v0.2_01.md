@@ -149,7 +149,7 @@
 - **Status Code**:
   - `200 OK`: 로그인 성공 (`failed_login_count = 0` 초기화, `last_login_at` 갱신; `status == "RESTRICTED"`인 계정도 정보주체 권리 행사를 위해 로그인은 허용하되 `user.status`를 내려 안내 화면으로 분기)
   - `400 Bad Request`: 이메일 또는 비밀번호 누락 (`VALIDATION_ERROR`)
-  - `401 Unauthorized`: 이메일·비밀번호 불일치 (`UNAUTHORIZED`) 또는 탈퇴 처리된(`status == "WITHDRAWN"`) 계정 (`ACCOUNT_NOT_FOUND` — `423` 잠금과 구분)
+  - `401 Unauthorized`: 이메일·비밀번호 불일치 또는 탈퇴 처리된(`status == "WITHDRAWN"`) 계정 (`UNAUTHORIZED` — 계정 존재 여부 노출 방지를 위해 로그인 시에는 `UNAUTHORIZED`로 통일하며, `ACCOUNT_NOT_FOUND`는 서명이 유효한 본인 토큰 검증 시에만 반환)
   - `423 Locked`: 비밀번호 5회 연속 오류로 계정 일시 잠금 (`ACCOUNT_LOCKED`, 응답 본문에 `"locked_until": "2026-12-08T10:15:00+09:00"` 포함)
   - `429 Too Many Requests`: 동일 IP·계정 대상 단시간 반복 로그인 시도 차단 (`RATE_LIMIT_EXCEEDED`, Redis 기반 무작위 대입 방지)
 - **관련 테이블 · 요구사항**: `users`, Redis(Rate Limit) · `REQ-AUTH-002`, `REQ-AUTH-005`, `SR-004`, `SR-008`, `NFR-105`
@@ -276,6 +276,8 @@
   ```json
   {
     "authorization_code": "4/0AeaYSH...",
+    "state": "st_9f8e7d6c...",
+    "code_verifier": "pkce_verifier_...",
     "redirect_uri": "[https://welloop.example.com/oauth/callback](https://welloop.example.com/oauth/callback)",
     "birth_date": "1976-05-14",
     "sex": "FEMALE",
@@ -285,13 +287,14 @@
   }
   ```
 - **Response Body (`200 OK` — 성인·성별 확인 완료 시 2번 로그인과 동일 JWT 발급 / 미확인 시 `202 Accepted`)**:
-  - 소셜 제공자에서 생년월일·성별이 제공되지 않고 요청에 `birth_date` 또는 `sex`가 없는 경우 `{ "requires_additional_info": true, "missing_fields": ["birth_date", "sex"], "oauth_signup_token": "tmp_..." }` 반환 후 직접 입력 유도
+  - 소셜 제공자에서 생년월일·성별이 제공되지 않고 요청에 `birth_date` 또는 `sex`가 없는 경우 `{ "requires_additional_info": true, "missing_fields": ["birth_date", "sex"], "oauth_signup_token": "tmp_...", "expires_in": 600 }` 반환 후 직접 입력 유도
 - **Status Code**:
   - `200 OK`: 소셜 로그인(또는 신규 성인 가입) 성공
   - `202 Accepted`: 성인 여부 또는 성별 미확인 — 추가 필수 정보(`birth_date`, `sex`) 직접 입력 및 필수 약관 동의 필요
-  - `400 Bad Request`: 지원하지 않는 `provider`, 만 19세 미만 생년월일(`UNDERAGE_RESTRICTED`), 허용되지 않은 `sex` 값, 유효하지 않은 인가 코드
+  - `400 Bad Request`: 지원하지 않는 `provider`, `state`·PKCE(`code_verifier`) 검증 실패, 허용 목록에 없는 `redirect_uri`, 만료되었거나 이미 사용된 `oauth_signup_token`, 만 19세 미만 생년월일(`UNDERAGE_RESTRICTED`), 허용되지 않은 `sex` 값, 유효하지 않은 인가 코드
   - `429 Too Many Requests`: 반복 요청 제한 (`RATE_LIMIT_EXCEEDED`)
 - **관련 테이블 · 요구사항**: `users`, `consents` · `REQ-AUTH-007`, `REQ-AUTH-001`, `SR-008`
+- **비고**: `redirect_uri`는 서버에 사전 등록된 허용 목록(Allowlist)만 수락하며, CSRF·인가 코드 가로채기 방지를 위해 `state`와 PKCE(`code_verifier`)를 검증한다. `oauth_signup_token`은 짧은 만료 시간(예: 10분)을 두고 **1회 사용 후 즉시 폐기**한다.
 
 ---
 
@@ -324,7 +327,7 @@
 
 ### 6. 내 회원정보 수정 · P0
 - **Method / Endpoint**: `PATCH /api/v1/users/me`
-- **Description**: 본인의 비밀번호 변경(`current_password` + `new_password`) 또는 오입력된 생년월일(`birth_date`)·성별(`sex`) 정정 등 허용된 계정 정보만 수정한다. **토큰 탈취 시 계정 탈취 경로를 차단하기 위해 이메일(`email`) 변경은 허용하지 않는다.** `birth_date` 또는 `sex` 변경 시 만 19세 이상 여부 재검증 및 모델 적용 조건 재판정(`trigger_type = PROFILE_UPDATE`, `REQ-PRED-005`)을 수행한다(`REQ-AUTH-004`).
+- **Description**: 본인의 비밀번호 변경(`current_password` + `new_password`) 또는 오입력된 생년월일(`birth_date`)·성별(`sex`) 정정 등 허용된 계정 정보만 수정한다. **토큰 탈취 시 계정 탈취 경로를 차단하기 위해 이메일(`email`) 변경은 허용하지 않는다.** `birth_date` 또는 `sex` 변경 시 만 19세 이상 여부를 먼저 재검증하며, 성인인 경우에만 모델 적용 조건 재판정(`trigger_type = PROFILE_UPDATE`, `REQ-PRED-005`)을 수행한다(`REQ-AUTH-004`).
 - **인증**: 필요 (`WITHDRAWN` 차단)
 - **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -354,7 +357,7 @@
   - `401 Unauthorized`: 토큰 만료·비밀번호 변경 시 `current_password` 불일치 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
 - **관련 테이블 · 요구사항**: `users`, `push_subscriptions`, `model_determinations` · `REQ-AUTH-004`, `REQ-PRED-005`, `SR-037`, `TBD-028`
 - **비고**:
-  - **생년월일 정정으로 미성년 확인 시 처리 규칙 (`REQ-AUTH-004`, ERD `User_status.RESTRICTED`)**: `birth_date` 수정으로 만 19세 미만임이 확인되면 `users.status = 'RESTRICTED'`로 전환하여 신규 문진·검사 입력·판정·챌린지·리포트 생성·AI 코칭 등 건강 기능 이용을 즉시 중지(`403 USER_RESTRICTED`)하고 탈퇴를 안내한다. **단, 정보주체 권리 보장을 위해 본인 정보·기록 열람(`GET`), 정정(`PATCH`), 삭제(`DELETE`), 동의 철회(`POST /api/v1/consents`), 회원 탈퇴(`DELETE /api/v1/users/me`) API 호출은 차단하지 않고 계속 허용한다(`SR-037`).**
+  - **생년월일 정정으로 미성년 확인 시 처리 규칙 (`REQ-AUTH-004`, ERD `User_status.RESTRICTED`)**: `birth_date` 수정으로 만 19세 미만임이 확인되면 `users.status = 'RESTRICTED'`로 전환하여 건강정보 추가 수집·이용과 개인 기능 이용을 즉시 중지(`403 USER_RESTRICTED`)하고 **AI 재판정 및 예측을 수행하지 않으며** 탈퇴를 안내한다. **단, 정보주체 권리 보장을 위해 본인 정보·기록 열람(`GET`), 정정(`PATCH`), 삭제(`DELETE`), 동의 철회(`POST /api/v1/consents`), 회원 탈퇴(`DELETE /api/v1/users/me`) API 호출은 차단하지 않고 계속 허용한다(`SR-037`).**
 
 ---
 
@@ -462,7 +465,7 @@
   }
   ```
 - **Status Code**:
-  - `201 Created`: 동의·철회 이력 저장 성공 (`HEALTH_DATA` 철회 시 `record_change_logs` 즉시 파기, `PUSH_NOTIFICATION` 철회 시 `push_subscriptions` 즉시 삭제)
+  - `201 Created`: 동의·철회 이력 저장 성공 (`HEALTH_DATA` 철회 시 건강정보 및 개인별 파생정보·`record_change_logs`를 법정 보존 예외 외 지체 없이 파기하고 건강 기능을 즉시 제한하되 계정은 유지하며, 재동의 시 신규 입력으로 처리 `REQ-AUTH-005`; `PUSH_NOTIFICATION` 철회 시 `push_subscriptions` 즉시 삭제)
   - `400 Bad Request`: 빈 배열, 허용되지 않은 `consent_type`, `document_version` 누락, 또는 회원 탈퇴 없이 필수 `PRIVACY_GENERAL` 단독 철회 시도 (`VALIDATION_ERROR`)
   - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
   - `403 Forbidden`: `RESTRICTED` 계정의 신규 동의(`agreed: true`) 시도 (`USER_RESTRICTED`)

@@ -177,6 +177,7 @@
   * `503 Service Unavailable`: 외부 OCR 장애 (`OCR_UNAVAILABLE` — 직접 입력 전환 안내 `NFR-102`)
 * **관련 테이블 · 요구사항**: (DB 미저장) · `REQ-ASMT-008~009`, `DR-021`, `NFR-101~102`, `NFR-105`, `SR-039`, `SR-041`
 * **비고**: 총콜레스테롤(TC)·HDL-C·공복혈당·키·체중·BMI·이완기 혈압은 자동 매핑에서 제외한다. TG는 상태(`UNDER_400` / `OVER_400` / `UNKNOWN`)로 변환한 직후 원시 수치를 즉시 폐기한다. PDF는 메모리 스트림(`fitz.open(stream=...)`)으로 처리하며 원본·전체 텍스트·임시 파일은 처리 종료·실패·취소 시 즉시 파기(비정상 종료 시 최대 30분 이내 파기)한다.
+* **외부 OCR 제한 및 출시 조건 (`SR-041`, `SR-042`)**: 외부 OCR 서비스의 개인정보 처리(처리위탁·국외 이전·원본 미보관·학습 미사용) 검토가 완료되기 전에는 실제 사용자 건강정보를 외부로 전송하지 않으며 합성 데이터만 사용한다. 실제 사용자 검진 결과지 처리 전 `SR-042`(동의·접근통제·파기·처리방침 등) 출시 조건을 충족해야 한다.
 
 ---
 
@@ -242,7 +243,7 @@
 ### 18. 입력한 검사 결과 수정 및 변경 관리 · P0
 
 * **Method / Endpoint**: `PATCH /api/v1/checkups/{record_id}`
-* **Description**: 사용자가 기존에 입력한 검사 수치·TG 상태·검사일을 **기간 제한 없이** 수정하고, 변경된 컬럼명(`changed_fields`, 이전 원시값 미보존)과 시각을 `record_change_logs`(`changed_at + 30일` 만료 파기)에 기록한 뒤 통합 모델 적용 조건을 재판정(`trigger_type = CHECKUP_UPDATE`)한다(`REQ-LOG-005`, `REQ-PRED-005`). B 분기이고 모델 입력값이 바뀌었으면 예측·SHAP을 새 이력으로 재산출한다(`REQ-DASH-004`).
+* **Description**: 사용자가 기존에 입력한 검사 수치·TG 상태·검사일을 **기간 제한 없이** 수정하고, 변경된 컬럼명(`changed_fields`, 이전 원시값 미보존)과 시각을 `record_change_logs`(`changed_at + 30일` 만료 파기)에 기록한 뒤 통합 모델 적용 조건을 재판정(`trigger_type = CHECKUP_UPDATE`)한다(`REQ-LOG-005`, `REQ-PRED-005`). B 분기이고 모델 입력값이 바뀌었으면 예측·SHAP을 새 이력으로 재산출한다(`REQ-DASH-004`). 단, 미성년 확인 등으로 이용이 제한된 계정(`status = RESTRICTED`)의 정보주체 권리 행사(정정)인 경우에는 건강기록만 수정하며 **AI 적용 조건 재판정 및 예측은 실행하지 않는다**(`REQ-AUTH-004`, `branch_recheck_triggered: false`).
 * **인증**: 필요 (본인 기록만 수정 가능 `SR-003`)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `record_id` (bigint)
@@ -283,7 +284,7 @@
 ### 18-1. 입력한 검사 결과 삭제 · P0
 
 * **Method / Endpoint**: `DELETE /api/v1/checkups/{record_id}`
-* **Description**: 사용자가 기존에 입력한 검사 기록 1건을 **기간 제한 없이** 삭제하고 `record_change_logs`에 삭제 메타데이터(`change_type = 'DELETE'`, 30일 보관 후 파기, 원시값 미보존)를 남긴 뒤 남은 최신 검사 기록 기준으로 통합 모델 적용 조건을 재판정한다(`REQ-LOG-005`, `REQ-PRED-005`, `SR-037`).
+* **Description**: 사용자가 기존에 입력한 검사 기록 1건을 **기간 제한 없이** 삭제하고 `record_change_logs`에 삭제 메타데이터(`change_type = 'DELETE'`, 30일 보관 후 파기, 원시값 미보존)를 남긴 뒤 남은 최신 검사 기록 기준으로 통합 모델 적용 조건을 재판정한다(`REQ-LOG-005`, `REQ-PRED-005`, `SR-037`). 단, 이용 제한 계정(`status = RESTRICTED`)의 정보주체 권리 행사(삭제)인 경우에는 기록 파기만 수행하며 **AI 적용 조건 재판정 및 예측은 실행하지 않는다**(`REQ-AUTH-004`).
 * **인증**: 필요 (본인 기록만 삭제 가능 `SR-003`)
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `record_id` (bigint)

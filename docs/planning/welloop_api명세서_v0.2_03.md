@@ -11,7 +11,7 @@
   * `Care_track`: `PREVENTION` (예방 흐름) / `MANAGEMENT` (관리 흐름 — 진단·복약자) / `PENDING_VISIT` (LDL-C 160 이상 진료 여부 재확인 대기 — 예측 보류)
   * `Determination_status`: `DONE` (판정 완료) / `INPUT_ERROR` (입력 오류 — 수정 요청) / `FAILED` (처리 실패·시스템 장애 `REQ-PRED-012` — 정상 결과 및 과거 DONE 대체 표시 금지)
   * `Provision_status`: `NOT_APPROVED` (사용자 제공 미승인) / `LEGAL_REVIEW_PENDING` (법적 검토 미완료) / `APPROVED` (사용자 제공 승인)
-  * `Determination_trigger` *(`REQ-PRED-005`)*: `INITIAL` (초기 평가 완료) / `CHECKUP_UPDATE` (LDL-C·TG 상태·검사일 입력·수정·삭제) / `PROFILE_UPDATE` (Q0~Q2·진단·복약·흡연·생년월일·성별 변경) / `LDL_EXPIRED` (LDL-C 유효기간 1년 경과 → A 재판정, 이전 예측 이력 유지) / `AGE_BOUNDARY` (A 분기 현재 만 나이가 적용 연령 경계 통과) / `USER_REQUEST` (사용자 직접 재판정 요청)
+  * `Determination_trigger` *(`REQ-PRED-005`)*: `INITIAL` (초기 평가 완료) / `CHECKUP_UPDATE` (LDL-C·TG 상태·검사일 입력·수정·삭제) / `PROFILE_UPDATE` (Q0~Q2·진단·복약·생년월일·성별 변경) / `LDL_EXPIRED` (LDL-C 유효기간 1년 경과 → A 재판정, 이전 예측 이력 유지) / `AGE_BOUNDARY` (A 분기 현재 만 나이가 적용 연령 경계 통과) / `USER_REQUEST` (사용자 직접 재판정 요청)
   * `Reason_code` *(ERD v3.0 `determination_reasons` 12종)*:
     * `[C]`: `MALE` (남성) / `OUT_OF_AGE_RANGE` (LDL-C 검사 당시 만 42~56세 밖, LDL-C 없으면 현재 만 나이) / `MENOPAUSE_UNKNOWN` (폐경 단계 판단 불가) / `MENSTRUAL_CONFOUNDER` (Q0 해당·모름) / `EXISTING_HIGH_LDL` (고LDL 진단·지질강하제 현재 복용·모름) / `LDL_OVER_160` (`160 <= LDL-C < 190`) / `LDL_OVER_190` (`LDL-C >= 190`) / `LDL_TG_OVER_400` (같은 검사 TG 400 이상) / `INPUT_OUT_OF_RANGE` (LDL-C 25 미만) / `REQUIRED_INPUT_MISSING` (통합 모델 미사용, Enum 값만 유지)
     * `[A]`: `LDL_MISSING` (LDL-C 없음) / `LDL_EXPIRED` (LDL-C 유효기간 1년 초과)
@@ -75,9 +75,8 @@
   "policy_version": "elig-v3.0",
   "reason_codes": [],
   "prediction": {
-    "outcome_definition": "3년 내 LDL-C 160 mg/dL 이상 또는 지질강하제 시작 (연구용 복합 결과)",
+    "outcome_definition": "LDL-C 검사일부터 3년 이내 LDL-C 160 mg/dL 이상 또는 지질강하제 시작 (연구용 복합 결과)",
     "probability": 0.1542,
-    "baseline_probability": 0.0474,
     "ldl_percentile_table_used": "DIRECT",
     "input_snapshot": {
       "ldl_cholesterol": 138,
@@ -94,7 +93,7 @@
         {
           "feature": "LDL_PERCENTILE",
           "label": "LDL-C 백분위",
-          "value": 0.8912,
+          "value": 0.9913,
           "direction": "INCREASE",
           "is_modifiable": false,
           "note": "실제 검사값 기반 항목이에요. 관리 방법은 의료진 상담과 진료지침 생활요법을 참고해 주세요."
@@ -102,7 +101,7 @@
         {
           "feature": "AGE_AT_CHECKUP",
           "label": "검사 당시 나이",
-          "value": 0.2140,
+          "value": 0.2997,
           "direction": "INCREASE",
           "is_modifiable": false,
           "note": "바꿀 수 없는 개인 특성이에요."
@@ -110,7 +109,7 @@
         {
           "feature": "MENOPAUSE_STATUS",
           "label": "현재 폐경 단계 (이행기 초기)",
-          "value": 0.1050,
+          "value": 0.0089,
           "direction": "INCREASE",
           "is_modifiable": false,
           "note": "바꿀 수 없는 개인 특성이에요."
@@ -159,6 +158,8 @@
 * **비고**:
   * **이행기 후기·폐경 후 불확실성 고정 안내 (`REQ-PRED-006`, `#102`)**: `menopause_status`가 `LATE_PERI` 또는 `POST`인 B 분기 응답에는 `stage_uncertainty_notice`에 `"이 단계는 값이 크게 달라질 수 있어요"`를 고정 반환하며, 확률 범위(구간)는 표시하지 않는다.
   * **금지 표현 및 노출 제한 (`SR-012`, `REQ-PRED-013`)**: 위험 등급·점수·지수·신호등·상대위험도 필드는 응답에 포함하지 않으며, 개인별 `probability`와 `shap`은 본인 결과 화면·대시보드 외 관리자·로그·알림·리포트·LLM에 노출하지 않는다.
+  * **기준 확률 미반환 (`REQ-PRED-006`, `SR-012`)**: 학습 평균 기준 확률(`baseline_probability`)은 상대위험도("평균의 N배")로 오인될 수 있으므로 API 응답에 포함하지 않는다.
+  * **LDL-C 측정 방법 필드 (`#116 결정 전 임시`)**: `ldl_measure_method`와 `ldl_percentile_table_used`는 `#116` 결정 전 임시 필드다(`DR-022`, `TBD-005`). ⓐ 결과지 표기 기록 방식으로 확정 시 16-1·17번에 측정 방법 입력 경로를 추가하고, **ⓑ 모든 사용자에게 통합 표를 일괄 적용하는 방식으로 확정 시 `ldl_measure_method` 등 측정 방법 구분 칸은 삭제**한다.
 
 ---
 
@@ -177,7 +178,7 @@
 ### 22. 모델 적용 판정 및 예측 이력 목록 조회 · P0
 
 * **Method / Endpoint**: `GET /api/v1/determinations`
-* **Description**: 사용자의 판정 이력(`model_determinations`·`determination_reasons`)과 연결된 B 분기 예측 이력(`risk_predictions`: `probability`, `model_version`, 적용한 백분위 표)을 최신순으로 조회한다(`REQ-PRED-011`).
+* **Description**: 사용자의 판정 이력(`model_determinations`·`determination_reasons`)과 연결된 B 분기 예측 이력(`risk_predictions`: `probability`, `model_version`, 적용한 백분위 표 `ldl_percentile_table_used` `(#116 결정 대기)`)을 최신순으로 조회한다(`REQ-PRED-011`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Request Parameter (Query)**: `status` (`DONE` | `FAILED` | `ALL`, 기본 `ALL`), `page` (기본 `1`), `size` (기본 `10`)
@@ -217,12 +218,12 @@
 ### 23. 모델 적용 조건 재판정 (사용자 요청 재판정 포함) · P0
 
 * **Method / Endpoint**: `POST /api/v1/determinations/recheck`
-* **Description**: `CHECKUP_UPDATE`, `PROFILE_UPDATE`(Q0~Q2·진단·복약·흡연·생년월일·성별 변경), `LDL_EXPIRED`(1년 경과), `AGE_BOUNDARY`, `USER_REQUEST` 계기로 전체 적용 조건을 재판정하고 새 판정 이력을 저장한다(`REQ-PRED-005`). B 분기이면 최신 입력으로 예측·SHAP을 새 행으로 함께 갱신한다(`REQ-DASH-004`). 건강정보 동의(`HEALTH_DATA`) 철회 시에는 재판정하지 않고 미판정(동의 철회) 상태로 처리한다.
+* **Description**: `CHECKUP_UPDATE`, `PROFILE_UPDATE`(Q0~Q2·진단·복약·생년월일·성별 변경), `LDL_EXPIRED`(1년 경과), `AGE_BOUNDARY`, `USER_REQUEST` 계기로 전체 적용 조건을 재판정하고 새 판정 이력을 저장한다(`REQ-PRED-005`). B 분기이면 최신 입력으로 예측·SHAP을 새 행으로 함께 갱신한다(`REQ-DASH-004`). 건강정보 동의(`HEALTH_DATA`) 철회 시에는 재판정하지 않고 미판정(동의 철회) 상태로 처리한다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**: `{ "trigger_type": "USER_REQUEST" }`
-* **Response Body (`200 OK`)**: `20번` 응답 구조 + `"previous_branch": "A"`, `"branch_changed": true`
-* **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found`
+* **Response Body (`201 Created`)**: `20번` 응답 구조 + `"previous_branch": "A"`, `"branch_changed": true`
+* **Status Code**: `201 Created` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found`
 * **관련 테이블 · 요구사항**: `model_determinations`, `determination_reasons`, `risk_predictions` · `REQ-PRED-005`, `REQ-DASH-004`, `TBD-007`
 
 ---
@@ -230,18 +231,19 @@
 ### 24. 최신 정보 기반 위험도 재평가 요청 · P0
 
 * **Method / Endpoint**: `POST /api/v1/predictions/reevaluate`
-* **Description**: 모델 입력(LDL-C 검사값·검사일, 현재 폐경 단계) 변경 시 적용 조건을 재판정하고, B 분기이면 통합 모델(`UNIFIED`) 예측과 SHAP을 재산출하여 **`risk_predictions`에 새 행으로 저장(이전 행 덮어쓰기 금지)**한다(`REQ-DASH-004`, `REQ-PRED-011`). 챌린지 달성률이나 실천 기록으로 위험도를 조정하지 않으며(`SR-028`), 실제 출시 시에는 제외한다(`SR-040`).
+* **Description**: 모델 입력(LDL-C 검사값·검사일, 현재 폐경 단계) 변경 시 적용 조건을 재판정하고, B 분기이면 통합 모델(`UNIFIED`) 예측과 SHAP을 재산출하여 **`risk_predictions`에 새 행으로 저장(이전 행 덮어쓰기 금지)**한다(`REQ-DASH-004`, `REQ-PRED-011`). `model_determinations`에는 요청에 전달된 `trigger_type`(`CHECKUP_UPDATE` | `PROFILE_UPDATE` | `USER_REQUEST`, 기본 `USER_REQUEST`)을 기록한다. 챌린지 달성률이나 실천 기록으로 위험도를 조정하지 않으며(`SR-028`), 실제 출시 시에는 제외한다(`SR-040`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
 ```json
 {
   "questionnaire_id": 112,
-  "checkup_record_id": 58
+  "checkup_record_id": 58,
+  "trigger_type": "CHECKUP_UPDATE"
 }
 ```
 * **Response Body (`201 Created`)**: `20번` 응답 본문과 동일
-* **Status Code**: `201 Created` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found`
+* **Status Code**: `201 Created` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (존재하지 않거나 **타인 소유의 `questionnaire_id`·`checkup_record_id` 접근 시** `SR-003`)
 * **관련 테이블 · 요구사항**: `model_determinations`, `determination_reasons`, `risk_predictions` · `REQ-DASH-004`, `REQ-PRED-005`, `REQ-PRED-011`, `SR-028~029`, `SR-040`
 
 ---
@@ -319,9 +321,10 @@
 
 * **Method / Endpoint**: `POST /api/v1/blood-pressure-logs`
 * **Description**: ERD v3.0 `blood_pressure_logs`에 따라 가정혈압(`pressure_systolic`, `pressure_diastolic` 둘 다 필수), 측정 일시(`measured_at`), 측정 시점 분류(`measure_timing`), 재측정 여부(`is_remeasure`)를 기록하고 `SR-035` 안전 프로토콜을 독립 적용한다(`REQ-LOG-002`, `NFR-103`).
-  * `has_emergency_symptom: true`이면 수치·시점과 무관하게 `EMERGENCY_119` 최우선 반환 및 모든 챌린지 독려 중단.
+  * `has_emergency_symptom: true`이면 수치·시점과 무관하게 `EMERGENCY_119` 최우선 반환, `is_physical` 챌린지 `SAFETY_HOLD` 전환 및 모든 챌린지 실천 독려 중단.
   * `THREE_PLUS_DAYS_AGO`는 기록만 보존하고 현재 급성 판정에 미사용.
-  * `JUST_NOW`·`TODAY`·`ONE_TWO_DAYS_AGO`에서 증상 없는 `SBP > 180` 또는 `DBP > 120`, `SBP < 90` 또는 `DBP < 60`이면 1~2분 재측정(`REMEASURE`) 권고, 재측정 지속 시 `CONTACT_CLINICIAN` / `CLINIC_VISIT` 안내 및 `is_physical` 챌린지 `SAFETY_HOLD` 전환.
+  * `JUST_NOW`·`TODAY`·`ONE_TWO_DAYS_AGO`에서 이상 혈압(`SBP > 180` 또는 `DBP > 120`, `SBP < 90` 또는 `DBP < 60`)이 **최초 확인된 시점부터 즉시 `is_physical` 챌린지를 `SAFETY_HOLD`로 제한**하고(`safety_alerts.restricts_challenge = true`), 1~2분 재측정(`REMEASURE`)을 권고한다. 재측정 후에도 고혈압 지속 시 `CONTACT_CLINICIAN`, 저혈압·증상 지속 시 `CLINIC_VISIT`을 안내한다.
+  * **재측정 미실시·거부 및 제한 해제 조건 (`SR-035`, `TBD-015`)**: 재측정을 하지 않거나 거절해도 이상 혈압을 해소 상태로 변경하지 않고 안전 제한을 유지한다. 비응급 이상 혈압은 재측정 정상·증상 없음 확인 후 다음 날부터 해제하며, 응급 의심으로 제한된 경우에는 사용자가 의료진에게 활동 재개 가능 여부를 확인했다는 표시 후 다음 날부터 해제한다(사용자 확인 버튼은 의학적 판정이나 면책 근거가 아님).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
@@ -446,7 +449,7 @@
 ### 29. 건강 추적 대시보드 통합 조회 · P0
 
 * **Method / Endpoint**: `GET /api/v1/dashboard`
-* **Description**: 실제 LDL-C 추이, 실측 건강지표 추이(가정혈압 주간 평균·허리둘레 성별 기준선·주간 운동 총 분 및 중강도 이상 유산소 분), 주간 챌린지 요약(`weekly_summaries` — `NO_RECORD`는 `overall_rate: null`), 현재 판정 상태를 반환한다(`REQ-DASH-001~003`, `005`). `branch == "B"`인 경우 가장 최근 예측 요약(`latest_prediction`)을 기준 LDL-C 검사일·모델 버전·고정 안내와 함께 표시하되, **실측 LDL-C 추이 및 챌린지 달성률 그래프와는 분리**한다(`REQ-DASH-003`, 실제 출시 시 제외 `SR-040`).
+* **Description**: 실제 LDL-C 추이, 실측 건강지표 추이(가정혈압 주간 평균·허리둘레 성별 기준선·주간 운동 총 분 및 중강도 이상 유산소 분), 주간 챌린지 요약(`weekly_summaries` — `NO_RECORD`는 `overall_rate: null`), 현재 판정 상태를 반환한다(`REQ-DASH-001~003`, `005`). `branch == "B"`인 경우 가장 최근 예측 요약(`latest_prediction`)을 기준 LDL-C 검사일·모델 버전·고정 안내와 함께 표시하되, **실측 LDL-C 추이 및 챌린지 달성률 그래프와는 분리**한다(`REQ-DASH-003`, 실제 출시 시 제외 `SR-040`). **`branch`가 `A` 또는 `C`로 전환되었거나, 최신 판정 상태가 처리 실패(`status == "FAILED"`)이거나, 건강정보 동의(`HEALTH_DATA`)가 철회된 경우에는 이전 예측 결과를 노출하지 않고 `latest_prediction: null`을 반환한다**(`REQ-PRED-012`, `REQ-AUTH-005`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Request Parameter (Query)**: `period` (`1m` | `3m` | `6m` | `1y`, 기본 `3m`)
@@ -473,7 +476,8 @@
     "stage_uncertainty_notice": null,
     "disclaimers": [
       "검증되지 않은 연구용 모델이 계산한 값 · 진단 아님 · 예방 효과 아님",
-      "외부 자료(중국 CHARLS) 점검에서 기준 미달 · 한국인 검증 아님"
+      "외부 자료(중국 CHARLS) 점검에서 기준 미달 · 한국인 검증 아님",
+      "확률 값이 실제보다 높게 잡혀 있을 수 있어요."
     ]
   },
   "lipid_checkup_trends": {
@@ -504,7 +508,7 @@
     "weekly_exercise_minutes": {
       "moderate_plus_aerobic_reference_minutes": 150,
       "points": [
-        { "week_start": "2026-11-16", "total_minutes": 140, "moderate_plus_aerobic_minutes": 155 }
+        { "week_start": "2026-11-16", "total_minutes": 160, "moderate_plus_aerobic_minutes": 120 }
       ]
     }
   },

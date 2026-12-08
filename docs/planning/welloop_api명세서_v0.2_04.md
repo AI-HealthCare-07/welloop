@@ -56,7 +56,7 @@
 | 40 | `GET` | `/api/v1/medication-status` | 현재 지질강하제 복용 여부 조회 (`IN-027`, 별도 변경 이력 미수집) | P0(최소 범위) | `REQ-LOG-008`, `SR-003`, `SR-037`, `SR-043` |
 | 41 | `PATCH` | `/api/v1/medication-status` | 현재 지질강하제 복용 여부 갱신 (`IN-027` · 통합 모델 재판정 및 B 분기 재평가 연동) | P0(최소 범위) | `REQ-LOG-008`, `REQ-PRED-005`, `REQ-DASH-004`, `SR-026`, `SR-043` |
 | 43 | `GET` | `/api/v1/gamification/summary` | 연속 실천 기록(`user_streaks` — MVP 연속 주 우선), 주간 생활통지표 요약 및 왕구슬/배지(P2) 조회 | P1 (배지 P2) | `REQ-GAME-001~004`, `REQ-CHAL-006`, `SR-034` |
-| 43-1 | `GET` | `/api/v1/marbles` | 구슬 주머니 조회 (일별 획득 구슬 내역 · 유리구슬 일일 상한 적용 · 누적 모은 구슬 수) | P0/P1 (v0.3) | `REQ-GAME-003~004`, `REQ-CHAL-011`, `SR-034` |
+| 43-1 | `GET` | `/api/v1/marbles` | 구슬 주머니 조회 (일별 획득 구슬 내역 · 유리구슬 일일 상한 적용 · 누적 모은 구슬 수) | P0/P1 (v0.3) | `REQ-GAME-003~006`, `SR-034` |
 
 *(참고: 기존 `39-1`·`39-2번` `/api/v1/sleep-logs`는 03 구역 `28-5`·`28-6번`으로 이전되었으며, 기존 `42번` 복약 이력 목록 조회 및 `medication_status_logs` 테이블은 `IN-068` 폐기·`REQ-LOG-008` 개정에 따라 삭제되었다.)*
 
@@ -188,7 +188,7 @@
 
 ### 33. 활성 챌린지 선택 및 배정 · P0
 * **Method / Endpoint**: `POST /api/v1/challenges/active`
-* **Description**: 사용자가 수락한 챌린지들을 `user_challenges`에 배정한다(`REQ-CHAL-002`, `IN-094`). 처음 시작할 때는 1단계(`SMK-10`은 단계 없음, `level: null`)로 시작하며, 주 중간 시작 시 남은 날 비율로 주간 목표를 일할 조정한다(토·일 시작은 적응 주로 당주 미집계, `WEEKLY_TOTAL`은 10분 단위 올림). **동시 진행 개수 상한은 없으나 안전 제외 조건(`SR-020`, 이상 혈압 `SAFETY_HOLD`)은 직접 선택 시에도 엄격히 차단한다.**
+* **Description**: 사용자가 수락한 챌린지들을 `user_challenges`에 배정한다(`REQ-CHAL-002`, `IN-094`). 처음 시작할 때는 1단계(`SMK-10`은 단계가 없으나 ERD `not null, default: 1`에 맞춰 저장값 `1`로 기록하고 화면에는 단계를 표시하지 않음)로 시작하며, 주 중간 시작 시 남은 날 비율로 주간 목표를 일할 조정한다(토·일 시작은 적응 주로 당주 미집계, `WEEKLY_TOTAL`은 10분 단위 올림). **동시 진행 개수 상한은 없으나 안전 제외 조건(`SR-020`, 이상 혈압 `SAFETY_HOLD`)은 직접 선택 시에도 엄격히 차단한다.**
   * **금연 출석부(`SMK-10`) 전용 필드 (`IN-050`, `#112`, `#117`)**: 금연 의향(`quit_intention`)은 초기 문진에서 묻지 않고 `SMK-10`을 시작할 때 시작일(`started_on`, 기본 오늘·사용자 변경 가능)과 함께 한 번만 받아 `user_challenges`에 저장한다. 출석부를 다시 시작하면 새 `user_challenges` 행에 기록되므로 문진을 수정해도 의향과 시작일이 덮어써지지 않으며, `quit_intention: "NO"`("아직 없어요")여도 출석부를 시작할 수 있다. 그 외 챌린지의 `started_on`은 서버가 오늘 날짜로 자동 설정한다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
@@ -198,7 +198,7 @@
   "selections": [
     { "challenge_id": 110, "level": 1 },
     { "challenge_id": 211, "level": 1 },
-    { "challenge_id": 310, "level": null, "quit_intention": "NO", "started_on": "2026-12-08" }
+    { "challenge_id": 310, "level": 1, "quit_intention": "NO", "started_on": "2026-12-08" }
   ]
 }
 ```
@@ -241,7 +241,7 @@
       "goal_type": "STREAK",
       "started_on": "2026-12-08",
       "status": "ACTIVE",
-      "current_level": null,
+      "current_level": 1,
       "adjusted_target_value": null,
       "quit_intention": "NO"
     }
@@ -328,7 +328,7 @@
       "challenge_cycle": "DAILY",
       "goal_type": "STREAK",
       "status": "ACTIVE",
-      "current_level": null,
+      "current_level": 1,
       "target_value": null,
       "actual_value": null,
       "unit": "일",
@@ -437,7 +437,7 @@
   * **카메라 게임(`source = "TIMER"`) 온디바이스 원칙 및 1분 한 판 규칙 (`REQ-CHAL-005`)**:
     1. 카메라 영상과 관절 좌표는 브라우저(온디바이스)에서만 처리하고 서버로 전송·저장하지 않는다(`SR-039`). 서버에는 「그만하기」 종료 시 1분을 채운 판 수(`rounds >= 1`), 실제 동작 시간(`minutes = rounds × 1` 고정, 판 사이 휴식 제외), 사용자가 확인한 체감 강도(`intensity`), 선택 입력 횟수(`reps`), 통증·응급 여부만 전송한다(카메라 횟수는 달성률·구슬 판정 미사용 `REQ-GAME-004`).
     2. 당일 누적 집 운동 시간이 60분을 넘으면 차단하지 않되 `coaching_notice`에 `"오늘 많이 움직였어요. 쉬어 가도 좋아요"`를 1회 반환한다.
-    3. `has_emergency_symptom: true`이면 즉시 `safety_alert`(`alert_type = "EMERGENCY_119"`, `MSG-021`)를 반환하고 신체활동(`is_physical`) 챌린지를 `SAFETY_HOLD`로 전환하며 모든 독려를 중단한다(`SR-033`, `SR-035`).
+    3. **응급 의심 증상 최우선 (`SR-033`, `SR-035`)**: `has_emergency_symptom: true`이면 **1분 미완료(`rounds` 미충족) 또는 기록값 검증 실패(`400`) 여부와 관계없이** 즉시 `safety_alert`(`alert_type = "EMERGENCY_119"`, `MSG-021`)를 최우선 반환하고 신체활동(`is_physical`) 챌린지를 `SAFETY_HOLD`로 전환하며 모든 독려를 중단한다.
   * **챌린지 실적 합산 및 유리구슬 지급 구분 (`TBD-013`, `#101`, `REQ-CHAL-011`)**:
     1. **`ACT-11` 제자리 걷기 (`WEEKLY_TOTAL`)**: `ACT-11` 게임 판 시간(`TIMER`, `rounds × 1분`) + 직접 입력(`MANUAL`) 중 분류 **유산소(`AEROBIC`)**이면서 `minutes >= 10`인 기록을 체감 강도와 무관하게 시간 그대로 1배 합산한다. **근력(`STRENGTH`) 운동 시간은 강도와 무관하게 `ACT-11` 및 중강도 이상 유산소 운동 시간 집계에서 제외**하고 주간 근력 운동 일수(주 2일 기준)로 별도 집계한다.
     2. **`ACT-12` 스쿼트 / `ACT-13` 앉아서 팔 들기 (`WEEKLY_DAYS`)**: 해당 게임 `1판 이상` 완료 시 당일 실천 인정. 카메라 미사용 시 직접 입력(`MANUAL`)에서 각각 근력(`STRENGTH`) 10분 이상 / `앉아서 하는 운동` 종목 10분 이상 기록 시 당일 실천 인정.
@@ -798,8 +798,8 @@
 
 ### 43-1. 구슬 주머니 조회 (일별 획득 구슬 수 및 누적 구슬 집계) · P0/P1 (챌린지 v0.3 신설)
 * **Method / Endpoint**: `GET /api/v1/marbles`
-* **Description**: MVP에서는 별도 테이블을 두지 않고 기존 실천 기록(`exercise_logs`, `challenge_logs`, `user_challenges`)에서 실시간 계산하여 구슬 주머니 현황(유리구슬·초록 사이다 구슬·호박색 구슬 보유 수, 기간 내 일별 구슬 획득 내역, 당일 유리구슬 상한 현황)을 반환한다. 구슬은 돈·경품으로 교환하지 않는 기념 표시이며, 생활통지표의 누적 모은 구슬 수(`total_collected_marbles`)는 줄어들지 않는다(단, 당일·전날 수정 허용 기간 내 기록 삭제·취소 시 해당 구슬 차감).
-  * **구슬 종류별 산정 규칙 (`REQ-CHAL-011`, `REQ-GAME-003~004`)**:
+* **Description**: MVP에서는 별도 테이블을 두지 않고 기존 실천 기록(`exercise_logs`, `challenge_logs`, `user_challenges`)에서 실시간 계산하여 구슬 주머니 현황(유리구슬·초록 사이다 구슬·호박색 구슬 보유 수, 기간 내 일별 구슬 획득 내역, 당일 유리구슬 상한 현황)을 반환한다. 구슬은 돈·경품으로 교환하지 않는 기념 표시이며, 생활통지표의 누적 모은 구슬 수(`total_collected_marbles`)는 줄어들지 않는다(단, 당일·전날 수정 허용 기간 내 기록 삭제·취소 시 해당 구슬 차감). `by_type.king_marbles_p2`(왕구슬)는 일반 구슬과 따로 세며 `total_collected_marbles`(누적 획득 구슬) 합계에 포함하지 않는다(`REQ-GAME-005`).
+  * **구슬 종류별 산정 규칙 (`REQ-GAME-005`, `REQ-GAME-003~004`)**:
     1. **유리구슬 (`GLASS`)**: 그날 집 운동 카메라 게임(`exercise_logs.source == "TIMER"`, `ACT-11~13`)의 1분을 채운 판 수(`rounds`) 합계. **하루 상한 = 현재 `ACT-11` 단계 주간 목표 ÷ 5일**(1단계 12개 · 2단계 20개 · 3단계 30개, `ACT-11` 미참여 시 12개). 운동 기록 직접 입력(`MANUAL`)은 구슬 미지급.
     2. **초록 사이다 구슬 (`CIDER_GREEN`)**: 식단(`DIT-10`) 결재 도장(`challenge_logs.checklist_closed_at != null`)을 찍은 날 하루 1개(지킨 항목 수 무관).
     3. **호박색 구슬 (`AMBER`)**: 금연(`SMK-10`) 개근(연속 일수) `5·10·15…`일째마다 1개 + 정근(누적 일수) `100·200·300…`일째마다 1개(같은 날 둘 다 해당 시 2개; 재흡연으로 개근이 0이 되어도 기존 구슬 유지).
@@ -829,8 +829,8 @@
 }
 ```
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges`, `user_badges`(P2) · `REQ-CHAL-011`, `REQ-GAME-003~004`, `SR-034`, `SR-037`
-* **비고 (P2 구슬 모으기 확장 예정 — MVP 미포함)**: 친구 초대 기반 항아리 옮기기, 삼각형 구슬치기, 주간 구슬 왕, 안부 구슬 카드는 커뮤니티 담당·기획 확정(`REQ-GAME-003` 예외 승인) 및 테이블 추가 이후 P2 단계에서 별도 상세화한다.
+* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges`, `user_badges`(P2) · `REQ-CHAL-011`, `REQ-GAME-003~006`, `SR-034`, `SR-037`
+* **비고 (P2 구슬치기 확장 예정 — MVP 미포함, `REQ-GAME-006`)**: 컴퓨터 대결 방식(친구 구슬 걸기 없음)으로 순위판 하루 3판·주 21판 무료 제공, 사용 가능 구슬 1개로 추가판 진행(순위 제외), 한 판 최고 점수로 친구 안 주간·월간 순위(공개 선택) 및 주간 "이번 주 구슬 왕"·월간 왕구슬/상장 보상은 `#115` 확정 및 테이블 추가 후 P2 단계에서 별도 상세화한다.
 
 ---
 
@@ -839,7 +839,7 @@
 | # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
 | :--- | :--- | :--- | :--- |
 | 1 | 챌린지 v0.3 범위 축소 · 운동 기록 단순화(`#114`) · 복약 상태 단순화(`IN-068` 폐기) · 금연 의향 이동(`#112`, `#117`) | `TBD-011~012`, `REQ-CHAL-002`, `REQ-CHAL-006`, `REQ-LOG-001`, `REQ-LOG-008` | MVP 3개 영역 5종, 동시 진행 제한 없음, 카메라 게임 MVP 필수(`rounds`), 운동 기록 실외·낮 시간·식후 삭제, 별도 복약 변경 이력(`medication_status_logs`) 폐기 및 `questionnaires.lipid_lowering_med` 갱신 전환, `SMK-10` 전용 `quit_intention`·`started_on`·`show_quit_support` 반영 완료 |
-| 2 | 근력 운동 시간 집계 분리 및 유리구슬 일일 상한 | `TBD-013`, `TBD-016`, `REQ-CHAL-011`, `#101` | 근력 운동 시간의 유산소 집계 제외 및 유리구슬 일일 상한(`ACT-11 목표 ÷ 5일`, `MANUAL` 미지급) 반영 완료 |
-| 3 | P2 신규 챌린지(`ACT-14·15`) 및 P2 구슬 모으기 | 설계서 §5.2, §6.6, `REQ-GAME-003` | `ACT-14` 앉아서 박수치기 · `ACT-15` 한 발 균형잡기(30초 한 판) 및 친구 초대 기반 구슬치기·구슬 왕은 P2 단계에서 근거·테이블 확정 후 추가 |
+| 2 | 근력 운동 시간 집계 분리 및 유리구슬 일일 상한 | `TBD-013`, `TBD-016`, `REQ-GAME-005`, `#101` | 근력 운동 시간의 유산소 집계 제외 및 유리구슬 일일 상한(`ACT-11 목표 ÷ 5일`, `MANUAL` 미지급) 반영 완료 |
+| 3 | P2 신규 챌린지(`ACT-14·15`) 및 P2 구슬치기 | 설계서 §5.2, §6.6, `REQ-GAME-003`, `REQ-GAME-006` | `ACT-14` 앉아서 박수치기 · `ACT-15` 한 발 균형잡기(30초 한 판) 및 컴퓨터 대결 기반 구슬치기(순위판 하루 3판·주 21판 무료, 구슬 추가판 순위 제외, 주간·월간 순위)는 P2 단계에서 확정 후 추가 |
 | 4 | MRS 한국어판 이용 허락 | `TBD-032`, `REQ-LOG-007` | 공개 배포 전 ZEG Berlin 한국어판 이용 허락 확인 후 `38·39번` 및 생활통지표 `mrs_monthly_prompt_due` 활성화 |
 <!-- 04 END -->

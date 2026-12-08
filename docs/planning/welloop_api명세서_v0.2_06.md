@@ -63,7 +63,7 @@
   }
   ```
 
-* **Status Code**: `200 OK` / `400 Bad Request` (`VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` — 비밀번호 불일치; `ACCOUNT_NOT_FOUND` — `WITHDRAWN` 계정) / `403 Forbidden` (일반 회원 `role == "USER"` 시도) / `423 Locked` (`ACCOUNT_LOCKED`, `locked_until` 반환) / `429 Too Many Requests` (`RATE_LIMIT_EXCEEDED`, Redis 기반 단시간 반복 로그인 시도 제한)
+* **Status Code**: `200 OK` / `400 Bad Request` (`VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` — 비밀번호 불일치 및 `WITHDRAWN` 계정 통일; `ACCOUNT_NOT_FOUND`는 유효한 토큰 검증 시에만 반환) / `403 Forbidden` (일반 회원 `role == "USER"` 시도) / `423 Locked` (`ACCOUNT_LOCKED`, `locked_until` 반환) / `429 Too Many Requests` (`RATE_LIMIT_EXCEEDED`, Redis 기반 단시간 반복 로그인 시도 제한)
 * **관련 테이블 · 요구사항**: `users`, `admin_logs`, Redis(Rate Limit) · `REQ-ADMIN-001`, `REQ-ADMIN-006`, `REQ-AUTH-005`, `SR-004`, `SR-008`, `SR-038`, `NFR-105`
 
 ### 55. 사용자 증감 및 A/B/C 분기·적용 사유 코드별 집계 조회 · P1
@@ -468,6 +468,7 @@
 
 * **Status Code**: `201 Created` / `400 Bad Request` (`VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` / `409 Conflict` (`KEYWORD_DUPLICATED`)
 * **관련 테이블 · 요구사항**: `wording_rules`, `message_templates`, `admin_logs` · `SR-030`, `SR-033`, `SR-035`, `REQ-NOTI-007`, `NFR-107`
+* **구현 보류 및 임의 변경 제한 (`SR-033`, `SR-035`, `NFR-107`)**: 관리자가 응급 안내 규칙(`EMERGENCY`) 및 필수 의료·임상 안전 차단 규칙을 임의로 변경·비활성화·삭제할 수 없도록 제한하며, 변경 권한 및 검증 절차 확정 전에는 **구현 보류** 상태로 관리한다.
 
 ### 65. 의료·응급 안전 키워드 수정·비활성화 · P1
 
@@ -502,18 +503,25 @@
 
 * **Status Code**: `200 OK` / `400 Bad Request` (`VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` / `404 Not Found`
 * **관련 테이블 · 요구사항**: `wording_rules`, `message_templates`, `admin_logs` · `SR-030`, `SR-033`, `REQ-NOTI-007`, `NFR-107`
+* **구현 보류 및 임의 변경 제한 (`SR-033`, `SR-035`, `NFR-107`)**: 관리자가 응급 안내 규칙(`EMERGENCY`) 및 필수 의료·임상 안전 차단 규칙을 임의로 변경·비활성화·삭제할 수 없도록 제한하며, 변경 권한 및 검증 절차 확정 전에는 **구현 보류** 상태로 관리한다.
 
 ### 66. 의료·응급 안전 키워드 삭제 · P1
 
 * **Method / Endpoint**: `DELETE /api/v1/admin/safety-keywords/{keyword_id}`
-* **Description**: 오등록된 안전 키워드를 삭제하고 삭제된 키워드 정보와 사유를 `admin_logs`에 기록한다(`NFR-107`). 프록시·클라이언트 유실 방지를 위해 `change_reason`은 Query 파라미터로 전달받으며, 실제 운영 중 오탐 방지는 **65번 `PATCH`의 `is_active: false`** 사용을 권장한다.
+* **Description**: 오등록된 안전 키워드를 삭제하고 삭제된 키워드 정보와 사유를 `admin_logs`에 기록한다(`NFR-107`). 서버 접근 로그 노출을 방지하기 위해 삭제 사유(`change_reason`)는 요청 본문(JSON)으로 전달받으며, 실제 운영 중 오탐 방지는 **65번 `PATCH`의 `is_active: false`** 사용을 권장한다.
 * **인증**: 관리자 (`ADMIN`)
-* **Request Header**: `Authorization: Bearer {admin_access_token}`
-* **Request Parameter**: Path `keyword_id` (bigint) · Query `change_reason` (string, 필수)
-* **Request Body**: -
+* **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {admin_access_token}`
+* **Request Parameter (Path)**: `keyword_id` (bigint)
+* **Request Body**:
+  ```json
+  {
+    "change_reason": "중복 유의어 오등록 정리"
+  }
+  ```
 * **Response Body (`204 No Content`)**: (본문 없음)
 * **Status Code**: `204 No Content` / `400 Bad Request` (`change_reason` 누락) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` / `404 Not Found`
 * **관련 테이블 · 요구사항**: `wording_rules`, `admin_logs` · `SR-030`, `SR-033`, `NFR-107`
+* **구현 보류 및 임의 변경 제한 (`SR-033`, `SR-035`, `NFR-107`)**: 관리자가 응급 안내 규칙(`EMERGENCY`) 및 필수 의료·임상 안전 차단 규칙을 임의로 변경·비활성화·삭제할 수 없도록 제한하며, 변경 권한 및 검증 절차 확정 전에는 **구현 보류** 상태로 관리한다.
 
 ### 67. 주요 운영·안전 기준 및 경계값 조회 · TBD
 
@@ -562,7 +570,7 @@
       },
       {
         "policy_id": 3,
-        "policy_key": "MODEL_1_2_ELIGIBILITY_AND_EXPOSURE",
+        "policy_key": "UNIFIED_MODEL_ELIGIBILITY_AND_EXPOSURE",
         "metric": "model_prediction_policy",
         "unit": null,
         "caution_value": null,
@@ -573,6 +581,7 @@
             "version": "unified-pct-v0.1-candidate",
             "horizon_years": 3,
             "ldl_valid_years": 1,
+            "ldl_valid_years_note": "팀 결정 전 구현 기본값 (TBD-005)",
             "age_range": [42, 56],
             "ldl_range": [25, 160]
           },
@@ -610,7 +619,7 @@
 ### 68. 운영·안전 기준 변경 및 변경 이력 저장 · TBD
 
 * **Method / Endpoint**: `PATCH /api/v1/admin/operational-policies/{policy_id}`
-* **Description**: 임상 안전 경계값 등 허용된 운영 기준을 수정한다. **검증 근거 문서 참조(`verification_ref`)와 변경 사유(`change_reason`) 입력을 강제**하며, 변경 시 새 `policy_version`을 부여하고 **`admin_logs`에 변경 전·후 설정값(`before_value`, `after_value`)을 보존**한다(`NFR-107`). 모델 적용 조건 임의 변경 및 `TBD-009`·`SR-040` 미승인 상태의 실제 출시용 예측 활성화는 차단한다.
+* **Description**: 임상 안전 경계값 등 운영 기준 변경은 **응급 안내 규칙(`SR-035`) 및 임상 안전 기준을 관리자가 임의로 변경·비활성화할 수 없도록 제한**하며, 변경 권한 및 검증 절차 확정 전에는 **구현 보류** 상태로 관리한다(`NFR-107`). 향후 승인된 범위 내 변경 시에도 검증 근거 문서 참조(`verification_ref`)와 변경 사유(`change_reason`) 입력을 강제하고 `admin_logs`에 변경 전·후 설정값(`before_value`, `after_value`)을 보존한다. 모델 적용 조건 임의 변경 및 `TBD-009`·`SR-040` 미승인 상태의 실제 출시용 예측 활성화는 차단한다.
 * **인증**: 관리자 (`ADMIN`)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {admin_access_token}`
 * **Request Parameter (Path)**: `policy_id` (bigint)
