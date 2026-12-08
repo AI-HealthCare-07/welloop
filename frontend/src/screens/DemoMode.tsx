@@ -5,11 +5,9 @@ import { PERSONAS, STAGE_KO, pctCitation, predictDemo } from "../logic/demoPredi
 
 // 교육용 예측 시연 모드 (REQ-PRED-014, #92 제안).
 // - 실제 계정 데이터와 분리된 가상 인물만 쓴다. 실제 기록을 불러오거나 저장하지 않는다.
-// - 계산은 브라우저에서 한다 (logic/demoPredict.ts, 통합 후보 unified-pct-v0.1-candidate, PR #94).
+// - 계산은 브라우저에서 한다 (logic/demoPredict.ts, 통합 모델 unified-pct-v0.2-candidate, DR-030).
 // - 상단 표시와 모델 버전은 항상 보여 준다.
 // - LDL-C 슬라이더는 "출발 LDL-C가 다른 가상 인물"을 보여 주는 것이다. 같은 사람의 변화나 생활습관 효과로 쓰지 않는다 (SR-028·029).
-
-const methodKo = { direct: "직접 측정", friedewald: "계산값", unknown: "측정 방법 모름" } as const;
 
 export default function DemoMode() {
   const nav = useNavigate();
@@ -39,7 +37,6 @@ export default function DemoMode() {
           <p className="sub" style={{ margin: 0 }}>{persona.story}</p>
           <p className="sub" style={{ margin: "6px 0 0" }}>
             검사 당시 만 {persona.data.age}세 · {STAGE_KO[persona.data.stage]}
-            {persona.data.ldl != null && ` · LDL-C ${methodKo[persona.data.ldlMethod ?? "unknown"]}`}
           </p>
         </div>
 
@@ -86,7 +83,7 @@ export default function DemoMode() {
           </div>
           {r.ldlPercentile && (
             <p className="sub" style={{ margin: 0 }}>
-              국건영 2022~2024 여성 {r.ldlPercentile.table === "friedewald" ? "계산값" : "직접 측정값"} 기준 집단 통계예요. 예측이나 위험도가 아니고, 정상·비정상 판단도 아니에요.
+              국건영 2022~2024 여성의 직접 측정값·계산값을 함께 쓴 기준 집단 통계예요. 예측이나 위험도가 아니고, 정상·비정상 판단도 아니에요.
               <br />
               출처: {pctCitation}
             </p>

@@ -1,12 +1,12 @@
 // 교육용 시연 추론 (REQ-PRED-014, #92 제안) — 브라우저에서 계산한다. 서버·실제 계정 데이터를 쓰지 않는다.
-// 원본: ai_worker/demo/predict.py (통합 후보 unified-pct-v0.1-candidate, PR #94 커밋 7f34ad8).
-// 계수와 백분위 표는 src/data/*.json으로 옮겼다. #94가 바뀌면 두 JSON을 다시 옮긴다.
+// 원본: ai_worker/demo/predict.py (통합 모델 unified-pct-v0.2-candidate: 커밋 7f34ad8 계수 + 통합 백분위 표).
+// 계수와 백분위 표는 src/data/*.json으로 옮겼다(ai_worker/risk_model/unified_pct_v02_export.py가 복사).
+// LDL-C 측정 방법은 받지 않고 모든 입력에 직접값·계산값을 반반 합친 통합 표를 쓴다(2026-12-08 팀 결정, #116).
 // 파이썬 모듈과 같은 입력이면 같은 결과가 나와야 한다 (scripts/check_demo_predict.mjs로 확인).
-import model from "../data/unified_pct_candidate_v0.1.json";
-import pctTables from "../data/ldl_pct_by_age_v1.json";
+import model from "../data/unified_pct_candidate_v0.2.json";
+import pctTables from "../data/ldl_pct_by_age_v2.json";
 
 export type Stage = "pre" | "early" | "late" | "post" | "unknown";
-export type Method = "direct" | "friedewald" | "unknown";
 export type TgStatus = "lt400" | "ge400" | "unknown";
 export type Branch = "A" | "B" | "C";
 
@@ -14,7 +14,6 @@ export interface DemoInput {
   age: number; // LDL-C 검사 당시 만 나이
   stage: Stage;
   ldl: number | null; // mg/dL
-  ldlMethod?: Method;
   tgStatus?: TgStatus;
   diagnosed?: boolean; // 고LDL콜레스테롤혈증 진단
   onLipidDrug?: boolean; // 지질강하제 현재 복용
@@ -24,7 +23,7 @@ export interface DemoInput {
 export interface Percentile {
   rank: number | "<5" | ">95";
   label: string;
-  table: "direct" | "friedewald";
+  table: "pooled";
 }
 
 export interface DemoResult {
@@ -92,11 +91,11 @@ export function normInv(p: number): number {
   return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
 }
 
-/** 같은 나이 한국 여성 분포에서의 백분위(1~99)와 쓴 표. 나이가 40~59 밖이면 null. 모르는 측정 방법은 직접값 표. */
-export function ldlPercentile(ldl: number, age: number, method: Method = "unknown"): { pct: number; table: "direct" | "friedewald" } | null {
+/** 같은 나이 한국 여성 분포에서의 백분위(1~99)와 쓴 표. 나이가 40~59 밖이면 null. 측정 방법과 관계없이 통합 표. */
+export function ldlPercentile(ldl: number, age: number): { pct: number; table: "pooled" } | null {
   if (age < 40 || age > 59) return null;
-  const table = method === "friedewald" ? "friedewald" : "direct";
-  const cuts: number[] = (pctTables[table] as Record<string, number[]>)[String(age)];
+  const table = "pooled" as const;
+  const cuts: number[] = (pctTables.pooled as Record<string, number[]>)[String(age)];
   const qs: number[] = pctTables.percentiles;
   if (ldl < cuts[0]) return { pct: PCT_FLOOR, table };
   if (ldl > cuts[cuts.length - 1]) return { pct: PCT_CEIL, table };
@@ -111,7 +110,7 @@ export function ldlPercentile(ldl: number, age: number, method: Method = "unknow
 }
 
 /** 화면 표시용: 5 단위, 5 미만·95 초과는 묶는다. "상위 ○%"·"위험군" 같은 표현은 쓰지 않는다. */
-export function percentileDisplay(pct: number, table: "direct" | "friedewald"): Percentile {
+export function percentileDisplay(pct: number, table: "pooled"): Percentile {
   if (pct < 5) return { rank: "<5", label: "같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 앞쪽 5명 안", table };
   if (pct > 95) return { rank: ">95", label: "같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 뒤쪽 5명 안", table };
   const rank = Math.round(pct / 5) * 5;
@@ -136,12 +135,8 @@ const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
 const round4 = (x: number) => Math.round(x * 1e4) / 1e4;
 
 export function predictDemo(inp: DemoInput): DemoResult {
-  const method = inp.ldlMethod ?? "unknown";
   const { branch, codes } = judge(inp);
   const notes: string[] = [];
-  if (inp.ldl != null && method === "unknown") {
-    notes.push("측정 방법을 몰라 직접 측정값 기준표로 백분위를 구했어요. 계산값이면 위치가 조금 높게 나올 수 있어요.");
-  }
   const result: DemoResult = {
     modelVersion: model.version,
     labels: [...FIXED_LABELS],
@@ -154,7 +149,7 @@ export function predictDemo(inp: DemoInput): DemoResult {
     ldlPercentile: null,
     notes,
   };
-  const found = inp.ldl != null ? ldlPercentile(inp.ldl, inp.age, method) : null;
+  const found = inp.ldl != null ? ldlPercentile(inp.ldl, inp.age) : null;
   if (found) result.ldlPercentile = percentileDisplay(found.pct, found.table);
   if (branch !== "B" || !found) return result;
 
@@ -185,11 +180,11 @@ export interface Persona {
 
 // ai_worker/demo/personas.py와 같은 가상 인물. 실제 기록을 복사하거나 바꾼 값이 아니다.
 export const PERSONAS: Persona[] = [
-  { key: "p44_pre_low", title: "가상 인물 1 · 44세 · 폐경 전", story: "LDL-C가 같은 나이 여성 가운데 중간보다 조금 낮은 가상 인물이에요.", data: { age: 44, stage: "pre", ldl: 105, ldlMethod: "direct", tgStatus: "lt400" } },
-  { key: "p48_early_mid", title: "가상 인물 2 · 48세 · 이행기 초기", story: "LDL-C가 같은 나이 여성 가운데 위쪽에 있는 가상 인물이에요.", data: { age: 48, stage: "early", ldl: 138, ldlMethod: "direct", tgStatus: "lt400" } },
-  { key: "p51_late_high", title: "가상 인물 3 · 51세 · 이행기 후기", story: "LDL-C가 160에 가까운 가상 인물이에요.", data: { age: 51, stage: "late", ldl: 152, ldlMethod: "direct", tgStatus: "lt400" } },
-  { key: "p54_post_fried", title: "가상 인물 4 · 54세 · 폐경 후 (계산값)", story: "결과지의 LDL-C가 계산값인 가상 인물이에요. 계산값 기준표로 위치를 구해요.", data: { age: 54, stage: "post", ldl: 128, ldlMethod: "friedewald", tgStatus: "lt400" } },
+  { key: "p44_pre_low", title: "가상 인물 1 · 44세 · 폐경 전", story: "LDL-C가 같은 나이 여성 가운데 중간보다 조금 낮은 가상 인물이에요.", data: { age: 44, stage: "pre", ldl: 105, tgStatus: "lt400" } },
+  { key: "p48_early_mid", title: "가상 인물 2 · 48세 · 이행기 초기", story: "LDL-C가 같은 나이 여성 가운데 위쪽에 있는 가상 인물이에요.", data: { age: 48, stage: "early", ldl: 138, tgStatus: "lt400" } },
+  { key: "p51_late_high", title: "가상 인물 3 · 51세 · 이행기 후기", story: "LDL-C가 160에 가까운 가상 인물이에요.", data: { age: 51, stage: "late", ldl: 152, tgStatus: "lt400" } },
+  { key: "p54_post_mid", title: "가상 인물 4 · 54세 · 폐경 후", story: "LDL-C가 같은 나이 여성 가운데 중간쯤인 가상 인물이에요.", data: { age: 54, stage: "post", ldl: 128, tgStatus: "lt400" } },
   { key: "p47_early_noldl", title: "가상 인물 5 · 47세 · LDL-C 없음 (A)", story: "LDL-C 검사 결과가 없어 예측하지 않고 검진을 안내하는 예시예요.", data: { age: 47, stage: "early", ldl: null } },
-  { key: "p50_late_ge160", title: "가상 인물 6 · 50세 · LDL-C 168 (C)", story: "LDL-C가 이미 160 이상이라 신규 발생 예측 대신 진료 상담을 안내하는 예시예요.", data: { age: 50, stage: "late", ldl: 168, ldlMethod: "direct", tgStatus: "lt400" } },
-  { key: "p58_post_age", title: "가상 인물 7 · 58세 · 폐경 후 (C)", story: "나이가 모델 학습 범위 밖이라 예측하지 않는 예시예요. 같은 나이 여성 중 위치는 보여 줄 수 있어요.", data: { age: 58, stage: "post", ldl: 122, ldlMethod: "direct", tgStatus: "lt400" } },
+  { key: "p50_late_ge160", title: "가상 인물 6 · 50세 · LDL-C 168 (C)", story: "LDL-C가 이미 160 이상이라 신규 발생 예측 대신 진료 상담을 안내하는 예시예요.", data: { age: 50, stage: "late", ldl: 168, tgStatus: "lt400" } },
+  { key: "p58_post_age", title: "가상 인물 7 · 58세 · 폐경 후 (C)", story: "나이가 모델 학습 범위 밖이라 예측하지 않는 예시예요. 같은 나이 여성 중 위치는 보여 줄 수 있어요.", data: { age: 58, stage: "post", ldl: 122, tgStatus: "lt400" } },
 ];
