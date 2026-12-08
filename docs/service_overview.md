@@ -41,10 +41,10 @@
 
 | 선정 근거 | 내용 |
 |---|---|
-| 폐경 특이적 변화 | SWAN 종단 연구에서 LDL-C 상승은 단순한 노화보다 폐경 이행과 밀접한 관련이 있는 것으로 나타났다.[4] 이는 폐경 전후를 지질 건강의 집중적인 예방 관리 시기로 설정하는 근거가 된다. |
-| 임상적 중요성 | LDL-C는 죽상경화성 심혈관질환의 인과적 위험요인이자 이상지질혈증 치료의 주요 표적이다.[5] |
-| 국내 질환 부담 | 국내 여성의 고LDL콜레스테롤혈증 유병률은 40대 13.4%, 50대 33.6%, 60대 50.0%로 중년 이후 높다.[1] |
-| 예방적 관리 가능성 | 식습관·신체활동 등 생활습관 관리는 지질 건강관리의 기본 요소이다.[5] |
+| 폐경 특이적 변화 | SWAN 종단 연구에서 LDL-C 상승은 단순한 노화보다 폐경 이행과 밀접한 관련이 있는 것으로 나타났다. 이는 폐경 전후를 지질 건강의 집중적인 예방 관리 시기로 설정하는 근거가 된다. |
+| 임상적 중요성 | LDL-C는 죽상경화성 심혈관질환의 인과적 위험요인이자 이상지질혈증 치료의 주요 표적이다. |
+| 국내 질환 부담 | 국내 여성의 고LDL콜레스테롤혈증 유병률은 40대 13.4%, 50대 33.6%, 60대 50.0%로 중년 이후 높다. |
+| 예방적 관리 가능성 | 식습관·신체활동 등 생활습관 관리는 지질 건강관리의 기본 요소이다. |
 | 데이터 활용 가능성 | 건강검진 LDL-C와 SWAN 종단 자료를 활용한 연구용 예측 및 실측 지표 추적이 가능하다. |
 
 이러한 근거를 바탕으로 여러 이상지질혈증 유형 중 고LDL콜레스테롤혈증을 핵심 예측 대상으로 선정한다. 다른 지질 이상이나 심혈관질환 자체의 발생을 예측하는 서비스는 아니다.
@@ -55,7 +55,7 @@
 
 ![국내 연령별 고LDL콜레스테롤혈증 유병률](assets/ldl_prevalence.png)
 
-*그림 1. 한국지질·동맥경화학회 Dyslipidemia Fact Sheet 2024, p.26의 수치를 재구성. 국민건강영양조사 2016~2022년 평균.[1]*
+*그림 1. 한국지질·동맥경화학회 Dyslipidemia Fact Sheet 2024, p.26의 수치를 재구성. 국민건강영양조사 2016~2022년 평균.*
 
 | 연령 | 여성 | 남성 |
 |---|---:|---:|
@@ -73,11 +73,11 @@
 
 #### (2) 발생 위험이 높아지는 시기 — 폐경 전후 LDL-C 변화
 
-Matthews et al. (2009)은 SWAN 여성 1,054명의 종단 자료를 활용하여 심혈관 위험요인의 변화가 연령 증가와 폐경 이행 중 어느 변화 양상에 부합하는지 분석했다. LDL-C 분석에는 여성 1,012명의 관측값 4,507건이 포함됐다.[4]
+Matthews et al. (2009)은 SWAN 여성 1,054명의 종단 자료를 활용하여 심혈관 위험요인의 변화가 연령 증가와 폐경 이행 중 어느 변화 양상에 부합하는지 분석했다. LDL-C 분석에는 여성 1,012명의 관측값 4,507건이 포함됐다.
 
 ![최종 월경일 전후 LDL-C 연간 변화량](assets/ldl_menopause.png)
 
-*그림 2. Matthews et al. (2009), Table 2의 구간별 추정 변화율 재구성. FMP는 최종 월경일을 의미한다.[4]*
+*그림 2. Matthews et al. (2009), Table 2의 구간별 추정 변화율 재구성. FMP는 최종 월경일을 의미한다.*
 
 | 최종 월경일(FMP) 기준 | LDL-C 연간 변화량 (mg/dL/년) |
 |---|---:|
@@ -87,7 +87,7 @@ Matthews et al. (2009)은 SWAN 여성 1,054명의 종단 자료를 활용하여 
 
 FMP 전후 1년의 상승 속도는 이전 구간 대비 약 3.3배이며, 구간별 변화율 차이는 통계적으로 유의했다(p < 0.0001). 이는 폐경 이행과 LDL-C 상승의 연관성을 뒷받침하지만 노화의 영향을 완전히 배제하거나 폐경의 인과 효과를 확정하지는 않는다.
 
-국내 중년 여성 1,436명을 분석한 2023년 종단 연구에서도 LDL-C는 폐경 5년 전부터 1년 후까지 연간 2.95 mg/dL(95% CI 2.64~3.25) 증가했다.[6] 두 연구는 폐경 이전부터 지질 건강관리를 시작할 필요성을 뒷받침한다. LDL-C 변화율은 고LDL콜레스테롤혈증 신규 발생률과 구분한다.
+국내 중년 여성 1,436명을 분석한 2023년 종단 연구(*Substantial Lipid Increases During Menopausal Transition in Korean Middle-Aged Women*)에서도 LDL-C는 폐경 5년 전부터 1년 후까지 연간 2.95 mg/dL(95% CI 2.64~3.25) 증가했다. 두 연구는 폐경 이전부터 지질 건강관리를 시작할 필요성을 뒷받침한다. LDL-C 변화율은 고LDL콜레스테롤혈증 신규 발생률과 구분한다.
 
 ### 2.4 핵심 문제 정의 및 영향 범위
 
@@ -134,7 +134,7 @@ FMP 전후 1년의 상승 속도는 이전 구간 대비 약 3.3배이며, 구�
 
 ### 입력 최소화 원칙
 
-- 모델 변수, 모델 적용 조건, 일반 건강관리 정보를 구분한다. 초기 식습관·운동 습관 문진은 제외하며 필요한 운동 정보는 챌린지 참여 시 확인한다.
+- 모델 변수, 모델 적용 조건, 일반 건강관리 정보를 구분한다. 초기 식습관·운동 습관 문진은 제외하며, 집 운동은 운동 허용 범위 안의 모든 사용자에게 추천한다.
 - 모델 전용 허리둘레·혈압·홍조·야간발한 문항 및 Q3는 제외한다. 실측 허리둘레·혈압 건강기록은 유지한다.
 - 과거 진단·복약 이력 별도 문항, 복약 시작·중단 기록, 의료진 안내 다음 검사 예정일, 식단 섭취량·단위는 수집하지 않는다. 현재 고LDL 진단 및 지질강하제 복용 여부는 유지한다.
 - 독립적인 폐경 증상 문항은 MRS로 통합한다. 금연 의향은 금연 챌린지 참여 시 필요한 경우 확인한다.
@@ -142,7 +142,7 @@ FMP 전후 1년의 상승 속도는 이전 구간 대비 약 3.3배이며, 구�
 
 ### 생활습관 챌린지 개편안
 
-PR #96·101의 v0.3 제안은 식습관·신체활동·금연 3개 영역, 5개 챌린지(DIT-10, ACT-11~13, SMK-10)로 구성한다. 식단 챌린지는 공통 추천 방향이며 안전 제외 조건은 유지한다. 집 운동 카메라 게임과 직접 입력 대체 경로, 금연 출석부, 식단 인식 후 체크 제안·사용자 확인·도시락 그림 표시를 검토한다. 사진 앨범 미도입은 개편 제안이며 팀 확인이 필요하다.
+PR #96·101의 v0.3 제안은 식습관·신체활동·금연 3개 영역, 5개 챌린지(DIT-10, ACT-11~13, SMK-10)로 구성한다. 식단 챌린지는 공통 추천 방향이며 안전 제외 조건은 유지한다. 집 운동 카메라 게임과 직접 입력 대체 경로, 금연 출석부, 식단 인식 후 체크 제안·사용자 확인·도시락 그림 표시를 검토한다. 사진 앨범 미도입은 개편 제안이며 팀 확인이 필요하다. MVP의 식단 챌린지는 6개 항목을 사용자가 직접 체크하는 방식으로 운영하며, 사진 인식 기반 체크 제안은 식단 기록 기능(P1) 구현 이후 연동한다.
 
 수면·휴식은 건강기록으로 지원하고 수면 챌린지는 P2 제안으로 관리한다. 절주 챌린지와 음주 문항은 MVP에서 제외한다. 추천·목표·달성 기준은 챌린지 설계서를 따르며 모델 예측값과 SHAP을 추천에 사용하지 않는 기존 원칙을 유지한다. 미기록을 정상·0·실패로 간주하지 않는다.
 
@@ -198,10 +198,14 @@ flowchart LR
 | 입력 | LDL-C 백분위의 표준정규 점수(z), LDL-C 검사 당시 만 나이, 현재 폐경 단계 |
 | 예측 기간 | 3년 |
 | 연구 결과 정의 | LDL-C 160 mg/dL 이상 또는 지질강하제 시작(연구용 복합 결과) |
-| 적용 범위 | 여성, 검사 당시 만 42~56세, LDL-C 25 이상~160 미만 mg/dL, TG 400 미만 또는 미확인, 고LDL 진단 없음·현재 지질강하제 미복용, Q0 미해당 및 폐경 단계 판정 가능 |
+| 적용 범위 | 여성, 검사 당시 만 42~56세, LDL-C 25 이상\~160 미만 mg/dL, TG 400 미만 또는 미확인, 고LDL 진단 없음·현재 지질강하제 미복용, Q0 미해당 및 폐경 단계 판정 가능 |
 | 설명 | SHAP으로 모델 산출에 기여한 요인 설명. 인과관계·치료 효과 아님 |
 
 현재 폐경 단계는 Q0~Q2로 판정하며 검사 당시 단계(Q3)는 수집하지 않는다. 나이는 생년월일과 검사일로 산출한다. LDL-C 측정 방법별 참조표 선택 및 미확인 처리, TG 수집·제외 기준은 멘토와 AI 담당 검토 후 확정한다. 검사값 유효기간 등 세부 적용 조건은 미확정 정책으로 관리한다.
+
+LDL-C 측정 방법을 잘못 선택하면 예측값에 상당한 오차가 발생할 수 있다. 측정 방법 미확인 시 적용할 참조표 기준은 추가 검토한다.
+
+폐경 이행기 후기 및 폐경 후 가상 사례에서 모델 예측값의 불확실성이 크게 나타났으므로, 해당 사용자에게 예측 확률과 함께 불확실성 안내 문구를 고정 노출한다. 불확실성 구간의 표시 여부는 예측값의 과도한 신뢰 및 오해 가능성을 고려하여 추가 검토한다(PR #102·106).
 
 ### 6.2 사용자 분기
 
@@ -220,13 +224,22 @@ C 사유가 A보다 우선한다. LDL-C 미보유 시 현재 나이로 잠정 �
 | SWAN 종단 코호트 | 모델 개발 및 평가 |
 | KNHANES | 한국 여성 연령별 LDL-C 참조 분포 및 입력 표준화 |
 | NHANES | 참고 분석 |
+| CHARLS | 통합 후보 모델 외부 검증(중국 여성 코호트, 사전 성능 기준 미달) |
 | 규칙 기반 로직 | 챌린지 추천 및 의료 안전 대응 |
 | OCR·음식 이미지 인식 | 입력 보조, 사용자 확인 필수 |
 | LLM·RAG | 근거 기반 일반 건강 코칭 설계(LLM·RAG 구현 보류) |
 
-통합 후보의 독립 검증은 아직 확인되지 않았다. 교차검증 성능과 비교 실험의 상세 수치는 AI 모델링 설계서를 따른다. LDL-C 원값과 나이를 사용한 모델 대비 우월성도 확인되지 않았다. 한국 여성 기준 백분위 입력은 한국인 발생률 보정이나 국내 임상 검증을 의미하지 않는다. 현재 폐경 단계와 검사 당시 단계의 불일치, 측정 방법 차이 및 적용 조건의 타당성은 한계로 관리한다.
+통합 후보 모델은 SWAN 내부 평가에서 AUROC 0.81을 기록했다. 고정된 모델을 중국 CHARLS 여성 1,399명(45~56세, 4년 추적)에 적용한 외부 검증에서는 AUROC 0.608로 사전 기준인 0.75에 미달했으며, LDL-C 단독 모델(AUROC 0.62) 대비 우월성도 확인되지 않았다. 한국인 대상 독립 검증은 이루어지지 않았다.
 
-기존 모델 1·2 및 모델 2 선택 편향 분석은 연구 이력으로 보존한다. 기존 중국 CHARLS 외부 자료 점검의 기준 미달 결과(AUROC 0.61)는 통합 모델의 독립 검증 결과로 해석하지 않는다. 실측 LDL-C 백분위는 집단 통계이며 개인별 질병 위험 백분위나 정상·비정상 판정이 아니다.
+한국 여성 기준 백분위 입력은 한국인 발생률 보정이나 국내 임상 검증을 의미하지 않는다. 외부 검증 결과는 실제 출시에서 AI 위험 예측 및 SHAP을 제외하는 근거 중 하나이다.
+
+통합 모델 강건성 점검(PR #102)에서 다음과 같은 한계가 확인되었다.
+
+- LDL-C 측정 방법: 계산 LDL-C를 직접 측정 기준표로 처리한 경우 평균 예측 확률이 9.7%에서 6.5%로 감소했다. 측정 방법 미확인 시 참조표 선택 기준은 추가 검토가 필요하다.
+- 예측 불확실성: 폐경 이행기 후기 및 폐경 후 가상 사례의 부트스트랩 분석에서 불확실성 구간 폭이 약 24~25%p로 나타났다. 이는 표본 변동에 따른 결과이며 한국 여성에 대한 적용 불확실성까지 반영한 것은 아니다.
+- 모델 입력 시점: 현재 폐경 단계와 검사 당시 단계의 차이, LDL-C 검사 시점 및 측정 방법에 따른 개인별 예측 오차 가능성이 존재한다.
+
+기존 모델 1·2 및 모델 2 선택 편향 분석은 연구 이력으로 보존한다. 실측 LDL-C 백분위는 집단 통계이며 개인별 질병 위험 백분위나 정상·비정상 판정이 아니다.
 
 데이터 이용허가·누수 방지·재배포 제한을 준수한다. 사용자 건강정보·피드백·인식 결과는 재학습에 사용하지 않는다(DR-024). 건강 수치 없는 선택형 피드백 기반 개선은 담당자·우선순위 미결이다(DR-028, TBD-037).
 
@@ -291,21 +304,20 @@ C 사유가 A보다 우선한다. LDL-C 미보유 시 현재 나이로 잠정 �
 
 ## 10. 참고 문헌
 
-기존 기획안의 참고 문헌 및 데이터 출처를 유지한다. 세부 서지정보·권고 수준·임상적 근거는 원문 확인 및 관련 상세 설계 문서에서 검토한다.
+기획 배경의 근거 및 기획 과정에서 참고한 문헌을 주제별로 정리한다.
 
 ### 기획 배경의 정량적 근거
 
-- [1] 한국지질·동맥경화학회. *Dyslipidemia Fact Sheet in Korea 2024*, p.26. [보고서](https://lipid.or.kr/eng/pub/images/Fact_Sheet_2024.pdf#page=26)
-- [2] 정인숙 외 (2022). 폐경 후 이상지질혈증 발생양상과 위험요인. [연구 원문](https://jkan.or.kr/journal/view.php?number=3115) · [DOI](https://doi.org/10.4040/jkan.21188)
-- [3] *Dyslipidemia Fact Sheet in South Korea, 2024*. Journal of Lipid and Atherosclerosis (2025), 14(3), 298. [논문](https://doi.org/10.12997/jla.2025.14.3.298)
+- 한국지질·동맥경화학회. *Dyslipidemia Fact Sheet in Korea 2024*, p.26. [보고서](https://lipid.or.kr/eng/pub/images/Fact_Sheet_2024.pdf#page=26)
+- *Dyslipidemia Fact Sheet in South Korea, 2024*. Journal of Lipid and Atherosclerosis (2025), 14(3), 298. [논문](https://doi.org/10.12997/jla.2025.14.3.298)
 
 ### 폐경 이행기 및 지질 대사
 
-- [4] Matthews et al. (2009). Are Changes in Cardiovascular Disease Risk Factors in Midlife Women Due to Chronological Aging or to the Menopausal Transition? *JACC*, 54(25), 2366–2373. [원문](https://pmc.ncbi.nlm.nih.gov/articles/PMC2856606/) · [DOI](https://doi.org/10.1016/j.jacc.2009.10.009)
+- Matthews et al. (2009). Are Changes in Cardiovascular Disease Risk Factors in Midlife Women Due to Chronological Aging or to the Menopausal Transition? *JACC*, 54(25), 2366–2373. [원문](https://pmc.ncbi.nlm.nih.gov/articles/PMC2856606/) · [DOI](https://doi.org/10.1016/j.jacc.2009.10.009)
 - 정인숙, 윤혜선, 김묘성, 황윤선 (2022). 폐경 후 이상지질혈증 발생양상과 위험요인. *Journal of Korean Academy of Nursing*, 52(2), 214–227. [DOI](https://doi.org/10.4040/jkan.21188)
 - El Khoudary et al. (2019). The menopause transition and women's health at midlife: A progress report from the Study of Women's Health Across the Nation (SWAN). *Menopause*, 26(10), 1213–1227. [DOI](https://doi.org/10.1097/GME.0000000000001424)
 
-- [6] Substantial Lipid Increases During Menopausal Transition in Korean Middle-Aged Women (2023). *Journal of Korean Medical Science*, 38, e238. [원문](https://pmc.ncbi.nlm.nih.gov/articles/PMC10412034/) · [DOI](https://doi.org/10.3346/jkms.2023.38.e238)
+- Substantial Lipid Increases During Menopausal Transition in Korean Middle-Aged Women (2023). *Journal of Korean Medical Science*, 38, e238. [원문](https://pmc.ncbi.nlm.nih.gov/articles/PMC10412034/) · [DOI](https://doi.org/10.3346/jkms.2023.38.e238)
 
 ### 폐경 단계 및 관련 증상
 
@@ -316,7 +328,7 @@ C 사유가 A보다 우선한다. LDL-C 미보유 시 현재 나이로 잠정 �
 
 ### 생활습관 관리 및 임상 가이드라인
 
-- [5] 한국지질·동맥경화학회 진료지침위원회 (2022). 이상지질혈증 진료지침 제5판. [학회](https://www.lipid.or.kr/)
+- 한국지질·동맥경화학회 진료지침위원회 (2022). 이상지질혈증 진료지침 제5판. [학회](https://www.lipid.or.kr/)
 - Kim et al. (2014). Association between physical activity and menopausal symptoms in perimenopausal women. *BMC Women's Health*, 14, 122. [DOI](https://doi.org/10.1186/1472-6874-14-122)
 - 박윤진 (2025). 폐경기 여성의 25-hydroxyvitamin D3와 이상지질혈증. *한국응용과학기술학회지*, 42(4), 553–561. [DOI](https://doi.org/10.12925/jkocs.2025.42.4.553)
 
@@ -326,10 +338,17 @@ C 사유가 A보다 우선한다. LDL-C 미보유 시 현재 나이로 잠정 �
 - Rossouw et al. (2025). Menopausal hormone therapy and cardiovascular diseases in women with vasomotor symptoms: A secondary analysis of the Women's Health Initiative randomized clinical trials. *JAMA Internal Medicine*, 185(11), 1330–1339. [DOI](https://doi.org/10.1001/jamainternmed.2025.4510)
 - Honigberg, Trinder, & Natarajan (2022). Lipoprotein(a), menopausal hormone therapy, and risk of coronary heart disease in postmenopausal individuals. *JAMA Cardiology*, 7(5), 565–568. [DOI](https://doi.org/10.1001/jamacardio.2022.0716)
 
+### AI 모델 개발 및 검증 자료
+
+- [CHARLS 외부 검증 결과](planning/WELLOOP_CHARLS_외부검증_결과.md)
+- [통합 모델 강건성 및 대안 점검 결과](planning/WELLOOP_통합모델_강건성_대안점검_결과.md)
+
 ### 데이터 출처
 
 - SWAN: [공식 웹사이트](https://www.swanstudy.org/) · [Data Access](https://www.swanstudy.org/swan-research/data-access/) · [ICPSR Series 253](https://www.icpsr.umich.edu/sites/icpsr/view/collections/253)
 - KNHANES: [국민건강영양조사](https://knhanes.kdca.go.kr/)
 - NHANES: [CDC NHANES](https://www.cdc.gov/nchs/nhanes/)
+
+- CHARLS: [공식 웹사이트](https://charls.pku.edu.cn/en/)
 
 [목차로 돌아가기](#목차)
