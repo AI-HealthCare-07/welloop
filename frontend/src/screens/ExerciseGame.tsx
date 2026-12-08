@@ -10,7 +10,8 @@ import { ChalkErase } from "../components/ChalkErase";
 // - 달성은 1분 타이머로만 판정한다. 카메라 횟수·점수는 달성률·구슬에 쓰지 않는다 (REQ-CHAL-005, REQ-GAME-004).
 // - 영상은 기기 안에서만 보여 주고 저장·전송하지 않는다. 자세 인식(MediaPipe Pose 등)은 TODO.
 // - 시간 압박·점프 동작 없음. "통증·불편함이 있어요" 버튼은 항상 보인다.
-type Phase = "notice" | "camera" | "nocamera" | "countdown" | "playing" | "between" | "pain" | "done";
+// - 불편을 고르면 "운동을 멈추고 쉬어요"로 보낸다. 끝낸 판이 없으면 "기록했어요"라고 하지 않는다 (와이어프레임 39, 설계서 4.3).
+type Phase = "notice" | "camera" | "nocamera" | "countdown" | "playing" | "between" | "pain" | "rest" | "done";
 
 export default function ExerciseGame() {
   const { code } = useParams<{ code: Code }>();
@@ -18,7 +19,7 @@ export default function ExerciseGame() {
   const { assessment, profile, cameraNoticeSeen, markCameraNotice, logs, setLogs } = useApp();
   const cap = glassDailyCap();
   const c = challenges.find((x) => x.code === code);
-  const view = recommend(assessment, profile).find((v) => v.code === code);
+  const view = recommend(assessment, profile, logs).find((v) => v.code === code);
 
   const [phase, setPhase] = useState<Phase>(cameraNoticeSeen ? "camera" : "notice");
   const [roundSec, setRoundSec] = useState(60);
@@ -27,6 +28,7 @@ export default function ExerciseGame() {
   const [rounds, setRounds] = useState(0);
   const [gotMarble, setGotMarble] = useState(true);
   const [manualMin, setManualMin] = useState("");
+  const [manualSaved, setManualSaved] = useState<number | null>(null); // 직접 입력한 분
   const [stream, setStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -77,6 +79,12 @@ export default function ExerciseGame() {
       </>
     );
   }
+
+  // 끝낸 판이나 직접 입력이 있을 때만 "기록했어요"라고 말한다
+  const recordedText = rounds
+    ? `끝낸 ${rounds}판 · ${rounds}분은 이번 주 챌린지에 들어갔어요.`
+    : manualSaved == null ? null
+    : manualSaved >= 10 ? "입력한 운동은 이번 주 챌린지에 들어갔어요." : "입력한 운동을 기록했어요. 10분 미만이라 챌린지 시간에는 들어가지 않아요.";
 
   const painButton = (
     <button className="ghost danger" onClick={() => { stopCamera(); setPhase("pain"); }}>통증·불편함이 있어요</button>
@@ -150,6 +158,7 @@ export default function ExerciseGame() {
               const day = todayKey();
               const kind = code === "ACT-11" ? "AEROBIC" : code === "ACT-12" ? "STRENGTH" : "SEATED";
               setLogs((l) => ({ ...l, manualExercise: { ...l.manualExercise, [day]: [...(l.manualExercise[day] ?? []), { kind, minutes: Number(manualMin) }] } }));
+              setManualSaved(Number(manualMin));
               setPhase("pain");
             }}
           >기록하기</button>
@@ -163,16 +172,29 @@ export default function ExerciseGame() {
           <h2>통증·불편함이 있나요?</h2>
           <div className="choices">
             <button className="choice" onClick={() => setPhase("done")}>괜찮아요</button>
-            <button className="choice" onClick={() => setPhase("done")}>조금 불편해요 (오늘은 쉴게요)</button>
+            <button className="choice" onClick={() => setPhase("rest")}>조금 불편해요</button>
             <button className="choice danger" onClick={() => nav("/emergency")}>가슴 통증·숨이 참·어지러움·한쪽 팔다리 힘 빠짐</button>
           </div>
         </div>
       )}
 
+      {phase === "rest" && (
+        <div className="card">
+          <h2>운동을 멈추고 쉬어요</h2>
+          <p className="sub" style={{ margin: "0 0 8px", lineHeight: 1.6 }}>
+            편한 자세로 앉아 천천히 숨을 고르세요. 오늘은 더 하지 않아도 괜찮아요.
+            {recordedText && <><br />{recordedText}</>}
+          </p>
+          <div className="notice"><span>ⓘ</span><span>쉬어도 불편함이 계속되거나 운동할 때마다 반복되면 다음 운동 전에 의료진과 상의해 주세요.</span></div>
+          <button className="ghost danger" style={{ width: "100%", marginBottom: 8 }} onClick={() => nav("/emergency")}>가슴 통증·숨이 참·어지러움이 생겼어요</button>
+          <button className="primary" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
+        </div>
+      )}
+
       {phase === "done" && (
         <div className="card" style={{ textAlign: "center" }}>
-          <h2>오늘 운동을 기록했어요</h2>
-          <p className="sub" style={{ margin: "0 0 10px" }}>{rounds ? `${rounds}판 · ${rounds}분` : "직접 입력한 운동"}이 이번 주 챌린지에 들어갔어요.</p>
+          <h2>{recordedText ? "오늘 운동을 기록했어요" : "이번에는 기록할 운동이 없어요"}</h2>
+          <p className="sub" style={{ margin: "0 0 10px" }}>{recordedText ?? "1분을 채운 판만 챌린지에 들어가요. 다음에 다시 해 봐요."}</p>
           <button className="primary" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
         </div>
       )}

@@ -8,7 +8,7 @@ import { useApp } from "../state/AppState";
 export function ReportCard() {
   const nav = useNavigate();
   const { assessment, profile, selectedChallenges, logs } = useApp();
-  const views = recommend(assessment, profile).filter((v) => selectedChallenges.includes(v.code) && !v.locked);
+  const views = recommend(assessment, profile, logs).filter((v) => selectedChallenges.includes(v.code) && !v.locked);
   const m = marbleCounts(logs);
   const recorded = weeklyRates.filter((w) => w.rate != null).length;
 

@@ -9,8 +9,8 @@ export const challengeIcon = { DIET: "🍱", ACTIVITY: "🏃", SMOKING: "🚭" }
 // 동시에 하는 챌린지 수는 제한하지 않는다 (v0.3, TBD-012 제안).
 export default function ChallengePicker() {
   const nav = useNavigate();
-  const { assessment, profile, selectedChallenges, toggleChallenge, setSelected } = useApp();
-  const list = recommend(assessment, profile);
+  const { assessment, profile, selectedChallenges, toggleChallenge, setSelected, logs } = useApp();
+  const list = recommend(assessment, profile, logs);
 
   // 잠긴 챌린지는 선택에서 뺀다 (운동 범위·혈압이 바뀐 경우)
   useEffect(() => {
@@ -44,9 +44,6 @@ export default function ChallengePicker() {
                 c.reason && <div className="d">{c.reason}</div>
               )}
               {!c.locked && !c.preselect && c.recommended && <span className="chip sage" style={{ marginTop: 4, display: "inline-block" }}>함께 해 볼까요?</span>}
-              {c.helpFirst && (
-                <button className="link" style={{ padding: 0, marginTop: 4, color: "var(--accent)" }} onClick={() => nav("/challenges/smoking-help")}>금연 도움말 먼저 보기 ›</button>
-              )}
             </div>
             <button
               className={`check ${on ? "on" : ""}`}

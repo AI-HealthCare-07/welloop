@@ -59,6 +59,12 @@ export default function DemoMode() {
                 <span className="big-num">{(r.probability * 100).toFixed(1)}<span className="sub"> %</span></span>
               </div>
               <p className="sub" style={{ margin: "6px 0 0" }}>{r.outcome}에 대해 모델이 계산한 값이에요. 이 사람의 위험이나 발병 확률이라는 뜻이 아니에요.</p>
+              {(persona.data.stage === "late" || persona.data.stage === "post") && (
+                // REQ-PRED-014 (#106): 이행기 후기·폐경 후는 값의 흔들림이 커서 안내를 고정하고 확률 범위는 보여 주지 않는다 (#102)
+                <div className="notice warn" style={{ marginTop: 8, marginBottom: 0 }}>
+                  <span>⚠</span><span>이 단계는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</span>
+                </div>
+              )}
             </>
           ) : (
             <>

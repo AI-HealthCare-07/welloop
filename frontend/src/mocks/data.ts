@@ -6,17 +6,14 @@ export const defaultProfile: Profile = { sex: "FEMALE", birth_date: "1975-03-15"
 
 export const defaultAssessment: Assessment = {
   consent_health_data: false,
+  consent_image_processing: false,
   menstrual_confounder: "NONE",
   last_period: "LT_3M",
   cycle_change: "UNKNOWN",
   high_ldl_dx: "NO",
   lipid_med: "NO",
-  hot_flash_days: "1_5",
-  night_sweat_days: "NONE",
-  vasomotor_discomfort: true,
   smoking: true,
-  quit_intent: true,
-  exercise_hours: "1H",
+  quit_intent: true, // 가짜 사용자는 이미 SMK-10을 시작하며 답한 상태 (아래 출석 기록과 맞춤)
   exercise_restriction: "NONE",
   checkup: { ldl: 142, exam_date: "2026-06-12", tg_status: "LT_400", waist_cm: 84, sbp: 128 },
 };
@@ -115,6 +112,7 @@ function seedLogs(): PracticeLogs {
     },
     fish: { [d(2)]: 1 },
     smoking,
+    smokingStartedOn: d(40),
   };
 }
 export const seededLogs = seedLogs();

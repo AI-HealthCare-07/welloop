@@ -3,21 +3,15 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Choices, Pills, Progress, Segmented, TopBar } from "../components/ui";
 import { useApp } from "../state/AppState";
-import type { Freq, TgStatus } from "../types";
+import type { TgStatus } from "../types";
 
 const yn = [
   { value: "YES" as const, label: "예" },
   { value: "NO" as const, label: "아니오" },
   { value: "UNKNOWN" as const, label: "모름" },
 ];
-const freq: { value: Freq; label: string }[] = [
-  { value: "NONE", label: "없음" },
-  { value: "1_5", label: "1~5일" },
-  { value: "6_8", label: "6~8일" },
-  { value: "9_13", label: "9~13일" },
-  { value: "DAILY", label: "매일" },
-];
-const STEPS = 8;
+// 초기 문진 간소화(TBD-012, #104, 챌린지 설계서 v0.3 4.2): 홍조·야간발한·불편도, 운동 습관, 금연 의향은 여기서 묻지 않는다.
+const STEPS = 7;
 
 function ageOn(birth: string, today = new Date()): number {
   const b = new Date(birth);
@@ -32,6 +26,9 @@ export default function Onboarding() {
   const { profile, setProfile, assessment: a, update, finishOnboarding } = useApp();
   const [step, setStep] = useState(0);
   const [showExample, setShowExample] = useState(false);
+  // 와이어프레임 02: 필수 동의 2개를 따로 받는다 (IN-003 일반 개인정보, IN-004 건강정보)
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreeHealth, setAgreeHealth] = useState(false); // 미리 체크해 두지 않는다
 
   const finish = (to = "/today") => { finishOnboarding(); nav(to); };
   const next = () => (step < STEPS - 1 ? setStep(step + 1) : finish());
@@ -71,10 +68,20 @@ export default function Onboarding() {
       primary = "동의하고 계속";
       body = (
         <>
-          <h1>건강정보 동의</h1>
+          <h1>개인정보·건강정보 동의</h1>
+          <div className="card">
+            <label className="toggle-row">
+              <span><b>[필수]</b> 개인정보 수집·이용 동의<br /><span className="sub">이메일·생년월일·성별. 계정을 만들고 로그인하는 데 써요.</span></span>
+              <input type="checkbox" checked={agreePrivacy} onChange={(e) => setAgreePrivacy(e.target.checked)} />
+            </label>
+            <label className="toggle-row">
+              <span><b>[필수]</b> 건강정보(민감정보) 수집·이용 동의<br /><span className="sub">폐경 단계·검사 결과·혈압·실천 기록. 챌린지 추천과 기록 관리에만 써요.</span></span>
+              <input type="checkbox" checked={agreeHealth} onChange={(e) => setAgreeHealth(e.target.checked)} />
+            </label>
+          </div>
           <div className="notice">
             <span>🛡</span>
-            <span>입력하신 건강정보는 챌린지 추천과 기록 관리에만 써요. 보험 가입 심사나 보험료 산정에는 쓰지 않아요.</span>
+            <span>건강정보는 보험 가입 심사나 보험료 산정에 쓰지 않아요. 건강정보에 동의하지 않으면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없고, 설정에서 언제든 동의하거나 철회할 수 있어요.</span>
           </div>
         </>
       );
@@ -142,55 +149,14 @@ export default function Onboarding() {
     case 5:
       body = (
         <>
-          {/* TODO(TBD-009): 아래 두 빈도 문항은 모델 전용 입력(IN-014·015). 실제 서비스에서 AI를 끄면 수집하지 않고 시연 모드로 옮길 후보 */}
-          <p className="sub" style={{ marginTop: 0 }}>지난 2주 기준</p>
-          <div className="card">
-            <h2>얼굴이 화끈거린 날</h2>
-            <Pills options={freq} value={a.hot_flash_days} onChange={(v) => update("hot_flash_days", v)} />
-          </div>
-          <div className="card">
-            <h2>밤에 땀이 난 날</h2>
-            <Pills options={freq} value={a.night_sweat_days} onChange={(v) => update("night_sweat_days", v)} />
-          </div>
-          <div className="card">
-            <h2>열감·땀·잠 때문에 불편한가요?</h2>
-            <Segmented
-              options={[{ value: "Y", label: "불편해요" }, { value: "N", label: "괜찮아요" }]}
-              value={a.vasomotor_discomfort ? "Y" : "N"}
-              onChange={(v) => update("vasomotor_discomfort", v === "Y")}
-            />
-          </div>
-        </>
-      );
-      break;
-    case 6:
-      body = (
-        <>
           <div className="card">
             <h2>담배를 피우시나요?</h2>
             <Segmented
               options={[{ value: "Y", label: "피워요" }, { value: "N", label: "안 피워요" }]}
               value={a.smoking ? "Y" : "N"}
-              onChange={(v) => { update("smoking", v === "Y"); if (v === "N") update("quit_intent", null); }}
+              onChange={(v) => { update("smoking", v === "Y"); update("quit_intent", null); }}
             />
-            {a.smoking && (
-              <>
-                <p className="sub" style={{ margin: "10px 0 6px" }}>금연할 생각이 있으세요?</p>
-                <Segmented
-                  options={[{ value: "Y", label: "있어요" }, { value: "N", label: "아직 없어요" }]}
-                  value={a.quit_intent ? "Y" : "N"}
-                  onChange={(v) => update("quit_intent", v === "Y")}
-                />
-              </>
-            )}
-          </div>
-          <div className="card">
-            <h2>숨이 찰 정도의 운동, 일주일에</h2>
-            <Pills
-              options={[{ value: "RARELY", label: "거의 안 해요" }, { value: "1H", label: "1시간" }, { value: "1_2H", label: "1~2시간" }, { value: "GE_2H", label: "2시간 반+" }]}
-              value={a.exercise_hours}
-              onChange={(v) => update("exercise_hours", v)}
-            />
+            {a.smoking && <p className="sub" style={{ margin: "10px 0 0" }}>금연 챌린지를 시작할 때 금연 생각을 한 번 여쭤볼게요.</p>}
           </div>
           <div className="card">
             <h2>의료진이 운동을 제한했나요?</h2>
@@ -254,7 +220,7 @@ export default function Onboarding() {
       <div className="footer">
         <button
           className="primary"
-          disabled={step === 0 && tooYoung}
+          disabled={(step === 0 && tooYoung) || (step === 1 && !(agreePrivacy && agreeHealth))}
           onClick={() => { if (step === 1) update("consent_health_data", true); next(); }}
         >
           {primary}
@@ -265,7 +231,9 @@ export default function Onboarding() {
             <button className="link" onClick={() => finish()}>평가까지 건너뛰기 »</button>
           </div>
         ) : step === 1 ? (
-          <button className="link" onClick={() => { update("consent_health_data", false); finish(); }}>동의하지 않음</button>
+          <button className="link" disabled={!agreePrivacy} onClick={() => { update("consent_health_data", false); finish(); }}>
+            건강정보 동의 없이 시작하기 (건강 기능 제한)
+          </button>
         ) : (
           <>
             <button className="link" onClick={() => finish()}>평가 건너뛰기 ›</button>
