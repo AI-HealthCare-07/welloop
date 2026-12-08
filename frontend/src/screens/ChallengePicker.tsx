@@ -44,9 +44,6 @@ export default function ChallengePicker() {
                 c.reason && <div className="d">{c.reason}</div>
               )}
               {!c.locked && !c.preselect && c.recommended && <span className="chip sage" style={{ marginTop: 4, display: "inline-block" }}>함께 해 볼까요?</span>}
-              {c.helpFirst && (
-                <button className="link" style={{ padding: 0, marginTop: 4, color: "var(--accent)" }} onClick={() => nav("/challenges/smoking-help")}>금연 도움말 먼저 보기 ›</button>
-              )}
             </div>
             <button
               className={`check ${on ? "on" : ""}`}

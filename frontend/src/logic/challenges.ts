@@ -11,7 +11,6 @@ export interface ChallengeView extends Challenge {
   recommended: boolean; // "함께 해 볼까요?" 표시
   preselect: boolean; // 처음에 미리 골라 둠 (DIT-10만)
   locked: string | null; // 잠금 사유. null이면 고를 수 있음
-  helpFirst?: boolean; // 금연 의향 없음 → 금연 도움말 먼저
 }
 
 // 운동 허용 범위(IN-048)별로 할 수 있는 집 운동 (설계서 4.3, 5.2.3)
@@ -47,7 +46,13 @@ export function bpSafetyHold(a: Assessment, logs?: PracticeLogs): boolean {
 export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): ChallengeView[] {
   const allowed = allowedByRestriction[a.exercise_restriction];
   const noExercise = allowed.length === 0;
-  const lowActivity = a.exercise_hours !== "GE_2H"; // 주 150분 미만
+  // 평소 운동 습관은 묻지 않는다(TBD-012). 허용 범위 안에서 먼저 권할 운동 (설계서 v0.3 4.2 R-ACT 표)
+  const firstAct: Partial<Record<Assessment["exercise_restriction"], Code[]>> = {
+    NONE: ["ACT-11", "ACT-12"],
+    WALK_ONLY: ["ACT-11", "ACT-13"],
+    SEATED_ONLY: ["ACT-13"],
+  };
+  const suggested = firstAct[a.exercise_restriction] ?? [];
   const waist = a.checkup?.waist_cm;
   const centralObesity = waist != null && waist >= (p.sex === "FEMALE" ? 85 : 90); // 실측만 (DR-023)
 
@@ -56,9 +61,8 @@ export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): Chall
     if (c.code === "DIT-10") {
       views.push({ ...c, reason: "식습관이 LDL 관리의 기본이라 먼저 권해요", recommended: true, preselect: true, locked: null });
     } else if (c.code === "SMK-10") {
-      if (!a.smoking) continue; // 흡연자에게만 보임
-      const intent = a.quit_intent === true;
-      views.push({ ...c, reason: "흡연 중이라 금연을 함께 권해요", recommended: intent, preselect: false, locked: null, helpFirst: !intent });
+      if (!a.smoking) continue; // 흡연자에게만 보임. 금연 의향은 시작 화면에서 묻는다 (설계서 v0.3 4.1 ②, 5.3)
+      views.push({ ...c, reason: "흡연 중이라 금연을 함께 권해요", recommended: true, preselect: false, locked: null });
     } else {
       let locked: string | null = null;
       if (noExercise) locked = "운동 범위를 의료진과 상의해 보세요";
@@ -66,8 +70,8 @@ export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): Chall
       else if (bpSafetyHold(a, logs)) locked = "혈압이 안정될 때까지 몸을 움직이는 챌린지는 쉬어요";
       views.push({
         ...c,
-        reason: lowActivity ? "평소 운동 시간이 권장(주 150분)보다 적다고 하셨어요" : null,
-        recommended: !locked && lowActivity,
+        reason: locked ? null : "권장 운동량(주 150분)을 집에서 1분씩 채워 봐요",
+        recommended: !locked && suggested.includes(c.code),
         preselect: false,
         locked,
       });
