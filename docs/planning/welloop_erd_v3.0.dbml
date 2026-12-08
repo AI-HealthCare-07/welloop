@@ -133,9 +133,10 @@
 // 7. Q3 삭제(IN-023·DR-030 검사 당시 단계 미수집, #102·#104): checkup_records.stage_at_checkup, enum Checkup_stage_check,
 //    Reason_code LDL_BEFORE_STAGE_ENTRY·CHECKUP_STAGE_UNKNOWN, PROFILE_UPDATE·menopause_status 메모의 Q3 참조. TBD 목록의 "TBD-036 식단 단위 목록" 삭제(IN-083 폐기)
 //    보류(다음 정리): 모델 1·2 기준 note(LDL_EXPIRED, input_snapshot, EXISTING_HIGH_LDL 등)의 통합 모델(DR-030) 정합 — 도엽님 데이터·AI 요구사항 현행화 후 반영
-// 8. 보류(은지님 결정 대기): 초기 문진에서 빠진 운동 일수·시간·강도(IN-044–046, "필요 시 챌린지에서 수집" — 칸 메모에 명시),
-//    exercise_logs.is_outdoor·is_after_meal·is_daytime(IN-062 삭제 제안)
+// 8. 보류(은지님 결정 대기): 초기 문진에서 빠진 운동 일수·시간·강도(IN-044–046, "필요 시 챌린지에서 수집" — 칸 메모에 명시)
 // 9. API 리뷰 요청(ERD에 반영하지 않음): 위에서 지운 칸을 쓰는 API 명세(v0.2_02·03·04·05)의 요청·응답 필드 정리
+// 10. 운동 기록 실외·낮 시간·식후 여부 삭제 확정(IN-062, #104 리뷰 동의, 챌린지 설계서 v0.3 PR #112): exercise_logs.is_outdoor·is_after_meal·is_daytime,
+//    이 칸에만 쓰던 exercise_types.default_outdoor(종목표 "기본 장소" 열 삭제)·is_walking(식후 여부 입력 대상) 삭제
 //
 // ===== 요구사항 PR #109(4.4·4.7 단일 서비스) 정합 (2026-12-08) =====
 // #108 다음, #109 머지 후 머지한다. 교육 프로젝트는 B 분기에 통합 모델 예측·SHAP 제공, 실제 출시 시 제외(SR-040)
@@ -979,8 +980,6 @@ Table exercise_types {
   name varchar [unique, not null, note: '종목 이름 (예: 빠르게 걷기)']
   exercise_class Exercise_class [not null, note: '분류']
   default_intensity Intensity [not null, note: '기본 체감 강도']
-  default_outdoor bool [not null, note: '기본 장소 실외 여부']
-  is_walking bool [not null, default: false, note: '걷기 종목 (식후 여부 is_after_meal 입력 대상)']
   is_seated bool [not null, default: false, note: '앉아서 하는 운동 (SEATED_ONLY 사용자 허용 판정, ACT-13)']
   sort_order integer [note: '표시 순서']
   is_active bool [not null, default: true, note: '관리자 비활성화']
@@ -1000,9 +999,6 @@ Table exercise_logs {
   minutes integer [not null, note: '실제 운동 시간 분 (1~300). TIMER는 판 수 × 1분으로 고정(쉰 시간 제외, 수정 불가 — 카메라로 타이머를 채운 기록이 1분부터 세는 근거, v0.3 5.2.2. 체감 강도·횟수만 수정, PR #99 리뷰 제안). 환산은 계산할 때만']
   intensity Intensity [not null, note: '사용자가 고른 체감 강도 — 판정 기준 (TIMER 기록은 설계 강도를 미리 선택, 사용자가 확인·변경)']
   source Exercise_log_source [not null, default: 'MANUAL', note: '기록 출처 — WEEKLY_TOTAL 합산 규칙이 출처마다 다름 (챌린지 설계서 v0.3 5.2·6.1)']
-  is_outdoor bool [note: '실외 여부']
-  is_after_meal bool [note: '식후 여부 (걷기 종목만)']
-  is_daytime bool [note: '낮 시간 여부 (실외일 때만). v0.3에서 OUT-10 삭제로 판정에 쓰지 않음 — 컬럼 유지 여부 API 리뷰']
   rounds integer [note: '집 운동 판 수 (TIMER 기록만, 1 이상). 1분을 채운 판 수 — 유리구슬 계산 원본(하루 상한 적용, 챌린지 설계서 v0.3 5.2·6.6). MANUAL은 null. API 36 추가 요청']
   sets integer [note: '세트 수 (선택, 0 이상) — 운동 기록 직접 입력용 (API 36). 집 운동 판 수는 rounds']
   reps integer [note: '횟수 (선택, 0 이상) — 직접 입력 (API 36). 달성 판정에는 쓰지 않음']
