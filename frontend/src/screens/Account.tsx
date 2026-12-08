@@ -79,10 +79,16 @@ export function Settings() {
       <div className="card">
         <h2>동의 관리</h2>
         <label className="toggle-row">
-          <span>건강정보 수집·이용 (필수 아님)</span>
+          <span>건강정보(민감정보) 수집·이용<br /><span className="sub">건강 기능 이용 시 필수</span></span>
           <input type="checkbox" checked={assessment.consent_health_data} onChange={(e) => update("consent_health_data", e.target.checked)} />
         </label>
-        <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>동의를 철회하면 맞춤 안내 없이 기록 기능만 쓸 수 있어요.</p>
+        <label className="toggle-row">
+          <span>검진 결과지·음식 사진 처리<br /><span className="sub">사진·PDF 인식을 쓸 때 필수</span></span>
+          <input type="checkbox" checked={!!assessment.consent_image_processing} onChange={(e) => update("consent_image_processing", e.target.checked)} />
+        </label>
+        <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>
+          건강정보 동의를 철회하면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없어요. 사진 처리 동의를 철회해도 직접 입력은 계속 쓸 수 있어요.
+        </p>
       </div>
       <div className="choices">
         <button className="ghost" onClick={() => nav("/demo")}>교육용 AI 예측 시연 모드</button>

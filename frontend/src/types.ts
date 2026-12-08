@@ -10,7 +10,8 @@ export interface Profile {
 }
 
 export interface Assessment {
-  consent_health_data: boolean;
+  consent_health_data: boolean; // IN-004 건강정보(민감정보) 별도 동의. 건강정보 기능 이용 시 필수
+  consent_image_processing?: boolean; // IN-005 사진·PDF 처리 동의. 인식 최초 사용 전 따로 받는다 (ERD IMAGE_PROCESSING)
   menstrual_confounder: "NONE" | "YES" | "UNKNOWN"; // Q0 통합 문항 (IN-024~025)
   last_period: "LT_3M" | "3_12M" | "GE_12M" | "NONE_OR_UNKNOWN";
   cycle_change: "NO_CHANGE" | "CHANGED" | "UNKNOWN";
@@ -64,4 +65,5 @@ export interface PracticeLogs {
   diet: Record<string, { items: Record<string, boolean | null>; done: boolean }>;
   fish: Record<string, number>; // DIT-05 등푸른 생선 (주간 횟수)
   smoking: Record<string, "NO_SMOKE" | "SMOKED">;
+  homeBp?: Record<string, { sbp: number; dbp: number; at: string }>; // 가정혈압 (그날 마지막 측정, SR-035)
 }
