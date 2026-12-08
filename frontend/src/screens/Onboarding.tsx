@@ -32,6 +32,9 @@ export default function Onboarding() {
   const { profile, setProfile, assessment: a, update, finishOnboarding } = useApp();
   const [step, setStep] = useState(0);
   const [showExample, setShowExample] = useState(false);
+  // 와이어프레임 02: 필수 동의 2개를 따로 받는다 (IN-003 일반 개인정보, IN-004 건강정보)
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreeHealth, setAgreeHealth] = useState(false); // 미리 체크해 두지 않는다
 
   const finish = (to = "/today") => { finishOnboarding(); nav(to); };
   const next = () => (step < STEPS - 1 ? setStep(step + 1) : finish());
@@ -71,10 +74,20 @@ export default function Onboarding() {
       primary = "동의하고 계속";
       body = (
         <>
-          <h1>건강정보 동의</h1>
+          <h1>개인정보·건강정보 동의</h1>
+          <div className="card">
+            <label className="toggle-row">
+              <span><b>[필수]</b> 개인정보 수집·이용 동의<br /><span className="sub">이메일·생년월일·성별. 계정을 만들고 로그인하는 데 써요.</span></span>
+              <input type="checkbox" checked={agreePrivacy} onChange={(e) => setAgreePrivacy(e.target.checked)} />
+            </label>
+            <label className="toggle-row">
+              <span><b>[필수]</b> 건강정보(민감정보) 수집·이용 동의<br /><span className="sub">폐경 단계·검사 결과·혈압·실천 기록. 챌린지 추천과 기록 관리에만 써요.</span></span>
+              <input type="checkbox" checked={agreeHealth} onChange={(e) => setAgreeHealth(e.target.checked)} />
+            </label>
+          </div>
           <div className="notice">
             <span>🛡</span>
-            <span>입력하신 건강정보는 챌린지 추천과 기록 관리에만 써요. 보험 가입 심사나 보험료 산정에는 쓰지 않아요.</span>
+            <span>건강정보는 보험 가입 심사나 보험료 산정에 쓰지 않아요. 건강정보에 동의하지 않으면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없고, 설정에서 언제든 동의하거나 철회할 수 있어요.</span>
           </div>
         </>
       );
@@ -254,7 +267,7 @@ export default function Onboarding() {
       <div className="footer">
         <button
           className="primary"
-          disabled={step === 0 && tooYoung}
+          disabled={(step === 0 && tooYoung) || (step === 1 && !(agreePrivacy && agreeHealth))}
           onClick={() => { if (step === 1) update("consent_health_data", true); next(); }}
         >
           {primary}
@@ -265,7 +278,9 @@ export default function Onboarding() {
             <button className="link" onClick={() => finish()}>평가까지 건너뛰기 »</button>
           </div>
         ) : step === 1 ? (
-          <button className="link" onClick={() => { update("consent_health_data", false); finish(); }}>동의하지 않음</button>
+          <button className="link" disabled={!agreePrivacy} onClick={() => { update("consent_health_data", false); finish(); }}>
+            건강정보 동의 없이 시작하기 (건강 기능 제한)
+          </button>
         ) : (
           <>
             <button className="link" onClick={() => finish()}>평가 건너뛰기 ›</button>

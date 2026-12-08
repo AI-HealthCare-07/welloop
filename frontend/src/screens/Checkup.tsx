@@ -12,7 +12,7 @@ import type { Checkup, TgStatus } from "../types";
 export function CheckupInput() {
   const nav = useNavigate();
   const { assessment, update } = useApp();
-  const [step, setStep] = useState<"pick" | "pdfpw" | "form" | "confirm">("pick");
+  const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
   const [pdfPw, setPdfPw] = useState("");
   const [draft, setDraft] = useState<Checkup>(assessment.checkup ?? { ldl: null, exam_date: null, tg_status: "UNKNOWN", waist_cm: null, sbp: null });
@@ -41,22 +41,48 @@ export function CheckupInput() {
         <>
           <p className="sub">건강검진 결과지에서 LDL 콜레스테롤·중성지방·허리둘레·혈압·검사일만 읽어요. 이름·주민번호 같은 정보는 쓰지 않아요.</p>
           <div className="choices">
-            <label className="choice upload">📷 결과지 사진 찍기·올리기
-              <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files?.length) recognize("photo"); e.target.value = ""; }} />
-            </label>
-            <label className="choice upload">📄 결과지 PDF 올리기
-              <input type="file" accept="application/pdf" hidden onChange={(e) => { if (e.target.files?.length) setStep("pdfpw"); e.target.value = ""; }} />
-            </label>
+            {assessment.consent_image_processing ? (
+              <>
+                <label className="choice upload">📷 결과지 사진 찍기·올리기
+                  <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files?.length) recognize("photo"); e.target.value = ""; }} />
+                </label>
+                <label className="choice upload">📄 결과지 PDF 올리기
+                  <input type="file" accept="application/pdf" hidden onChange={(e) => { if (e.target.files?.length) setStep("pdfpw"); e.target.value = ""; }} />
+                </label>
+              </>
+            ) : (
+              <button className="choice" onClick={() => setStep("imgconsent")}>📷 결과지 사진·PDF로 넣기</button>
+            )}
             <button className="choice" onClick={() => setStep("form")}>⌨ 직접 입력하기</button>
           </div>
           <div className="card" style={{ marginTop: 12 }}>
             <h2>결과지가 없나요?</h2>
             <p className="sub" style={{ margin: 0, lineHeight: 1.6 }}>
-              국민건강보험공단 누리집이나 'The건강보험' 앱에서 건강검진 결과를 조회하고 PDF로 받을 수 있어요.
-              검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
+              이미 쓰고 있는 곳에서 조회하면 돼요. 검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
             </p>
+            <ul className="plain" style={{ margin: "8px 0 0" }}>
+              <li><b>국민건강보험공단 누리집</b> · 검진 결과 조회, PDF로 받아 올리거나 직접 입력</li>
+              <li><b>건강보험25시 앱</b> · 검진 결과 조회, PDF로 받아 올리거나 직접 입력</li>
+              <li><b>나의건강기록 앱</b> · 검진 결과 조회 후 값을 직접 입력 (PDF 받기는 안 돼요)</li>
+            </ul>
           </div>
         </>
+      )}
+
+      {step === "imgconsent" && (
+        <div className="card">
+          <h2>결과지 사진·PDF 처리 동의</h2>
+          <ul className="plain">
+            <li>LDL 콜레스테롤·중성지방·허리둘레·혈압·검사일만 읽어요.</li>
+            <li>이름·주민번호·주소 같은 정보는 쓰지 않아요. 필요한 부분만 고를 수 있어요.</li>
+            <li>원본 파일은 값을 확인하거나 취소하면 바로 지우고 보관하지 않아요.</li>
+          </ul>
+          <p className="sub" style={{ margin: "0 0 10px" }}>동의하지 않아도 직접 입력은 쓸 수 있어요. 설정 › 동의 관리에서 철회할 수 있어요.</p>
+          <div className="grid2">
+            <button className="primary" onClick={() => { update("consent_image_processing", true); setStep("pick"); }}>동의하고 올리기</button>
+            <button className="ghost" onClick={() => setStep("form")}>직접 입력할게요</button>
+          </div>
+        </div>
       )}
 
       {step === "pdfpw" && (
