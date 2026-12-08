@@ -38,7 +38,7 @@ class TestUserMeApis(TestCase):
             "sex": "MALE",
             "birth_date": "1990-10-10",
         }
-        update_data = {"sex": "FEMALE"}
+        update_data = {"sex": "FEMALE", "email": "hijack@example.com"}
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             await client.post("/api/v1/auth/signup", json=signup_data)
 
@@ -50,6 +50,7 @@ class TestUserMeApis(TestCase):
             response = await client.patch("/api/v1/users/me", json=update_data, headers=headers)
         assert response.status_code == status.HTTP_200_OK
         assert response.json()["sex"] == "FEMALE"
+        assert response.json()["email"] == email  # 이메일은 PATCH로 바뀌지 않는다
 
     async def test_get_user_me_unauthorized(self):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:

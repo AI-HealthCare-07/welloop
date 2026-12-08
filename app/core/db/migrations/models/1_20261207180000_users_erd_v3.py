@@ -5,9 +5,11 @@ RUN_IN_TRANSACTION = True
 
 # ERD v3.0 users·consents 정합. 기존 행을 보존하도록 컬럼은 이름만 바꾼다.
 # 이름·전화번호는 수집하지 않으므로(SR-002) 삭제, is_admin → role, is_active → status.
+# MySQL DDL은 자동 커밋되므로, 중복 이메일로 실패해도 테이블이 그대로 남도록 고유 인덱스를 먼저 건다.
 async def upgrade(db: BaseDBAsyncClient) -> str:
     return """
-        ALTER TABLE `users`
+        ALTER TABLE `users` ADD UNIQUE INDEX `email` (`email`);
+ALTER TABLE `users`
     RENAME COLUMN `id` TO `user_id`,
     RENAME COLUMN `hashed_password` TO `password`,
     RENAME COLUMN `birthday` TO `birth_date`,
@@ -25,8 +27,7 @@ ALTER TABLE `users`
     DROP COLUMN `phone_number`,
     DROP COLUMN `is_active`,
     DROP COLUMN `is_admin`,
-    DROP COLUMN `last_login`,
-    ADD UNIQUE INDEX `email` (`email`);
+    DROP COLUMN `last_login`;
 CREATE TABLE IF NOT EXISTS `consents` (
     `id` BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
     `consent_type` VARCHAR(17) NOT NULL COMMENT 'PRIVACY_GENERAL: PRIVACY_GENERAL\nHEALTH_DATA: HEALTH_DATA\nIMAGE_PROCESSING: IMAGE_PROCESSING\nPUSH_NOTIFICATION: PUSH_NOTIFICATION\nEXTERNAL_AI: EXTERNAL_AI',
@@ -57,11 +58,10 @@ ALTER TABLE `users`
     DROP COLUMN `failed_login_count`,
     DROP COLUMN `locked_until`,
     DROP COLUMN `withdrawn_at`,
-    MODIFY COLUMN `sex` VARCHAR(6) NOT NULL COMMENT 'MALE: MALE\nFEMALE: FEMALE',
+    CHANGE COLUMN `sex` `gender` VARCHAR(6) NOT NULL COMMENT 'MALE: MALE\nFEMALE: FEMALE',
     RENAME COLUMN `user_id` TO `id`,
     RENAME COLUMN `password` TO `hashed_password`,
-    RENAME COLUMN `birth_date` TO `birthday`,
-    RENAME COLUMN `sex` TO `gender`;"""
+    RENAME COLUMN `birth_date` TO `birthday`;"""
 
 
 MODELS_STATE = (

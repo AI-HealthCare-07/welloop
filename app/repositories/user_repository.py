@@ -6,7 +6,7 @@ from pydantic import EmailStr
 from app.core import config
 from app.models.users import Sex, User
 
-ALLOWED_UPDATE_FIELDS = ["email", "sex", "birth_date"]
+ALLOWED_UPDATE_FIELDS = ["sex", "birth_date"]
 UPDATED_AT_FIELD = "updated_at"
 
 

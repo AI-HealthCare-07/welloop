@@ -12,8 +12,6 @@ class UserManageService:
         self.auth_service = AuthService()
 
     async def update_user(self, user: User, data: UserUpdateRequest) -> User:
-        if data.email:
-            await self.auth_service.check_email_exists(data.email)
         async with in_transaction():
             await self.repo.update_instance(user=user, data=data.model_dump(exclude_none=True))
             await user.refresh_from_db()
