@@ -1,497 +1,661 @@
+<!-- 04 START -->
 # WELLOOP API 명세서 v0.2 — 영역 04 (맞춤형 챌린지·실천 기록·증상·복약·게이미피케이션)
 
 ## 04. 맞춤형 생활습관 챌린지 · 실천 · 증상 · 복약 · 게이미피케이션
 
-* **관련 테이블**: `user_categories`, `challenges`, `user_challenges`, `challenge_logs`, `challenge_log_items`, `weekly_challenge_results`, `weekly_summaries`, `level_suggestions`, `exercise_types`, `exercise_logs`, `sleep_logs`, `mrs_logs`, `medication_status_logs`, `record_change_logs`, `safety_alerts`, `user_streaks`, `user_badges`, `model_determinations`, `determination_reasons`
-* **관련 요구사항**: `REQ-CHAL-001~004`, `REQ-CHAL-006`, `REQ-CHAL-008`, `REQ-CHAL-010`, `REQ-LOG-001`, `REQ-LOG-005`, `REQ-LOG-007~008`, `REQ-PRED-005`, `REQ-GAME-001~003`, `REQ-FOOD-003`, `DR-023`, `SR-003`, `SR-017~026`, `SR-034~035`, `SR-037`, `SR-043`, `TBD-013`, `TBD-015~018`, `TBD-030`, `TBD-032`, `TBD-036`
-* **공통 Enum 정의**:
-  * `Health_care_area` *(`REQ-CHAL-001` 4.5 건강관리 관심 영역 8종 — 챌린지 수행 영역과 구분)*: `DIET` / `ACTIVITY` / `WEIGHT_WAIST` / `SMOKING_CESSATION` / `SLEEP_REST` / `VITAMIN_D_OUTDOOR` / `MENOPAUSE_SYMPTOM` / `HEALTH_MONITORING`
-  * `Challenge_category` *(ERD v3.0 · 챌린지 설계서 5장 기준 MVP 챌린지 9개 + 기록 도구 1개: `DIT-10`, `ACT-11~14`, `SMK-10`, `OUT-10`, `RST-11~13`)*: `DIET` (식습관 `DIT-10`, 핵심) / `ACTIVITY` (신체활동 `ACT-11~14`, 핵심) / `WAIST` (체중·허리둘레 — 설계서 5.6.1에 따라 MVP 단독 챌린지 없음, 건강 기록 `health_logs`로 관리·코드만 유지) / `SMOKING` (금연 `SMK-10`, 핵심·흡연자 대상 — 간접흡연은 안내 콘텐츠) / `ALCOHOL` (절주 — MVP 제외, 값만 유지) / `OUTDOOR` (야외활동 `OUT-10`, 보조) / `REST` (수면·휴식 `RST-11~12` 및 수면 기록 도구 `RST-13`, 보조)
-  * `Challenge_cycle` *(ERD v3.0)*: `DAILY` (일간 챌린지) / `WEEKLY` (주간 챌린지 — `assigned_date`는 해당 주 월요일 고정)
-  * `Goal_type` *(ERD v3.0 · 챌린지 설계서 v0.2)*: `WEEKLY_DAYS` (주 N일 실천) / `WEEKLY_COUNT` (주 N회 실천, 하루 최대 1회) / `WEEKLY_TOTAL` (주 N분 — 집 유산소 타이머 `source = TIMER` 시간(체감 강도 무관 휴식 포함 그대로 합산) + 직접 입력 `source = MANUAL` 기록 중 유산소·중강도 이상·10분 이상 기록(고강도 2배 환산)) / `ONCE` (한 번 하면 끝 — 달성률 제외) / `EVENT_RATIO` (상황 있는 날 중 N% — 기록 없는 주는 미집계) / `TOOL` (도구형 — 판정·달성률·연속 기록·단계 조정 및 동시 진행 개수 제외 `RST-13`) / `DAILY_CHECKLIST` (기록한 날마다 확인 항목 중 지킨 비율을 주 N일 분량 채우기 `DIT-10`, 항목 결과는 `challenge_log_items`) / `STREAK` (매일 지키기, 연속·누적 일수 `SMK-10`, `REQ-CHAL-006`, 단계 없음)
-  * `Exercise_log_source` *(챌린지 설계서 5.2·5.2.1 · 차기 ERD `exercise_logs.source` 반영)*: `TIMER` (집 운동 타이머 완료 자동 생성 — `WEEKLY_TOTAL` 합산 시 체감 강도와 관계없이 휴식 포함 시간 그대로 반영) / `MANUAL` (사용자 직접 입력 — `WEEKLY_TOTAL` 합산 시 유산소·중강도 이상·10분 이상만 반영하며 고강도는 2배 환산)
-  * `User_challenge_status` *(ERD v3.0)*: `ACTIVE` (진행 중) / `MAINTENANCE` (유지 모드 — 주 1회 확인) / `PAUSED` (잠시 쉬기 — 사용자 선택) / `SAFETY_HOLD` (안전 제한 `SR-035` — 실천 독려 알림 대상 제외) / `ENDED` (종료·변경 — 사유는 `end_reason`)
-  * `Challenge_end_reason` *(ERD v3.0 · `REQ-CHAL-008`)*: `USER_STOPPED` (사용자가 그만둠·다른 챌린지로 변경 — 미달성 미처리) / `ADMIN_DEACTIVATED` (관리자 비활성화 — 미달성 미처리, 기존 기록·배지 유지) / `SAFETY_EXCLUDED` (안전 조건 변경으로 허용 불가 `IN-048`, `SR-020`) / `COMPLETED` (완료)
-  * `Challenge_modify_action` *(`REQ-CHAL-008`)*: `STOP` (중도 중단) / `CHANGE_LEVEL` (단계 변경) / `REPLACE` (다른 챌린지로 교체)
-  * `Event_result` *(ERD v3.0)*: `NO_EVENT` (상황 없음) / `KEPT` (상황 있음·지킴) / `NOT_KEPT` (상황 있음·못 지킴)
-  * `Checklist_result` *(ERD v3.0 · `challenge_log_items`)*: `KEPT` (지켰어요 — 분자·분모 포함) / `NOT_KEPT` (못 지켰어요 — 「오늘 확인 마치기」 시 미체크 항목 반영, 분모만 포함; 날 단위 미기록은 `challenge_logs.checklist_closed_at = null`로 처리)
-  * `Exercise_class` *(ERD v3.0)*: `AEROBIC` (유산소) / `STRENGTH` (근력 — 요가·필라테스 포함) / `FLEXIBILITY` (유연성 — 스트레칭·체조)
-  * `Intensity` *(ERD v3.0)*: `LIGHT` (가벼움) / `MODERATE` (중강도) / `VIGOROUS` (고강도 — `v2.0 HARD`에서 변경)
-  * `Yes_no_unknown` *(ERD v3.0 · `REQ-LOG-008`, `IN-068` 지질강하제 복용 상태)*: `NO` (아니오 / 미해당) / `YES` (예 / 해당) / `UNKNOWN` (모름)
+* **관련 테이블**: `user_categories`, `challenges`, `user_challenges`(`quit_intention`, `started_on` 포함), `challenge_logs`, `challenge_log_items`, `weekly_challenge_results`, `weekly_summaries`, `level_suggestions`, `exercise_types`, `exercise_logs`, `mrs_logs`, `questionnaires`(현재 복약 상태 `IN-027`), `record_change_logs`, `safety_alerts`, `user_streaks`, `user_badges`, `model_determinations`, `determination_reasons`, `risk_predictions` *(수면·기상 기록 `sleep_logs`는 챌린지 v0.3에 따라 03 구역 건강 기록 API `28-5`·`28-6번`으로 이동)*
+* **관련 요구사항**: `REQ-CHAL-001~011`, `REQ-LOG-001`, `REQ-LOG-005`, `REQ-LOG-007~008`, `REQ-PRED-005`, `REQ-DASH-004`, `REQ-GAME-001~004`, `REQ-FOOD-003`, `DR-023`, `DR-030`, `SR-003`, `SR-017~026`, `SR-033~035`, `SR-037`, `SR-043`, `TBD-011~018`, `TBD-025`, `TBD-030`, `TBD-032`, `TBD-036`
+* **공통 Enum 정의 (ERD v3.0 · 챌린지 설계 v0.3 정합)**:
+  * `Challenge_category` *(v0.3 기준 MVP 챌린지 3개 영역 5종: `DIT-10`, `ACT-11~13`, `SMK-10`)*:
+    * `DIET`: 식습관 (`DIT-10` 식단 사진 기록, 핵심)
+    * `ACTIVITY`: 신체활동 (`ACT-11` 제자리 걷기 · `ACT-12` 스쿼트 · `ACT-13` 앉아서 팔 들기, 핵심 — P2 후보 `ACT-14` 앉아서 박수치기 · `ACT-15` 한 발 균형잡기)
+    * `WAIST`: 체중·허리둘레 (단독 챌린지 없음 — 건강 기록 `health_logs` 영역 활성화 및 주 1회 허리둘레 기록 알림 켜기·끄기용)
+    * `SMOKING`: 금연 (`SMK-10` 금연 연속 일수·출석부, 핵심·흡연자 대상)
+    * `ALCOHOL` / `OUTDOOR` / `REST`: MVP 챌린지 미사용 (Enum 값만 유지; 수면 시간은 건강 기록 `sleep_logs`)
+  * `Challenge_cycle`: `DAILY` (일간 챌린지) / `WEEKLY` (주간 챌린지 — 주 시작 기준 월요일 `week_start`, 한국 시간)
+  * `Goal_type`:
+    * `WEEKLY_DAYS`: 주 N일 실천 (`ACT-12` 스쿼트 주 1·2·3일, `ACT-13` 앉아서 팔 들기 주 3·5·5일 — 하루 여러 판 해도 1일)
+    * `WEEKLY_TOTAL`: 주 N분 채우기 (`ACT-11` 제자리 걷기 주 60·100·150분 — `ACT-11` 카메라 게임 `TIMER` 판 시간 `rounds × 1분`[쉰 시간 제외, `ACT-12·13` 판 미포함] + 직접 입력 `MANUAL` 기록 중 유산소 `AEROBIC`·강도 무관·10분 이상 기록을 시간 그대로 1배 합산; 고강도 2배 환산은 중강도 이상 **유산소** 운동 시간 집계에만 사용)
+    * `DAILY_CHECKLIST`: 기록한 날마다 확인 항목(`DIT-01·02·03·04·06` 5개) 중 지킨 비율을 주 N일 분량(주 3·5·7일) 채우기 (`DIT-10`, `DIT-05` 등푸른 생선은 주간 횟수만 별도 표시)
+    * `STREAK`: 매일 지키기, 현재 연속 일수(개근)와 누적 일수(정근) 집계 (`SMK-10`, 단계 없음, 주간 기록 3일 미만 시 달성률 미집계)
+    * `WEEKLY_COUNT` / `ONCE` / `EVENT_RATIO` / `TOOL`: v0.3 MVP 미사용 (Enum 값만 유지)
+  * `Exercise_log_source`:
+    * `TIMER`: 집 운동 카메라 게임(`ACT-11~13`)에서 「그만하기」 클릭 시 자동 생성 (`minutes = rounds × 1분` 고정, 판 사이 휴식 제외, 유리구슬 지급 원본)
+    * `MANUAL`: 사용자 운동 기록 직접 입력 (`IN-062` 종목·시간·체감 강도, 카메라 미사용 대체 수단 포함 — 챌린지 달성에는 반영하되 유리구슬 미지급)
+  * `User_challenge_status`: `ACTIVE` (진행 중) / `MAINTENANCE` (유지 모드 — 주 1회 확인) / `PAUSED` (잠시 쉬기) / `SAFETY_HOLD` (안전 제한 `SR-035` — 실천 독려 알림 제외) / `ENDED` (종료·변경 — 사유는 `end_reason`)
+  * `Challenge_end_reason` (`REQ-CHAL-008`): `USER_STOPPED` / `ADMIN_DEACTIVATED` / `SAFETY_EXCLUDED` / `COMPLETED`
+  * `Challenge_modify_action`: `STOP` (중도 중단) / `CHANGE_LEVEL` (단계 변경) / `REPLACE` (다른 챌린지로 교체)
+  * `Checklist_result`: `KEPT` (지켰어요 — 분자·분모 포함) / `NOT_KEPT` (못 지켰어요 — 「오늘 확인 마치기」 결재 도장 시 미체크 항목 반영, 분모만 포함; 도장 전 날 단위 미기록은 `checklist_closed_at = null`)
+  * `Weekly_result`: `ACHIEVED` (100% — "참 잘했어요") / `ALMOST` (60~99% — "잘했어요") / `STARTED` (1~59% — "시작했어요") / `RESTED` (0% — 쉬어 간 주) / `NO_RECORD` (기록 없음 — `0%`와 구분 `REQ-DASH-005`)
+  * `Suggestion_type`: `LEVEL_UP` / `LEVEL_DOWN` / `SWITCH` / `MAINTAIN`
+  * `Suggestion_status`: `PENDING` / `ACCEPTED` / `DECLINED`
+  * `Exercise_class`: `AEROBIC` (유산소) / `STRENGTH` (근력 — 요가·필라테스·앉아서 하는 운동 포함) / `FLEXIBILITY` (유연성 — 스트레칭·체조, 운동 기록으로만 보존)
+  * `Intensity`: `LIGHT` (가벼움) / `MODERATE` (중강도) / `VIGOROUS` (고강도)
+  * `Yes_no_unknown` (`IN-027` 현재 지질강하제 복용 여부 / `IN-050` 금연 의향): `NO` (아니오 / 미복용 / 아직 없음) / `YES` (예 / 복용 중 / 있음) / `UNKNOWN` (모름)
 
 ### 04 구역 API 목록 요약
 
 | No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 |
-|---|---|---|---|---|---|
-| 30 | `GET` | `/api/v1/users/me/categories` | 내 건강관리 관심 영역 목록 조회 (`Health_care_area` 8종) | P0 | REQ-CHAL-001 |
-| 31 | `PUT` | `/api/v1/users/me/categories` | 내 건강관리 관심 영역 선택 저장 | P0 | REQ-CHAL-001 |
-| 32 | `GET` | `/api/v1/challenges/recommendations` | 임상 지침 기반 맞춤형 MVP 챌린지 추천 목록 조회 (`DIT-10`·`ACT-11~14`·`SMK-10`·`OUT-10`·`RST-11~13`) | P0 | REQ-CHAL-001~003, REQ-CHAL-010, DR-023, SR-017~023 |
-| 33 | `POST` | `/api/v1/challenges/active` | 활성 챌린지 선택 및 배정 (`user_challenges`, `TOOL` 개수 제외) | P0 | REQ-CHAL-002, SR-020~021 |
-| 34 | `GET` | `/api/v1/challenges/active` | 배정된 일간·주간 챌린지 진행 현황 및 달성률 조회 (연속·누적 일수 및 달성률 제외 규칙 포함) | P0 | REQ-CHAL-002, REQ-CHAL-004, REQ-CHAL-006 |
-| 34-1 | `PATCH` | `/api/v1/challenges/active/{user_challenge_id}` | 활성 챌린지 중도 중단·단계 변경·교체 (`user_challenges.end_reason`) | P0 | REQ-CHAL-008, SR-020~021, SR-034 |
-| 35 | `POST` | `/api/v1/challenges/weekly-transition` | 주간 결과 기반 다음 주 단계 변경·유지·휴식 제안 수락 (`level_suggestions`) | P0 | REQ-CHAL-002, REQ-GAME-002 |
-| 36 | `POST` | `/api/v1/activity-logs` | 생활습관·운동 실천 기록 (`source: TIMER \| MANUAL`, 근력 `sets`/`reps`, 통증·응급 확인 포함) | P0 | REQ-LOG-001, REQ-CHAL-004, REQ-CHAL-006, SR-035 |
-| 36-1 | `PUT` | `/api/v1/challenges/active/{user_challenge_id}/checklist-items` | 식단 확인 항목(`DIT-01~06`) 체크 상태 저장 (`challenge_log_items`, 자동 달성 확정 금지) | P1 | REQ-CHAL-004, REQ-FOOD-003, TBD-013, TBD-036 |
-| 36-2 | `POST` | `/api/v1/challenges/active/{user_challenge_id}/checklist/close` | 식단 확인 「오늘 확인 마치기」 (`checklist_closed_at` 확정 및 미체크 `NOT_KEPT` 반영) | P1 | REQ-CHAL-004, TBD-013, TBD-036 |
-| 37 | `PATCH` | `/api/v1/activity-logs/{log_id}` | 생활습관·운동 실천 기록 수정 (`record_change_logs` 30일 보관) | P0 | REQ-LOG-001, REQ-LOG-005, SR-037, TBD-013 |
-| 37-1 | `DELETE` | `/api/v1/activity-logs/{log_id}` | 생활습관·운동 실천 기록 삭제 (`record_change_logs` 30일 보관) | P0 | REQ-LOG-001, REQ-LOG-005, SR-037 |
-| 38 | `POST` | `/api/v1/symptom-logs` | 폐경 관련 증상 MRS 11문항 기록 (`mrs_logs`) | P1 | REQ-LOG-007, SR-024, TBD-032 |
-| 39 | `GET` | `/api/v1/symptom-logs` | 폐경 관련 증상 MRS 11문항 기록 내역 조회 (`mrs_logs`) | P1 | REQ-LOG-007, SR-003, SR-037 |
-| 39-1 | `POST` | `/api/v1/sleep-logs` | 수면 기록 (`RST-13`, `IN-067` — 잠든 시각 `slept_at` · 일어난 시각 `woke_at` 기록) | P1 | REQ-LOG-007, SR-037, TBD-013 |
-| 39-2 | `GET` | `/api/v1/sleep-logs` | 수면 기록 내역 조회 (`slept_at`, `woke_at`, 산출 수면 시간 포함) | P1 | REQ-LOG-007, SR-003, SR-037 |
-| 40 | `POST` | `/api/v1/medication-logs` | 지질강하제 복용 상태 기록 (`medication_status_logs` · 재판정 연동) | P0(최소 범위) | REQ-LOG-008, REQ-PRED-005, SR-026, SR-043 |
-| 41 | `PATCH` | `/api/v1/medication-logs/{medication_id}` | 지질강하제 복용 상태 변경 (`medication_status_logs` · 재판정 연동) | P0(최소 범위) | REQ-LOG-008, REQ-PRED-005, SR-026, SR-037, SR-043 |
-| 42 | `GET` | `/api/v1/medication-logs` | 내 지질강하제 복용 상태 이력 조회 (`medication_status_logs`) | P0(최소 범위) | REQ-LOG-008, SR-003, SR-037, SR-043 |
-| 43 | `GET` | `/api/v1/gamification/summary` | 연속 실천 기록(`user_streaks` — MVP는 연속 주 우선), 주간 목표 및 성취 배지(P2) 조회 | P1 (배지 P2) | REQ-GAME-001~003, REQ-CHAL-006, SR-034 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 30 | `GET` | `/api/v1/users/me/categories` | 내 관리·기록 카테고리 활성화 목록 조회 (`Challenge_category` 정합) | P0 | `REQ-CHAL-001` |
+| 31 | `PUT` | `/api/v1/users/me/categories` | 내 관리·기록 카테고리 켜기·끄기 저장 (`WAIST` 주 1회 알림 연동) | P0 | `REQ-CHAL-001`, `REQ-NOTI-001` |
+| 32 | `GET` | `/api/v1/challenges/recommendations` | 임상 지침 기반 맞춤형 MVP 챌린지 5종 추천 조회 (개수 제한 없음 · 출처는 안내서 분리) | P0 | `REQ-CHAL-001~003`, `REQ-CHAL-010`, `DR-023`, `SR-017~021` |
+| 33 | `POST` | `/api/v1/challenges/active` | 활성 챌린지 선택 및 배정 (`SMK-10` 전용 `quit_intention`·`started_on` 포함) | P0 | `REQ-CHAL-002`, `REQ-CHAL-006`, `SR-020~021` |
+| 34 | `GET` | `/api/v1/challenges/active` | 진행 중 챌린지 현황·달성률(0~100)·금연 개근/정근·`show_quit_support`·MRS 안내 여부 조회 | P0 | `REQ-CHAL-002`, `REQ-CHAL-004`, `REQ-CHAL-006` |
+| 34-1 | `PATCH` | `/api/v1/challenges/active/{user_challenge_id}` | 활성 챌린지 중도 중단·단계 변경·교체 (`user_challenges.end_reason`) | P0 | `REQ-CHAL-008`, `SR-020~021`, `SR-034` |
+| 35 | `POST` | `/api/v1/challenges/weekly-transition` | 주간 결과 기반 다음 주 단계 변경·유지·교체 제안 응답 (`level_suggestions`) | P0 | `REQ-CHAL-002`, `REQ-GAME-002` |
+| 35-1 | `GET` | `/api/v1/exercise-types` | 운동 기록 종목 마스터 목록 조회 (집 운동 3종 및 일상 운동 종목) | P0 | `REQ-LOG-001` |
+| 36 | `POST` | `/api/v1/activity-logs` | 챌린지 실천(금연 출석 `is_done`) 및 운동 세션(종목·시간/`rounds`·체감 강도) 기록 | P0 | `REQ-LOG-001`, `REQ-CHAL-004~006`, `SR-035` |
+| 36-1 | `PUT` | `/api/v1/challenges/active/{user_challenge_id}/checklist-items` | 식단 일일 식사 확인(`DIT-01~06`) 체크 상태 임시 저장 (`challenge_log_items`) | P1 | `REQ-CHAL-004`, `REQ-FOOD-003`, `TBD-013`, `TBD-036` |
+| 36-2 | `POST` | `/api/v1/challenges/active/{user_challenge_id}/checklist/close` | 식단 확인 「오늘 확인 마치기」 도장 확정 (`checklist_closed_at` 및 양은 도시락 완성) | P1 | `REQ-CHAL-004`, `TBD-013`, `TBD-036` |
+| 36-3 | `GET` | `/api/v1/challenges/active/{user_challenge_id}/checklist` | 날짜별 식단 확인(양은 도시락 그림 렌더링용) 기록 조회 (사진·앨범 없이 재구성) | P1 | `REQ-CHAL-004`, `REQ-FOOD-003`, `SR-037` |
+| 37 | `PATCH` | `/api/v1/activity-logs/{log_id}` | 생활습관·운동 실천 기록 수정 (`TIMER`는 시간 고정·강도/횟수만 수정, `record_change_logs` 30일 보관) | P0 | `REQ-LOG-001`, `REQ-LOG-005`, `SR-037`, `TBD-013` |
+| 37-1 | `DELETE` | `/api/v1/activity-logs/{log_id}` | 생활습관·운동 실천 기록 삭제 (`record_change_logs` 30일 보관 및 구슬 재계산) | P0 | `REQ-LOG-001`, `REQ-LOG-005`, `SR-037` |
+| 38 | `POST` | `/api/v1/symptom-logs` | 폐경 관련 증상 MRS 11문항 기록 (`mrs_logs`, 미응답 `null` 유지) | P1 | `REQ-LOG-007`, `SR-024`, `TBD-032` |
+| 39 | `GET` | `/api/v1/symptom-logs` | 폐경 관련 증상 MRS 11문항 기록 내역 조회 (`mrs_logs`) | P1 | `REQ-LOG-007`, `SR-003`, `SR-037` |
+| 40 | `GET` | `/api/v1/medication-status` | 현재 지질강하제 복용 여부 조회 (`IN-027`, 별도 변경 이력 미수집) | P0(최소 범위) | `REQ-LOG-008`, `SR-003`, `SR-037`, `SR-043` |
+| 41 | `PATCH` | `/api/v1/medication-status` | 현재 지질강하제 복용 여부 갱신 (`IN-027` · 통합 모델 재판정 및 B 분기 재평가 연동) | P0(최소 범위) | `REQ-LOG-008`, `REQ-PRED-005`, `REQ-DASH-004`, `SR-026`, `SR-043` |
+| 43 | `GET` | `/api/v1/gamification/summary` | 연속 실천 기록(`user_streaks` — MVP 연속 주 우선), 주간 생활통지표 요약 및 왕구슬/배지(P2) 조회 | P1 (배지 P2) | `REQ-GAME-001~004`, `REQ-CHAL-006`, `SR-034` |
+| 43-1 | `GET` | `/api/v1/marbles` | 구슬 주머니 조회 (일별 획득 구슬 내역 · 유리구슬 일일 상한 적용 · 누적 모은 구슬 수) | P0/P1 (v0.3) | `REQ-GAME-003~004`, `REQ-CHAL-011`, `SR-034` |
 
-### 30. 내 건강관리 관심 영역 목록 조회 · P0
+*(참고: 기존 `39-1`·`39-2번` `/api/v1/sleep-logs`는 03 구역 `28-5`·`28-6번`으로 이전되었으며, 기존 `42번` 복약 이력 목록 조회 및 `medication_status_logs` 테이블은 `IN-068` 폐기·`REQ-LOG-008` 개정에 따라 삭제되었다.)*
 
+---
+
+### 30. 내 관리·기록 카테고리 활성화 목록 조회 · P0
 * **Method / Endpoint**: `GET /api/v1/users/me/categories`
-* **Description**: 초기 건강 평가 결과로 도출된 관리 필요 영역 및 사용자가 활성화한 건강관리 관심 영역(`Health_care_area` 8종) 목록을 조회한다(`REQ-CHAL-001`). 건강관리 영역과 실제 챌린지 수행 영역(`Challenge_category`)은 구분하며, 동의 철회·미성년 제한(`status = RESTRICTED`) 계정이라도 본인 설정 열람 권리로 조회 가능하다(`SR-037`).
+* **Description**: `user_categories` 테이블(`Challenge_category` 기준)에 따라 초기 건강 평가 결과로 추천된 우선순위(`priority`)와 사용자가 켜거나 끈(`is_active`) 관리 영역 목록을 조회한다(`REQ-CHAL-001`). v0.3에서는 `DIET`, `ACTIVITY`, `SMOKING`(흡연자), 건강 기록 알림 단위인 `WAIST`(체중·허리둘레 주 1회 알림용) 4개 항목을 활성 대상으로 제공하며, 동의 철회·미성년 제한(`status = RESTRICTED`) 계정이라도 본인 설정 열람 권리로 조회 가능하다(`SR-037`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK`)**:
-
-  ```json
-  {
-    "categories": [
-      { "category": "DIET", "label": "영양 및 식습관", "is_recommended": true, "enabled": true },
-      { "category": "WEIGHT_WAIST", "label": "체중 및 복부비만", "is_recommended": true, "enabled": true },
-      { "category": "ACTIVITY", "label": "신체활동 및 운동", "is_recommended": false, "enabled": true },
-      { "category": "VITAMIN_D_OUTDOOR", "label": "비타민 D 및 야외활동", "is_recommended": false, "enabled": false }
-    ]
-  }
-  ```
-
+```json
+{
+  "categories": [
+    { "category": "DIET", "label": "영양 및 식습관", "priority": 1, "is_recommended": true, "is_active": true },
+    { "category": "ACTIVITY", "label": "신체활동 및 운동", "priority": 2, "is_recommended": true, "is_active": true },
+    { "category": "WAIST", "label": "체중·허리둘레 건강 기록", "priority": 3, "is_recommended": true, "is_active": true },
+    { "category": "SMOKING", "label": "금연", "priority": null, "is_recommended": false, "is_active": false }
+  ]
+}
+```
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
 * **관련 테이블 · 요구사항**: `user_categories` · `REQ-CHAL-001`, `SR-037`
 
-### 31. 내 건강관리 관심 영역 선택 저장 · P0
+---
 
+### 31. 내 관리·기록 카테고리 켜기·끄기 저장 · P0
 * **Method / Endpoint**: `PUT /api/v1/users/me/categories`
-* **Description**: 사용자가 관리하고 싶은 건강관리 관심 영역(`Health_care_area`)의 활성화 상태를 복합 PK `(user_id, category)` 기준으로 저장한다.
+* **Description**: 사용자가 관리하고 싶은 영역(`Challenge_category`)의 활성화 상태(`is_active`)를 복합 PK `(user_id, category)` 기준으로 저장한다. `WAIST`를 `is_active: true`로 켜면 주 1회 실측 허리둘레 건강 기록 안내 알림과 연동된다.
 * **인증**: 필요
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
-
-  ```json
-  {
-    "categories": [
-      { "category": "DIET", "enabled": true },
-      { "category": "ACTIVITY", "enabled": true },
-      { "category": "VITAMIN_D_OUTDOOR", "enabled": true }
-    ]
-  }
-  ```
-
+```json
+{
+  "categories": [
+    { "category": "DIET", "is_active": true },
+    { "category": "ACTIVITY", "is_active": true },
+    { "category": "WAIST", "is_active": true }
+  ]
+}
+```
 * **Response Body (`200 OK`)**: `{ "updated_count": 3 }`
-* **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
+* **Status Code**: `200 OK` / `400 Bad Request` (`VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
 * **관련 테이블 · 요구사항**: `user_categories` · `REQ-CHAL-001`
 
-### 32. 임상 지침 기반 맞춤형 챌린지 추천 목록 조회 · P0
+---
 
+### 32. 임상 지침 기반 맞춤형 MVP 챌린지 추천 목록 조회 · P0
 * **Method / Endpoint**: `GET /api/v1/challenges/recommendations`
-* **Description**: 안전 제외 → 추천 조건 → 임상 우선순위 순서로 도출된 **MVP 챌린지 후보(9개 수행 챌린지 + 기록 도구 1개: `DIT-10`, `ACT-11~14`, `SMK-10`, `OUT-10`, `RST-11~13`)**와 안전 제외된 챌린지(제외 사유 포함)를 반환한다(`REQ-CHAL-001~003`, `REQ-CHAL-010`, `SR-017~023`). SHAP 및 모델 예측값은 추천에 활용하지 않으며, 체중·허리둘레는 단독 챌린지가 아닌 건강 기록(`health_logs`, 실측 전용 `DR-023`)으로 관리하고 절주(`ALCOHOL`)는 MVP에서 제외한다(챌린지 설계서 5장·5.6.1). 각 챌린지에 ERD v3.0 `challenges`의 `source_label`, `verify_method`, `is_physical` 정보를 함께 제공한다.
+* **Description**: 안전 제외 → 추천 조건 → 임상 우선순위 순서로 도출된 **챌린지 설계 v0.3 MVP 챌린지 5종(`DIT-10` 식단 사진 기록, `ACT-11` 제자리 걷기, `ACT-12` 스쿼트, `ACT-13` 앉아서 팔 들기, `SMK-10` 금연 연속 일수)** 후보와 안전 제외(잠금)된 챌린지 목록을 반환한다(`REQ-CHAL-001~003`, `SR-017~021`).
+  * **동시 진행 개수 제한 없음 (`TBD-012`)**: 안전 제외 조건에 해당하지 않으면 개수 제한 없이(`max_selectable_count: null`) 모두 수락 가능하며, 1순위인 `DIT-10`을 미리 선택된 상태(`is_preselected: true`)로 반환한다.
+  * **출처 문구 분리 (`REQ-CHAL-010`, `#101`)**: 화면 글자 수를 줄이기 위해 추천 카드 응답에는 긴 `source_label`을 싣지 않고, 프론트엔드의 정보 아이콘(ⓘ) 또는 「근거 보기」 링크로 정적 화면인 **「챌린지 안내서」**의 해당 챌린지 근거로 바로 연결한다(`guide_anchor_key` 제공).
+  * **AI 예측값·SHAP·LDL 수치 미사용**: 추천 이유(`priority_reason`)는 사용자가 입력한 사실로만 작성하며 예측 확률·SHAP·LDL-C 수치는 추천에 일절 사용하지 않는다(`REQ-CHAL-001`, `REQ-CHAL-011`, `REQ-PRED-009`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Authorization: Bearer {access_token}`
-* **Response Body (`200 OK`)**:
+* **Response Body (`200 OK` — `exercise_restriction = LIGHT_WALK_OK` 사용자 예시)**:
+```json
+{
+  "max_selectable_count": null,
+  "recommended_items": [
+    {
+      "challenge_id": 110,
+      "code": "DIT-10",
+      "category": "DIET",
+      "title": "식단 사진 기록",
+      "challenge_cycle": "WEEKLY",
+      "goal_type": "DAILY_CHECKLIST",
+      "intensity": null,
+      "recommended_level": 1,
+      "target_value": 3,
+      "target_unit": "일",
+      "is_preselected": true,
+      "is_physical": false,
+      "verify_method": "PHOTO,BUTTON",
+      "guide_anchor_key": "DIT-10",
+      "priority_reason": "식습관이 LDL 관리의 기본이라 먼저 권해요"
+    },
+    {
+      "challenge_id": 211,
+      "code": "ACT-11",
+      "category": "ACTIVITY",
+      "title": "제자리 걷기",
+      "challenge_cycle": "WEEKLY",
+      "goal_type": "WEEKLY_TOTAL",
+      "intensity": "LIGHT",
+      "recommended_level": 1,
+      "target_value": 60,
+      "target_unit": "분",
+      "is_preselected": false,
+      "is_physical": true,
+      "verify_method": "CAMERA,TIMER,BUTTON",
+      "guide_anchor_key": "ACT-11",
+      "priority_reason": "앉아 있는 시간을 줄이고 가볍게 움직여 볼 수 있어요"
+    },
+    {
+      "challenge_id": 213,
+      "code": "ACT-13",
+      "category": "ACTIVITY",
+      "title": "앉아서 팔 들기",
+      "challenge_cycle": "WEEKLY",
+      "goal_type": "WEEKLY_DAYS",
+      "intensity": "LIGHT",
+      "recommended_level": 1,
+      "target_value": 3,
+      "target_unit": "일",
+      "is_preselected": false,
+      "is_physical": true,
+      "verify_method": "CAMERA,TIMER,BUTTON",
+      "guide_anchor_key": "ACT-13",
+      "priority_reason": "가벼운 강도로 무리 없이 함께 시작해 볼 수 있어요"
+    }
+  ],
+  "excluded_items": [
+    {
+      "challenge_id": 212,
+      "code": "ACT-12",
+      "category": "ACTIVITY",
+      "title": "스쿼트",
+      "excluded_reason_code": "LIGHT_WALK_OK",
+      "excluded_message": "의료진이 허용한 활동 범위(가벼운 걷기 가능)에 맞춰 중강도 운동은 잠겨 있어요. 의료진과 상의 후 이용할 수 있어요."
+    }
+  ]
+}
+```
+* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (완료된 초기 건강 평가 없음)
+* **관련 테이블 · 요구사항**: `challenges`, `questionnaires`, `health_logs` · `REQ-CHAL-001~003`, `REQ-CHAL-009~011`, `DR-023`, `SR-017~021`
 
-  ```json
-  {
-    "is_onboarding_period": true,
-    "max_selectable_count": 3,
-    "recommended_items": [
-      {
-        "challenge_id": 110,
-        "code": "DIT-10",
-        "category": "DIET",
-        "title": "식단 사진 기록",
-        "challenge_cycle": "WEEKLY",
-        "goal_type": "DAILY_CHECKLIST",
-        "recommended_level": 1,
-        "target_value": 3,
-        "target_unit": "일/주",
-        "role_type": "CORE",
-        "is_physical": false,
-        "verify_method": "PHOTO,BUTTON",
-        "source_label": "한국지질·동맥경화학회 이상지질혈증 진료지침",
-        "priority_reason": "포화지방 줄이기·식이섬유 챙기기 등 핵심 식단 확인 항목(DIT-01~06)을 일상에서 점검합니다."
-      },
-      {
-        "challenge_id": 510,
-        "code": "OUT-10",
-        "category": "OUTDOOR",
-        "title": "낮 시간 가벼운 야외 활동하기",
-        "challenge_cycle": "WEEKLY",
-        "goal_type": "WEEKLY_DAYS",
-        "recommended_level": 1,
-        "target_value": 3,
-        "target_unit": "일/주",
-        "role_type": "SUB",
-        "is_physical": true,
-        "verify_method": "TIMER,BUTTON",
-        "source_label": "참고: 일조·야외활동 건강관리 안내",
-        "caution_note": "자외선이 강한 시간대를 피하고 자외선차단제를 적절히 사용하세요."
-      }
-    ],
-    "excluded_items": [
-      {
-        "challenge_id": 211,
-        "code": "ACT-11",
-        "category": "ACTIVITY",
-        "title": "집에서 중강도 유산소 운동하기",
-        "excluded_reason_code": "SEATED_ONLY",
-        "excluded_message": "의료진 안내에 따라 앉아서 하는 운동(ACT-13)만 허용되어 본 챌린지는 추천·선택에서 제외되었습니다."
-      }
-    ]
-  }
-  ```
-
-* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found`
-* **관련 테이블 · 요구사항**: `challenges`, `questionnaires` · `REQ-CHAL-001~003`, `REQ-CHAL-010`, `DR-023`, `SR-017~023`
+---
 
 ### 33. 활성 챌린지 선택 및 배정 · P0
-
 * **Method / Endpoint**: `POST /api/v1/challenges/active`
-* **Description**: 사용자가 수락한 챌린지와 단계(1~3단계, `STREAK`·`TOOL`은 단계 없음)를 선택해 `user_challenges`에 배정한다(`REQ-CHAL-002`). 직접 선택 시에도 안전 제외 조건(`SR-020~021`) 및 동시 진행 개수 제한(초기 2주 최대 3개, 이후 최대 5개 — `TOOL` 유형 `RST-13`은 동시 진행 개수에서 제외)을 검증한다.
+* **Description**: 사용자가 수락한 챌린지들을 `user_challenges`에 배정한다(`REQ-CHAL-002`, `IN-094`). 처음 시작할 때는 1단계(`SMK-10`은 단계 없음, `level: null`)로 시작하며, 주 중간 시작 시 남은 날 비율로 주간 목표를 일할 조정한다(토·일 시작은 적응 주로 당주 미집계, `WEEKLY_TOTAL`은 10분 단위 올림). **동시 진행 개수 상한은 없으나 안전 제외 조건(`SR-020`, 이상 혈압 `SAFETY_HOLD`)은 직접 선택 시에도 엄격히 차단한다.**
+  * **금연 출석부(`SMK-10`) 전용 필드 (`IN-050`, `#112`, `#117`)**: 금연 의향(`quit_intention`)은 초기 문진에서 묻지 않고 `SMK-10`을 시작할 때 시작일(`started_on`, 기본 오늘·사용자 변경 가능)과 함께 한 번만 받아 `user_challenges`에 저장한다. 출석부를 다시 시작하면 새 `user_challenges` 행에 기록되므로 문진을 수정해도 의향과 시작일이 덮어써지지 않으며, `quit_intention: "NO"`("아직 없어요")여도 출석부를 시작할 수 있다. 그 외 챌린지의 `started_on`은 서버가 오늘 날짜로 자동 설정한다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
-
-  ```json
-  {
-    "selections": [
-      { "challenge_id": 110, "level": 1 },
-      { "challenge_id": 211, "level": 1 },
-      { "challenge_id": 510, "level": 1 }
-    ]
-  }
-  ```
-
+```json
+{
+  "selections": [
+    { "challenge_id": 110, "level": 1 },
+    { "challenge_id": 211, "level": 1 },
+    { "challenge_id": 310, "level": null, "quit_intention": "NO", "started_on": "2026-12-08" }
+  ]
+}
+```
 * **Response Body (`201 Created`)**:
+```json
+{
+  "assigned_items": [
+    {
+      "user_challenge_id": 501,
+      "challenge_id": 110,
+      "code": "DIT-10",
+      "title": "식단 사진 기록",
+      "challenge_cycle": "WEEKLY",
+      "goal_type": "DAILY_CHECKLIST",
+      "started_on": "2026-12-08",
+      "status": "ACTIVE",
+      "current_level": 1,
+      "adjusted_target_value": 3,
+      "quit_intention": null
+    },
+    {
+      "user_challenge_id": 502,
+      "challenge_id": 211,
+      "code": "ACT-11",
+      "title": "제자리 걷기",
+      "challenge_cycle": "WEEKLY",
+      "goal_type": "WEEKLY_TOTAL",
+      "started_on": "2026-12-08",
+      "status": "ACTIVE",
+      "current_level": 1,
+      "adjusted_target_value": 60,
+      "quit_intention": null
+    },
+    {
+      "user_challenge_id": 505,
+      "challenge_id": 310,
+      "code": "SMK-10",
+      "title": "금연 연속 일수",
+      "challenge_cycle": "DAILY",
+      "goal_type": "STREAK",
+      "started_on": "2026-12-08",
+      "status": "ACTIVE",
+      "current_level": null,
+      "adjusted_target_value": null,
+      "quit_intention": "NO"
+    }
+  ]
+}
+```
+* **Status Code**:
+  * `201 Created`: 활성 챌린지 배정 성공
+  * `400 Bad Request`:
+    * 안전 제외 대상 챌린지 선택 시도 (`SAFETY_EXCLUDED`)
+    * `SMK-10`이 아닌 챌린지에 `quit_intention` 또는 `started_on`이 전달된 경우 (`VALIDATION_ERROR`)
+    * `SMK-10`을 선택했으나 `quit_intention`(`YES` / `NO` / `UNKNOWN`)이 누락된 경우 (`VALIDATION_ERROR`)
+  * `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
+  * `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
+  * `409 Conflict`: 이미 `ACTIVE` 중인 동일 챌린지 중복 신청
+* **관련 테이블 · 요구사항**: `user_challenges`, `challenges` · `REQ-CHAL-002`, `REQ-CHAL-004`, `REQ-CHAL-006`, `IN-050`, `SR-020~021`
 
-  ```json
-  {
-    "assigned_items": [
-      {
-        "user_challenge_id": 501,
-        "challenge_id": 110,
-        "code": "DIT-10",
-        "challenge_cycle": "WEEKLY",
-        "started_on": "2026-11-23",
-        "status": "ACTIVE",
-        "current_level": 1,
-        "adjusted_target_value": 3
-      }
-    ]
-  }
-  ```
+---
 
-* **Status Code**: `201 Created` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `409 Conflict`
-* **관련 테이블 · 요구사항**: `user_challenges`, `challenges` · `REQ-CHAL-002`, `REQ-CHAL-004`, `SR-020~021`
-
-### 34. 배정된 일간·주간 챌린지 진행 현황 및 달성률 조회 · P0
-
+### 34. 배정된 챌린지 진행 현황 · 달성률 · 생활통지표 보조 상태 조회 · P0
 * **Method / Endpoint**: `GET /api/v1/challenges/active`
-* **Description**: 기준 날짜(및 주간)에 배정된 일간(`DAILY`)·주간(`WEEKLY`) 챌린지(`user_challenges`) 현황, 달성률, **연속 실천 일수(`streak_days` / `consecutive_days`) 및 누적 실천 일수(`total_days` / `cumulative_days`)**를 조회한다(`REQ-CHAL-004`, `REQ-CHAL-006`). **전체 주간 평균 달성률(`overall_weekly_achievement_rate`) 산정 시 `ONCE`, `TOOL`(`RST-13`) 및 기록이 없어 미집계된 `EVENT_RATIO` 유형은 평균 분모에서 제외하며, 미기록은 미달성이나 `0%`로 처리하지 않는다(`REQ-CHAL-004`, `REQ-FOOD-003`, 챌린지 설계서 §6).** 건강지표 수치, 증상 기록, 복약 여부, 식단 사진 인식 결과 자체는 달성률에 합산하지 않는다.
+* **Description**: 챌린지 탭(교실 칠판·금연 출석부·생활통지표) 표시를 위해 현재 배정된 챌린지 진행 현황, 주간 달성률(`0~100` 정수, 미집계는 `null`), 식단 주간 기록률 및 등푸른 생선(`DIT-05`) 주간 횟수, 금연(`SMK-10`) 개근(`streak_days`)·정근(`total_days`)·금연 상담 안내 노출 여부(`show_quit_support`), 안전 제한 상태(`SAFETY_HOLD`), 그리고 **생활통지표의 「이번 달 몸 상태 적기」(마지막 MRS 기록 후 4주 경과 여부 `mrs_monthly_prompt_due`, 여성 사용자 한정 P1)** 표시 여부를 조회한다(`REQ-CHAL-004`, `REQ-CHAL-006`).
+  * **금연 상담 안내 계산 (`show_quit_support`, 설계서 v0.3 §5.3)**: 별도 DB 컬럼 없이 `challenge_logs`에서 최근 3일 연속 `is_done == false`("피웠어요") 여부를 서버가 계산해 `SMK-10` 항목에 `show_quit_support: true/false`로 반환한다(타 챌린지는 `null`).
+  * **미집계 및 제외 규칙**: 기록이 하루도 없는 `DAILY_CHECKLIST`, 기록이 3일 미만인 `STREAK`, 토·일 시작 적응 주는 `achievement_rate: null`(`NO_RECORD`)로 반환하여 `0`(`0%`)과 구분하고 전체 주간 평균(`overall_weekly_rate`) 분모에서도 제외한다(`REQ-DASH-005`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
-* **Request Parameter (Query)**: `date` (`YYYY-MM-DD`, 기본 오늘), `cycle` (`DAILY` | `WEEKLY` | `ALL`, 기본 `ALL`)
+* **Request Parameter (Query)**: `date` (`YYYY-MM-DD`, 기본 오늘)
 * **Response Body (`200 OK`)**:
-
-  ```json
-  {
-    "reference_date": "2026-11-26",
-    "week_monday": "2026-11-23",
-    "overall_weekly_achievement_rate": 0.83,
-    "consecutive_days": 4,
-    "cumulative_days": 19,
-    "items": [
-      {
-        "user_challenge_id": 502,
-        "challenge_id": 211,
-        "code": "ACT-11",
-        "category": "ACTIVITY",
-        "title": "집에서 유산소 운동하기",
-        "challenge_cycle": "WEEKLY",
-        "goal_type": "WEEKLY_TOTAL",
-        "status": "ACTIVE",
-        "current_level": 1,
-        "target_value": 60,
-        "current_value": 50,
-        "unit": "분",
-        "achievement_rate": 0.83,
-        "is_physical": true,
-        "verify_method": "TIMER,BUTTON",
-        "source_label": "한국지질·동맥경화학회 이상지질혈증 진료지침",
-        "streak_days": null,
-        "total_days": null,
-        "is_completed": false,
-        "included_in_overall_avg": true
-      }
-    ]
-  }
-  ```
-
+```json
+{
+  "reference_date": "2026-12-08",
+  "week_start": "2026-12-07",
+  "overall_weekly_rate": 83,
+  "overall_weekly_result": "ALMOST",
+  "mrs_monthly_prompt_due": true,
+  "items": [
+    {
+      "user_challenge_id": 501,
+      "challenge_id": 110,
+      "code": "DIT-10",
+      "category": "DIET",
+      "title": "식단 사진 기록",
+      "challenge_cycle": "WEEKLY",
+      "goal_type": "DAILY_CHECKLIST",
+      "status": "ACTIVE",
+      "current_level": 1,
+      "target_value": 3.0,
+      "actual_value": 1.6,
+      "unit": "일",
+      "achievement_rate": 53,
+      "weekly_recorded_days": 2,
+      "weekly_elapsed_days": 2,
+      "weekly_fish_count": 1,
+      "is_today_closed": true,
+      "is_physical": false,
+      "verify_method": "PHOTO,BUTTON",
+      "included_in_overall_avg": true
+    },
+    {
+      "user_challenge_id": 502,
+      "challenge_id": 211,
+      "code": "ACT-11",
+      "category": "ACTIVITY",
+      "title": "제자리 걷기",
+      "challenge_cycle": "WEEKLY",
+      "goal_type": "WEEKLY_TOTAL",
+      "status": "ACTIVE",
+      "current_level": 1,
+      "target_value": 60.0,
+      "actual_value": 50.0,
+      "unit": "분",
+      "achievement_rate": 83,
+      "weekly_rounds": 20,
+      "is_physical": true,
+      "verify_method": "CAMERA,TIMER,BUTTON",
+      "included_in_overall_avg": true
+    },
+    {
+      "user_challenge_id": 505,
+      "challenge_id": 310,
+      "code": "SMK-10",
+      "category": "SMOKING",
+      "title": "금연 연속 일수",
+      "challenge_cycle": "DAILY",
+      "goal_type": "STREAK",
+      "status": "ACTIVE",
+      "current_level": null,
+      "target_value": null,
+      "actual_value": null,
+      "unit": "일",
+      "achievement_rate": null,
+      "quit_intention": "NO",
+      "streak_days": 12,
+      "total_days": 40,
+      "best_streak_days": 15,
+      "today_is_done": true,
+      "show_quit_support": false,
+      "is_physical": false,
+      "verify_method": "BUTTON",
+      "included_in_overall_avg": false
+    }
+  ]
+}
+```
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-* **관련 테이블 · 요구사항**: `user_challenges`, `challenge_logs`, `weekly_challenge_results`, `challenges` · `REQ-CHAL-004`, `REQ-CHAL-006`, `REQ-CHAL-010`, `SR-037`
+* **관련 테이블 · 요구사항**: `user_challenges`, `challenge_logs`, `challenge_log_items`, `weekly_challenge_results`, `mrs_logs`, `challenges` · `REQ-CHAL-004`, `REQ-CHAL-006`, `REQ-LOG-007`, `SR-037`
+
+---
 
 ### 34-1. 활성 챌린지 중도 중단 · 단계 변경 · 교체 · P0
-
 * **Method / Endpoint**: `PATCH /api/v1/challenges/active/{user_challenge_id}`
-* **Description**: 사용자가 진행 중인 활성 챌린지를 과도한 부담 없이 중도 중단(`STOP` → `status = ENDED`, `end_reason = USER_STOPPED`)하거나 목표 단계를 변경(`CHANGE_LEVEL`)·다른 챌린지로 교체(`REPLACE`)한다(`REQ-CHAL-008`, `SR-034`). **중단·변경·비활성화는 미달성으로 처리하지 않으며**, 교체 및 단계 변경 시 안전 제외 조건(`SR-020~021`)을 동일하게 검증하고 기존 실천 기록(`challenge_logs`)과 누적 실천 일수(`total_days`)는 보존한다.
+* **Description**: 진행 중인 활성 챌린지를 중도 중단(`STOP` → `status = ENDED`, `end_reason = USER_STOPPED`)하거나 목표 단계를 변경(`CHANGE_LEVEL`)·다른 챌린지로 교체(`REPLACE`)한다(`REQ-CHAL-008`, `SR-034`). **중단·변경·비활성화는 미달성으로 처리하지 않으며**, 기존 실천 기록, 모은 구슬 수, 누적 실천 일수(`total_days`)는 그대로 보존한다.
 * **인증**: 필요
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `user_challenge_id` (bigint)
 * **Request Body**:
-
-  ```json
-  {
-    "action": "REPLACE",
-    "new_challenge_id": 214,
-    "new_level": 1
-  }
-  ```
-
+```json
+{
+  "action": "REPLACE",
+  "new_challenge_id": 213,
+  "new_level": 1
+}
+```
 * **Response Body (`200 OK`)**:
-
-  ```json
-  {
-    "previous_user_challenge_id": 502,
-    "status": "ENDED",
-    "end_reason": "USER_STOPPED",
-    "new_assigned_item": {
-      "user_challenge_id": 508,
-      "challenge_id": 214,
-      "code": "ACT-14",
-      "challenge_cycle": "WEEKLY",
-      "started_on": "2026-11-26",
-      "status": "ACTIVE",
-      "current_level": 1,
-      "adjusted_target_value": 3
-    },
-    "updated_at": "2026-11-26T14:00:00+09:00"
-  }
-  ```
-
-* **Status Code**:
-  * `200 OK`: 챌린지 중단·단계 변경·교체 성공
-  * `400 Bad Request`: 허용되지 않은 `action`, 안전 제외 대상 챌린지로 교체 시도 (`SAFETY_EXCLUDED`), 최대 활성 개수 초과 (`VALIDATION_ERROR`)
-  * `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-  * `403 Forbidden`: 동의 미확보·철회 (`CONSENT_REQUIRED`) 또는 미성년 확인 계정 제한 (`USER_RESTRICTED`)
-  * `404 Not Found`: 존재하지 않거나 타인 소유의 `user_challenge_id` 접근 시 (`SR-003`)
+```json
+{
+  "previous_user_challenge_id": 502,
+  "status": "ENDED",
+  "end_reason": "USER_STOPPED",
+  "new_assigned_item": {
+    "user_challenge_id": 508,
+    "challenge_id": 213,
+    "code": "ACT-13",
+    "title": "앉아서 팔 들기",
+    "challenge_cycle": "WEEKLY",
+    "started_on": "2026-12-08",
+    "status": "ACTIVE",
+    "current_level": 1,
+    "adjusted_target_value": 3
+  },
+  "updated_at": "2026-12-08T14:00:00+09:00"
+}
+```
+* **Status Code**: `200 OK` / `400 Bad Request` (`SAFETY_EXCLUDED`, `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (`SR-003`)
 * **관련 테이블 · 요구사항**: `user_challenges`, `challenges` · `REQ-CHAL-008`, `SR-003`, `SR-020~021`, `SR-034`
 
-### 35. 주간 결과 기반 다음 주 단계 변경·유지·휴식 제안 수락 · P0
+---
 
+### 35. 주간 결과 기반 다음 주 단계 변경·유지·교체 제안 응답 · P0
 * **Method / Endpoint**: `POST /api/v1/challenges/weekly-transition`
-* **Description**: 주간 달성 결과(`weekly_challenge_results`)에 따라 생성된 차주 제안(`level_suggestions`: 단계 상향·하향·교체·유지 모드)을 사용자가 수락(`ACCEPTED`) 또는 거절(`DECLINED`)하여 반영한다(`REQ-CHAL-002`). 사용자 수락 시에만 단계가 변경된다.
+* **Description**: 전날 수정 허용 기간이 종료된 화요일 0시 확정 주간 결과를 바탕으로 생성된 단계 조정 제안(`level_suggestions`: `LEVEL_UP`·`LEVEL_DOWN`·`SWITCH`·`MAINTAIN`)에 대해 사용자의 수락(`ACCEPTED`) 또는 거절(`DECLINED`) 응답을 저장한다(`REQ-CHAL-002`). 수락한 새 단계는 다음 주 월요일부터 적용되며, 운동 제한 사용자에게는 집 운동을 최대 2단계까지만 제안하고 스타틴 복용자가 근육통을 기록한 경우 상향 제안을 멈춘다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
-
-  ```json
-  {
-    "next_week_monday": "2026-11-30",
-    "decisions": [
-      { "suggestion_id": 71, "user_challenge_id": 502, "action": "ACCEPT", "next_level": 2 },
-      { "suggestion_id": 72, "user_challenge_id": 501, "action": "ACCEPT", "next_level": 1 }
-    ]
-  }
-  ```
-
-* **Response Body (`200 OK`)**: `{ "next_week_monday": "2026-11-30", "applied_count": 2 }`
+```json
+{
+  "decisions": [
+    { "suggestion_id": 71, "user_challenge_id": 502, "status": "ACCEPTED" },
+    { "suggestion_id": 72, "user_challenge_id": 501, "status": "DECLINED" }
+  ]
+}
+```
+* **Response Body (`200 OK`)**: `{ "processed_count": 2, "accepted_count": 1, "effective_from_monday": "2026-12-14" }`
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found`
 * **관련 테이블 · 요구사항**: `user_challenges`, `level_suggestions`, `weekly_challenge_results` · `REQ-CHAL-002`, `REQ-GAME-002`
 
-### 36. 생활습관 및 운동 실천 기록 (타이머·직접입력 구분, 근력 세트·횟수, 통증·응급 확인 포함) · P0
+---
 
+### 35-1. 운동 기록 종목 마스터 목록 조회 · P0
+* **Method / Endpoint**: `GET /api/v1/exercise-types`
+* **Description**: `exercise_types` 테이블에 등록된 활성 운동 종목 목록(집 운동 3종 및 걷기, 빠르게 걷기, 등산, 러닝, 수영, 필라테스, 요가, 스트레칭·체조 등)을 조회한다. 종목 선택 시 분류(`exercise_class`), 기본 체감 강도(`default_intensity`), 좌식 허용 여부(`is_seated`)를 제공한다(`#114`에 따라 실외·식후 구분 필드는 제외).
+* **인증**: 필요
+* **Request Header**: `Authorization: Bearer {access_token}`
+* **Response Body (`200 OK`)**:
+```json
+{
+  "items": [
+    { "exercise_type_id": 11, "name": "제자리 걷기", "exercise_class": "AEROBIC", "default_intensity": "LIGHT", "is_seated": false },
+    { "exercise_type_id": 12, "name": "스쿼트", "exercise_class": "STRENGTH", "default_intensity": "MODERATE", "is_seated": false },
+    { "exercise_type_id": 13, "name": "앉아서 하는 운동", "exercise_class": "STRENGTH", "default_intensity": "LIGHT", "is_seated": true },
+    { "exercise_type_id": 1, "name": "빠르게 걷기", "exercise_class": "AEROBIC", "default_intensity": "MODERATE", "is_seated": false }
+  ]
+}
+```
+* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
+* **관련 테이블 · 요구사항**: `exercise_types` · `REQ-LOG-001`
+
+---
+
+### 36. 챌린지 실천 및 운동 세션 기록 (카메라 게임 판 수 `rounds` · 직접 입력 · 금연 출석 통합) · P0
 * **Method / Endpoint**: `POST /api/v1/activity-logs`
-* **Description**: 일반 챌린지 실천 여부(`challenge_logs`) 또는 운동 세션(`exercise_logs`: **기록 출처 `source`(`TIMER` | `MANUAL`)**, 종목 `exercise_type_id` 또는 `custom_name`, 실제 시간 `minutes` 1~300, 체감 강도 `intensity` 3단계, 집 근력 운동(`ACT-12`·`ACT-13`)용 **세트 수 `sets`·횟수 `reps`(선택)**, **실외 여부 `is_outdoor`**, **낮 시간 활동 여부 `is_daytime`**, 식후 여부 `is_after_meal`, **운동 중 통증·불편함 및 응급 증상 확인 `has_emergency_symptom` · `has_exercise_discomfort`**)을 기록하고 관련 챌린지 실적 및 연속·누적 일수를 갱신한다(`REQ-LOG-001`, `REQ-CHAL-004`, `REQ-CHAL-006`, 챌린지 설계서 4.3·5.2·5.2.1).
-  * **집 운동 타이머 완료 처리 흐름 (별도 API 없이 본 36번 `source: "TIMER"`로 일원화)**:
-    1. 사용자가 집 운동 타이머(`ACT-11~14` 등)를 완료(또는 중도 중단 확인)하면 프론트엔드 완료 모달에서 **① 체감 강도 3단계(`LIGHT` / `MODERATE` / `VIGOROUS` — 해당 챌린지의 설계 강도를 기본값으로 미리 선택)**와 **② "운동 중 통증이나 불편함이 있나요?"(`has_emergency_symptom` / `has_exercise_discomfort`, 설계서 4.3)**를 확인받은 뒤 본 `POST /api/v1/activity-logs`를 `source: "TIMER"`로 호출하여 운동 기록 1건과 연결된 `challenge_logs`를 자동 생성한다.
-    2. **통증·응급 안내 최우선 (`SR-033`, `SR-035`, 설계서 4.3)**: 타이머 완료 또는 직접 입력 시 흉통·호흡곤란·어지러움·실신 등 응급 증상(`has_emergency_symptom: true`)이 확인되면 즉시 `safety_alert`(`alert_type = "EMERGENCY_119"`, `MSG-021`)를 최우선 반환하고 관련 신체활동 챌린지를 `SAFETY_HOLD` 전환한다. 비응급 근골격 통증·불편함(`has_exercise_discomfort: true`, `has_emergency_symptom: false`)인 경우 운동 중단·휴식 및 증상 지속 시 진료 상담(`alert_type = "CONSULT"`) 안내를 반환한다.
-  * **`WEEKLY_TOTAL` 주간 시간 합산 구분 규칙 (챌린지 설계서 v0.2 5.2·6.1·6.2)**:
-    1. **`source == "TIMER"` (집 유산소 타이머, 예: `ACT-11`)**: 사용자가 선택한 체감 강도(`LIGHT`/`MODERATE`/`VIGOROUS`)나 10분 미만 여부와 관계없이 **타이머 수행 시간(`minutes`, 중간 휴식 포함)을 그대로 1배 합산**한다.
-    2. **`source == "MANUAL"` (직접 입력 운동 기록)**: **유산소(`AEROBIC`) 종목이면서 체감 강도 중강도(`MODERATE`) 이상이고 `minutes >= 10`인 기록만 `WEEKLY_TOTAL`에 합산**하며, 고강도(`VIGOROUS`)는 **2배 시간으로 환산**해 더한다(10분 미만 기록도 `exercise_logs`에는 그대로 보존 `REQ-LOG-001`). 자유 서술형 실천 메모(`IN-070`)는 수집하지 않는다.
+* **Description**: 당일 또는 전날(수정 허용 기간)의 ① **집 운동 카메라 게임 세션 완료(`source = "TIMER"`, `rounds` 판 수 필수)**, ② **일상 운동 직접 입력(`source = "MANUAL"`, 종목·시간·체감 강도 중심 `IN-062`, `#114`)**, 또는 ③ **금연 출석부(`SMK-10`) 실천 여부(`is_done`: `true` 피우지 않았어요 / `false` 피웠어요)**를 기록하고 챌린지 실적·연속 일수·구슬 보상을 갱신한다(`REQ-LOG-001`, `REQ-CHAL-004~006`). 실외 여부·낮 시간 여부·식후 여부는 수집하지 않는다(`#114`).
+  * **카메라 게임(`source = "TIMER"`) 온디바이스 원칙 및 1분 한 판 규칙 (`REQ-CHAL-005`)**:
+    1. 카메라 영상과 관절 좌표는 브라우저(온디바이스)에서만 처리하고 서버로 전송·저장하지 않는다(`SR-039`). 서버에는 「그만하기」 종료 시 1분을 채운 판 수(`rounds >= 1`), 실제 동작 시간(`minutes = rounds × 1` 고정, 판 사이 휴식 제외), 사용자가 확인한 체감 강도(`intensity`), 선택 입력 횟수(`reps`), 통증·응급 여부만 전송한다(카메라 횟수는 달성률·구슬 판정 미사용 `REQ-GAME-004`).
+    2. 당일 누적 집 운동 시간이 60분을 넘으면 차단하지 않되 `coaching_notice`에 `"오늘 많이 움직였어요. 쉬어 가도 좋아요"`를 1회 반환한다.
+    3. `has_emergency_symptom: true`이면 즉시 `safety_alert`(`alert_type = "EMERGENCY_119"`, `MSG-021`)를 반환하고 신체활동(`is_physical`) 챌린지를 `SAFETY_HOLD`로 전환하며 모든 독려를 중단한다(`SR-033`, `SR-035`).
+  * **챌린지 실적 합산 및 유리구슬 지급 구분 (`TBD-013`, `#101`, `REQ-CHAL-011`)**:
+    1. **`ACT-11` 제자리 걷기 (`WEEKLY_TOTAL`)**: `ACT-11` 게임 판 시간(`TIMER`, `rounds × 1분`) + 직접 입력(`MANUAL`) 중 분류 **유산소(`AEROBIC`)**이면서 `minutes >= 10`인 기록을 체감 강도와 무관하게 시간 그대로 1배 합산한다. **근력(`STRENGTH`) 운동 시간은 강도와 무관하게 `ACT-11` 및 중강도 이상 유산소 운동 시간 집계에서 제외**하고 주간 근력 운동 일수(주 2일 기준)로 별도 집계한다.
+    2. **`ACT-12` 스쿼트 / `ACT-13` 앉아서 팔 들기 (`WEEKLY_DAYS`)**: 해당 게임 `1판 이상` 완료 시 당일 실천 인정. 카메라 미사용 시 직접 입력(`MANUAL`)에서 각각 근력(`STRENGTH`) 10분 이상 / `앉아서 하는 운동` 종목 10분 이상 기록 시 당일 실천 인정.
+    3. **유리구슬 보상**: `source == "TIMER"`로 1분을 채운 판(`rounds`)마다 1개씩 지급하며, **하루 상한 = 현재 `ACT-11` 단계 주간 목표 ÷ 5일**(1단계 12개 · 2단계 20개 · 3단계 30개, `ACT-11` 미진행 시 12개; 상한 도달 후에도 운동 기록은 정상 저장되고 구슬만 멈춤). 직접 입력(`MANUAL`)은 챌린지 달성에만 반영하고 구슬은 미지급한다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
-* **Request Body 예시 1 (집 유산소 `ACT-11` 타이머 완료 후 체감 강도·통증 확인 자동 기록)**:
+* **Request Body 예시 1 (집 운동 카메라 게임 `ACT-11` 3판 완료 후 「그만하기」 기록)**:
+```json
+{
+  "log_date": "2026-12-08",
+  "source": "TIMER",
+  "user_challenge_id": 502,
+  "exercise_type_id": 11,
+  "custom_name": null,
+  "rounds": 3,
+  "minutes": 3,
+  "intensity": "LIGHT",
+  "sets": null,
+  "reps": null,
+  "is_done": null,
+  "has_exercise_discomfort": false,
+  "has_emergency_symptom": false
+}
+```
+* **Request Body 예시 2 (일상 운동 직접 입력 `MANUAL` — 종목·시간·체감 강도)**:
+```json
+{
+  "log_date": "2026-12-08",
+  "source": "MANUAL",
+  "user_challenge_id": null,
+  "exercise_type_id": 1,
+  "custom_name": null,
+  "rounds": null,
+  "minutes": 30,
+  "intensity": "MODERATE",
+  "sets": null,
+  "reps": null,
+  "is_done": null,
+  "has_exercise_discomfort": false,
+  "has_emergency_symptom": false
+}
+```
+* **Request Body 예시 3 (금연 출석부 `SMK-10` — "피우지 않았어요" 출석 도장 기록)**:
+```json
+{
+  "log_date": "2026-12-08",
+  "source": null,
+  "user_challenge_id": 505,
+  "exercise_type_id": null,
+  "is_done": true,
+  "has_emergency_symptom": false
+}
+```
+* **Response Body (`201 Created` — 예시 1 카메라 게임 3판 완료 응답)**:
+```json
+{
+  "log_id": 901,
+  "log_type": "EXERCISE",
+  "log_date": "2026-12-08",
+  "source": "TIMER",
+  "rounds": 3,
+  "minutes": 3,
+  "weekly_total_added_minutes": 3,
+  "moderate_plus_aerobic_added_minutes": 0,
+  "marbles_earned": {
+    "marble_type": "GLASS",
+    "earned_count": 3,
+    "today_glass_count": 5,
+    "today_glass_limit": 12
+  },
+  "updated_challenges": [
+    {
+      "user_challenge_id": 502,
+      "code": "ACT-11",
+      "actual_value": 53.0,
+      "target_value": 60.0,
+      "achievement_rate": 88,
+      "is_completed": false
+    }
+  ],
+  "coaching_notice": null,
+  "safety_alert": null,
+  "created_at": "2026-12-08T13:30:00+09:00"
+}
+```
+* **Status Code**: `201 Created` / `400 Bad Request` (당일·전날 외 `log_date`, `TIMER`에서 `rounds` 누락 또는 `minutes != rounds`, `MANUAL`에서 `rounds` 전달, 운동 금지 사용자의 `TIMER` 게임 시도 등 `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (`SR-003`)
+* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges`, `weekly_challenge_results`, `safety_alerts` · `REQ-LOG-001`, `IN-062`, `REQ-CHAL-004~006`, `REQ-CHAL-011`, `REQ-GAME-003~004`, `SR-020`, `SR-033~035`
 
-  ```json
-  {
-    "log_date": "2026-11-26",
-    "source": "TIMER",
-    "user_challenge_id": 502,
-    "exercise_type_id": 11,
-    "custom_name": null,
-    "minutes": 20,
-    "intensity": "MODERATE",
-    "sets": null,
-    "reps": null,
-    "is_outdoor": false,
-    "is_daytime": null,
-    "is_after_meal": false,
-    "event_result": null,
-    "has_exercise_discomfort": false,
-    "has_emergency_symptom": false
-  }
-  ```
+---
 
-* **Request Body 예시 2 (집 근력 운동 `ACT-12`·`ACT-13` 세트·횟수 선택 입력 또는 야외 낮 활동 `OUT-10` 직접 기록)**:
-
-  ```json
-  {
-    "log_date": "2026-11-26",
-    "source": "MANUAL",
-    "user_challenge_id": 503,
-    "exercise_type_id": 1,
-    "custom_name": null,
-    "minutes": 25,
-    "intensity": "MODERATE",
-    "sets": 3,
-    "reps": 12,
-    "is_outdoor": true,
-    "is_daytime": true,
-    "is_after_meal": true,
-    "event_result": null,
-    "has_exercise_discomfort": false,
-    "has_emergency_symptom": false
-  }
-  ```
-
-* **Response Body (`201 Created`)**:
-
-  ```json
-  {
-    "log_id": 901,
-    "log_date": "2026-11-26",
-    "source": "TIMER",
-    "is_outdoor": false,
-    "is_daytime": null,
-    "minutes": 20,
-    "weekly_total_added_minutes": 20,
-    "sets": null,
-    "reps": null,
-    "consecutive_days": 4,
-    "cumulative_days": 19,
-    "updated_challenges": [
-      {
-        "user_challenge_id": 502,
-        "code": "ACT-11",
-        "current_value": 50,
-        "target_value": 60,
-        "achievement_rate": 0.83,
-        "is_completed": false
-      }
-    ],
-    "safety_alert": null,
-    "created_at": "2026-11-26T13:30:00+09:00"
-  }
-  ```
-
-* **Status Code**:
-  * `201 Created`: 실천 기록 및 챌린지 실적 자동 반영 성공
-  * `400 Bad Request`: 운동 기록인데 `source`(`TIMER` | `MANUAL`) 누락, **`is_outdoor == false`인데 `is_daytime`에 `null`이 아닌 값(`true` 또는 `false`)을 보낸 경우**, 음수 `sets`·`reps`, 당일·전날 입력 허용 범위를 벗어난 날짜 입력 (`VALIDATION_ERROR`)
-  * `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (타인의 `user_challenge_id` 참조 시)
-* **관련 테이블 · 요구사항**: `exercise_logs`(`source`, `sets`, `reps` 차기 ERD 반영 포함), `challenge_logs`, `user_challenges`, `weekly_challenge_results`, `safety_alerts` · `REQ-LOG-001`, `REQ-CHAL-004`, `REQ-CHAL-006`, `SR-033`, `SR-035`
-* **ERD `is_daytime` 컬럼 검증 및 `OUT-10` 판정 규칙 (`REQ-LOG-001` · ERD v3.0 · 설계서 5.4 반영)**:
-  1. `is_outdoor == false` (실내 활동): `is_daytime`은 반드시 `null`이어야 한다.
-  2. `is_outdoor == true` (실외 활동): `is_daytime`은 선택 입력(`true` / `false` / `null`) 가능하며, **`is_outdoor: true`이면서 `is_daytime: true`이고 수행 시간 `minutes >= 15`(15분 이상)인 경우에만 `OUT-10`(낮 시간 야외 활동) 챌린지 달성 실적에 반영**한다.
-
-### 36-1. 식단 확인 항목(`DIT-01~06`) 체크 상태 저장 · P1
-
+### 36-1. 식단 일일 식사 확인(`DIT-01~06`) 체크 상태 임시 저장 · P1
 * **Method / Endpoint**: `PUT /api/v1/challenges/active/{user_challenge_id}/checklist-items`
-* **Description**: `DAILY_CHECKLIST` 유형(`DIT-10`) 챌린지의 당일·전날 확인 항목(`item_code`: `DIT-01~06`) 체크 상태(`KEPT`)를 `challenge_log_items`에 저장한다(챌린지 설계서 v0.2 5.1·9장). **「오늘 확인 마치기」(`36-2번`) 호출 전에는 눌러 둔 `KEPT` 항목만 저장되며, 미체크 항목을 `NOT_KEPT`로 확정하거나 당일 달성률을 확정하지 않고, 식단 기록 연동 제안(`was_suggested: true`)만으로 달성을 자동 확정하지 않는다(`REQ-FOOD-003`).**
+* **Description**: `DIT-10`(가정통신문 + 일일 식사 확인 표) 화면에서 당일·전날의 확인 항목(`DIT-01~06`) 중 사용자가 눌러 선택한 `KEPT` 항목을 `challenge_log_items`에 저장한다. **결재란 「오늘 확인 마치기」(`36-2번`) 도장을 찍기 전에는 확인 전 상태(`checklist_closed_at == null`)로 두며, 식단 사진 AI 인식에서 넘어온 체크 제안(`was_suggested: true`)만으로 달성을 자동 확정하지 않는다(`REQ-FOOD-003`).**
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `user_challenge_id` (bigint)
 * **Request Body**:
-
-  ```json
-  {
-    "log_date": "2026-11-26",
-    "kept_item_codes": ["DIT-01", "DIT-03"],
-    "suggested_item_codes": ["DIT-03"]
-  }
-  ```
-
+```json
+{
+  "log_date": "2026-12-08",
+  "kept_item_codes": ["DIT-01", "DIT-03", "DIT-05"],
+  "suggested_item_codes": ["DIT-03", "DIT-05"]
+}
+```
 * **Response Body (`200 OK`)**:
-
-  ```json
-  {
-    "user_challenge_id": 501,
-    "log_date": "2026-11-26",
-    "checklist_closed_at": null,
-    "items": [
-      { "item_code": "DIT-01", "result": "KEPT", "was_suggested": false },
-      { "item_code": "DIT-03", "result": "KEPT", "was_suggested": true }
-    ]
-  }
-  ```
-
+```json
+{
+  "user_challenge_id": 501,
+  "log_date": "2026-12-08",
+  "checklist_closed_at": null,
+  "items": [
+    { "item_code": "DIT-01", "result": "KEPT", "was_suggested": false },
+    { "item_code": "DIT-03", "result": "KEPT", "was_suggested": true },
+    { "item_code": "DIT-05", "result": "KEPT", "was_suggested": true }
+  ]
+}
+```
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (`SR-003`)
 * **관련 테이블 · 요구사항**: `challenge_logs`, `challenge_log_items` · `REQ-CHAL-004`, `REQ-FOOD-003`, `SR-003`, `TBD-013`, `TBD-036`
 
-### 36-2. 식단 확인 「오늘 확인 마치기」 · P1
+---
 
+### 36-2. 식단 확인 「오늘 확인 마치기」 (결재 도장 및 양은 도시락 확정) · P1
 * **Method / Endpoint**: `POST /api/v1/challenges/active/{user_challenge_id}/checklist/close`
-* **Description**: `DAILY_CHECKLIST`(`DIT-10`) 챌린지에 대해 「오늘 확인 마치기」를 확정하여 `challenge_logs.checklist_closed_at`을 기록하고, 체크하지 않은 항목을 `NOT_KEPT`로 채워 당일 항목 비율(`DIT-01·02·03·04·06` 5개 기준, `DIT-05`는 주간 횟수로만 집계)을 산출한다. **「오늘 확인 마치기」를 누르지 않은 날(`checklist_closed_at == null`)은 그날 전체를 미기록으로 처리하며 달성률 `0%`로 보지 않는다(`REQ-CHAL-004`, 챌린지 설계서 v0.2 5.1·6.2).**
+* **Description**: 일일 식사 확인 표의 결재란("확인" 도장)을 눌러 `challenge_logs.checklist_closed_at`을 기록하고 양은 도시락 뚜껑을 닫는다. 체크하지 않은 항목은 `NOT_KEPT`로 채워 하루 달성률(`DIT-01·02·03·04·06` 5개 기준; `DIT-05` 등푸른 생선은 하루 1회까지 주간 횟수로만 집계)을 산출하며, 지킨 항목 수와 관계없이 **초록 사이다 구슬 1개**를 지급한다. **도장을 찍지 않은 날(`checklist_closed_at == null`)은 그날 전체를 미기록으로 처리하며 `0%`로 보지 않는다.**
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `user_challenge_id` (bigint)
-* **Request Body**: `{ "log_date": "2026-11-26" }`
+* **Request Body**: `{ "log_date": "2026-12-08" }`
 * **Response Body (`200 OK`)**:
-
-  ```json
-  {
-    "user_challenge_id": 501,
-    "log_date": "2026-11-26",
-    "checklist_closed_at": "2026-11-26T21:00:00+09:00",
-    "kept_count": 2,
-    "evaluated_item_total": 5,
-    "daily_checklist_ratio": 0.4,
-    "items": [
-      { "item_code": "DIT-01", "result": "KEPT", "was_suggested": false },
-      { "item_code": "DIT-02", "result": "NOT_KEPT", "was_suggested": false },
-      { "item_code": "DIT-03", "result": "KEPT", "was_suggested": true },
-      { "item_code": "DIT-04", "result": "NOT_KEPT", "was_suggested": false },
-      { "item_code": "DIT-06", "result": "NOT_KEPT", "was_suggested": false }
-    ]
-  }
-  ```
-
+```json
+{
+  "user_challenge_id": 501,
+  "log_date": "2026-12-08",
+  "checklist_closed_at": "2026-12-08T21:00:00+09:00",
+  "kept_count": 2,
+  "evaluated_item_total": 5,
+  "daily_achievement_rate": 40,
+  "weekly_fish_count": 1,
+  "marble_earned": {
+    "marble_type": "CIDER_GREEN",
+    "earned_count": 1
+  },
+  "items": [
+    { "item_code": "DIT-01", "result": "KEPT", "was_suggested": false },
+    { "item_code": "DIT-02", "result": "NOT_KEPT", "was_suggested": false },
+    { "item_code": "DIT-03", "result": "KEPT", "was_suggested": true },
+    { "item_code": "DIT-04", "result": "NOT_KEPT", "was_suggested": false },
+    { "item_code": "DIT-05", "result": "KEPT", "was_suggested": true },
+    { "item_code": "DIT-06", "result": "NOT_KEPT", "was_suggested": false }
+  ]
+}
+```
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (`SR-003`)
-* **관련 테이블 · 요구사항**: `challenge_logs`, `challenge_log_items`, `weekly_challenge_results` · `REQ-CHAL-004`, `REQ-FOOD-003`, `SR-003`, `TBD-013`, `TBD-036`
+* **관련 테이블 · 요구사항**: `challenge_logs`, `challenge_log_items`, `weekly_challenge_results` · `REQ-CHAL-004`, `REQ-FOOD-003`, `REQ-GAME-004`, `SR-003`, `TBD-013`, `TBD-036`
+
+---
+
+### 36-3. 날짜별 식단 확인(양은 도시락 그림 렌더링용) 기록 조회 · P1
+* **Method / Endpoint**: `GET /api/v1/challenges/active/{user_challenge_id}/checklist`
+* **Description**: 식단 사진 앨범을 두지 않고 사진을 인식·확인 즉시 삭제함에 따라, 오늘 또는 지난 날짜의 닫은 **양은 도시락 그림**과 그날 확인한 끼니별 음식명(`meal_logs`·`meal_items`)을 별도 이미지 저장 없이 `challenge_log_items` 기록만으로 프론트엔드에서 다시 그릴 수 있도록 조회한다.
+* **인증**: 필요
+* **Request Header**: `Authorization: Bearer {access_token}`
+* **Request Parameter**: Path `user_challenge_id` (bigint) · Query `date` (`YYYY-MM-DD`, 필수)
+* **Response Body (`200 OK`)**:
+```json
+{
+  "user_challenge_id": 501,
+  "log_date": "2026-12-08",
+  "is_closed": true,
+  "checklist_closed_at": "2026-12-08T21:00:00+09:00",
+  "daily_achievement_rate": 60,
+  "weekly_fish_count": 1,
+  "items": [
+    { "item_code": "DIT-01", "result": "KEPT" },
+    { "item_code": "DIT-02", "result": "NOT_KEPT" },
+    { "item_code": "DIT-03", "result": "KEPT" },
+    { "item_code": "DIT-04", "result": "KEPT" },
+    { "item_code": "DIT-05", "result": "KEPT" },
+    { "item_code": "DIT-06", "result": "NOT_KEPT" }
+  ],
+  "confirmed_meals": [
+    { "meal_type": "BREAKFAST", "food_names": ["잡곡밥"] },
+    { "meal_type": "LUNCH", "food_names": ["시금치나물"] },
+    { "meal_type": "DINNER", "food_names": ["고등어구이"] }
+  ]
+}
+```
+* **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found` (`SR-003`)
+* **관련 테이블 · 요구사항**: `challenge_logs`, `challenge_log_items`, `meal_logs`, `meal_items` · `REQ-CHAL-004`, `REQ-FOOD-002~003`, `SR-003`, `SR-037`, `SR-039`
+
+---
 
 ### 37. 생활습관·운동 실천 기록 수정 · P0
-
 * **Method / Endpoint**: `PATCH /api/v1/activity-logs/{log_id}`
-* **Description**: 당일·전날 입력한 실천·운동 기록(`minutes`, `intensity`, `sets`, `reps`, `is_outdoor`, `is_daytime` 포함 — `source`에 따른 `WEEKLY_TOTAL` 합산 규칙 동일 적용)을 수정하고 주간 챌린지 달성률 및 연속·누적 일수를 재계산하며, **수정 메타데이터(`changed_fields`, 이전 수치 미보존)를 `record_change_logs`(`changed_at + 30일` 만료 파기)에 기록**한다(`REQ-LOG-001`, `REQ-LOG-005`). (`is_outdoor`를 `false`로 변경 시 `is_daytime`은 자동으로 `null` 초기화)
+* **Description**: 수정 허용 기간(당일·전날) 안에 본인이 입력한 실천·운동 기록(`minutes`, `intensity`, `sets`, `reps`, 또는 버튼형 `is_done`)을 수정하고 주간 달성률·연속 일수·구슬 수를 재계산하며, **수정 메타데이터(`changed_fields`, 이전 수치 미보존)를 `record_change_logs`(`changed_at + 30일` 만료 파기)에 기록**한다(`REQ-LOG-001`, `REQ-LOG-005`).
+  * **`TIMER` 기록 시간 수정 불가 (`REQ-CHAL-005`, `#99`)**: `source == "TIMER"`(카메라 게임) 기록은 `rounds`와 `minutes`(= `rounds × 1분`)를 수정할 수 없으며, **체감 강도(`intensity`)와 선택 횟수(`reps`)만 수정 가능**하다. 직접 입력(`MANUAL`)은 `minutes`, `intensity`, `sets`, `reps`를 수정할 수 있다.
 * **인증**: 필요
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `log_id` (bigint)
-* **Request Body**:
+* **Request Body (`MANUAL` 운동 기록 수정 예시)**:
+```json
+{
+  "minutes": 30,
+  "intensity": "MODERATE",
+  "sets": 3,
+  "reps": 15
+}
+```
+* **Response Body (`200 OK`)**: 갱신된 실천·운동 기록 및 `updated_challenges` 배열 반환
+* **Status Code**: `200 OK` / `400 Bad Request` (당일·전날 경과 수정 시도, 또는 `TIMER` 기록의 `minutes`·`rounds` 변경 시도 `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` / `404 Not Found` (`SR-003`)
+* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `record_change_logs`, `user_challenges`, `weekly_challenge_results` · `REQ-LOG-001`, `REQ-LOG-005`, `REQ-CHAL-005`, `SR-003`, `SR-037`, `TBD-013`
 
-  ```json
-  {
-    "minutes": 30,
-    "intensity": "MODERATE",
-    "sets": 3,
-    "reps": 15,
-    "is_outdoor": true,
-    "is_daytime": true
-  }
-  ```
-
-* **Response Body (`200 OK`)**: 갱신된 실천 기록 및 `updated_challenges` 배열 반환
-* **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (필수 동의 미확보 시 — 단, 본인 오입력 정정 권리는 보장 `SR-037`) / `404 Not Found` (존재하지 않거나 타인 소유의 `log_id` 접근 시 `SR-003`)
-* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `record_change_logs`, `user_challenges`, `weekly_challenge_results` · `REQ-LOG-001`, `REQ-LOG-005`, `SR-003`, `SR-037`, `TBD-013`
+---
 
 ### 37-1. 생활습관·운동 실천 기록 삭제 · P0
-
 * **Method / Endpoint**: `DELETE /api/v1/activity-logs/{log_id}`
-* **Description**: 본인이 작성한 실천·운동 기록 1건을 삭제하고 **`record_change_logs`에 삭제 메타데이터(`change_type = 'DELETE'`, 30일 보관 후 파기)**를 기록한 뒤 주간 달성률 및 연속·누적 일수를 재계산한다(`REQ-LOG-001`, `REQ-LOG-005`, `SR-037`).
+* **Description**: 본인이 작성한 실천·운동 기록 1건을 삭제하고 **`record_change_logs`에 삭제 메타데이터(`change_type = 'DELETE'`, 30일 보관 후 파기)**를 기록한 뒤 주간 달성률, 연속·누적 일수 및 당일·전날 구슬 수를 재계산한다(`REQ-LOG-001`, `REQ-LOG-005`, `SR-037`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `log_id` (bigint)
@@ -499,51 +663,50 @@
 * **Status Code**: `204 No Content` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found` (`SR-003`)
 * **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `record_change_logs`, `user_challenges`, `weekly_challenge_results` · `REQ-LOG-001`, `REQ-LOG-005`, `SR-003`, `SR-037`
 
-### 38. 폐경 관련 증상 MRS 11문항 기록 · P1
+---
 
+### 38. 폐경 관련 증상 MRS 11문항 기록 · P1
 * **Method / Endpoint**: `POST /api/v1/symptom-logs`
-* **Description**: ERD v3.0 `mrs_logs` 기준에 맞춰 폐경 증상 평가(MRS) 11문항(`mrs_01` ~ `mrs_11`, 각 `0~4`점 또는 `null` 미응답)을 기록한다(`REQ-LOG-007`). 11문항 모두 응답(`is_complete: true`)한 경우에만 총점(`total_score`, `0~44`)을 계산하며, `mrs_02`(심장 불편감) 응답 시 심장 불편감 추가 안내를 함께 제공한다. **MRS 기록은 챌린지 달성률·게이미피케이션에 사용하지 않으며 질환·응급을 판단하지 않는다.**
+* **Description**: `mrs_logs` 기준에 맞춰 폐경 증상 평가(MRS) 11문항(`mrs_01` ~ `mrs_11`, 각 `0~4`점 또는 `null` 미응답 — 미응답을 `0`점으로 대치 금지)을 기록한다(`REQ-LOG-007`). 11문항 모두 응답(`is_complete: true`)한 경우에만 총점(`total_score`, `0~44`)을 계산하며, `mrs_02`(심장 불편감) `1점 이상` 응답 시 심장 불편감 안전 안내를 함께 제공한다. MRS 기록은 주간 달성률·단계 조정·구슬 보상에 일절 사용하지 않는다(`REQ-GAME-004`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
-
-  ```json
-  {
-    "recorded_at": "2026-11-26T20:00:00+09:00",
-    "mrs_01": 2,
-    "mrs_02": 1,
-    "mrs_03": 2,
-    "mrs_04": 1,
-    "mrs_05": 1,
-    "mrs_06": 0,
-    "mrs_07": 2,
-    "mrs_08": 1,
-    "mrs_09": 0,
-    "mrs_10": 1,
-    "mrs_11": 2
-  }
-  ```
-
+```json
+{
+  "recorded_at": "2026-12-08T20:00:00+09:00",
+  "mrs_01": 2,
+  "mrs_02": 1,
+  "mrs_03": 2,
+  "mrs_04": 1,
+  "mrs_05": 1,
+  "mrs_06": 0,
+  "mrs_07": 2,
+  "mrs_08": 1,
+  "mrs_09": 0,
+  "mrs_10": 1,
+  "mrs_11": 2
+}
+```
 * **Response Body (`201 Created`)**:
+```json
+{
+  "mrs_log_id": 77,
+  "recorded_at": "2026-12-08T20:00:00+09:00",
+  "is_complete": true,
+  "total_score": 13,
+  "common_notice": "본 설문은 갱년기 증상의 정도를 확인하기 위한 자가평가 도구이며, 의학적 진단을 대신하지 않습니다. 증상이 지속되거나 악화되는 경우, 또는 일상생활에 불편을 겪는 경우 의료진과 상담하시기 바랍니다.",
+  "heart_discomfort_note": "두근거림이나 심장 불편감은 갱년기 호르몬 변화와 관련될 수 있으나, 다른 질환에 의해서도 발생할 수 있습니다. 증상을 단순한 갱년기 현상으로 단정하지 마시기 바랍니다. 갑작스러운 흉통, 심한 호흡곤란, 실신 등 응급상황이 의심되는 증상이 있다면 즉시 119에 도움을 요청하시기 바랍니다.",
+  "created_at": "2026-12-08T20:00:05+09:00"
+}
+```
+* **Status Code**: `201 Created` / `400 Bad Request` (`VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
+* **관련 테이블 · 요구사항**: `mrs_logs`, `safety_alerts` · `REQ-LOG-007`, `SR-024`, `SR-035`, `TBD-032`
 
-  ```json
-  {
-    "mrs_log_id": 77,
-    "recorded_at": "2026-11-26T20:00:00+09:00",
-    "is_complete": true,
-    "total_score": 11,
-    "heart_discomfort_note": "심장 두근거림·불편감 항목에 응답하셨습니다. 증상이 잦거나 흉통·호흡곤란·어지러움이 동반되면 의료진 상담 또는 응급 안전 안내를 확인해 주세요.",
-    "created_at": "2026-11-26T20:00:05+09:00"
-  }
-  ```
-
-* **Status Code**: `201 Created` / `400 Bad Request` (각 문항 `0~4` 범위 위반 `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
-* **관련 테이블 · 요구사항**: `mrs_logs` · `REQ-LOG-007`, `SR-024`, `SR-035`, `TBD-032`
+---
 
 ### 39. 폐경 관련 증상 MRS 11문항 기록 내역 조회 · P1
-
 * **Method / Endpoint**: `GET /api/v1/symptom-logs`
-* **Description**: 기간별 MRS 11문항 증상 기록(`mrs_logs`) 목록을 조회한다. 동의 철회·미성년 제한(`status = RESTRICTED`) 계정이라도 본인 기록 열람 권리 행사로 조회할 수 있다(`SR-037`).
+* **Description**: 기간별 MRS 11문항 증상 기록(`mrs_logs`) 목록을 조회한다. 점수 변화를 챌린지 효과로 해석하는 문구는 제공하지 않으며, 동의 철회·미성년 제한(`status = RESTRICTED`) 계정이라도 본인 기록 열람 권리 행사로 조회할 수 있다(`SR-037`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Request Parameter (Query)**: `from_date` (`YYYY-MM-DD`, 선택), `to_date` (`YYYY-MM-DD`, 선택), `page` (기본 `1`), `size` (기본 `14`)
@@ -551,150 +714,132 @@
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
 * **관련 테이블 · 요구사항**: `mrs_logs` · `REQ-LOG-007`, `SR-003`, `SR-037`, `TBD-032`
 
-### 39-1. 수면 기록 (`RST-13` 잠든 시각 · 일어난 시각 기록) · P1
+---
 
-* **Method / Endpoint**: `POST /api/v1/sleep-logs`
-* **Description**: 수면 기록 도구(`RST-13`, `Goal_type = TOOL` — 달성률·단계·연속 기록 제외) 및 `IN-067`에 따라 **잠든 시각(`slept_at`)과 일어난 시각(`woke_at`)**을 기록하고 수면 시간(`sleep_hours`)을 자동 산출해 `sleep_logs`에 저장한다(`REQ-LOG-007`, 챌린지 설계서 5장 `RST-13`, 차기 ERD `sleep_logs` 시각 컬럼 정리 반영).
-  * **"잘게요 / 일어났어요" 버튼 및 직접 시각 입력 모두 지원**: 취침 시점에 「잘게요」 버튼을 누르면 `slept_at`만 먼저 기록(`woke_at: null`, 진행 중 수면)할 수 있고, 기상 시점에 「일어났어요」 버튼을 누르거나 아침에 `slept_at`·`woke_at`을 한 번에 직접 입력/보완하면 동일 `log_date`(기상일 기준 날짜) 행을 완료 처리하며 `sleep_hours`를 계산한다. 수정 시 `record_change_logs`(30일 보관)에 메타데이터를 남긴다.
-* **인증**: 필요 (`HEALTH_DATA` 동의 필수)
-* **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
-* **Request Body (기상 완료 또는 직접 입력 예시 — 취침 「잘게요」 시점에는 `woke_at: null` 전달 가능)**:
-
-  ```json
-  {
-    "log_date": "2026-11-26",
-    "slept_at": "2026-11-25T23:30:00+09:00",
-    "woke_at": "2026-11-26T06:30:00+09:00"
-  }
-  ```
-
-* **Response Body (`201 Created` / 기상 시각 보완 갱신 시 `200 OK`)**:
-
-  ```json
-  {
-    "log_date": "2026-11-26",
-    "slept_at": "2026-11-25T23:30:00+09:00",
-    "woke_at": "2026-11-26T06:30:00+09:00",
-    "sleep_hours": 7.0,
-    "created_at": "2026-11-26T06:31:00+09:00",
-    "updated_at": "2026-11-26T06:31:00+09:00"
-  }
-  ```
-
-* **Status Code**: `201 Created` / `200 OK` / `400 Bad Request` (`woke_at <= slept_at`이거나 물리적 허용 시간(예: 24시간 초과) 위반 시 `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
-* **관련 테이블 · 요구사항**: `sleep_logs`(`slept_at`, `woke_at` 반영), `record_change_logs` · `REQ-LOG-005`, `REQ-LOG-007`, `SR-037`, `TBD-013`
-
-### 39-2. 수면 기록 내역 조회 · P1
-
-* **Method / Endpoint**: `GET /api/v1/sleep-logs`
-* **Description**: 기간별 수면 기록(`log_date`, 잠든 시각 `slept_at`, 일어난 시각 `woke_at`, 산출된 `sleep_hours`) 목록을 조회한다. 동의 철회·미성년 제한 계정이라도 본인 기록 열람 권리로 조회할 수 있다(`SR-037`).
+### 40. 현재 지질강하제 복용 여부 조회 · P0 (최소 범위)
+* **Method / Endpoint**: `GET /api/v1/medication-status`
+* **Description**: 사용자의 현재 지질강하제 복용 여부(`questionnaires.lipid_lowering_med`, `IN-027`: `YES` / `NO` / `UNKNOWN`)를 조회한다(`REQ-LOG-008`). 별도의 기간별 복용 변경 이력(`IN-068`, `medication_status_logs` 삭제) 및 약물명·용량·처방전 상세 이력(`IN-069`)은 수집·제공하지 않는다(`SR-043`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
-* **Request Parameter (Query)**: `from_date` (`YYYY-MM-DD`, 선택), `to_date` (`YYYY-MM-DD`, 선택), `page` (기본 `1`), `size` (기본 `14`)
-* **Response Body (`200 OK`)**: `items[]` (`log_date`, `slept_at`, `woke_at`, `sleep_hours`, `created_at`, `updated_at`), `total`, `page`, `size` 반환
-* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-* **관련 테이블 · 요구사항**: `sleep_logs` · `REQ-LOG-007`, `SR-003`, `SR-037`
+* **Response Body (`200 OK`)**:
+```json
+{
+  "lipid_lowering_med": "NO",
+  "updated_at": "2026-12-08T14:10:00+09:00",
+  "disclaimer": "처방약·호르몬제·영양제의 복용 시작, 중단 또는 용량 변경은 반드시 담당 의료진과 상의하세요."
+}
+```
+* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found` (초기 건강 평가 미완료)
+* **관련 테이블 · 요구사항**: `questionnaires` · `REQ-LOG-008`, `IN-027`, `SR-003`, `SR-037`, `SR-043`
 
-### 40. 지질강하제 복용 상태 기록 · P0 (최소 범위)
+---
 
-* **Method / Endpoint**: `POST /api/v1/medication-logs`
-* **Description**: ERD v3.0 `medication_status_logs` 기준에 따라 지질강하제 복용 여부(`lipid_lowering_med`: `YES` / `NO` / `UNKNOWN`)와 대략적 시작·중단 시점(`changed_ym`, `YYYY-MM-01` 매월 1일 또는 `null`)만 최소 범위로 기록하고 모델 적용 조건 재판정(`trigger_type = PROFILE_UPDATE`, `REQ-PRED-005`)을 자동 실행한다(`REQ-LOG-008`, `IN-068`). 약물명·용량·처방전 및 일반 약물·호르몬제·영양제 상세 이력(`IN-069`)은 수집하지 않으며 복용 여부를 챌린지 점수에 반영하지 않는다(`SR-026`, `SR-043`).
+### 41. 현재 지질강하제 복용 여부 갱신 · P0 (최소 범위)
+* **Method / Endpoint**: `PATCH /api/v1/medication-status`
+* **Description**: 사용자의 현재 지질강하제 복용 여부(`questionnaires.lipid_lowering_med`, `IN-027`: `YES` / `NO` / `UNKNOWN`)를 갱신하고, 통합 모델(`UNIFIED`, `DR-030`) 적용 조건을 자동 재판정(`trigger_type = PROFILE_UPDATE`, `REQ-PRED-005`)한다. 갱신 결과 `branch == "B"`가 되면 최신 입력 기준으로 예측·SHAP을 새 이력으로 재산출한다(`REQ-DASH-004`). 복용 여부는 챌린지 달성률 및 구슬 보상에 일절 반영하지 않는다(`REQ-GAME-004`, `SR-026`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
+```json
+{
+  "lipid_lowering_med": "YES"
+}
+```
+* **Response Body (`200 OK`)**:
+```json
+{
+  "lipid_lowering_med": "YES",
+  "branch_recheck_triggered": true,
+  "determination": {
+    "status": "DONE",
+    "branch": "C",
+    "applied_model": null,
+    "reason_codes": ["EXISTING_HIGH_LDL"]
+  },
+  "disclaimer": "처방약·호르몬제·영양제의 복용 시작, 중단 또는 용량 변경은 반드시 담당 의료진과 상의하세요.",
+  "updated_at": "2026-12-08T16:00:00+09:00"
+}
+```
+* **Status Code**: `200 OK` / `400 Bad Request` (`VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
+* **관련 테이블 · 요구사항**: `questionnaires`, `model_determinations`, `determination_reasons`, `risk_predictions` · `REQ-LOG-008`, `IN-027`, `REQ-PRED-005`, `REQ-DASH-004`, `SR-026`, `SR-043`
 
-  ```json
-  {
-    "lipid_lowering_med": "YES",
-    "changed_ym": "2026-11-01"
-  }
-  ```
+---
 
-* **Response Body (`201 Created`)**:
-
-  ```json
-  {
-    "medication_id": 12,
-    "lipid_lowering_med": "YES",
-    "changed_ym": "2026-11-01",
-    "branch_recheck_triggered": true,
-    "determination": {
-      "status": "DONE",
-      "branch": "C",
-      "care_track": "MANAGEMENT",
-      "provision_status": "NOT_APPROVED",
-      "reason_codes": [
-        "EXISTING_HIGH_LDL"
-      ]
-    },
-    "disclaimer": "처방약·호르몬제·영양제의 복용 시작, 중단 또는 용량 변경은 반드시 담당 의료진과 상의하세요.",
-    "recorded_at": "2026-11-26T16:00:00+09:00"
-  }
-  ```
-
-* **Status Code**: `201 Created` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
-* **관련 테이블 · 요구사항**: `medication_status_logs`, `model_determinations`, `determination_reasons` · `REQ-LOG-008`, `REQ-PRED-005`, `SR-026`, `SR-043`
-
-### 41. 지질강하제 복용 상태 변경 · P0 (최소 범위)
-
-* **Method / Endpoint**: `PATCH /api/v1/medication-logs/{medication_id}`
-* **Description**: 지질강하제 복용 상태(`YES` / `NO` / `UNKNOWN`) 및 대략적 변경 시점(`changed_ym`)을 수정하고 모델 적용 조건을 재판정한다(`REQ-LOG-008`, `SR-043`).
-* **인증**: 필요
-* **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
-* **Request Parameter (Path)**: `medication_id` (bigint)
-* **Request Body**: `{ "lipid_lowering_med": "NO", "changed_ym": "2026-11-01" }`
-* **Response Body (`200 OK`)**: 수정된 복용 상태 객체 + `branch_recheck_triggered`, `determination` (`status`, `branch`, `care_track`, `provision_status`, `reason_codes[]`)
-* **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (필수 동의 미확보 시 — 단, 본인 오입력 정정 권리는 보장 `SR-037`) / `404 Not Found` (존재하지 않거나 타인 소유의 `medication_id` 접근 시 `SR-003`)
-* **관련 테이블 · 요구사항**: `medication_status_logs`, `model_determinations`, `determination_reasons` · `REQ-LOG-008`, `REQ-PRED-005`, `SR-003`, `SR-026`, `SR-037`, `SR-043`
-
-### 42. 내 지질강하제 복용 상태 이력 조회 · P0 (최소 범위)
-
-* **Method / Endpoint**: `GET /api/v1/medication-logs`
-* **Description**: ERD v3.0 `medication_status_logs`에 기록된 지질강하제 복용 상태 이력을 조회한다(`REQ-LOG-008`). 동의 철회·미성년 제한 계정이라도 본인 기록 열람 권리 행사로 조회할 수 있다(`SR-037`).
-* **인증**: 필요
-* **Request Header**: `Authorization: Bearer {access_token}`
-* **Request Parameter (Query)**: `lipid_lowering_med` (`YES` | `NO` | `UNKNOWN` | `ALL`, 기본 `ALL`)
-* **Response Body (`200 OK`)**: `items[]` (`medication_id`, `lipid_lowering_med`, `changed_ym`, `recorded_at`) 배열 반환
-* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-* **관련 테이블 · 요구사항**: `medication_status_logs` · `REQ-LOG-008`, `SR-003`, `SR-037`, `SR-043`
-
-### 43. 연속 실천 기록(Streak), 주간 목표 및 성취 배지 조회 · P1 (배지 P2)
-
+### 43. 연속 실천 기록(Streak), 주간 생활통지표 요약 및 왕구슬(배지) 조회 · P1 (왕구슬/배지 P2)
 * **Method / Endpoint**: `GET /api/v1/gamification/summary`
-* **Description**: 서비스 전체 연속 달성 주수(`user_streaks.current_weeks`, `best_weeks` — **`TOOL` 유형 `RST-13` 제외, MVP는 연속 주 표시만 우선 제공 `REQ-GAME-001`, 챌린지 설계서 6.4**), 연속·누적 실천 일수, 이번 주 목표 달성 현황(`REQ-GAME-002`), 그리고 **P2 확장 성취 배지 목록(`user_badges`: 연속 주 `STREAK_2W`·`STREAK_4W`·`STREAK_8W`·`STREAK_12W`, 카테고리 첫 3단계 달성 `DIET_LEVEL3` 등, 연속 금연 `SMOKE_FREE_1W`·`SMOKE_FREE_4W`·`SMOKE_FREE_12W` — `SMOKE_FREE_*`는 `streak_confirmed_until`까지 확정된 연속 일수로만 판정하며 P2 미도입 시 빈 배열 `[]` 반환, 사용자 간 순위 미제공 `REQ-GAME-003`, `REQ-CHAL-006`)**을 조회한다.
+* **Description**: 서비스 전체 연속 달성 주수(`user_streaks.current_weeks`, `best_weeks` — 전체 주간 달성률 60% 이상 주 연속 횟수, MVP는 연속 주 표시 우선 `REQ-GAME-001`), 이번 주 생활통지표 판정 현황(`Weekly_result` 도장 및 누적 모은 구슬 수, `REQ-GAME-002`), 그리고 P2 확장 왕구슬/배지 목록(`user_badges`, 회수 없음, P2 미도입 시 `[]` 반환 `REQ-GAME-003`)을 조회한다.
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
-* **Response Body (`200 OK` — P2 배지 도입 시 예시, MVP에서는 `earned_badges: []`)**:
-
-  ```json
-  {
-    "consecutive_days": 4,
-    "cumulative_days": 19,
-    "challenge_streak": {
-      "current_weeks": 4,
-      "best_weeks": 5,
-      "current_days": 4,
-      "best_days": 12
-    },
-    "current_week_goal": {
-      "target_rate": 0.6,
-      "current_rate": 0.83,
-      "is_achieved": true
-    },
-    "earned_badges": [
-      {
-        "badge_code": "STREAK_2W",
-        "title": "2주 연속 이어가기",
-        "earned_at": "2026-11-16T09:00:00+09:00"
-      },
-      {
-        "badge_code": "STREAK_4W",
-        "title": "4주 연속 이어가기",
-        "earned_at": "2026-11-23T09:00:00+09:00"
-      }
-    ]
-  }
-  ```
-
+* **Response Body (`200 OK`)**:
+```json
+{
+  "challenge_streak": {
+    "current_weeks": 4,
+    "best_weeks": 5,
+    "current_days": 4,
+    "best_days": 12
+  },
+  "current_week_report_card": {
+    "week_start": "2026-12-07",
+    "overall_rate": 83,
+    "result": "ALMOST",
+    "stamp_label": "잘했어요",
+    "continuous_week_threshold": 60,
+    "is_threshold_met": true
+  },
+  "total_collected_marbles": 48,
+  "earned_king_marbles": []
+}
+```
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-* **관련 테이블 · 요구사항**: `user_streaks`, `user_badges`(P2), `user_challenges`, `weekly_summaries` · `REQ-GAME-001~003`, `REQ-CHAL-006`, `SR-034`, `SR-037`
+* **관련 테이블 · 요구사항**: `user_streaks`, `user_badges`(P2), `weekly_summaries`, `exercise_logs`, `challenge_logs` · `REQ-GAME-001~004`, `REQ-CHAL-006`, `SR-034`, `SR-037`
+
+---
+
+### 43-1. 구슬 주머니 조회 (일별 획득 구슬 수 및 누적 구슬 집계) · P0/P1 (챌린지 v0.3 신설)
+* **Method / Endpoint**: `GET /api/v1/marbles`
+* **Description**: MVP에서는 별도 테이블을 두지 않고 기존 실천 기록(`exercise_logs`, `challenge_logs`, `user_challenges`)에서 실시간 계산하여 구슬 주머니 현황(유리구슬·초록 사이다 구슬·호박색 구슬 보유 수, 기간 내 일별 구슬 획득 내역, 당일 유리구슬 상한 현황)을 반환한다. 구슬은 돈·경품으로 교환하지 않는 기념 표시이며, 생활통지표의 누적 모은 구슬 수(`total_collected_marbles`)는 줄어들지 않는다(단, 당일·전날 수정 허용 기간 내 기록 삭제·취소 시 해당 구슬 차감).
+  * **구슬 종류별 산정 규칙 (`REQ-CHAL-011`, `REQ-GAME-003~004`)**:
+    1. **유리구슬 (`GLASS`)**: 그날 집 운동 카메라 게임(`exercise_logs.source == "TIMER"`, `ACT-11~13`)의 1분을 채운 판 수(`rounds`) 합계. **하루 상한 = 현재 `ACT-11` 단계 주간 목표 ÷ 5일**(1단계 12개 · 2단계 20개 · 3단계 30개, `ACT-11` 미참여 시 12개). 운동 기록 직접 입력(`MANUAL`)은 구슬 미지급.
+    2. **초록 사이다 구슬 (`CIDER_GREEN`)**: 식단(`DIT-10`) 결재 도장(`challenge_logs.checklist_closed_at != null`)을 찍은 날 하루 1개(지킨 항목 수 무관).
+    3. **호박색 구슬 (`AMBER`)**: 금연(`SMK-10`) 개근(연속 일수) `5·10·15…`일째마다 1개 + 정근(누적 일수) `100·200·300…`일째마다 1개(같은 날 둘 다 해당 시 2개; 재흡연으로 개근이 0이 되어도 기존 구슬 유지).
+* **인증**: 필요
+* **Request Header**: `Authorization: Bearer {access_token}`
+* **Request Parameter (Query)**: `from_date` (`YYYY-MM-DD`, 선택, 기본 최근 7일 시작일), `to_date` (`YYYY-MM-DD`, 선택, 기본 오늘)
+* **Response Body (`200 OK`)**:
+```json
+{
+  "total_collected_marbles": 48,
+  "by_type": {
+    "glass": 34,
+    "cider_green": 12,
+    "amber": 2,
+    "king_marbles_p2": 0
+  },
+  "today_glass_status": {
+    "date": "2026-12-08",
+    "earned_today": 5,
+    "daily_limit": 12
+  },
+  "daily_history": [
+    { "date": "2026-12-08", "total_count": 6, "glass": 5, "cider_green": 1, "amber": 0 },
+    { "date": "2026-12-07", "total_count": 4, "glass": 3, "cider_green": 1, "amber": 0 }
+  ],
+  "notice": "모은 구슬은 실천을 기념하는 표시이며 금전이나 경품으로 교환되지 않습니다."
+}
+```
+* **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
+* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges`, `user_badges`(P2) · `REQ-CHAL-011`, `REQ-GAME-003~004`, `SR-034`, `SR-037`
+* **비고 (P2 구슬 모으기 확장 예정 — MVP 미포함)**: 친구 초대 기반 항아리 옮기기, 삼각형 구슬치기, 주간 구슬 왕, 안부 구슬 카드는 커뮤니티 담당·기획 확정(`REQ-GAME-003` 예외 승인) 및 테이블 추가 이후 P2 단계에서 별도 상세화한다.
+
+---
+
+### 📋 04 구역 미확정 사항(TBD) 및 팀 확인 포인트
+
+| # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
+| :--- | :--- | :--- | :--- |
+| 1 | 챌린지 v0.3 범위 축소 · 운동 기록 단순화(`#114`) · 복약 상태 단순화(`IN-068` 폐기) · 금연 의향 이동(`#112`, `#117`) | `TBD-011~012`, `REQ-CHAL-002`, `REQ-CHAL-006`, `REQ-LOG-001`, `REQ-LOG-008` | MVP 3개 영역 5종, 동시 진행 제한 없음, 카메라 게임 MVP 필수(`rounds`), 운동 기록 실외·낮 시간·식후 삭제, 별도 복약 변경 이력(`medication_status_logs`) 폐기 및 `questionnaires.lipid_lowering_med` 갱신 전환, `SMK-10` 전용 `quit_intention`·`started_on`·`show_quit_support` 반영 완료 |
+| 2 | 근력 운동 시간 집계 분리 및 유리구슬 일일 상한 | `TBD-013`, `TBD-016`, `REQ-CHAL-011`, `#101` | 근력 운동 시간의 유산소 집계 제외 및 유리구슬 일일 상한(`ACT-11 목표 ÷ 5일`, `MANUAL` 미지급) 반영 완료 |
+| 3 | P2 신규 챌린지(`ACT-14·15`) 및 P2 구슬 모으기 | 설계서 §5.2, §6.6, `REQ-GAME-003` | `ACT-14` 앉아서 박수치기 · `ACT-15` 한 발 균형잡기(30초 한 판) 및 친구 초대 기반 구슬치기·구슬 왕은 P2 단계에서 근거·테이블 확정 후 추가 |
+| 4 | MRS 한국어판 이용 허락 | `TBD-032`, `REQ-LOG-007` | 공개 배포 전 ZEG Berlin 한국어판 이용 허락 확인 후 `38·39번` 및 생활통지표 `mrs_monthly_prompt_due` 활성화 |
+<!-- 04 END -->
