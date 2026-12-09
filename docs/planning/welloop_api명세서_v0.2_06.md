@@ -21,7 +21,7 @@
 | No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 |
 |---|---|---|---|---|---|
 | 54 | `POST` | `/api/v1/admin/login` | 관리자 로그인 (`ADMIN` 역할 검증 · 전용 JWT 발급 · `last_login_at` 갱신 · 429 요청 제한) | P1 | REQ-ADMIN-001, REQ-AUTH-005, SR-008, SR-038 |
-| 55 | `GET` | `/api/v1/admin/stats/users` | 사용자 증감 및 A/B/C 분기·`UNIFIED`·`provision_status`·사유 코드 12종 집계 (`LT_5`·역산 방지) | P1 | REQ-ADMIN-002, REQ-PRED-006, REQ-PRED-013, DR-030, SR-009 |
+| 55 | `GET` | `/api/v1/admin/stats/users` | 사용자 증감 및 A/B/C 분기·`UNIFIED`·`provision_status`·사유 코드 13종 집계 (`LT_5`·역산 방지) | P1 | REQ-ADMIN-002, REQ-PRED-006, REQ-PRED-013, DR-030, SR-009 |
 | 56 | `GET` | `/api/v1/admin/stats/challenges` | 챌린지 v0.3(3개 영역 5개) 참여율 및 달성률 집계 (`NO_RECORD` 구분 · `LT_5` 마스킹) | P1 | REQ-ADMIN-003, REQ-CHAL-002, REQ-CHAL-004, SR-009 |
 | 57 | `GET` | `/api/v1/admin/stats/llm-usage` | 외부 AI(OCR·식단 인식 MVP 기록 / LLM 코칭 보류) 호출·토큰·비용·지연시간 집계 | P1 | REQ-ADMIN-004, NFR-108, SR-009 |
 | 58 | `GET` | `/api/v1/admin/monitoring/system` | 시스템 오류율·응답시간·판정 실패 대체 경로·안전 알림 및 메모리/PDF 처리 현황 모니터링 | P1 | REQ-ADMIN-005, REQ-PRED-012, NFR-101~102, NFR-105 |
@@ -69,7 +69,7 @@
 ### 55. 사용자 증감 및 A/B/C 분기·적용 사유 코드별 집계 조회 · P1
 
 * **Method / Endpoint**: `GET /api/v1/admin/stats/users`
-* **Description**: 지정한 기간 동안의 사용자 증감 현황과 A/B/C 서비스 분기 분포, 모델별(`UNIFIED` 3년 통합 모델 중심, `MODEL_1`·`MODEL_2`는 연구 이력 보존용) 분포, **사용자 제공 승인 상태(`provision_status_counts`)** 및 **ERD v3.0 `Reason_code` 12종(`MALE`, `OUT_OF_AGE_RANGE`, `MENOPAUSE_UNKNOWN`, `MENSTRUAL_CONFOUNDER`, `EXISTING_HIGH_LDL`, `LDL_OVER_160`, `LDL_OVER_190`, `LDL_TG_OVER_400`, `INPUT_OUT_OF_RANGE`, `REQUIRED_INPUT_MISSING`, `LDL_MISSING`, `LDL_EXPIRED`)별 집계 수**를 조회한다(`REQ-ADMIN-002`, `DR-030` — Q3 폐기로 `LDL_BEFORE_STAGE_ENTRY`·`CHECKUP_STAGE_UNKNOWN` 삭제). 교육 프로젝트에서는 B 분기에 통합 모델 예측·SHAP을 제공(실제 출시 시 제외 `SR-040`)하나, 관리자 집계 화면에는 개인 식별 정보, 개별 건강 수치, 개인 단위 AI 추론 결과(확률·등급·SHAP)를 일절 내보내지 않는다(`REQ-PRED-013`, `SR-009`).
+* **Description**: 지정한 기간 동안의 사용자 증감 현황과 A/B/C 서비스 분기 분포, 모델별(`UNIFIED` 3년 통합 모델 중심, `MODEL_1`·`MODEL_2`는 연구 이력 보존용) 분포, **사용자 제공 승인 상태(`provision_status_counts`)** 및 **ERD v3.0 `Reason_code` 13종(`MALE`, `OUT_OF_AGE_RANGE`, `MENOPAUSE_UNKNOWN`, `MENSTRUAL_CONFOUNDER`, `EXISTING_HIGH_LDL`, `LDL_OVER_160`, `LDL_OVER_190`, `LDL_TG_OVER_400`, `TG_UNKNOWN`, `INPUT_OUT_OF_RANGE`, `REQUIRED_INPUT_MISSING`, `LDL_MISSING`, `LDL_EXPIRED`)별 집계 수**를 조회한다(`REQ-ADMIN-002`, `DR-030`). 교육 프로젝트에서는 B 분기에 통합 모델 예측·SHAP을 제공(실제 출시 시 제외 `SR-040`)하나, 관리자 집계 화면에는 개인 식별 정보, 개별 건강 수치, 개인 단위 AI 추론 결과(확률·등급·SHAP)를 일절 내보내지 않는다(`REQ-PRED-013`, `SR-009`).
   * **5명 미만 마스킹 및 역산 방지(보완 마스킹) 규칙 (`REQ-ADMIN-002`, `ADMIN_MIN_CELL_SIZE`)**:
     1. 모든 집계 셀은 `{ "value": number | null, "masked": "LT_5" | "COMPLEMENTARY" | null }` 객체 형식으로 반환한다.
     2. `0`건은 소수 정보주체가 존재하지 않으므로 `{ "value": 0, "masked": null }`로 표시하며, **`1~4`명(`1 <= count < 5`)인 셀은 `{ "value": null, "masked": "LT_5" }`("5명 미만")로 마스킹**한다.
@@ -119,6 +119,7 @@
       "LDL_OVER_160": { "value": 6, "masked": null },
       "LDL_OVER_190": { "value": null, "masked": "LT_5" },
       "LDL_TG_OVER_400": { "value": 6, "masked": null },
+      "TG_UNKNOWN": { "value": 9, "masked": null },
       "INPUT_OUT_OF_RANGE": { "value": null, "masked": "LT_5" },
       "REQUIRED_INPUT_MISSING": { "value": 0, "masked": null },
       "LDL_MISSING": { "value": 152, "masked": null },
@@ -656,7 +657,7 @@
 
 | # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
 |---|---|---|---|
-| 1 | 관리자 감사 로그 보관 기간 및 오류 로그 마스킹 규칙 | `TBD-020`, `TBD-030`, `REQ-ADMIN-002~003`, `REQ-ADMIN-006`, `NFR-105`, `SR-038~039` | `1~4`명 `LT_5` 및 2차 보완 마스킹(`COMPLEMENTARY`), 12종 `Reason_code` 집계(`Q3` 2종 삭제 반영), PII/수치/원본/PDF 비밀번호 로그 제외 반영 완료. 감사 로그(`59-1번`, 탈퇴 후 보존) 보관 기간(기준안 2년 이상) 및 오류 로그(`59번`) 마스킹 정규식 확인 필요 |
+| 1 | 관리자 감사 로그 보관 기간 및 오류 로그 마스킹 규칙 | `TBD-020`, `TBD-030`, `REQ-ADMIN-002~003`, `REQ-ADMIN-006`, `NFR-105`, `SR-038~039` | `1~4`명 `LT_5` 및 2차 보완 마스킹(`COMPLEMENTARY`), 13종 `Reason_code` 집계(`TG_UNKNOWN` 추가 반영), PII/수치/원본/PDF 비밀번호 로그 제외 반영 완료. 감사 로그(`59-1번`, 탈퇴 후 보존) 보관 기간(기준안 2년 이상) 및 오류 로그(`59번`) 마스킹 정규식 확인 필요 |
 | 2 | 운영 기준(`67~68번`) 및 챌린지 마스터(`60~62번`) MVP 범위 | `NFR-107`, `REQ-ADMIN-007`, `DR-030`, `TBD-011`, `TBD-026`, `TBD-028` | `REQ-ADMIN-007` 기준 관리자 변경은 기존 챌린지의 `description`·`is_active`로 한정되며 `61번` 신규 등록 및 목표 수치 변경은 범위 밖임. v0.3 5종 카탈로그 및 통합 모델(`UNIFIED`) 운영 기준 반영 완료 |
 | 3 | 외부 AI(OCR·식단 인식) 사용량·비용 수집 기준 | `REQ-ADMIN-004`, `NFR-108`, `SR-041` | `llm_usage_logs` 기반 OCR·식단 인식 집계 및 `COACH` 구현 보류 반영 완료. 외부 서비스 위탁·국외 이전 검토 전 합성 데이터 운영 기준 확인 필요 |
 <!-- 06 END -->

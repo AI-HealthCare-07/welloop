@@ -4,7 +4,7 @@
 ## 04. 맞춤형 생활습관 챌린지 · 실천 · 증상 · 복약 · 게이미피케이션
 
 * **관련 테이블**: `user_categories`, `challenges`, `user_challenges`(`quit_intention`, `started_on` 포함), `challenge_logs`, `challenge_log_items`, `weekly_challenge_results`, `weekly_summaries`, `level_suggestions`, `exercise_types`, `exercise_logs`, `mrs_logs`, `questionnaires`(현재 복약 상태 `IN-027`), `record_change_logs`, `safety_alerts`, `user_streaks`, `user_badges`, `model_determinations`, `determination_reasons`, `risk_predictions` *(수면·기상 기록 `sleep_logs`는 챌린지 v0.3에 따라 03 구역 건강 기록 API `28-5`·`28-6번`으로 이동)*
-* **관련 요구사항**: `REQ-CHAL-001~011`, `REQ-LOG-001`, `REQ-LOG-005`, `REQ-LOG-007~008`, `REQ-PRED-005`, `REQ-DASH-004`, `REQ-GAME-001~004`, `REQ-FOOD-003`, `DR-023`, `DR-030`, `SR-003`, `SR-017~026`, `SR-033~035`, `SR-037`, `SR-043`, `TBD-011~018`, `TBD-025`, `TBD-030`, `TBD-032`, `TBD-036`
+* **관련 요구사항**: `REQ-CHAL-001~011`, `REQ-LOG-001`, `REQ-LOG-005`, `REQ-LOG-007~008`, `REQ-PRED-005`, `REQ-DASH-004`, `REQ-GAME-001~006`, `REQ-FOOD-003`, `DR-023`, `DR-030`, `SR-003`, `SR-017~026`, `SR-033~035`, `SR-037`, `SR-043`, `TBD-011~018`, `TBD-025`, `TBD-030`, `TBD-032`, `TBD-036`
 * **공통 Enum 정의 (ERD v3.0 · 챌린지 설계 v0.3 정합)**:
   * `Challenge_category` *(v0.3 기준 MVP 챌린지 3개 영역 5종: `DIT-10`, `ACT-11~13`, `SMK-10`)*:
     * `DIET`: 식습관 (`DIT-10` 식단 사진 기록, 핵심)
@@ -109,7 +109,7 @@
 * **Description**: 안전 제외 → 추천 조건 → 임상 우선순위 순서로 도출된 **챌린지 설계 v0.3 MVP 챌린지 5종(`DIT-10` 식단 사진 기록, `ACT-11` 제자리 걷기, `ACT-12` 스쿼트, `ACT-13` 앉아서 팔 들기, `SMK-10` 금연 연속 일수)** 후보와 안전 제외(잠금)된 챌린지 목록을 반환한다(`REQ-CHAL-001~003`, `SR-017~021`).
   * **동시 진행 개수 제한 없음 (`TBD-012`)**: 안전 제외 조건에 해당하지 않으면 개수 제한 없이(`max_selectable_count: null`) 모두 수락 가능하며, 1순위인 `DIT-10`을 미리 선택된 상태(`is_preselected: true`)로 반환한다.
   * **출처 문구 분리 (`REQ-CHAL-010`, `#101`)**: 화면 글자 수를 줄이기 위해 추천 카드 응답에는 긴 `source_label`을 싣지 않고, 프론트엔드의 정보 아이콘(ⓘ) 또는 「근거 보기」 링크로 정적 화면인 **「챌린지 안내서」**의 해당 챌린지 근거로 바로 연결한다(`guide_anchor_key` 제공).
-  * **AI 예측값·SHAP·LDL 수치 미사용**: 추천 이유(`priority_reason`)는 사용자가 입력한 사실로만 작성하며 예측 확률·SHAP·LDL-C 수치는 추천에 일절 사용하지 않는다(`REQ-CHAL-001`, `REQ-GAME-005`, `REQ-PRED-009`).
+  * **AI 예측값·SHAP·LDL 수치 미사용**: 추천 이유(`priority_reason`)는 사용자가 입력한 사실로만 작성하며 예측 확률·SHAP·LDL-C 수치는 추천에 일절 사용하지 않는다(`REQ-CHAL-001`, `REQ-PRED-009`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK` — `exercise_restriction = LIGHT_WALK_OK` 사용자 예시)**:

@@ -12,8 +12,8 @@
   * `Determination_status`: `DONE` (판정 완료) / `INPUT_ERROR` (입력 오류 — 수정 요청) / `FAILED` (처리 실패·시스템 장애 `REQ-PRED-012` — 정상 결과 및 과거 DONE 대체 표시 금지)
   * `Provision_status`: `NOT_APPROVED` (사용자 제공 미승인) / `LEGAL_REVIEW_PENDING` (법적 검토 미완료) / `APPROVED` (사용자 제공 승인)
   * `Determination_trigger` *(`REQ-PRED-005`)*: `INITIAL` (초기 평가 완료) / `CHECKUP_UPDATE` (LDL-C·TG 상태·검사일 입력·수정·삭제) / `PROFILE_UPDATE` (Q0~Q2·진단·복약·생년월일·성별 변경) / `LDL_EXPIRED` (LDL-C 유효기간 2년 경과 → A 재판정, 이전 예측 이력 유지) / `AGE_BOUNDARY` (A 분기 현재 만 나이가 적용 연령 경계 통과) / `USER_REQUEST` (사용자 직접 재판정 요청)
-  * `Reason_code` *(ERD v3.0 `determination_reasons` 12종)*:
-    * `[C]`: `MALE` (남성) / `OUT_OF_AGE_RANGE` (LDL-C 검사 당시 만 42~56세 밖, LDL-C 없으면 현재 만 나이) / `MENOPAUSE_UNKNOWN` (폐경 단계 판단 불가) / `MENSTRUAL_CONFOUNDER` (Q0 해당·모름) / `EXISTING_HIGH_LDL` (고LDL 진단·지질강하제 현재 복용·모름) / `LDL_OVER_160` (`160 <= LDL-C < 190`) / `LDL_OVER_190` (`LDL-C >= 190`) / `LDL_TG_OVER_400` (같은 검사 TG 400 이상) / `INPUT_OUT_OF_RANGE` (LDL-C 25 미만) / `REQUIRED_INPUT_MISSING` (통합 모델 미사용, Enum 값만 유지)
+  * `Reason_code` *(ERD v3.0 `determination_reasons` 13종)*:
+    * `[C]`: `MALE` (남성) / `OUT_OF_AGE_RANGE` (LDL-C 검사 당시 만 42~56세 밖, LDL-C 없으면 현재 만 나이) / `MENOPAUSE_UNKNOWN` (폐경 단계 판단 불가) / `MENSTRUAL_CONFOUNDER` (Q0 해당·모름) / `EXISTING_HIGH_LDL` (고LDL 진단·지질강하제 현재 복용·모름) / `LDL_OVER_160` (`160 <= LDL-C < 190`) / `LDL_OVER_190` (`LDL-C >= 190`) / `LDL_TG_OVER_400` (같은 검사 TG 400 이상 — 진료 상담 안내) / `TG_UNKNOWN` (유효한 LDL-C가 있을 때 같은 검사 TG 미확인 — 안내: "같은 검사의 중성지방 상태를 확인하면 예측할 수 있어요", 이상 소견·재검사 권고 아님, LDL-C 없음·유효기간 경과 시 미부여 `DR-021`·`DR-030`·`TBD-005`) / `INPUT_OUT_OF_RANGE` (LDL-C 25 미만) / `REQUIRED_INPUT_MISSING` (통합 모델 미사용, Enum 값만 유지)
     * `[A]`: `LDL_MISSING` (LDL-C 없음) / `LDL_EXPIRED` (LDL-C 유효기간 2년 초과)
   * `Bp_measure_timing` *(`SR-035`)*: `JUST_NOW` (방금) / `TODAY` (오늘) / `ONE_TWO_DAYS_AGO` (1~2일 전) / `THREE_PLUS_DAYS_AGO` (3일 이상 전/그 외)
   * `Alert_type`: `EMERGENCY_119` / `REMEASURE` / `CONTACT_CLINICIAN` / `CLINIC_VISIT` / `CONSULT`
@@ -229,7 +229,7 @@
 ### 24. 최신 정보 기반 위험도 재평가 요청 · P0
 
 * **Method / Endpoint**: `POST /api/v1/predictions/reevaluate`
-* **Description**: 모델 입력(LDL-C 검사값·검사일, 현재 폐경 단계) 변경 시 적용 조건을 재판정하고, B 분기이면 통합 모델(`UNIFIED`) 예측과 SHAP을 재산출하여 **`risk_predictions`에 새 행으로 저장(이전 행 덮어쓰기 금지)**한다(`REQ-DASH-004`, `REQ-PRED-011`). `model_determinations`에는 요청에 전달된 `trigger_type`(`CHECKUP_UPDATE` | `PROFILE_UPDATE` | `USER_REQUEST`, 기본 `USER_REQUEST`)을 기록한다. 챌린지 달성률이나 실천 기록으로 위험도를 조정하지 않으며(`SR-028`), 실제 출시 시에는 제외한다(`SR-040`).
+* **Description**: 모델 입력(LDL-C 검사값·검사일, 현재 폐경 단계) 또는 적용 조건(동일 검사 시점 TG 상태 등) 변경 시 적용 조건을 재판정하고, B 분기이면 통합 모델(`UNIFIED`) 예측과 SHAP을 재산출하여 **`risk_predictions`에 새 행으로 저장(이전 행 덮어쓰기 금지)**한다(`REQ-DASH-004`, `REQ-PRED-011`). `model_determinations`에는 요청에 전달된 `trigger_type`(`CHECKUP_UPDATE` | `PROFILE_UPDATE` | `USER_REQUEST`, 기본 `USER_REQUEST`)을 기록한다. 챌린지 달성률이나 실천 기록으로 위험도를 조정하지 않으며(`SR-028`), 실제 출시 시에는 제외한다(`SR-040`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:

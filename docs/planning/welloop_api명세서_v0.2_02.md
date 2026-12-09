@@ -10,7 +10,7 @@
   * `Menopause_status` *(현재 Q0~Q2 산출 4단계 + 불가, `IN-013`)*: `PRE` (폐경 전) / `EARLY_PERI` (폐경 이행기 초기) / `LATE_PERI` (폐경 이행기 후기) / `POST` (폐경 후) / `UNDETERMINED` (판정 불가 — C 분기 `MENOPAUSE_UNKNOWN`)
   * `Smoking_status` *(`IN-016`, 금연 챌린지 추천용)*: `NEVER` (비흡연) / `FORMER` (과거 흡연) / `CURRENT` (현재 흡연)
   * `Exercise_restriction` *(`IN-048`, `SR-020` 의료진 운동 허용 범위)*: `NONE` (제한 없음) / `LIGHT_WALK_OK` (가벼운 걷기 가능 → `ACT-11`·`13`만) / `SEATED_ONLY` (앉아서만 가능 → `ACT-13`만) / `PROHIBITED` (운동하지 말라고 함) / `UNKNOWN` (잘 모름)
-  * `Tg_status` *(`IN-032`, `DR-021` 동일 검사 시점 중성지방 상태 — 원시 수치 미저장)*: `UNDER_400` (400 mg/dL 미만) / `OVER_400` (400 mg/dL 이상 — 모델 적용 제외 `LDL_TG_OVER_400` 및 진료 상담 안내) / `UNKNOWN` (미확인 — 400 미만으로 간주 금지, 조건부 적용·확인 권장)
+  * `Tg_status` *(`IN-032`, `DR-021` 동일 검사 시점 중성지방 상태 — 원시 수치 미저장)*: `UNDER_400` (400 mg/dL 미만) / `OVER_400` (400 mg/dL 이상 — 모델 적용 제외 `LDL_TG_OVER_400` 및 진료 상담 안내) / `UNKNOWN` (미확인 — 400 미만으로 간주 금지, 유효한 LDL-C 보유 시 C(`TG_UNKNOWN`) · LDL-C 없음/유효기간 경과 시 다른 C 사유가 없는 한 A)
   * `Checkup_input_source` *(`REQ-ASMT-008~009`)*: `DIRECT` (직접 수치 입력 후 확인) / `OCR_CONFIRMED` (검진 결과지 사진·PDF 인식 후 사용자 확인)
   * `Extraction_status` *(`16-1번` 인식 상태)*: `extracted` (추출 성공) / `not_applicable` (비해당) / `not_performed` (미실시) / `not_found` (패턴 미발견) / `invalid_value` (형식 오류)
 
@@ -235,7 +235,10 @@
 * **관련 테이블 · 요구사항**: `checkup_records`, `model_determinations`, `determination_reasons`, `safety_alerts` · `REQ-ASMT-004`, `REQ-ASMT-009`, `REQ-LOG-003~004`, `REQ-PRED-001~002`, `REQ-PRED-005`, `DR-021~022`, `DR-030`, `NFR-103`, `SR-014`, `SR-035`
 * **비고**:
   * **수집 제외 항목 (`REQ-ASMT-004`, `DR-021~022`)**: `total_cholesterol`, `hdl_cholesterol`, `triglycerides`(원시 수치), `pressure_diastolic`, `fasting_glucose`는 `checkup_records`에서 삭제되어 수집·저장하지 않는다.
-  * **TG 상태 및 이상 소견 판정 (`DR-021`, `DR-030`, `SR-014`)**: `tg_status == "OVER_400"`이면 `branch = "C"`, `reason_codes = ["LDL_TG_OVER_400"]` 및 `safety_alert`(`CONSULT`) 반환. `ldl_cholesterol >= 190`이면 `LDL_OVER_190`, `160 <= ldl_cholesterol < 190`이면 `LDL_OVER_160`, `ldl_cholesterol < 25`이면 `INPUT_OUT_OF_RANGE`(`branch = "C"`)로 판정하되 **기록 저장 자체는 거부하지 않는다**.
+  * **TG 상태 및 이상 소견 판정 (`DR-021`, `DR-030`, `TBD-005`, `SR-014`, `#129`·`#133`)**:
+    * `tg_status == "OVER_400"`이면 `branch = "C"`, `reason_codes = ["LDL_TG_OVER_400"]` 및 `safety_alert`(`CONSULT`)를 반환한다.
+    * `tg_status == "UNKNOWN"`이면 `tg_confirm_recommended = true`를 반환하며, **유효기간(2년) 이내의 유효한 LDL-C가 있는 경우** `branch = "C"`, `reason_codes`에 `"TG_UNKNOWN"`을 부여한다(안내: `"같은 검사의 중성지방 상태를 확인하면 예측할 수 있어요"`, 이상 소견·재검사 권고 아님, `safety_alert` 없음). **LDL-C가 없거나 유효기간(2년)이 지났으면 다른 C 사유가 없는 한 TG 미확인이어도 A(`LDL_MISSING`·`LDL_EXPIRED`)로 판정**한다. TG 미확인 상태에서도 기록 저장 및 공통 건강관리 기능 이용은 가능하다(`REQ-ASMT-009`).
+    * `ldl_cholesterol >= 190`이면 `LDL_OVER_190`, `160 <= ldl_cholesterol < 190`이면 `LDL_OVER_160`, `ldl_cholesterol < 25`이면 `INPUT_OUT_OF_RANGE`(`branch = "C"`)로 판정하되 **기록 저장 자체는 거부하지 않는다**.
   * **통합 모델 LDL 유효기간 (`DR-030`, `REQ-PRED-007`)**: 검사일 기준 **2년** 초과 시 다른 C 사유가 없으면 `branch = "A"`, `reason_codes = ["LDL_EXPIRED"]`로 판정한다.
 
 ---
