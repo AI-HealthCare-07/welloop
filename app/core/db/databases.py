@@ -8,6 +8,12 @@ TORTOISE_APP_MODELS = [
     "aerich.models",
     "app.models.users",
     "app.models.consents",
+    "app.models.notifications",
+    "app.models.assessments",
+    "app.models.health_logs",
+    "app.models.predictions",
+    "app.models.challenges",
+    "app.models.reports",
 ]
 
 TORTOISE_ORM = {
