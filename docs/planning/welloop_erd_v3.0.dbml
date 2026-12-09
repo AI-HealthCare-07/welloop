@@ -177,6 +177,12 @@
 // 2. Model_name.UNIFIED 설명 버전 unified-pct-v0.1-candidate → v0.2-candidate (계수 동일, 표만 변경)
 // 3. LDL-C 유효기간 1년 → 2년(DR-030, TBD-005): Determination_trigger·Reason_code LDL_EXPIRED, operational_policies.extra_config (API 67 ldl_valid_years: 2)
 //
+// ===== 요구사항 PR #133(TG 미확인 모델 적용 제외, AI #128·129) 정합 (2026-12-09) =====
+// 1. Reason_code TG_UNKNOWN 추가: 유효한 LDL-C가 있는데 같은 검사 TG가 미확인이면 C. LDL-C 없음·유효기간 경과면 TG 미확인만으로
+//    C 사유를 붙이지 않고 다른 C 사유가 없으면 A(LDL_MISSING·LDL_EXPIRED). TG 400 이상(LDL_TG_OVER_400)과 안내 문구 구분(TBD-018·023)
+// 2. Tg_status.UNKNOWN 메모를 위 기준으로 갱신. 재판정 계기는 기존 CHECKUP_UPDATE(TG 상태 입력·수정·삭제)로 충분
+// 3. API 리뷰 요청(ERD에 먼저 반영): API 03 Reason_code 목록에 TG_UNKNOWN 추가, API 02 tg_confirmation_recommended를 C 판정·사유 코드와 연결
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -268,7 +274,7 @@ enum Exercise_restriction {
 enum Tg_status {
   UNDER_400 [note: '400 mg/dL 미만']
   OVER_400 [note: '400 mg/dL 이상 — 모델 적용 제외, 진료 상담 안내']
-  UNKNOWN [note: '미확인 — 400 미만으로 간주하지 않음 (DR-021). API v0.2 이름 (v3.0 UNCONFIRMED)']
+  UNKNOWN [note: '미확인 — 400 미만으로 간주하지 않음 (DR-021). 유효한 LDL-C가 있으면 C(TG_UNKNOWN), LDL-C 없음·유효기간 경과면 다른 C 사유가 없는 한 A (DR-030, 요구사항 #133). API v0.2 이름 (v3.0 UNCONFIRMED)']
 }
 
 // --- 모델 적용 판정 ---
@@ -323,6 +329,7 @@ enum Reason_code {
   LDL_OVER_160 [note: '[C] 160 ≤ LDL-C < 190 — 상담 안내, 예측 보류 (v3.0 LDL_160_OVER)']
   LDL_OVER_190 [note: '[C] LDL-C 190 이상 — 진료 권유 강화, 예측 보류 (REQ-PRED-001, SR-014)']
   LDL_TG_OVER_400 [note: '[C] 같은 검사 TG 400 이상 — 진료 상담 안내 (DR-021, v3.0 TG_400_OVER)']
+  TG_UNKNOWN [note: '[C] 유효한 LDL-C(검사일부터 2년 이내)가 있는데 같은 검사 TG 미확인 — 같은 검사의 TG 상태 확인 안내. 이상 소견·재검사 권고 아님. LDL-C 없음·유효기간 경과면 부여하지 않음 (DR-021·030, TBD-018·023, 요구사항 #133)']
   INPUT_OUT_OF_RANGE [note: '[C] LDL-C 25 미만 — 통합 모델 학습 범위 밖 (DR-030). 160 이상은 LDL_OVER_160·LDL_OVER_190. 허리둘레·SBP는 통합 모델 입력이 아님']
   REQUIRED_INPUT_MISSING [note: '[C] 통합 모델(DR-030)에서는 쓰지 않음 — 입력 3개 중 LDL-C 없음은 A(LDL_MISSING), 폐경 단계 판정 불가는 MENOPAUSE_UNKNOWN, 나이는 생년월일(필수)로 산출. 값 유지 여부는 API 20번 사유 코드와 함께 리뷰 (v3.0 WAIST_MISSING·MODEL_INPUT_MISSING 통합)']
   LDL_MISSING [note: '[A] LDL-C 없음 (v3.0 NO_LDL). A 사유 공통: 다른 C 사유가 있으면 C 우선, 조건 미충족만으로 검사·재검사를 권하지 않음 (REQ-PRED-003·007)']
