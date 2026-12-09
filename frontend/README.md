@@ -10,8 +10,12 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-- 지금은 가짜 데이터(`src/mocks/`)로 돌아가요. 백엔드를 켜고 `VITE_USE_MOCK=false`로 실행하면 `/api`를 `localhost:8000`(FastAPI)으로 프록시해요.
-- 입력한 값과 실천 기록은 이 브라우저의 localStorage에만 저장돼요(가짜 데이터). 설정 › "프로토타입 데이터 초기화"로 처음 상태로 돌릴 수 있어요.
+- 기본은 가짜 데이터(`src/mocks/`) 모드예요. 입력한 값과 실천 기록은 이 브라우저의 localStorage에만 저장돼요. 설정 › "프로토타입 데이터 초기화"로 처음 상태로 돌릴 수 있어요.
+- 실제 백엔드에 붙이기: 백엔드(FastAPI)를 `localhost:8000`에 띄운 뒤 `cp .env.example .env.local`, `VITE_USE_MOCK=false`로 바꾸고 `npm run dev`. Vite가 `/api`를 `localhost:8000`으로 프록시해요.
+  - 가입·로그인부터 서버 계정을 써요(비밀번호: 8자 이상, 대·소문자·숫자·특수문자 각 1개). access token은 메모리+localStorage, refresh token은 서버가 httpOnly 쿠키로 줘요. 401이면 `GET /api/v1/auth/token/refresh`로 한 번 갱신해요.
+  - API 호출은 `src/api/*.ts`(엔드포인트·매퍼), 상태는 `src/state/AppState.tsx`(`live`, `server`, `sv`)에 모았어요. 서버 오류는 응답의 한국어 `detail`을 그대로 보여 주고, `CONFIRM_REQUIRED`는 "맞아요, 그대로 저장"으로 다시 보내요.
+  - 서버가 501(준비 중)인 기능(사진·PDF 인식, 수면·증상 기록, 소셜 로그인, 탈퇴)은 화면도 "준비 중"으로 둬요.
+- 공유용 빌드는 `VITE_ROUTER=memory npx vite build`(가짜 데이터 모드)로 만들어요.
 - 기술: React 18 + Vite + TypeScript + React Router. 팀에서 다른 스택으로 정하면 바꿀 수 있어요.
 
 ## 화면 지도

@@ -4,17 +4,27 @@ import { TopBar } from "../components/ui";
 import { notiIcon } from "../logic/notiRules";
 import { useNotifications } from "./notiBanner";
 import { useApp, type NotificationSettings } from "../state/AppState";
+import { ApiNotice, useAsync } from "../components/apiNotice";
 
 // 로그인 (REQ-AUTH). 백엔드 연결 전에는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
 // TODO(승환): POST /api/v1/auth/login, /auth/signup, /auth/oauth/{provider}, 토큰 갱신(/auth/refresh) 연결.
 export function Login() {
   const nav = useNavigate();
-  const { login, onboarded } = useApp();
+  const { login, onboarded, live, sv } = useApp();
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const req = useAsync();
 
-  const done = (e: string, provider: Parameters<typeof login>[1]) => { login(e, provider); nav(onboarded ? "/today" : "/signup"); };
+  const done = (e: string, provider: Parameters<typeof login>[1]) => {
+    if (live) {
+      // 서버 모드: 이메일 로그인만 (소셜 로그인 API는 아직 없음)
+      if (provider !== "EMAIL") { setMsg("소셜 로그인은 준비 중이에요. 이메일로 로그인해 주세요."); return; }
+      req.run(async () => { const r = await sv.signIn(e, pw); nav(r.onboarded ? "/today" : "/signup"); });
+      return;
+    }
+    login(e, provider); nav(onboarded ? "/today" : "/signup");
+  };
 
   return (
     <div className="phone">
@@ -28,7 +38,8 @@ export function Login() {
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (email && pw) done(email, "EMAIL"); }}>
           <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="field" style={{ marginTop: 10 }}>비밀번호<input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
-          <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!email || !pw}>로그인</button>
+          <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!email || !pw || req.busy}>로그인</button>
+          <ApiNotice error={req.error} />
           <div className="links" style={{ marginTop: 8 }}>
             <button type="button" className="link" onClick={() => setMsg("비밀번호 재설정 메일 보내기는 백엔드 연결 후 동작해요 (POST /auth/password-reset/request).")}>비밀번호 찾기</button>
             <button type="button" className="link" onClick={() => nav("/signup")}>이메일로 가입하기</button>
@@ -39,7 +50,7 @@ export function Login() {
           <button className="social kakao" onClick={() => done("kakao-user@example.com", "KAKAO")}>카카오로 계속하기</button>
           <button className="social naver" onClick={() => done("naver-user@example.com", "NAVER")}>네이버로 계속하기</button>
         </div>
-        <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요. 지금은 프로토타입이라 어떤 값을 넣어도 가짜로 로그인돼요.</p>
+        <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요.{live ? "" : " 지금은 프로토타입이라 어떤 값을 넣어도 가짜로 로그인돼요."}</p>
         <button className="link" style={{ width: "100%" }} onClick={() => nav("/demo")}>교육용 AI 예측 시연 보기 ›</button>
       </div>
     </div>
@@ -56,8 +67,9 @@ const labels: Record<keyof NotificationSettings, string> = {
 // 설정: 알림, 동의 관리, 계정 (REQ-NOTI, REQ-AUTH, 동의 철회)
 export function Settings() {
   const nav = useNavigate();
-  const { auth, logout, assessment, update, setAssessment, setLogs, setSelected, setJar, profile, setProfile, notificationSettings: ns, setNotificationSettings, resetAll } = useApp();
+  const { auth, logout, assessment, update, setAssessment, setLogs, setSelected, setJar, profile, setProfile, notificationSettings: ns, setNotificationSettings, resetAll, live, sv } = useApp();
   const [confirm, setConfirm] = useState<"withdraw" | "reset" | null>(null);
+  const req = useAsync();
   // 건강정보 동의 철회 (REQ-AUTH-005, SR-037): 사전 파기 안내 → 확인 → 건강정보·파생정보 파기, 계정은 유지. 재동의 시 새로 입력.
   const [consentStep, setConsentStep] = useState<"confirm-withdraw" | "withdrawn" | "reconsented" | null>(null);
   // 회원정보 수정 (REQ-AUTH-004): 생년월일 수정 시 성인 재확인, 연구용 계산 대상 여부 재판정
@@ -69,6 +81,11 @@ export function Settings() {
   };
 
   const withdrawHealthConsent = () => {
+    if (live) {
+      // POST /consents HEALTH_DATA agreed=false → 서버가 건강정보·파생정보를 파기, 상태는 다시 불러와 비운다
+      req.run(async () => { await sv.setConsent("HEALTH_DATA", false); setConsentStep("withdrawn"); });
+      return;
+    }
     setAssessment({
       ...assessment,
       consent_health_data: false,
@@ -97,8 +114,10 @@ export function Settings() {
     if (ageOn(birth) < 19) {
       return setProfileMsg({ warn: true, text: "WELLOOP은 만 19세 이상만 이용할 수 있어요. 생년월일이 맞다면 개인 기능을 쓸 수 없고 회원 탈퇴로 이어져요. 동의 철회·탈퇴는 계속 할 수 있어요." });
     }
+    const ok = { warn: false, text: "생년월일을 바꿨어요. 나이가 바뀌어 연구용 계산 대상 여부를 오늘 화면에서 다시 판정해요." };
+    if (live) { req.run(async () => { await sv.updateBirth(birth); setProfileMsg(ok); }); return; } // PATCH /users/me
     setProfile({ ...profile, birth_date: birth });
-    setProfileMsg({ warn: false, text: "생년월일을 바꿨어요. 나이가 바뀌어 연구용 계산 대상 여부를 오늘 화면에서 다시 판정해요." });
+    setProfileMsg(ok);
   };
 
   return (
@@ -125,7 +144,11 @@ export function Settings() {
         {(Object.keys(labels) as (keyof NotificationSettings)[]).map((k) => (
           <label key={k} className="toggle-row">
             <span>{labels[k]}</span>
-            <input type="checkbox" checked={ns[k]} onChange={(e) => setNotificationSettings({ ...ns, [k]: e.target.checked })} />
+            <input type="checkbox" checked={ns[k]} onChange={(e) => {
+              const next = { ...ns, [k]: e.target.checked };
+              if (live) req.run(() => sv.saveNotificationSettings(next)); // PUT /users/me/notification-settings
+              else setNotificationSettings(next);
+            }} />
           </label>
         ))}
         <label className="toggle-row">
@@ -142,7 +165,10 @@ export function Settings() {
             type="checkbox"
             checked={assessment.consent_health_data}
             onChange={(e) => {
-              if (e.target.checked) { update("consent_health_data", true); setConsentStep("reconsented"); }
+              if (e.target.checked) {
+                if (live) req.run(async () => { await sv.setConsent("HEALTH_DATA", true); setConsentStep("reconsented"); });
+                else { update("consent_health_data", true); setConsentStep("reconsented"); }
+              }
               else setConsentStep("confirm-withdraw"); // 바로 끄지 않고 파기 안내부터
             }}
           />
@@ -174,8 +200,12 @@ export function Settings() {
         )}
         <label className="toggle-row">
           <span>검진 결과지·음식 사진 처리<br /><span className="sub">사진·PDF 인식을 쓸 때 필수</span></span>
-          <input type="checkbox" checked={!!assessment.consent_image_processing} onChange={(e) => update("consent_image_processing", e.target.checked)} />
+          <input type="checkbox" checked={!!assessment.consent_image_processing} onChange={(e) => {
+            if (live) req.run(() => sv.setConsent("IMAGE_PROCESSING", e.target.checked));
+            else update("consent_image_processing", e.target.checked);
+          }} />
         </label>
+        <ApiNotice error={req.error} />
         <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>
           건강정보 동의를 철회하면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없어요. 사진 처리 동의를 철회해도 직접 입력은 계속 쓸 수 있어요.
         </p>
@@ -183,7 +213,12 @@ export function Settings() {
       <div className="choices">
         <button className="ghost" onClick={() => nav("/demo")}>교육용 AI 예측 시연 모드</button>
         <button className="ghost" onClick={() => { logout(); nav("/"); }}>로그아웃</button>
-        {confirm ? (
+        {confirm === "withdraw" && live ? (
+          <div className="notice" style={{ alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ flex: 1 }}>회원 탈퇴는 준비 중이에요. 건강정보는 동의 관리에서 철회하면 바로 지워져요.</span>
+            <button className="pill" onClick={() => setConfirm(null)}>닫기</button>
+          </div>
+        ) : confirm ? (
           <div className="notice warn" style={{ alignItems: "center", flexWrap: "wrap" }}>
             <span style={{ flex: 1 }}>{confirm === "withdraw" ? "탈퇴하면 기록이 모두 지워지고 되돌릴 수 없어요." : "이 브라우저에 저장된 프로토타입 데이터를 처음 상태로 돌릴까요?"}</span>
             <button className="pill on" onClick={() => { resetAll(); nav("/"); }}>{confirm === "withdraw" ? "탈퇴하기 (데모)" : "초기화"}</button>

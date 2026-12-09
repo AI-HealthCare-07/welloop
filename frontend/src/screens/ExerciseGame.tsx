@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { challenges } from "../mocks/data";
-import { glassDailyCap, recommend, roundsOnDay, type Code } from "../logic/challenges";
+import { glassDailyCap, roundsOnDay, type Code } from "../logic/challenges";
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { ChalkErase } from "../components/ChalkErase";
 import { BpHoldCard, pausedText } from "./ChallengePicker";
+import { useActiveItem, useChallengeViews } from "../state/views";
+import { HOME_EXERCISE } from "../api/challenges";
+import { errorText } from "../api/client";
 
 // 집 운동 카메라 게임 (챌린지 설계서 v0.3 5.2.2·5.2.3).
 // - 달성은 1분 타이머로만 판정한다. 카메라 횟수·점수는 달성률·구슬에 쓰지 않는다 (REQ-CHAL-005, REQ-GAME-004).
@@ -17,10 +20,29 @@ type Phase = "notice" | "camera" | "nocamera" | "countdown" | "playing" | "betwe
 export default function ExerciseGame() {
   const { code } = useParams<{ code: Code }>();
   const nav = useNavigate();
-  const { assessment, profile, cameraNoticeSeen, markCameraNotice, logs, setLogs } = useApp();
-  const cap = glassDailyCap();
+  const { cameraNoticeSeen, markCameraNotice, logs, setLogs, live, sv, server } = useApp();
   const c = challenges.find((x) => x.code === code);
-  const view = recommend(assessment, profile, logs).find((v) => v.code === code);
+  const view = useChallengeViews().find((v) => v.code === code);
+  const active = useActiveItem(code as Code);
+  // 서버 모드: 오늘 유리구슬 수·상한은 POST /activity-logs 응답(marbles_earned)과 GET /marbles 에서
+  const [liveGlass, setLiveGlass] = useState<{ count: number; limit: number } | null>(null);
+  const [apiErr, setApiErr] = useState<string | null>(null);
+  const cap = liveGlass?.limit ?? server.marbles?.today_glass_status.daily_limit ?? glassDailyCap();
+  const glassToday = live ? (liveGlass?.count ?? server.marbles?.today_glass_status.earned_today ?? 0) : Math.min(roundsOnDay(logs, todayKey()), cap);
+  /** 서버 모드 운동 기록. TIMER는 끝낸 판(1판=1분), MANUAL은 직접 입력 분. 강도는 종목 기본값 */
+  const postExercise = (source: "TIMER" | "MANUAL", minutes: number) => {
+    const ex = HOME_EXERCISE[code as keyof typeof HOME_EXERCISE];
+    setApiErr(null);
+    return sv.logActivity({
+      log_date: todayKey(), source, exercise_type_id: ex.id, intensity: ex.intensity, minutes,
+      ...(source === "TIMER" ? { rounds: minutes } : {}),
+      user_challenge_id: active?.user_challenge_id ?? null,
+    }).then((r) => {
+      const m = r.marbles_earned;
+      if (m?.today_glass_count != null) setLiveGlass({ count: m.today_glass_count, limit: m.today_glass_limit ?? cap });
+      return r;
+    }).catch((e) => { setApiErr(errorText(e)); throw e; });
+  };
 
   const [phase, setPhase] = useState<Phase>(cameraNoticeSeen ? "camera" : "notice");
   const [roundSec, setRoundSec] = useState(60);
@@ -60,6 +82,12 @@ export default function ExerciseGame() {
       if (left === 0) {
         setRounds((r) => r + 1);
         const day = todayKey();
+        if (live) {
+          // POST /activity-logs (TIMER, 1판). 구슬 여부는 서버 응답으로 정한다.
+          postExercise("TIMER", 1).then((r) => setGotMarble((r.marbles_earned?.earned_count ?? 0) > 0)).catch(() => setGotMarble(false));
+          setPhase("between");
+          return;
+        }
         setGotMarble(roundsOnDay(logs, day) < cap); // 상한에 닿아도 판은 기록하고 구슬만 멈춘다 (6.6)
         setLogs((l) => ({ ...l, rounds: { ...l.rounds, [day]: { ...l.rounds[day], [code!]: (l.rounds[day]?.[code!] ?? 0) + 1 } } }));
         setPhase("between");
@@ -137,9 +165,10 @@ export default function ExerciseGame() {
           <div style={{ fontSize: 28 }}>{gotMarble ? "🔵" : "✅"}</div>
           <h2>{gotMarble ? "한 판 끝! 유리구슬 1개를 받았어요" : "한 판 끝! 오늘 구슬은 다 모았어요"}</h2>
           <p className="sub" style={{ margin: "0 0 10px" }}>
-            오늘 이 화면에서 {rounds}판 했어요. 오늘 구슬 {Math.min(roundsOnDay(logs, todayKey()), cap)}/{cap}개
+            오늘 이 화면에서 {rounds}판 했어요. 오늘 구슬 {glassToday}/{cap}개
             {!gotMarble && " · 더 해도 챌린지 시간에는 들어가요"}. 판 사이에는 원하는 만큼 쉬어도 돼요.
           </p>
+          {apiErr && <div className="notice warn"><span>!</span><span>{apiErr}</span></div>}
           <div className="grid2">
             <button className="primary" onClick={() => { setCount(3); setPhase("countdown"); }}>한 판 더</button>
             <button className="ghost" onClick={() => { stopCamera(); setPhase("pain"); }}>그만하기</button>
@@ -157,6 +186,7 @@ export default function ExerciseGame() {
           <button
             className="primary" style={{ width: "100%", marginTop: 10 }} disabled={!manualMin}
             onClick={() => {
+              if (live) { postExercise("MANUAL", Number(manualMin)).then(() => { setManualSaved(Number(manualMin)); setPhase("pain"); }).catch(() => {}); return; }
               const day = todayKey();
               const kind = code === "ACT-11" ? "AEROBIC" : code === "ACT-12" ? "STRENGTH" : "SEATED";
               setLogs((l) => ({ ...l, manualExercise: { ...l.manualExercise, [day]: [...(l.manualExercise[day] ?? []), { kind, minutes: Number(manualMin) }] } }));
@@ -164,6 +194,7 @@ export default function ExerciseGame() {
               setPhase("pain");
             }}
           >기록하기</button>
+          {apiErr && <div className="notice warn" style={{ marginTop: 8 }}><span>!</span><span>{apiErr}</span></div>}
           <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>카카오톡 안에서 열었다면 기본 브라우저로 열어야 카메라를 쓸 수 있어요.</p>
           <button className="link" style={{ padding: 0, marginTop: 6 }} onClick={() => { setCount(3); setPhase("countdown"); }}>개발용: 카메라 없이 게임 화면 확인하기</button>
         </div>

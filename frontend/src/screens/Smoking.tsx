@@ -4,6 +4,8 @@ import { smokingStreak } from "../logic/challenges";
 import { addDays, todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { Segmented } from "../components/ui";
+import { useActiveItem } from "../state/views";
+import { ApiNotice, useAsync } from "../components/apiNotice";
 
 // 금연 출석부 SMK-10 (챌린지 설계서 v0.3 5.3).
 // - 흡연한 날·기록 없는 날은 표시 없는 빈칸. "결석·실패" 같은 표현을 쓰지 않는다 (SR-034).
@@ -11,18 +13,33 @@ import { Segmented } from "../components/ui";
 // - 금연 의향(IN-050)은 초기 문진이 아니라 처음 시작할 때 한 번 묻는다. "없음"이어도 시작할 수 있다.
 export default function Smoking() {
   const nav = useNavigate();
-  const { logs, setLogs, assessment, update } = useApp();
+  const { logs, setLogs, assessment, update, live, sv } = useApp();
   const t = todayKey();
   const yesterday = addDays(t, -1);
-  const { streak, total } = smokingStreak(logs);
+  // 서버 모드: 배정은 POST /challenges/active(SMK-10, 금연 의향·시작일), 출석은 POST /activity-logs {is_done}.
+  // 개근·정근은 GET /challenges/active 의 streak_days/total_days. 날짜별 출석 이력 조회 API가 없어 달력은 이번 접속에서 남긴 기록만 보여요.
+  const uc = useActiveItem("SMK-10");
+  const req = useAsync();
+  const local = smokingStreak(logs);
+  const { streak, total } = live ? { streak: uc?.streak_days ?? 0, total: uc?.total_days ?? 0 } : local;
   const weeks = [-21, -14, -7, 0].map((off) => weekKeys(addDays(t, off)));
   const [intent, setIntent] = useState<"Y" | "N" | null>(null);
   const [startOn, setStartOn] = useState(t);
 
-  const mark = (day: string, v: "NO_SMOKE" | "SMOKED") => setLogs((l) => ({ ...l, smoking: { ...l.smoking, [day]: v } }));
+  const mark = (day: string, v: "NO_SMOKE" | "SMOKED") => {
+    if (live) {
+      if (!uc) return;
+      req.run(async () => {
+        await sv.logActivity({ log_date: day, user_challenge_id: uc.user_challenge_id, is_done: v === "NO_SMOKE" });
+        setLogs((l) => ({ ...l, smoking: { ...l.smoking, [day]: v } }));
+      });
+      return;
+    }
+    setLogs((l) => ({ ...l, smoking: { ...l.smoking, [day]: v } }));
+  };
 
   // 시작 화면: 금연 의향 → 시작일 (설계서 v0.3 5.3 "시작")
-  if (assessment.quit_intent == null) {
+  if (live ? !uc : assessment.quit_intent == null) {
     return (
       <>
         <h1>금연 출석부 시작하기</h1>
@@ -46,15 +63,19 @@ export default function Smoking() {
           </label>
         </div>
         <button
-          className="primary" style={{ width: "100%" }} disabled={intent == null}
-          onClick={() => { update("quit_intent", intent === "Y"); setLogs((l) => ({ ...l, smokingStartedOn: startOn })); }}
+          className="primary" style={{ width: "100%" }} disabled={intent == null || req.busy}
+          onClick={() => {
+            if (live) { req.run(() => sv.startSmoking(intent === "Y", startOn)); return; }
+            update("quit_intent", intent === "Y"); setLogs((l) => ({ ...l, smokingStartedOn: startOn }));
+          }}
         >출석부 시작하기</button>
+        <ApiNotice error={req.error} />
       </>
     );
   }
 
   // 3일 이상 이어서 피웠다고 기록하면 도움말 버튼을 보여준다 (설계서 v0.3 5.3 "다시 피움")
-  const smokedRun = [0, 1, 2].every((n) => logs.smoking[addDays(t, -n)] === "SMOKED") || [1, 2, 3].every((n) => logs.smoking[addDays(t, -n)] === "SMOKED");
+  const smokedRun = (live && !!uc?.show_quit_support) || [0, 1, 2].every((n) => logs.smoking[addDays(t, -n)] === "SMOKED") || [1, 2, 3].every((n) => logs.smoking[addDays(t, -n)] === "SMOKED");
 
   return (
     <>
@@ -81,14 +102,20 @@ export default function Smoking() {
         {logs.smoking[t] ? (
           <p className="sub" style={{ margin: 0 }}>
             {logs.smoking[t] === "NO_SMOKE" ? "오늘 출석했어요." : "괜찮아요, 다시 시작해요. 지금까지 지킨 날(정근)은 그대로예요."}
-            <button className="link" onClick={() => setLogs((l) => { const s = { ...l.smoking }; delete s[t]; return { ...l, smoking: s }; })}>고치기</button>
+            {live ? (
+              // 서버는 같은 날 다시 보내면 덮어쓴다
+              <button className="link" disabled={req.busy} onClick={() => mark(t, logs.smoking[t] === "NO_SMOKE" ? "SMOKED" : "NO_SMOKE")}>반대로 고치기</button>
+            ) : (
+              <button className="link" onClick={() => setLogs((l) => { const s = { ...l.smoking }; delete s[t]; return { ...l, smoking: s }; })}>고치기</button>
+            )}
           </p>
         ) : (
           <div className="grid2">
-            <button className="primary" onClick={() => mark(t, "NO_SMOKE")}>피우지 않았어요</button>
-            <button className="ghost" onClick={() => mark(t, "SMOKED")}>피웠어요</button>
+            <button className="primary" disabled={req.busy} onClick={() => mark(t, "NO_SMOKE")}>피우지 않았어요</button>
+            <button className="ghost" disabled={req.busy} onClick={() => mark(t, "SMOKED")}>피웠어요</button>
           </div>
         )}
+        <ApiNotice error={req.error} />
         {!logs.smoking[yesterday] && (
           <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>
             어제 기록이 비어 있어요. 오늘까지는 남길 수 있고, 그동안 개근은 이어져요.

@@ -1,0 +1,47 @@
+// 체중·허리둘레(25~28), 가정혈압(28-1~28-4), 혈압 안전 제한(SR-035) + 화면 타입 매퍼.
+import { http } from "./client";
+import type { BpHoldDto, BpLog, BpLogRequest, BpLogSaved, BpTimingDto, HealthLog, Page } from "./types";
+import type { BpHold, BpTiming, PracticeLogs } from "../types";
+import { toKey } from "../logic/dates";
+
+export const listHealthLogs = () => http.get<Page<HealthLog>>("/health-logs", { size: 100 });
+export const createHealthLog = (body: { log_date: string; weight?: number | null; waist_size?: number | null; confirm_extreme_value?: boolean }) =>
+  http.post<HealthLog>("/health-logs", body);
+
+export const listBpLogs = () => http.get<Page<BpLog>>("/blood-pressure-logs", { size: 100 });
+export const createBpLog = (body: BpLogRequest) => http.post<BpLogSaved>("/blood-pressure-logs", body);
+
+export const getHold = () => http.get<BpHoldDto>("/safety/hold");
+export const resumeConfirm = () => http.post<BpHoldDto & { cleared_count: number }>("/safety/hold/resume-confirm", { confirmed: true });
+
+export const TIMING_TO_DTO: Record<BpTiming, BpTimingDto> = { NOW: "JUST_NOW", TODAY: "TODAY", DAYS_1_2: "ONE_TWO_DAYS_AGO", DAYS_3_PLUS: "THREE_PLUS_DAYS_AGO" };
+const TIMING_FROM_DTO: Record<BpTimingDto, BpTiming> = { JUST_NOW: "NOW", TODAY: "TODAY", ONE_TWO_DAYS_AGO: "DAYS_1_2", THREE_PLUS_DAYS_AGO: "DAYS_3_PLUS" };
+
+/** 측정일(YYYY-MM-DD) + 시점 → measured_at. 지난 날 기록은 그날 정오로 둔다(시각을 받지 않음). */
+export function measuredAt(day: string, timing: BpTiming): string {
+  if (timing === "NOW" || timing === "TODAY") return new Date().toISOString();
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d, 12, 0, 0).toISOString();
+}
+
+export const holdFromDto = (h: BpHoldDto | null): BpHold | null =>
+  h?.held && h.reason ? { reason: h.reason, since: h.since ? toKey(new Date(h.since)) : toKey(new Date()) } : null;
+
+/** 서버 기록 → 화면 logs 조각(homeBp·bpTiming·waistLog·weightLog). 같은 날 여러 번이면 마지막 측정. */
+export function logsFromServer(bp: BpLog[], health: HealthLog[]): Pick<PracticeLogs, "homeBp" | "bpTiming" | "waistLog" | "weightLog"> {
+  const homeBp: NonNullable<PracticeLogs["homeBp"]> = {};
+  const bpTiming: NonNullable<PracticeLogs["bpTiming"]> = {};
+  for (const r of [...bp].sort((x, y) => x.measured_at.localeCompare(y.measured_at))) {
+    const at = new Date(r.measured_at);
+    const k = toKey(at);
+    homeBp[k] = { sbp: r.pressure_systolic, dbp: r.pressure_diastolic, at: r.measure_timing === "JUST_NOW" ? at.toTimeString().slice(0, 5) : "" };
+    bpTiming[k] = TIMING_FROM_DTO[r.measure_timing];
+  }
+  const waistLog: Record<string, number> = {};
+  const weightLog: Record<string, number> = {};
+  for (const h of [...health].sort((x, y) => x.log_date.localeCompare(y.log_date) || x.health_log_id - y.health_log_id)) {
+    if (h.waist_size != null) waistLog[h.log_date] = h.waist_size;
+    if (h.weight != null) weightLog[h.log_date] = h.weight;
+  }
+  return { homeBp, bpTiming, waistLog, weightLog };
+}

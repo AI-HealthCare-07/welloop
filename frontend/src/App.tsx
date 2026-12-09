@@ -19,7 +19,9 @@ import { CheckupInput, Report } from "./screens/Checkup";
 
 // 로그인한 사용자만 개인 기능에 들어간다 (REQ-AUTH-002). 백엔드 연결 전에는 가짜 로그인 상태로 확인한다.
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { auth } = useApp();
+  const { auth, server } = useApp();
+  // 서버 모드: 저장된 토큰으로 내 정보를 불러오는 동안은 로그인 화면으로 보내지 않는다
+  if (server.booting) return <div className="phone"><div className="content"><p className="sub">불러오는 중…</p></div></div>;
   return auth.email ? <>{children}</> : <Navigate to="/" replace />;
 }
 

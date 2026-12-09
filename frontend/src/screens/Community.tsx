@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { glassDailyCap, marbleCounts } from "../logic/challenges";
-import { useApp } from "../state/AppState";
+import { glassDailyCap } from "../logic/challenges";
+import { useMarbles } from "../state/views";
 
 // 커뮤니티 탭 (요구사항 4.13 REQ-COMM-001~003, P2 제안 · 준비 중).
 // - 게시판은 미리보기만 둔다. 글·댓글·공감·닉네임·친구 수락·신고/차단(REQ-COMM-004)은 아직 없다.
@@ -11,8 +11,7 @@ const topics = ["폐경 증상 이야기", "챌린지 후기", "생활 팁", "�
 type Topic = (typeof topics)[number];
 
 export default function Community() {
-  const { logs } = useApp();
-  const m = marbleCounts(logs);
+  const m = useMarbles();
   const [topic, setTopic] = useState<Topic>("폐경 증상 이야기");
 
   return (

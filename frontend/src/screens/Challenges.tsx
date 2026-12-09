@@ -1,8 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { BpHoldCard, EvidenceLink, challengeIcon, pausedText } from "./ChallengePicker";
-import { dietDayRate, glassDailyCap, marbleCounts, recommend, weeklyProgress, type Code } from "../logic/challenges";
+import { dietDayRate, glassDailyCap, type Code } from "../logic/challenges";
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
+import { useChallengeViews, useLiveTodayStatus, useMarbles, useProgress } from "../state/views";
 
 function todayLabel() {
   const d = new Date();
@@ -20,13 +21,16 @@ const route: Record<Code, string> = {
 // 챌린지 탭 "우리 반 교실" (설계서 v0.3 5.8). 뉴트로 테마는 이 탭에만 쓴다.
 export default function Challenges() {
   const nav = useNavigate();
-  const { assessment, profile, selectedChallenges, logs } = useApp();
-  const mine = recommend(assessment, profile, logs).filter((v) => selectedChallenges.includes(v.code));
+  const { selectedChallenges, logs } = useApp();
+  const mine = useChallengeViews().filter((v) => selectedChallenges.includes(v.code));
   const views = mine.filter((v) => !v.locked);
   const paused = mine.filter((v) => v.locked); // 안전 조건으로 잠긴 고른 챌린지: 조용히 빼지 않고 안내 (REQ-CHAL-008)
   const t = todayKey();
+  const weeklyProgress = useProgress(); // 서버 모드: GET /challenges/active
+  const liveStatus = useLiveTodayStatus();
 
   const todayStatus = (code: Code): string => {
+    if (liveStatus) return liveStatus(code);
     if (code === "DIT-10") { const r = dietDayRate(logs.diet[t]); return r == null ? "오늘 확인 전" : `오늘 ${Math.round(r * 5)}/5 지켰어요`; }
     if (code === "SMK-10") return logs.smoking[t] === "NO_SMOKE" ? "오늘 출석" : logs.smoking[t] === "SMOKED" ? "다시 시작해요" : "오늘 기록 전";
     const n = logs.rounds[t]?.[code] ?? 0;
@@ -72,7 +76,7 @@ export default function Challenges() {
       ))}
 
       {views.map((v) => {
-        const p = weeklyProgress(v.code, logs);
+        const p = weeklyProgress(v.code);
         return (
           <div key={v.code} className="card list-row" role="button" tabIndex={0} style={{ width: "100%", textAlign: "left", cursor: "pointer" }}
             onClick={() => nav(route[v.code])} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) nav(route[v.code]); }}>
@@ -103,10 +107,11 @@ export default function Challenges() {
 }
 
 export function MarbleBag({ title = "구슬 주머니", note = "실천하면 모여요" }: { title?: string; note?: string }) {
-  const { logs } = useApp();
-  const m = marbleCounts(logs);
+  const { server } = useApp();
+  const m = useMarbles(); // 서버 모드: GET /marbles
+  const cap = server.marbles?.today_glass_status.daily_limit ?? glassDailyCap();
   const items = [
-    { kind: "유리구슬", count: m.glass, desc: `게임 한 판마다 · 하루 ${glassDailyCap()}개까지`, color: "#5b8db8" },
+    { kind: "유리구슬", count: m.glass, desc: `게임 한 판마다 · 하루 ${cap}개까지`, color: "#5b8db8" },
     { kind: "사이다 구슬", count: m.cider, desc: "도시락 확인한 날", color: "#7fae5a" },
     { kind: "호박색 구슬", count: m.amber, desc: "개근 5일 · 정근 100일", color: "#d9822b" },
   ];

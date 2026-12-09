@@ -12,7 +12,7 @@ const bannerTabs = ["/today", "/challenges", "/records", "/community", "/my-heal
 export default function MainLayout() {
   const nav = useNavigate();
   const { pathname } = useLocation();
-  const { assessment, setAssessment } = useApp();
+  const { assessment, setAssessment, live } = useApp();
   const { list, read } = useNotifications();
   const unread = list.filter((n) => !read.includes(n.id)).length;
   const [sheet, setSheet] = useState(false);
@@ -41,7 +41,8 @@ export default function MainLayout() {
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <h2>데모 상황 고르기 (개발용)</h2>
             <div className="choices">
-              {scenarios.map((s) => (
+              {/* 서버 모드에서는 판정을 서버가 하므로 화면만 바꾸는 데모 상황은 숨긴다 */}
+              {!live && scenarios.map((s) => (
                 <button key={s.label} className="choice" onClick={() => { setAssessment(s.patch(assessment)); setSheet(false); nav("/today"); }}>
                   {s.label}
                 </button>
