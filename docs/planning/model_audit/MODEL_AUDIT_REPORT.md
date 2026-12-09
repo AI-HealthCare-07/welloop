@@ -3,7 +3,7 @@
 > 국건영 자료 출처: 국민건강영양조사, 2022-2024. 질병관리청. 집계 수치만 기록한다.
 > 작성 2026-12-08 · 김도엽(AI 모델링) · 브랜치 `feat/ai-model-audit` · 코드 `ai_worker/risk_model/audit/` (기존 실험 코드는 수정하지 않음)
 > 함께 보는 문서: `00_사전기록.md`(기준), `EXPERIMENT_LOG.md`(전 과정), `DATA_QUALITY_REPORT.md`, `FEATURE_IMPORTANCE_REPORT.md`, `FINAL_MODEL_RECOMMENDATION.md`, `MODEL_COMPARISON.csv`(195행)
-> 용어: 이 문서의 "시연 모델"은 DR-030 통합 모델(`unified-pct-v0.1-candidate`)을 말한다. 교육용 시연(REQ-PRED-014)과 프로젝트 B 분기 예측(REQ-PRED-006, #104 단일 서비스 결정)에 같은 모델을 쓰고, 실제 출시 시에는 제외한다(SR-040).
+> 용어: 이 문서의 "시연 모델"은 DR-030 통합 모델을 말한다. 이 문서의 수치는 작성 당시 모델 `unified-pct-v0.1-candidate`(계산값 백분위 표) 기준이다. 현행 모델은 `unified-pct-v0.2-candidate`(계수는 같고 백분위 표만 통합 표로 바뀜, #122, 2026-12-08)이며, v0.2 기준 재검증은 `v02_재검증_01_결과.md`에 있다. 교육용 시연(REQ-PRED-014)과 프로젝트 B 분기 예측(REQ-PRED-006, #104 단일 서비스 결정)에 같은 모델을 쓰고, 실제 출시 시에는 제외한다(SR-040).
 
 ## 요약
 
