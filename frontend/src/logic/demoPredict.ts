@@ -64,6 +64,7 @@ const REASONS: Record<string, string> = {
   diagnosed_or_medicated: "고LDL콜레스테롤혈증 진단 또는 지질강하제 복용 중이라 신규 발생 예측을 하지 않아요",
   ldl_ge_160: "LDL-C가 160 mg/dL 이상이라 신규 발생 예측 대상이 아니에요",
   tg_ge_400: "중성지방이 400 mg/dL 이상이라 LDL-C 값을 그대로 쓰기 어려워요",
+  tg_unknown: "같은 검사의 중성지방 상태를 확인하면 예측할 수 있어요",
   menstrual_confounder: "월경 기반 분류에 영향을 주는 조건이 있어 폐경 단계를 판정할 수 없어요",
   stage_unknown: "폐경 단계를 판정할 수 없어요",
   age_out_of_range: `검사 당시 나이가 모델 학습 범위(만 ${AGE_LO}~${AGE_HI}세) 밖이에요`,
@@ -121,7 +122,9 @@ export function judge(inp: DemoInput): { branch: Branch; codes: string[] } {
   const codes: string[] = [];
   if (inp.diagnosed || inp.onLipidDrug) codes.push("diagnosed_or_medicated");
   if (inp.ldl != null && inp.ldl >= LDL_MAX_EXCL) codes.push("ldl_ge_160");
-  if (inp.tgStatus === "ge400") codes.push("tg_ge_400");
+  const tg = inp.tgStatus ?? "unknown"; // 파이썬 DemoInput 기본값과 같게
+  if (tg === "ge400") codes.push("tg_ge_400");
+  else if (tg === "unknown" && inp.ldl != null) codes.push("tg_unknown"); // LDL-C가 있을 때만 C (#128 합의)
   if (inp.menstrualConfounder) codes.push("menstrual_confounder");
   else if (inp.stage === "unknown") codes.push("stage_unknown");
   if (inp.age < AGE_LO || inp.age > AGE_HI) codes.push("age_out_of_range");
