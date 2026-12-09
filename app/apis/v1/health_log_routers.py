@@ -181,20 +181,28 @@ _NOT_READY = {"code": "NOT_IMPLEMENTED", "message": "준비 중인 기능이에�
 @health_log_router.post("/sleep-logs", status_code=status.HTTP_501_NOT_IMPLEMENTED)
 async def create_sleep_log(user: UserDep) -> Response:
     """28-5 — sleep_logs 모델·마이그레이션이 아직 없다 (REQ-LOG-007, P1)."""
-    return Response({"detail": _NOT_READY}, status_code=status.HTTP_501_NOT_IMPLEMENTED)
+    return Response(
+        {"detail": _NOT_READY["message"], "code": _NOT_READY["code"]}, status_code=status.HTTP_501_NOT_IMPLEMENTED
+    )
 
 
 @health_log_router.get("/sleep-logs", status_code=status.HTTP_501_NOT_IMPLEMENTED)
 async def list_sleep_logs(user: UserDep) -> Response:
-    return Response({"detail": _NOT_READY}, status_code=status.HTTP_501_NOT_IMPLEMENTED)
+    return Response(
+        {"detail": _NOT_READY["message"], "code": _NOT_READY["code"]}, status_code=status.HTTP_501_NOT_IMPLEMENTED
+    )
 
 
 @health_log_router.post("/symptom-logs", status_code=status.HTTP_501_NOT_IMPLEMENTED)
 async def create_symptom_log(user: UserDep) -> Response:
     """38 — MRS 이용허락 전 구현 제한 (TBD-032), mrs_logs 모델 없음."""
-    return Response({"detail": _NOT_READY}, status_code=status.HTTP_501_NOT_IMPLEMENTED)
+    return Response(
+        {"detail": _NOT_READY["message"], "code": _NOT_READY["code"]}, status_code=status.HTTP_501_NOT_IMPLEMENTED
+    )
 
 
 @health_log_router.get("/symptom-logs", status_code=status.HTTP_501_NOT_IMPLEMENTED)
 async def list_symptom_logs(user: UserDep) -> Response:
-    return Response({"detail": _NOT_READY}, status_code=status.HTTP_501_NOT_IMPLEMENTED)
+    return Response(
+        {"detail": _NOT_READY["message"], "code": _NOT_READY["code"]}, status_code=status.HTTP_501_NOT_IMPLEMENTED
+    )

@@ -37,7 +37,8 @@ async def login(
         httponly=True,
         secure=True if config.ENV == Env.PROD else False,
         domain=config.COOKIE_DOMAIN or None,
-        expires=tokens["access_token"].payload["exp"],
+        # 쿠키 수명은 refresh 토큰 수명(초)으로 둔다 (expires에 epoch를 넘기면 "지금부터 N초"로 해석됨)
+        max_age=config.REFRESH_TOKEN_EXPIRE_MINUTES * 60,
     )
     return resp
 
@@ -53,3 +54,16 @@ async def token_refresh(
     return Response(
         content=TokenRefreshResponse(access_token=str(access_token)).model_dump(), status_code=status.HTTP_200_OK
     )
+
+
+@auth_router.post("/logout", status_code=status.HTTP_200_OK)
+async def logout() -> Response:
+    """로그아웃 (REQ-AUTH-002): httpOnly refresh 쿠키를 지운다. access 토큰은 클라이언트가 버린다."""
+    resp = Response(content={"detail": "로그아웃되었어요."}, status_code=status.HTTP_200_OK)
+    resp.delete_cookie(
+        key="refresh_token",
+        httponly=True,
+        secure=True if config.ENV == Env.PROD else False,
+        domain=config.COOKIE_DOMAIN or None,
+    )
+    return resp
