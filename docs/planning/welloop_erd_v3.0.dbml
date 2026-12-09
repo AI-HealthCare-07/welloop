@@ -177,11 +177,18 @@
 // 2. Model_name.UNIFIED 설명 버전 unified-pct-v0.1-candidate → v0.2-candidate (계수 동일, 표만 변경)
 // 3. LDL-C 유효기간 1년 → 2년(DR-030, TBD-005): Determination_trigger·Reason_code LDL_EXPIRED, operational_policies.extra_config (API 67 ldl_valid_years: 2)
 //
+// ===== API PR #119 리뷰 후속·요구사항 PR #124 확인 (2026-12-08) =====
+// 1. users.last_login_at 중복 정의 정리(#103·#120 머지가 겹침) — 한 칸으로 합치고 메모 통합
+// 2. operational_policies.policy_key 예시 MODEL_1_2_ELIGIBILITY_AND_EXPOSURE → UNIFIED_MODEL_ELIGIBILITY_AND_EXPOSURE (API 67)
+// 3. Determination_trigger: USER_REQUEST는 API 23 재판정·24 재평가(B 분기 활성화) 요청 시 기록, PROFILE_UPDATE에서 흡연 제외(DR-030),
+//    AGE_BOUNDARY는 API 23에 반영됨. Model_branch.B 메모를 교육 프로젝트 예측 제공·출시 시 제외(SR-040)로
+// 4. 요구사항 PR #124(LDL-C 측정 방법·검사 출처 미수집, 통합 표, 유효기간 2년, TG 400 이상 제외)는 위 #122 정합과 같아 추가 변경 없음
+//
 // ===== 요구사항 PR #133(TG 미확인 모델 적용 제외, AI #128·129) 정합 (2026-12-09) =====
 // 1. Reason_code TG_UNKNOWN 추가: 유효한 LDL-C가 있는데 같은 검사 TG가 미확인이면 C. LDL-C 없음·유효기간 경과면 TG 미확인만으로
 //    C 사유를 붙이지 않고 다른 C 사유가 없으면 A(LDL_MISSING·LDL_EXPIRED). TG 400 이상(LDL_TG_OVER_400)과 안내 문구 구분(TBD-018·023)
 // 2. Tg_status.UNKNOWN 메모를 위 기준으로 갱신. 재판정 계기는 기존 CHECKUP_UPDATE(TG 상태 입력·수정·삭제)로 충분
-// 3. API 리뷰 요청(ERD에 먼저 반영): API 03 Reason_code 목록에 TG_UNKNOWN 추가, API 02 tg_confirmation_recommended를 C 판정·사유 코드와 연결
+// 3. API #119(800673b)에 반영 완료: API 03 Reason_code 13종에 TG_UNKNOWN, API 02 tg_confirm_recommended·C 판정 연결, API 55 집계
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -281,7 +288,7 @@ enum Tg_status {
 
 enum Model_branch {
   A [note: 'LDL-C 외 조건 충족, 활용 가능한 LDL-C 없음 → 예측 없음']
-  B [note: '적용·검증 조건 충족, LDL-C 있음 (사용자 제공은 사용 제한)']
+  B [note: '적용 조건 충족, 유효한 LDL-C 있음 → 교육 프로젝트는 예측·SHAP 제공, 실제 출시 시 제외 (SR-040, 요구사항 PR #109)']
   C [note: '적용 조건 미충족 또는 확인 불가']
 }
 
@@ -312,13 +319,13 @@ enum Provision_status {
 enum Determination_trigger {
   INITIAL [note: '초기 평가 완료']
   CHECKUP_UPDATE [note: 'LDL-C·TG 상태·검사일 입력·수정·삭제']
-  PROFILE_UPDATE [note: '문진 변경 — 폐경 단계 문항(Q0~Q2)·진단·복약·흡연 변경, 생년월일·성별 정정(API 6)']
+  PROFILE_UPDATE [note: '문진 변경 — 폐경 단계 문항(Q0~Q2)·진단·복약 변경, 생년월일·성별 정정(API 6). 흡연은 통합 모델 입력·적용 조건이 아니라 계기 아님 (DR-030)']
   LDL_EXPIRED [note: 'LDL-C 유효기간(검사일부터 2년, DR-030) 경과 → A로 재판정, 이전 예측 이력은 유지. 확인 방식(배치 또는 접속 시)은 TBD-019']
-  AGE_BOUNDARY [note: 'A 분기 잠정 판정에 쓴 현재 만 나이가 적용 연령 경계를 지남 (IN-011, REQ-PRED-005). API 명세서에 없음, 03구역 추가 요청. 확인 방식은 TBD-019']
-  USER_REQUEST [note: '사용자 요청 재판정 (REQ-PRED-005). 정기 자동 재평가는 하지 않음. 위험도 재산출이 아님 — API 24번(위험도 재평가, 사용 제한)과 구분. API는 아직 "3개월마다 권장" 표기 — API 리뷰 요청. 동의 철회는 재판정 계기가 아니라 모델 적용 중단·미판정 처리']
+  AGE_BOUNDARY [note: 'A 분기 잠정 판정에 쓴 현재 만 나이가 적용 연령 경계를 지남 (IN-011, REQ-PRED-005, API 23번). 확인 방식은 TBD-019']
+  USER_REQUEST [note: '사용자 요청 재판정 (REQ-PRED-005). 정기 자동 재평가는 하지 않음. API 23번 재판정 또는 API 24번 재평가(B 분기면 risk_predictions 새 행) 요청 시 기록. 동의 철회는 재판정 계기가 아니라 모델 적용 중단·미판정 처리']
 }
 
-// API 명세서 v0.2 Reason_code와 이름을 맞춤(API의 SEX_UNKNOWN은 성별 가입 필수로 제외 — API 리뷰 요청). 승인 상태는 provision_status, 처리 실패는 status = FAILED로 관리하므로 여기에 넣지 않음
+// API 명세서 v0.2 Reason_code와 이름을 맞춤(SEX_UNKNOWN은 성별 가입 필수로 제외 — API #119에 반영 완료). 승인 상태는 provision_status, 처리 실패는 status = FAILED로 관리하므로 여기에 넣지 않음
 // 각 조건 문항의 '모름'은 해당 사유 코드에 포함 (예: Q0 모름 → MENSTRUAL_CONFOUNDER)
 enum Reason_code {
   MALE [note: '[C] 남성 (v3.0 SEX_NOT_FEMALE)']
@@ -541,10 +548,9 @@ Table users {
   status User_status [not null, default: 'ACTIVE', note: '이용 상태']
   failed_login_count integer [not null, default: 0, note: '로그인 연속 실패 횟수']
   locked_until timestamp [note: '잠금 해제 시각 (임시 기준: 5회 실패 시 10분)']
-  last_login_at timestamp [note: '마지막 로그인 일시 — 로그인(API 2·54) 성공 시 갱신. 2년 미접속 파기 기산일(TBD-030), 관리자 활성 사용자 집계(API 55)']
+  last_login_at timestamp [note: '마지막 로그인 일시 — 로그인(API 2·54) 성공 시 갱신. 2년 미접속 계정 삭제 기산일(없으면 created_at, REQ-AUTH-005·TBD-030), 관리자 활성 사용자 집계(API 55)']
   created_at timestamp [not null, note: '가입 일시']
   updated_at timestamp [note: '수정 일시']
-  last_login_at timestamp [note: '마지막 로그인 일시 — 2년 미접속 계정 삭제 기산일(없으면 created_at), 로그인 시 갱신 (REQ-AUTH-005)']
   withdrawn_at timestamp [note: '탈퇴 요청 일시 (파기 시점 TBD-030)']
 
   indexes {
@@ -1220,7 +1226,7 @@ Table wording_rules {
 
 Table operational_policies {
   policy_id bigint [not null, note: 'operational_policies TBL id']
-  policy_key varchar [unique, not null, note: '정책 키 (예: LDL_SAFETY_THRESHOLDS, BP_EMERGENCY_THRESHOLDS, MODEL_1_2_ELIGIBILITY_AND_EXPOSURE)']
+  policy_key varchar [unique, not null, note: '정책 키 (예: LDL_SAFETY_THRESHOLDS, BP_EMERGENCY_THRESHOLDS, UNIFIED_MODEL_ELIGIBILITY_AND_EXPOSURE)']
   metric varchar [not null, note: '대상 지표 (예: ldl_cholesterol, blood_pressure, model_prediction_policy)']
   unit varchar [note: '단위 (mg/dL, mmHg)']
   caution_value decimal(6,1) [note: '주의 기준값 (예: LDL-C 160)']
