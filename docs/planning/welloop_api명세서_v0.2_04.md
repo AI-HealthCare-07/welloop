@@ -109,7 +109,7 @@
 * **Description**: 안전 제외 → 추천 조건 → 임상 우선순위 순서로 도출된 **챌린지 설계 v0.3 MVP 챌린지 5종(`DIT-10` 식단 사진 기록, `ACT-11` 제자리 걷기, `ACT-12` 스쿼트, `ACT-13` 앉아서 팔 들기, `SMK-10` 금연 연속 일수)** 후보와 안전 제외(잠금)된 챌린지 목록을 반환한다(`REQ-CHAL-001~003`, `SR-017~021`).
   * **동시 진행 개수 제한 없음 (`TBD-012`)**: 안전 제외 조건에 해당하지 않으면 개수 제한 없이(`max_selectable_count: null`) 모두 수락 가능하며, 1순위인 `DIT-10`을 미리 선택된 상태(`is_preselected: true`)로 반환한다.
   * **출처 문구 분리 (`REQ-CHAL-010`, `#101`)**: 화면 글자 수를 줄이기 위해 추천 카드 응답에는 긴 `source_label`을 싣지 않고, 프론트엔드의 정보 아이콘(ⓘ) 또는 「근거 보기」 링크로 정적 화면인 **「챌린지 안내서」**의 해당 챌린지 근거로 바로 연결한다(`guide_anchor_key` 제공).
-  * **AI 예측값·SHAP·LDL 수치 미사용**: 추천 이유(`priority_reason`)는 사용자가 입력한 사실로만 작성하며 예측 확률·SHAP·LDL-C 수치는 추천에 일절 사용하지 않는다(`REQ-CHAL-001`, `REQ-CHAL-011`, `REQ-PRED-009`).
+  * **AI 예측값·SHAP·LDL 수치 미사용**: 추천 이유(`priority_reason`)는 사용자가 입력한 사실로만 작성하며 예측 확률·SHAP·LDL-C 수치는 추천에 일절 사용하지 않는다(`REQ-CHAL-001`, `REQ-GAME-005`, `REQ-PRED-009`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK` — `exercise_restriction = LIGHT_WALK_OK` 사용자 예시)**:
@@ -149,7 +149,7 @@
       "is_physical": true,
       "verify_method": "CAMERA,TIMER,BUTTON",
       "guide_anchor_key": "ACT-11",
-      "priority_reason": "앉아 있는 시간을 줄이고 가볍게 움직여 볼 수 있어요"
+      "priority_reason": "권장 운동량(주 150분)을 집에서 1분씩 채워 봐요"
     },
     {
       "challenge_id": 213,
@@ -274,7 +274,7 @@
 {
   "reference_date": "2026-12-08",
   "week_start": "2026-12-07",
-  "overall_weekly_rate": 83,
+  "overall_weekly_rate": 68,
   "overall_weekly_result": "ALMOST",
   "mrs_monthly_prompt_due": true,
   "items": [
@@ -438,7 +438,7 @@
     1. 카메라 영상과 관절 좌표는 브라우저(온디바이스)에서만 처리하고 서버로 전송·저장하지 않는다(`SR-039`). 서버에는 「그만하기」 종료 시 1분을 채운 판 수(`rounds >= 1`), 실제 동작 시간(`minutes = rounds × 1` 고정, 판 사이 휴식 제외), 사용자가 확인한 체감 강도(`intensity`), 선택 입력 횟수(`reps`), 통증·응급 여부만 전송한다(카메라 횟수는 달성률·구슬 판정 미사용 `REQ-GAME-004`).
     2. 당일 누적 집 운동 시간이 60분을 넘으면 차단하지 않되 `coaching_notice`에 `"오늘 많이 움직였어요. 쉬어 가도 좋아요"`를 1회 반환한다.
     3. **응급 의심 증상 최우선 (`SR-033`, `SR-035`)**: `has_emergency_symptom: true`이면 **1분 미완료(`rounds` 미충족) 또는 기록값 검증 실패(`400`) 여부와 관계없이** 즉시 `safety_alert`(`alert_type = "EMERGENCY_119"`, `MSG-021`)를 최우선 반환하고 신체활동(`is_physical`) 챌린지를 `SAFETY_HOLD`로 전환하며 모든 독려를 중단한다.
-  * **챌린지 실적 합산 및 유리구슬 지급 구분 (`TBD-013`, `#101`, `REQ-CHAL-011`)**:
+  * **챌린지 실적 합산 및 유리구슬 지급 구분 (`TBD-013`, `#101`, `REQ-GAME-005`)**:
     1. **`ACT-11` 제자리 걷기 (`WEEKLY_TOTAL`)**: `ACT-11` 게임 판 시간(`TIMER`, `rounds × 1분`) + 직접 입력(`MANUAL`) 중 분류 **유산소(`AEROBIC`)**이면서 `minutes >= 10`인 기록을 체감 강도와 무관하게 시간 그대로 1배 합산한다. **근력(`STRENGTH`) 운동 시간은 강도와 무관하게 `ACT-11` 및 중강도 이상 유산소 운동 시간 집계에서 제외**하고 주간 근력 운동 일수(주 2일 기준)로 별도 집계한다.
     2. **`ACT-12` 스쿼트 / `ACT-13` 앉아서 팔 들기 (`WEEKLY_DAYS`)**: 해당 게임 `1판 이상` 완료 시 당일 실천 인정. 카메라 미사용 시 직접 입력(`MANUAL`)에서 각각 근력(`STRENGTH`) 10분 이상 / `앉아서 하는 운동` 종목 10분 이상 기록 시 당일 실천 인정.
     3. **유리구슬 보상**: `source == "TIMER"`로 1분을 채운 판(`rounds`)마다 1개씩 지급하며, **하루 상한 = 현재 `ACT-11` 단계 주간 목표 ÷ 5일**(1단계 12개 · 2단계 20개 · 3단계 30개, `ACT-11` 미진행 시 12개; 상한 도달 후에도 운동 기록은 정상 저장되고 구슬만 멈춤). 직접 입력(`MANUAL`)은 챌린지 달성에만 반영하고 구슬은 미지급한다.
@@ -524,7 +524,7 @@
 }
 ```
 * **Status Code**: `201 Created` / `400 Bad Request` (당일·전날 외 `log_date`, `TIMER`에서 `rounds` 누락 또는 `minutes != rounds`, `MANUAL`에서 `rounds` 전달, 운동 금지 사용자의 `TIMER` 게임 시도 등 `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (`SR-003`)
-* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges`, `weekly_challenge_results`, `safety_alerts` · `REQ-LOG-001`, `IN-062`, `REQ-CHAL-004~006`, `REQ-CHAL-011`, `REQ-GAME-003~004`, `SR-020`, `SR-033~035`
+* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges`, `weekly_challenge_results`, `safety_alerts` · `REQ-LOG-001`, `IN-062`, `REQ-CHAL-004~006`, `REQ-GAME-005`, `REQ-GAME-003~004`, `SR-020`, `SR-033~035`
 
 ---
 
@@ -781,7 +781,7 @@
   },
   "current_week_report_card": {
     "week_start": "2026-12-07",
-    "overall_rate": 83,
+    "overall_rate": 68,
     "result": "ALMOST",
     "stamp_label": "잘했어요",
     "continuous_week_threshold": 60,
@@ -829,7 +829,7 @@
 }
 ```
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges`, `user_badges`(P2) · `REQ-CHAL-011`, `REQ-GAME-003~006`, `SR-034`, `SR-037`
+* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges`, `user_badges`(P2) · `REQ-GAME-005`, `REQ-GAME-003~006`, `SR-034`, `SR-037`
 * **비고 (P2 구슬치기 확장 예정 — MVP 미포함, `REQ-GAME-006`)**: 컴퓨터 대결 방식(친구 구슬 걸기 없음)으로 순위판 하루 3판·주 21판 무료 제공, 사용 가능 구슬 1개로 추가판 진행(순위 제외), 한 판 최고 점수로 친구 안 주간·월간 순위(공개 선택) 및 주간 "이번 주 구슬 왕"·월간 왕구슬/상장 보상은 `#115` 확정 및 테이블 추가 후 P2 단계에서 별도 상세화한다.
 
 ---

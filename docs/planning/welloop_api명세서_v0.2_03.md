@@ -7,14 +7,14 @@
 * **관련 요구사항**: `REQ-PRED-001~014`, `REQ-LOG-002`, `REQ-LOG-005~007`, `REQ-DASH-001~005`, `DR-004`, `DR-007~013`, `DR-021~023`, `DR-030`, `NFR-103`, `SR-011~013`, `SR-021`, `SR-025`, `SR-027~029`, `SR-035`, `SR-037`, `SR-040`
 * **공통 Enum 정의 (ERD v3.0 정합)**:
   * `Model_branch`: `A` (LDL-C 외 조건 충족, 활용 가능한 LDL-C 없음 → 예측 없음) / `B` (통합 모델 적용 조건 충족 → 3년 예측 및 SHAP 제공) / `C` (적용 조건 미충족 또는 확인 불가 — C 우선)
-  * `Model_name`: `UNIFIED` (통합 모델 `unified-pct-v0.1-candidate`, 현재 B 분기 적용 모델 `DR-030`) / `MODEL_1`·`MODEL_2` (연구 이력 보존용, 서비스 계산 미사용)
+  * `Model_name`: `UNIFIED` (통합 모델 `unified-pct-v0.2-candidate`, 현재 B 분기 적용 모델 `DR-030`) / `MODEL_1`·`MODEL_2` (연구 이력 보존용, 서비스 계산 미사용)
   * `Care_track`: `PREVENTION` (예방 흐름) / `MANAGEMENT` (관리 흐름 — 진단·복약자) / `PENDING_VISIT` (LDL-C 160 이상 진료 여부 재확인 대기 — 예측 보류)
   * `Determination_status`: `DONE` (판정 완료) / `INPUT_ERROR` (입력 오류 — 수정 요청) / `FAILED` (처리 실패·시스템 장애 `REQ-PRED-012` — 정상 결과 및 과거 DONE 대체 표시 금지)
   * `Provision_status`: `NOT_APPROVED` (사용자 제공 미승인) / `LEGAL_REVIEW_PENDING` (법적 검토 미완료) / `APPROVED` (사용자 제공 승인)
-  * `Determination_trigger` *(`REQ-PRED-005`)*: `INITIAL` (초기 평가 완료) / `CHECKUP_UPDATE` (LDL-C·TG 상태·검사일 입력·수정·삭제) / `PROFILE_UPDATE` (Q0~Q2·진단·복약·생년월일·성별 변경) / `LDL_EXPIRED` (LDL-C 유효기간 1년 경과 → A 재판정, 이전 예측 이력 유지) / `AGE_BOUNDARY` (A 분기 현재 만 나이가 적용 연령 경계 통과) / `USER_REQUEST` (사용자 직접 재판정 요청)
+  * `Determination_trigger` *(`REQ-PRED-005`)*: `INITIAL` (초기 평가 완료) / `CHECKUP_UPDATE` (LDL-C·TG 상태·검사일 입력·수정·삭제) / `PROFILE_UPDATE` (Q0~Q2·진단·복약·생년월일·성별 변경) / `LDL_EXPIRED` (LDL-C 유효기간 2년 경과 → A 재판정, 이전 예측 이력 유지) / `AGE_BOUNDARY` (A 분기 현재 만 나이가 적용 연령 경계 통과) / `USER_REQUEST` (사용자 직접 재판정 요청)
   * `Reason_code` *(ERD v3.0 `determination_reasons` 12종)*:
     * `[C]`: `MALE` (남성) / `OUT_OF_AGE_RANGE` (LDL-C 검사 당시 만 42~56세 밖, LDL-C 없으면 현재 만 나이) / `MENOPAUSE_UNKNOWN` (폐경 단계 판단 불가) / `MENSTRUAL_CONFOUNDER` (Q0 해당·모름) / `EXISTING_HIGH_LDL` (고LDL 진단·지질강하제 현재 복용·모름) / `LDL_OVER_160` (`160 <= LDL-C < 190`) / `LDL_OVER_190` (`LDL-C >= 190`) / `LDL_TG_OVER_400` (같은 검사 TG 400 이상) / `INPUT_OUT_OF_RANGE` (LDL-C 25 미만) / `REQUIRED_INPUT_MISSING` (통합 모델 미사용, Enum 값만 유지)
-    * `[A]`: `LDL_MISSING` (LDL-C 없음) / `LDL_EXPIRED` (LDL-C 유효기간 1년 초과)
+    * `[A]`: `LDL_MISSING` (LDL-C 없음) / `LDL_EXPIRED` (LDL-C 유효기간 2년 초과)
   * `Bp_measure_timing` *(`SR-035`)*: `JUST_NOW` (방금) / `TODAY` (오늘) / `ONE_TWO_DAYS_AGO` (1~2일 전) / `THREE_PLUS_DAYS_AGO` (3일 이상 전/그 외)
   * `Alert_type`: `EMERGENCY_119` / `REMEASURE` / `CONTACT_CLINICIAN` / `CLINIC_VISIT` / `CONSULT`
 
@@ -46,7 +46,7 @@
 ### 20. 통합 모델 적용 조건 판정(A/B/C) 및 B 분기 예측·SHAP 실행 · P0
 
 * **Method / Endpoint**: `POST /api/v1/determinations` *(기존 `/api/v1/predictions` 경로 별칭 지원 가능)*
-* **Description**: `users`(`sex`, `birth_date`), 최신 완료 문진(`questionnaire_id`), 검진 기록(`checkup_record_id`)을 바탕으로 통합 모델(`UNIFIED`, `unified-pct-v0.1-candidate`, `DR-030`) 적용 조건을 판정해 `model_determinations`와 `determination_reasons`에 저장한다. `branch == "B"`인 경우 `risk_predictions`에 3년 예측 확률(`probability`)과 재현용 최소 입력(`input_snapshot`: LDL-C·측정 방법·백분위 z·검사일, 검사 당시 만 나이, 현재 폐경 단계·응답일)을 저장하고, **3변수 SHAP(`LDL-C 백분위`, `검사 당시 나이`, `현재 폐경 단계`)은 DB에 저장하지 않고 실시간 계산하여 함께 반환**한다(`REQ-PRED-006`, `009~011`).
+* **Description**: `users`(`sex`, `birth_date`), 최신 완료 문진(`questionnaire_id`), 검진 기록(`checkup_record_id`)을 바탕으로 통합 모델(`UNIFIED`, `unified-pct-v0.2-candidate`, `DR-030`) 적용 조건을 판정해 `model_determinations`와 `determination_reasons`에 저장한다. `branch == "B"`인 경우 `risk_predictions`에 3년 예측 확률(`probability`)과 재현용 최소 입력(`input_snapshot`: LDL-C·백분위 z·검사일, 검사 당시 만 나이, 현재 폐경 단계·응답일)을 저장하고, **3변수 SHAP(`LDL-C 백분위`, `검사 당시 나이`, `현재 폐경 단계`)은 DB에 저장하지 않고 실시간 계산하여 함께 반환**한다(`REQ-PRED-006`, `009~011`).
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 미동의 시 `403 CONSENT_REQUIRED`, `status = RESTRICTED`는 `403 USER_RESTRICTED`)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
@@ -69,19 +69,17 @@
   "branch": "B",
   "care_track": "PREVENTION",
   "applied_model": "UNIFIED",
-  "model_version": "unified-pct-v0.1-candidate",
+  "model_version": "unified-pct-v0.2-candidate",
   "prediction_horizon_years": 3,
   "provision_status": "NOT_APPROVED",
   "policy_version": "elig-v3.0",
   "reason_codes": [],
   "prediction": {
     "outcome_definition": "LDL-C 검사일부터 3년 이내 LDL-C 160 mg/dL 이상 또는 지질강하제 시작 (연구용 복합 결과)",
-    "probability": 0.1542,
-    "ldl_percentile_table_used": "DIRECT",
+    "probability": 0.1894,
     "input_snapshot": {
       "ldl_cholesterol": 138,
-      "ldl_measure_method": "DIRECT",
-      "ldl_percentile_z": 0.5244,
+      "ldl_percentile_z": 0.6128,
       "checkup_date": "2026-11-15",
       "age_at_checkup": 48,
       "menopause_status": "EARLY_PERI",
@@ -93,7 +91,7 @@
         {
           "feature": "LDL_PERCENTILE",
           "label": "LDL-C 백분위",
-          "value": 0.9913,
+          "value": 1.2386,
           "direction": "INCREASE",
           "is_modifiable": false,
           "note": "실제 검사값 기반 항목이에요. 관리 방법은 의료진 상담과 진료지침 생활요법을 참고해 주세요."
@@ -121,6 +119,7 @@
   "disclaimers": [
     "검증되지 않은 연구용 모델이 계산한 값 · 진단 아님 · 예방 효과 아님",
     "외부 자료(중국 CHARLS) 점검에서 기준 미달 · 한국인 검증 아님",
+    "기준 LDL-C 검사일로부터 3년 이내 기준입니다(서비스 이용일부터가 아님).",
     "확률 값이 실제보다 높게 잡혀 있을 수 있어요."
   ],
   "safety_alert": null,
@@ -159,14 +158,14 @@
   * **이행기 후기·폐경 후 불확실성 고정 안내 (`REQ-PRED-006`, `#102`)**: `menopause_status`가 `LATE_PERI` 또는 `POST`인 B 분기 응답에는 `stage_uncertainty_notice`에 `"이 단계는 값이 크게 달라질 수 있어요"`를 고정 반환하며, 확률 범위(구간)는 표시하지 않는다.
   * **금지 표현 및 노출 제한 (`SR-012`, `REQ-PRED-013`)**: 위험 등급·점수·지수·신호등·상대위험도 필드는 응답에 포함하지 않으며, 개인별 `probability`와 `shap`은 본인 결과 화면·대시보드 외 관리자·로그·알림·리포트·LLM에 노출하지 않는다.
   * **기준 확률 미반환 (`REQ-PRED-006`, `SR-012`)**: 학습 평균 기준 확률(`baseline_probability`)은 상대위험도("평균의 N배")로 오인될 수 있으므로 API 응답에 포함하지 않는다.
-  * **LDL-C 측정 방법 필드 (`#116 결정 전 임시`)**: `ldl_measure_method`와 `ldl_percentile_table_used`는 `#116` 결정 전 임시 필드다(`DR-022`, `TBD-005`). ⓐ 결과지 표기 기록 방식으로 확정 시 16-1·17번에 측정 방법 입력 경로를 추가하고, **ⓑ 모든 사용자에게 통합 표를 일괄 적용하는 방식으로 확정 시 `ldl_measure_method` 등 측정 방법 구분 칸은 삭제**한다.
+  * **LDL-C 측정 방법 미수집 (`DR-022`·`DR-030`, `#122`)**: 측정 방법은 수집하지 않고 통합 표를 일괄 적용함. 표는 `model_version`으로 구분한다.
 
 ---
 
 ### 21. 최신 분기 판정 및 B 분기 예측·SHAP 조회 · P0
 
 * **Method / Endpoint**: `GET /api/v1/determinations/latest`
-* **Description**: 사용자의 가장 최근 판정 행(`determined_at` 최신)과 B 분기인 경우 최신 예측·SHAP 결과를 조회한다. 가장 최근 시도가 `status == "FAILED"`이면 과거 `DONE` 결과로 대체하지 않고 `FAILED` 상태를 그대로 반환하며(`REQ-PRED-012`), LDL-C 유효기간(1년) 경과로 `branch == "A"`(`LDL_EXPIRED`)가 된 경우에도 기존 `risk_predictions` 이력은 삭제하지 않고 유지한다(`REQ-PRED-007`, `011`).
+* **Description**: 사용자의 가장 최근 판정 행(`determined_at` 최신)과 B 분기인 경우 최신 예측·SHAP 결과를 조회한다. 가장 최근 시도가 `status == "FAILED"`이면 과거 `DONE` 결과로 대체하지 않고 `FAILED` 상태를 그대로 반환하며(`REQ-PRED-012`), LDL-C 유효기간(2년) 경과로 `branch == "A"`(`LDL_EXPIRED`)가 된 경우에도 기존 `risk_predictions` 이력은 삭제하지 않고 유지한다(`REQ-PRED-007`, `011`).
 * **인증**: 필요 (본인 열람 권리 보장 `SR-037`)
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK`)**: `20번` 응답 본문과 동일
@@ -178,7 +177,7 @@
 ### 22. 모델 적용 판정 및 예측 이력 목록 조회 · P0
 
 * **Method / Endpoint**: `GET /api/v1/determinations`
-* **Description**: 사용자의 판정 이력(`model_determinations`·`determination_reasons`)과 연결된 B 분기 예측 이력(`risk_predictions`: `probability`, `model_version`, 적용한 백분위 표 `ldl_percentile_table_used` `(#116 결정 대기)`)을 최신순으로 조회한다(`REQ-PRED-011`).
+* **Description**: 사용자의 판정 이력(`model_determinations`·`determination_reasons`)과 연결된 B 분기 예측 이력(`risk_predictions`: `probability`, `model_version`)을 최신순으로 조회한다(`REQ-PRED-011`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Request Parameter (Query)**: `status` (`DONE` | `FAILED` | `ALL`, 기본 `ALL`), `page` (기본 `1`), `size` (기본 `10`)
@@ -194,13 +193,12 @@
       "branch": "B",
       "care_track": "PREVENTION",
       "applied_model": "UNIFIED",
-      "model_version": "unified-pct-v0.1-candidate",
+      "model_version": "unified-pct-v0.2-candidate",
       "prediction_horizon_years": 3,
       "provision_status": "NOT_APPROVED",
       "policy_version": "elig-v3.0",
       "reason_codes": [],
-      "probability": 0.1542,
-      "ldl_percentile_table_used": "DIRECT",
+      "probability": 0.1894,
       "determined_at": "2026-12-08T15:00:00+09:00"
     }
   ],
@@ -218,7 +216,7 @@
 ### 23. 모델 적용 조건 재판정 (사용자 요청 재판정 포함) · P0
 
 * **Method / Endpoint**: `POST /api/v1/determinations/recheck`
-* **Description**: `CHECKUP_UPDATE`, `PROFILE_UPDATE`(Q0~Q2·진단·복약·생년월일·성별 변경), `LDL_EXPIRED`(1년 경과), `AGE_BOUNDARY`, `USER_REQUEST` 계기로 전체 적용 조건을 재판정하고 새 판정 이력을 저장한다(`REQ-PRED-005`). B 분기이면 최신 입력으로 예측·SHAP을 새 행으로 함께 갱신한다(`REQ-DASH-004`). 건강정보 동의(`HEALTH_DATA`) 철회 시에는 재판정하지 않고 미판정(동의 철회) 상태로 처리한다.
+* **Description**: `CHECKUP_UPDATE`, `PROFILE_UPDATE`(Q0~Q2·진단·복약·생년월일·성별 변경), `LDL_EXPIRED`(2년 경과), `AGE_BOUNDARY`, `USER_REQUEST` 계기로 전체 적용 조건을 재판정하고 새 판정 이력을 저장한다(`REQ-PRED-005`). B 분기이면 최신 입력으로 예측·SHAP을 새 행으로 함께 갱신한다(`REQ-DASH-004`). 건강정보 동의(`HEALTH_DATA`) 철회 시에는 재판정하지 않고 미판정(동의 철회) 상태로 처리한다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**: `{ "trigger_type": "USER_REQUEST" }`
@@ -462,7 +460,7 @@
     "branch": "B",
     "care_track": "PREVENTION",
     "applied_model": "UNIFIED",
-    "model_version": "unified-pct-v0.1-candidate",
+    "model_version": "unified-pct-v0.2-candidate",
     "prediction_horizon_years": 3,
     "provision_status": "NOT_APPROVED",
     "reason_codes": [],
@@ -470,13 +468,14 @@
   },
   "latest_prediction": {
     "prediction_id": 201,
-    "model_version": "unified-pct-v0.1-candidate",
+    "model_version": "unified-pct-v0.2-candidate",
     "checkup_date": "2026-11-15",
-    "probability": 0.1542,
+    "probability": 0.1894,
     "stage_uncertainty_notice": null,
     "disclaimers": [
       "검증되지 않은 연구용 모델이 계산한 값 · 진단 아님 · 예방 효과 아님",
       "외부 자료(중국 CHARLS) 점검에서 기준 미달 · 한국인 검증 아님",
+      "기준 LDL-C 검사일로부터 3년 이내 기준입니다(서비스 이용일부터가 아님).",
       "확률 값이 실제보다 높게 잡혀 있을 수 있어요."
     ]
   },

@@ -8,7 +8,7 @@
 * **공통 Enum 정의 (ERD v3.0 정합)**:
   * `Role`: `USER` / `ADMIN`
   * `User_status`: `ACTIVE` / `RESTRICTED` / `WITHDRAWN` (탈퇴 계정은 `401 ACCOUNT_NOT_FOUND` 차단)
-  * `Model_name`: `UNIFIED` (통합 모델 `unified-pct-v0.1-candidate` — 현재 B 분기 적용) / `MODEL_1`·`MODEL_2` (연구 이력 보존, 서비스 계산 미사용)
+  * `Model_name`: `UNIFIED` (통합 모델 `unified-pct-v0.2-candidate` — 현재 B 분기 적용) / `MODEL_1`·`MODEL_2` (연구 이력 보존, 서비스 계산 미사용)
   * `Admin_action_type`: `LOGIN` / `STATS_VIEW` / `CHALLENGE_CHANGE` / `SAFETY_KEYWORD_CHANGE` / `POLICY_CHANGE` / `PERSONAL_DATA_VIEW` / `PERSONAL_DATA_DOWNLOAD`
   * `Wording_rule_kind` *(API 63~66)*: `BANNED_EXPRESSION` (금지 표현) / `EMERGENCY` (응급 119 최우선 안내) / `MEDICAL_BAN` (진단·처방·검사해석 차단) / `HORMONE_BAN` (호르몬 요법 권고 차단) *(요구사항 근거가 없는 `MENTAL_CRISIS` 제외)*
   * `Keyword_severity`: `HIGH` / `MEDIUM`
@@ -578,10 +578,10 @@
         "extra_config": {
           "active_model": "UNIFIED",
           "unified": {
-            "version": "unified-pct-v0.1-candidate",
+            "version": "unified-pct-v0.2-candidate",
             "horizon_years": 3,
-            "ldl_valid_years": 1,
-            "ldl_valid_years_note": "팀 결정 전 구현 기본값 (TBD-005)",
+            "ldl_valid_years": 2,
+            "ldl_valid_years_note": "2026-12-08 팀 결정 (TBD-005·DR-030)",
             "age_range": [42, 56],
             "ldl_range": [25, 160]
           },

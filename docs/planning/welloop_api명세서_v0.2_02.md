@@ -236,7 +236,7 @@
 * **비고**:
   * **수집 제외 항목 (`REQ-ASMT-004`, `DR-021~022`)**: `total_cholesterol`, `hdl_cholesterol`, `triglycerides`(원시 수치), `pressure_diastolic`, `fasting_glucose`는 `checkup_records`에서 삭제되어 수집·저장하지 않는다.
   * **TG 상태 및 이상 소견 판정 (`DR-021`, `DR-030`, `SR-014`)**: `tg_status == "OVER_400"`이면 `branch = "C"`, `reason_codes = ["LDL_TG_OVER_400"]` 및 `safety_alert`(`CONSULT`) 반환. `ldl_cholesterol >= 190`이면 `LDL_OVER_190`, `160 <= ldl_cholesterol < 190`이면 `LDL_OVER_160`, `ldl_cholesterol < 25`이면 `INPUT_OUT_OF_RANGE`(`branch = "C"`)로 판정하되 **기록 저장 자체는 거부하지 않는다**.
-  * **통합 모델 LDL 유효기간 (`DR-030`, `REQ-PRED-007`)**: 검사일 기준 **1년** 초과 시 다른 C 사유가 없으면 `branch = "A"`, `reason_codes = ["LDL_EXPIRED"]`로 판정한다.
+  * **통합 모델 LDL 유효기간 (`DR-030`, `REQ-PRED-007`)**: 검사일 기준 **2년** 초과 시 다른 C 사유가 없으면 `branch = "A"`, `reason_codes = ["LDL_EXPIRED"]`로 판정한다.
 
 ---
 
