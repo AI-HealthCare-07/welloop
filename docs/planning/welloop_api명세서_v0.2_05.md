@@ -4,9 +4,9 @@
 
 ## 05. LLM 건강 코칭 · 상담용 리포트 · 식단 기록 및 사진 인식 · 안전 안내
 
-* **관련 테이블**: `llm_usage_logs`(원문 미포함 사용량 집계), `health_reports`(기간·선택 섹션 조건만 저장, 스냅샷·영구 PDF 미저장), `meal_logs`, `meal_items`, `record_change_logs`, `wording_rules`, `safety_alerts`, `message_templates` *(최신 `REQ-LLM-003`에 따라 대화 이력 및 코칭 응답 원문의 DB 지속 저장은 수행하지 않음)*
+* **관련 테이블**: `llm_usage_logs`(원문 미포함 사용량 집계 — MVP는 외부 OCR·식단 사진 인식 기록, LLM 코칭은 구현 보류), `health_reports`(기간·선택 섹션 조건만 저장, 스냅샷·영구 PDF 미저장), `meal_logs`, `meal_items`, `record_change_logs`, `wording_rules`, `safety_alerts`, `message_templates` *(최신 `REQ-LLM-003`에 따라 대화 이력 및 코칭 응답 원문의 DB 지속 저장은 수행하지 않음)*
 
-* **관련 요구사항**: `REQ-LLM-001~006`, `REQ-PRED-013`, `REQ-RPT-001~003`, `REQ-FOOD-001~003`, `REQ-LOG-005`, `DR-021`, `DR-023`, `NFR-102`, `NFR-108`, `SR-011~015`, `SR-018~019`, `SR-026`, `SR-030~033`, `SR-035`, `SR-037`, `SR-039`, `SR-041`, `SR-043`
+* **관련 요구사항**: `REQ-LLM-001~006`, `REQ-PRED-013`, `REQ-RPT-001~003`, `REQ-FOOD-001~003`, `REQ-LOG-005`, `DR-021`, `DR-023`, `NFR-101~102`, `NFR-108`, `SR-011~015`, `SR-018~019`, `SR-026`, `SR-030~033`, `SR-035`, `SR-037`, `SR-039`, `SR-041~043`
 
 * **공통 Enum 정의**:
 
@@ -22,35 +22,37 @@
 
     * `CONSULT`: 의료진 상담 권유 (`LDL_OVER_160`, `LDL_OVER_190`, `LDL_TG_OVER_400`, 가정혈압 주간 평균 `135/85` 등 `REQ-PRED-001`, `SR-014`)
 
+  * `Report_section` *(ERD v3.0 `health_reports.include_sections`)*: `LIPID_CHECKUPS` (지질검사: LDL-C·TG 상태·검사일) / `HEALTH_METRICS` (가정혈압·체중·실측 허리둘레·수면 시간) / `MENOPAUSE_SYMPTOMS` (MRS 요약 — 이용 허락 확인 후 `TBD-032`) / `MEDICATIONS` (현재 지질강하제 복용 상태) / `LIFESTYLE_CHALLENGES` (챌린지 달성률·운동 시간 기록)
+
   * `Meal_type` *(ERD v3.0)*: `BREAKFAST` (아침) / `LUNCH` (점심) / `DINNER` (저녁) / `SNACK` (간식)
 
   * `Diet_input_source` *(ERD v3.0 · `REQ-FOOD-001~002`)*: `DIRECT` (직접 입력) / `PHOTO_CONFIRMED` (음식 사진 인식 후 사용자 확인·수정)
 
 ### 05 구역 API 목록 요약
 
-| No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 | 
-| ----- | ----- | ----- | ----- | ----- | ----- | 
-| 44 | `GET` | `/api/v1/coach/today` | 오늘의 맞춤형 건강 코칭 메시지 조회 (세션 단기 캐시·종료 시 파기, DB 지속 저장 금지) | P1 | REQ-LLM-001, REQ-LLM-003\~006, NFR-102, SR-030\~032 | 
-| 45 | `POST` | `/api/v1/coach/chat` | LLM 건강 코칭 대화 (현재 세션 내 문맥 유지·종료 시 원문/응답 파기, 입·출력 안전 필터 + RAG) | P1 (RAG P2) | REQ-LLM-001\~006, NFR-108, SR-030\~033, SR-041 | 
-| 46 | `GET` | `/api/v1/coach/threads/{thread_id}/messages` | 코칭 대화 내역 조회 (**MVP 제외 — 대화 이력 지속 저장 금지 정책 반영**) | MVP 제외 | REQ-LLM-001, REQ-LLM-003, SR-003, SR-037, TBD-030 | 
-| 47 | `GET` | `/api/v1/safety/guides/{alert_type}` | 응급상황 및 이상 소견별 고정 안전 안내문 조회 (ERD `Alert_type` 통일) | 필수\* | SR-014, SR-033, SR-035 | 
-| 48 | `POST` | `/api/v1/reports` | 의료진 상담용 기간별 건강관리 리포트 생성 (**스냅샷 미저장 · 최신 원본 기록 실시간 집계**) | P1 | REQ-RPT-001\~002, DR-021, SR-015, SR-037, SR-043 | 
-| 49 | `GET` | `/api/v1/reports` | 생성된 건강관리 리포트 목록 조회 (기간·선택 섹션 메타데이터) | P1 | REQ-RPT-001, SR-003, SR-037 | 
-| 50 | `GET` | `/api/v1/reports/{report_id}` | 건강관리 리포트 상세 조회 (**조회 시점 최신 원본 기록 실시간 재계산 반영**) | P1 | REQ-RPT-001\~002, SR-003, SR-015, SR-037 | 
-| 50-1 | `DELETE` | `/api/v1/reports/{report_id}` | 생성된 건강관리 리포트 항목 삭제 (정보주체 삭제 권리 보장) | P1 | REQ-RPT-001, SR-003, SR-037, TBD-030 | 
-| 51 | `GET` | `/api/v1/reports/{report_id}/pdf` | 건강관리 리포트 PDF 다운로드 (**조회 시점 실시간 렌더링 스트리밍 · 영구 보관 안 함**) | P2 | REQ-RPT-003, SR-003, SR-037, TBD-030 | 
-| 51-1 | `POST` | `/api/v1/diet-analyses/photo-recognize` | 식단 사진 음식명 후보 인식 (메타데이터 제거·즉시/최대 30분 내 파기·합성 데이터 조건) | P1 | REQ-FOOD-001, NFR-102, SR-039, SR-041 | 
-| 52 | `POST` | `/api/v1/diet-analyses` | 식단 기록 저장 및 일반 식습관 안내 (`meal_logs` · `meal_items`, 최근 7일 입력) | P1 | REQ-FOOD-001\~003, SR-018\~019, SR-039 | 
-| 53 | `GET` | `/api/v1/diet-analyses` | 식단 기록 목록 조회 (`fields=id` 조건부 앨범 동기화: 전체 ID 조회 완료 후 정리) | P1 (`fields=id` 조건부) | REQ-FOOD-001\~002, SR-003, SR-037, TBD-036 | 
-| 53-1 | `PATCH` | `/api/v1/diet-analyses/{diet_analysis_id}` | 식단 기록 수정 (`record_change_logs` 30일 메타데이터 보관) | P1 | REQ-FOOD-001\~002, REQ-LOG-005, SR-003, SR-037 | 
-| 53-2 | `DELETE` | `/api/v1/diet-analyses/{diet_analysis_id}` | 식단 기록 삭제 (`record_change_logs` 30일 메타데이터 보관) | P1 | REQ-FOOD-001\~002, REQ-LOG-005, SR-003, SR-037 | 
+| No | Method | Endpoint | 설명 | 우선순위 | 관련 요구사항 |
+| ----- | ----- | ----- | ----- | ----- | ----- |
+| 44 | `GET` | `/api/v1/coach/today` | 오늘의 맞춤형 건강 코칭 메시지 조회 (세션 단기 캐시·종료 시 파기, DB 지속 저장 금지) | P1 (구현 보류) | REQ-LLM-001, REQ-LLM-003~006, NFR-102, SR-030~032 |
+| 45 | `POST` | `/api/v1/coach/chat` | LLM 건강 코칭 대화 (현재 세션 내 문맥 유지·종료 시 원문/응답 파기, 입·출력 안전 필터 + RAG) | P1 (구현 보류 · RAG P2) | REQ-LLM-001~006, NFR-108, SR-030~033, SR-041 |
+| 46 | `GET` | `/api/v1/coach/threads/{thread_id}/messages` | 코칭 대화 내역 조회 (**MVP 제외 — 대화 이력 지속 저장 금지 정책 반영**) | MVP 제외 | REQ-LLM-001, REQ-LLM-003, SR-003, SR-037, TBD-030 |
+| 47 | `GET` | `/api/v1/safety/guides/{alert_type}` | 응급상황 및 이상 소견별 고정 안전 안내문 조회 (ERD `Alert_type` 통일) | 필수* | SR-014, SR-033, SR-035 |
+| 48 | `POST` | `/api/v1/reports` | 의료진 상담용 기간별 건강관리 리포트 생성 (**스냅샷 미저장 · 최신 원본 기록 실시간 집계**) | P1 | REQ-RPT-001~002, DR-021, SR-015, SR-037, SR-043 |
+| 49 | `GET` | `/api/v1/reports` | 생성된 건강관리 리포트 목록 조회 (기간·선택 섹션 메타데이터) | P1 | REQ-RPT-001, SR-003, SR-037 |
+| 50 | `GET` | `/api/v1/reports/{report_id}` | 건강관리 리포트 상세 조회 (**조회 시점 최신 원본 기록 실시간 재계산 반영**) | P1 | REQ-RPT-001~002, SR-003, SR-015, SR-037 |
+| 50-1 | `DELETE` | `/api/v1/reports/{report_id}` | 생성된 건강관리 리포트 항목 삭제 (정보주체 삭제 권리 보장) | P1 | REQ-RPT-001, SR-003, SR-037, TBD-030 |
+| 51 | `GET` | `/api/v1/reports/{report_id}/pdf` | 건강관리 리포트 PDF 다운로드 (**조회 시점 실시간 렌더링 스트리밍 · 영구 보관 안 함**) | P2 | REQ-RPT-003, SR-003, SR-037, TBD-030 |
+| 51-1 | `POST` | `/api/v1/diet-analyses/photo-recognize` | 식단 사진 음식명 후보 인식 및 체크 항목 제안 (메타데이터 제거·즉시 파기·사진 앨범 없음) | P1 | REQ-FOOD-001, REQ-FOOD-003, NFR-101~102, SR-039, SR-041 |
+| 52 | `POST` | `/api/v1/diet-analyses` | 식단 기록 저장 및 일반 식습관 안내 (`meal_logs` · `meal_items` 음식명·식사 구분·섭취 일시만 저장) | P1 | REQ-FOOD-001~003, SR-018~019, SR-039 |
+| 53 | `GET` | `/api/v1/diet-analyses` | 식단 기록 목록 조회 (섭취 일시 최신순) | P1 | REQ-FOOD-001~002, SR-003, SR-037 |
+| 53-1 | `PATCH` | `/api/v1/diet-analyses/{diet_analysis_id}` | 식단 기록 수정 (`record_change_logs` 30일 메타데이터 보관) | P1 | REQ-FOOD-001~002, REQ-LOG-005, SR-003, SR-037 |
+| 53-2 | `DELETE` | `/api/v1/diet-analyses/{diet_analysis_id}` | 식단 기록 삭제 (`record_change_logs` 30일 메타데이터 보관) | P1 | REQ-FOOD-001~002, REQ-LOG-005, SR-003, SR-037 |
 
-### 44. 오늘의 맞춤형 건강 코칭 메시지 조회 · P1
+### 44. 오늘의 맞춤형 건강 코칭 메시지 조회 · P1 (구현 보류)
 
 * **Method / Endpoint**: `GET /api/v1/coach/today`
 
-* **Description**: 사용자의 일반 생활습관 관리 영역 및 챌린지 진행 맥락을 바탕으로 검증된 임상 지침에 근거한 일일 생활습관 피드백과 근거 출처(**지침명·발행 기관·발행 연도**)를 제공한다(`REQ-LLM-001`, `REQ-LLM-004~005`, `SR-031`).
-  * **세션 단기 캐시·파기 및 지속 저장 금지 (`REQ-LLM-003`, `NFR-108`)**: 최신 `REQ-LLM-003`에 따라 프롬프트 원문과 생성된 코칭 응답을 DB(`coach_messages` 등)나 내용 포함 지속 로그에 영구 저장하지 않는다. 반복 호출 비용 통제(`NFR-108`)는 **현재 활성 세션(인메모리 등) 내 단기 캐시(로그아웃·세션 종료·만료 시 즉시 파기) 또는 비개인화 고정 템플릿 조합 재사용**으로 처리하며, `llm_usage_logs`에는 사용자 식별자·원문 없이 토큰·비용·차단 규칙 코드만 집계 기록한다(`SR-004`).
+* **Description**: 사용자의 일반 생활습관 관리 영역 및 챌린지 진행 맥락을 바탕으로 검증된 임상 지침에 근거한 일일 생활습관 피드백과 근거 출처(**지침명·발행 기관·발행 연도**)를 제공한다(`REQ-LLM-001`, `REQ-LLM-004~005`, `SR-031`). *(요구사항 PR #81 결정에 따라 외부 LLM 코칭 기능 및 `llm_usage_logs`의 `COACH` 기록은 현재 구현 보류 상태이며, 재개 시 아래 명세를 적용한다.)*
+  * **세션 단기 캐시·파기 및 지속 저장 금지 (`REQ-LLM-003`, `REQ-AUTH-005`, `NFR-108`)**: 최신 `REQ-LLM-003`에 따라 프롬프트 원문과 생성된 코칭 응답을 DB(`coach_messages` 삭제됨)나 내용 포함 지속 로그에 영구 저장하지 않는다. 반복 호출 비용 통제(`NFR-108`)는 **현재 활성 세션(인메모리 등) 내 단기 캐시(로그아웃·세션 종료·만료뿐 아니라 건강정보 동의 철회 및 회원 탈퇴 시에도 즉시 파기)** 또는 비개인화 고정 템플릿 조합 재사용으로 처리하며, `llm_usage_logs`에는 사용자 식별자·원문 없이 토큰·비용·차단 규칙 코드만 집계 기록한다(`SR-004`).
   * 개인정보 처리 정책(`TBD-029`, `TBD-030`, `SR-041`) 확정 전에는 외부 LLM에 개인 건강정보를 전송하지 않으며, 개인 식별정보·사진 원본·내부 AI 모델 추론 결과(확률·등급·SHAP) 및 **개인 검사 결과 수치의 의학적 해석은 절대 수행·포함하지 않는다**(`REQ-LLM-003~004`, `REQ-PRED-013`). 근거 미확보 또는 응답 실패·지연 시 검수된 고정 안내 문구를 반환하고 실패 응답은 캐시·저장하지 않는다(`REQ-LLM-005~006`, `NFR-102`).
 
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 동의 철회 또는 미성년 확인 계정 `status = RESTRICTED`는 코칭 생성 차단 `403`, 외부 LLM 이용 시 `EXTERNAL_AI` 정책 확정 후 적용)
@@ -65,9 +67,9 @@
 
   ```json
   {
-    "date": "2026-11-26",
+    "date": "2026-12-08",
     "is_persisted": false,
-    "message": "집에서 하는 유산소 운동 습관을 꾸준히 이어가고 계시네요! 외식 일정이 있으시다면 기름진 부위보다 살코기와 채소 반찬을 먼저 드시는 것만으로도 좋은 식습관이 됩니다.",
+    "message": "제자리 걷기 운동 습관을 꾸준히 이어가고 계시네요! 외식 일정이 있으시다면 기름진 부위보다 살코기와 채소 반찬을 먼저 드시는 것만으로도 좋은 식습관이 됩니다.",
     "based_on_context": [
       "AREA_DIET",
       "CHALLENGE_ACT_11_IN_PROGRESS"
@@ -85,7 +87,7 @@
     "source_type": "LLM",
     "safety_alert": null,
     "disclaimer": "AI 코칭은 검증된 임상 지침에 기반한 일반 생활습관 안내이며, 개인 검사 결과의 의학적 해석·진단·약물 처방·호르몬 요법 결정을 대체하지 않습니다.",
-    "generated_at": "2026-11-26T07:00:00+09:00"
+    "generated_at": "2026-12-08T07:00:00+09:00"
   }
   ```
 
@@ -101,12 +103,12 @@
 
 * **관련 테이블 · 요구사항**: `llm_usage_logs`, `wording_rules` *(원문 지속 저장 테이블 미사용)* · `REQ-LLM-001`, `REQ-LLM-003~006`, `REQ-PRED-013`, `NFR-102`, `NFR-108`, `SR-004`, `SR-012`, `SR-030~032`, `SR-034`, `SR-041`
 
-### 45. LLM 건강 코칭 대화 (SSE 또는 검증 완료 후 전송 + RAG) · P1 (RAG P2)
+### 45. LLM 건강 코칭 대화 (SSE 또는 검증 완료 후 전송 + RAG) · P1 (구현 보류 · RAG P2)
 
 * **Method / Endpoint**: `POST /api/v1/coach/chat`
 
 * **Description**: 사용자의 일반 생활습관·건강관리 질문에 대해 검증된 임상 지침(RAG 근거 `REQ-LLM-002`)을 바탕으로 답변과 출처(**지침명·발행 기관·발행 연도**)를 전송한다. **LLM 호출 전 규칙 기반 안전장치를 선행 적용**하여 응급 의심 증상은 재측정이나 일반 코칭보다 **즉시 119 안내(`EMERGENCY_119`)를 최우선 반환**하고, 진단·약물·호르몬제 권고 및 **개인 검사 수치의 의학적 해석 요구**는 의료진 상담 고정 문구로 제한한다(`REQ-LLM-004`, `SR-030~033`).
-  * **현재 세션 내 문맥 유지 · 종료 시 파기 · 지속 저장 금지 (`REQ-LLM-003`, `SR-004`, `SR-041`)**: 대화 문맥(`session_context_id` 등 휘발성 세션 식별자 기준)은 **현재 활성 세션(메모리 등) 내에서만 일시 유지하며, 세션 종료·로그아웃·만료 시 사용자 질문 원문과 LLM 응답을 모두 즉시 파기**한다. **대화 이력 DB 저장 및 질문·응답 내용이 포함된 지속 로그(애플리케이션·모니터링·프롬프트 로그 등) 저장을 전면 금지**하며, 개인정보 처리 정책(`TBD-029`, `TBD-030`) 확정 전에는 외부 LLM에 개인 건강정보를 전송하지 않는다.
+  * **현재 세션 내 문맥 유지 · 종료 시 파기 · 지속 저장 금지 (`REQ-LLM-003`, `REQ-AUTH-005`, `SR-004`, `SR-041`)**: 대화 문맥(`session_context_id` 등 휘발성 세션 식별자 기준)은 **현재 활성 세션(메모리 등) 내에서만 일시 유지하며, 세션 종료·로그아웃·만료뿐 아니라 건강정보 동의 철회 및 회원 탈퇴 시에도 사용자 질문 원문·LLM 응답·세션 캐시를 모두 즉시 파기**한다. **대화 이력 DB 저장 및 질문·응답 내용이 포함된 지속 로그(애플리케이션·모니터링·프롬프트 로그 등) 저장을 전면 금지**하며, 개인정보 처리 정책(`TBD-029`, `TBD-030`) 확정 전에는 외부 LLM에 개인 건강정보를 전송하지 않는다(사용자별 일일 상한 `429` 카운터는 Redis TTL로 관리).
 
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 동의 철회 또는 미성년 확인 계정 `status = RESTRICTED`는 호출 차단 `403`)
 
@@ -172,7 +174,7 @@
 
   * `404 Not Found`: 만료되었거나 본인 세션이 아닌 `session_context_id` (`SR-003`)
 
-  * `429 Too Many Requests`: 일일 사용자별 LLM 호출 횟수/토큰 상한 초과 (`NFR-108` 비용 통제)
+  * `429 Too Many Requests`: 일일 사용자별 LLM 호출 횟수/토큰 상한 초과 (`RATE_LIMIT_EXCEEDED`, `NFR-108` 비용 통제)
 
 * **관련 테이블 · 요구사항**: `wording_rules`, `llm_usage_logs`(원문·`user_id` 미포함), `safety_alerts` · `REQ-LLM-001~006`, `REQ-PRED-013`, `NFR-102`, `NFR-108`, `SR-004`, `SR-026`, `SR-030~033`, `SR-041`
 
@@ -248,7 +250,7 @@
 
 * **Method / Endpoint**: `POST /api/v1/reports`
 
-* **Description**: 사용자가 선택한 집계 기간(`period_start` \~ `period_end`)과 포함 섹션(`include_sections`) 조건만 `health_reports` 테이블에 저장하고, **민감 데이터 사본(`summary_snapshot` JSON 및 영구 PDF 파일)은 DB·스토리지에 저장하지 않은 채 조회 시점의 최신 원본 기록(`checkup_records`, `health_logs`, `blood_pressure_logs`, `mrs_logs`, `sleep_logs`, `medication_status_logs`, `weekly_summaries`)을 실시간으로 집계한 요약(`summary`)을 반환**한다(`REQ-RPT-001~002`, `SR-037`).
+* **Description**: 사용자가 선택한 집계 기간(`period_start` ~ `period_end`)과 포함 섹션(`include_sections`: `Report_section` 배열) 조건만 `health_reports` 테이블에 저장하고, **민감 데이터 사본(`summary_snapshot` JSON 및 영구 PDF 파일)은 DB·스토리지에 저장하지 않은 채 조회 시점의 최신 원본 기록(`checkup_records`, `health_logs`, `blood_pressure_logs`, `sleep_logs`, `mrs_logs`, `questionnaires.lipid_lowering_med`, `weekly_summaries`, `exercise_logs`)을 실시간으로 집계한 요약(`summary`)을 반환**한다(`REQ-RPT-001~002`, `SR-037`).
   * **최신 수정·삭제 즉시 반영 및 미기록 구분 (`REQ-RPT-002`, `SR-037`)**: 스냅샷을 저장하지 않으므로 사용자가 이후 원본 건강기록을 정정하거나 삭제하면 리포트 재조회(`50번`) 및 PDF 다운로드(`51번`) 시 변경·삭제된 최신 상태가 100% 자동 반영되어 삭제 전 값이 남지 않는다. 또한 모든 항목 입력을 강제하지 않으며, 미입력·미측정 항목을 `'정상'`, `'증상 없음'` 또는 `0`(`0%`)으로 처리하지 않고 반드시 `'미기록'`(`null` 및 `unrecorded_sections`)으로 명확히 구분한다.
 
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 동의 철회 또는 미성년 확인 계정 `status = RESTRICTED`는 신규 리포트 생성 차단 `403`, 단 기존 생성본 열람·삭제 등 정보주체 권리 경로는 유지 `SR-037`)
@@ -262,7 +264,7 @@
   ```json
   {
     "period_start": "2026-09-01",
-    "period_end": "2026-11-26",
+    "period_end": "2026-12-08",
     "include_sections": [
       "LIPID_CHECKUPS",
       "HEALTH_METRICS",
@@ -279,7 +281,7 @@
   {
     "report_id": 45,
     "period_start": "2026-09-01",
-    "period_end": "2026-11-26",
+    "period_end": "2026-12-08",
     "include_sections": [
       "LIPID_CHECKUPS",
       "HEALTH_METRICS",
@@ -314,23 +316,23 @@
         "latest_weight_kg": 57.8,
         "latest_waist_cm": 80.5
       },
-      "mrs_symptom_summary": null,
       "sleep_summary": {
         "recorded_days": 14,
         "avg_sleep_hours": 6.5
       },
+      "mrs_symptom_summary": null,
       "medication_summary": {
-        "lipid_lowering_med": "YES",
-        "changed_ym": "2026-11-01"
+        "lipid_lowering_med": "YES"
       },
       "lifestyle_summary": {
-        "avg_weekly_challenge_rate": 0.76,
-        "avg_weekly_aerobic_minutes": 145
+        "avg_weekly_challenge_rate": 76,
+        "avg_weekly_total_exercise_minutes": 145,
+        "avg_weekly_moderate_plus_minutes": 130
       }
     },
-    "computed_at": "2026-11-26T16:20:00+09:00",
+    "computed_at": "2026-12-08T16:20:00+09:00",
     "disclaimer": "본 리포트는 조회 시점 기준 사용자가 직접 입력·기록한 최신 정보를 실시간 요약한 진료 상담용 참고 자료이며, 의학적 진단 결과서가 아닙니다. 기록하지 않은 항목은 '미기록'으로 표시되며 정상 또는 0을 의미하지 않습니다.",
-    "created_at": "2026-11-26T16:20:00+09:00"
+    "created_at": "2026-12-08T16:20:00+09:00"
   }
   ```
 
@@ -338,16 +340,16 @@
 
   * `201 Created`: 리포트 조건 저장 및 실시간 집계 반환 완료
 
-  * `400 Bad Request`: `period_start > period_end`, 미래 종료일 지정, 선택 기간 내 기록이 전무하여 요약할 데이터가 0건인 경우 (`VALIDATION_ERROR`)
+  * `400 Bad Request`: `period_start > period_end`, 미래 종료일 지정, 허용되지 않은 `Report_section`, 선택 기간 내 기록이 전무하여 요약할 데이터가 0건인 경우 (`VALIDATION_ERROR`)
 
   * `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
 
   * `403 Forbidden`: 건강정보 동의 미확보·철회 (`CONSENT_REQUIRED`) 또는 미성년 확인 계정 기능 중지 (`USER_RESTRICTED`)
 
-* **관련 테이블 · 요구사항**: `health_reports`(`id`, `user_id`, `period_start`, `period_end`, `include_sections`, `created_at`만 저장), `checkup_records`, `health_logs`, `blood_pressure_logs`, `mrs_logs`, `sleep_logs`, `medication_status_logs`, `weekly_summaries` · `REQ-RPT-001~002`, `REQ-PRED-013`, `REQ-LOG-006`, `DR-021`, `DR-023`, `SR-012`, `SR-015`, `SR-037`, `SR-043`, `TBD-024`, `TBD-030`
+* **관련 테이블 · 요구사항**: `health_reports`(`id`, `user_id`, `period_start`, `period_end`, `include_sections`, `created_at`만 저장), `checkup_records`, `health_logs`, `blood_pressure_logs`, `sleep_logs`, `mrs_logs`, `questionnaires`(`lipid_lowering_med`), `weekly_summaries`, `exercise_logs` · `REQ-RPT-001~002`, `REQ-PRED-013`, `REQ-LOG-006`, `REQ-LOG-008`, `DR-021`, `DR-023`, `SR-012`, `SR-015`, `SR-037`, `SR-043`, `TBD-024`, `TBD-030`
 
 * **비고**:
-  * **스냅샷 미저장 원칙 (1안 확정 · ERD 연동)**: `health_reports` 테이블에는 리포트 생성 조건(`period_start`, `period_end`, `include_sections`)만 저장하고 `summary_snapshot`, `pdf_url`, `status`(`Report_status`) 컬럼은 두지 않는다. 회원 탈퇴·건강정보 동의 철회 시 `health_reports` 조건 행도 함께 즉시 삭제한다(`TBD-030`).
+  * **스냅샷 미저장 원칙 (1안 확정 · ERD v3.0 동기화 완료)**: `health_reports` 테이블에는 리포트 생성 조건(`period_start`, `period_end`, `include_sections`)만 저장하고 `summary_snapshot`, `pdf_url`, `status` 컬럼은 두지 않는다. `HEALTH_METRICS` 섹션 선택 시 가정혈압·체중·실측 허리둘레와 함께 건강 기록으로 이동한 수면 시간(`sleep_summary`)을 함께 집계하며, `MEDICATIONS` 섹션은 기간별 복약 변경 이력(`IN-068` 폐기) 대신 `questionnaires.lipid_lowering_med`의 현재 복용 상태만 표시한다. 회원 탈퇴·건강정보 동의 철회 시 `health_reports` 조건 행도 즉시 삭제한다(`TBD-030`).
   * 내부 AI 예측 추론 결과(확률·등급·SHAP) 및 입력 사전 미등재 항목(TC·HDL·TG 원시 수치, 허리 추정치, 목표 LDL 수치, 상세 약물명·용량)은 리포트에 일절 포함하지 않으며, 미기록 구간·항목은 절대 `0`이나 `'정상'`으로 채우지 않는다(`REQ-PRED-013`, `REQ-RPT-002`, `SR-012~015`).
 
 ### 49. 생성된 건강관리 리포트 목록 조회 · P1
@@ -372,7 +374,7 @@
       {
         "report_id": 45,
         "period_start": "2026-09-01",
-        "period_end": "2026-11-26",
+        "period_end": "2026-12-08",
         "include_sections": [
           "LIPID_CHECKUPS",
           "HEALTH_METRICS",
@@ -380,7 +382,7 @@
           "MEDICATIONS",
           "LIFESTYLE_CHALLENGES"
         ],
-        "created_at": "2026-11-26T16:20:00+09:00"
+        "created_at": "2026-12-08T16:20:00+09:00"
       }
     ],
     "total": 1,
@@ -397,9 +399,9 @@
 
 * **Method / Endpoint**: `GET /api/v1/reports/{report_id}`
 
-* **Description**: 특정 `report_id`에 저장된 기간·섹션 조건을 바탕으로 **조회 시점(`computed_at`)의 최신 원본 건강기록을 실시간으로 다시 집계하여 요약 데이터(`summary`)를 반환**한다(`REQ-RPT-001~002`). 원본 기록이 수정·삭제된 경우 별도 재생성 절차 없이 즉시 최신 상태가 반영되며, 생성 이후 기간 내 모든 원본 기록이 삭제된 경우에도 과거 값을 남기지 않고 모든 섹션을 `'미기록'`(`recorded_sections: []`, `summary` 하위 필드 `null`) 상태로 반환한다(`SR-037`). 본인 열람 권리 경로는 동의 철회·미성년 확인 시에도 유지된다.
+* **Description**: 특정 `report_id`에 저장된 기간·섹션 조건을 바탕으로 **조회 시점(`computed_at`)의 최신 원본 건강기록을 실시간으로 다시 집계하여 요약 데이터(`summary`)를 반환**한다(`REQ-RPT-001~002`). 원본 기록이 수정·삭제된 경우 별도 재생성 절차 없이 즉시 최신 상태가 반영되며, 생성 이후 기간 내 모든 원본 기록이 삭제된 경우에도 과거 값을 남기지 않고 모든 섹션을 `'미기록'`(`recorded_sections: []`, `summary` 하위 필드 `null`) 상태로 반환한다(`SR-037`).
 
-* **인증**: 필요
+* **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 동의 철회 또는 미성년 제한 계정 `status = RESTRICTED`는 실시간 건강 집계 조회 차단 `403`, `REQ-AUTH-004`)
 
 * **Request Header**: `Authorization: Bearer {access_token}`
 
@@ -409,7 +411,7 @@
 
 * **Response Body (`200 OK`)**: 48번(`POST /api/v1/reports`) 응답 본문과 동일 (`computed_at`은 현재 조회 시각으로 갱신)
 
-* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found` (존재하지 않거나 타인 소유의 `report_id` 접근 시 `SR-003`)
+* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (존재하지 않거나 타인 소유의 `report_id` 접근 시 `SR-003`)
 
 * **관련 테이블 · 요구사항**: `health_reports` 및 원천 건강기록 테이블 실시간 조회 · `REQ-RPT-001~002`, `SR-003`, `SR-015`, `SR-037`, `TBD-030`
 
@@ -446,22 +448,22 @@
 * **Request Body**: -
 
 * **Response (`200 OK` · `Content-Type: application/pdf`)**:
-  * Header: `Content-Disposition: attachment; filename="welloop_report_20260901_20261126.pdf"`
+  * Header: `Content-Disposition: attachment; filename="welloop_report_20260901_20261208.pdf"`
   * Body: 실시간 생성된 PDF 바이너리 스트림 (DB·스토리지 미보관)
 
 * **Status Code**: `200 OK` / `400 Bad Request` (해당 기간 내 모든 원본 기록이 삭제되어 출력할 데이터가 0건인 경우 `EMPTY_REPORT_DATA`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (존재하지 않거나 타인 소유의 `report_id` 접근 시 `SR-003`)
 
 * **관련 테이블 · 요구사항**: `health_reports` 및 원천 건강기록 테이블 실시간 조회 · `REQ-RPT-003`, `SR-003`, `SR-015`, `SR-037`, `TBD-024`, `TBD-030`
 
-### 51-1. 식단 사진 음식명 후보 인식 (원본 미보관 · 확인 화면용 임시 반환) · P1
+### 51-1. 식단 사진 음식명 후보 인식 및 체크 항목 제안 (원본 미보관 · 사진 앨범 없음) · P1
 
 * **Method / Endpoint**: `POST /api/v1/diet-analyses/photo-recognize`
 
-* **Description**: 사용자가 촬영·업로드한 음식 사진에서 음식명 후보(`detected_candidates`)만 인식하여 사용자 확인·수정 및 섭취량 입력 화면용으로 임시 반환한다(`REQ-FOOD-001`). 정밀 칼로리·세부 영양성분·중량 추정은 수행하지 않는다(`SR-039`, `TBD-036`).
+* **Description**: 사용자가 촬영·업로드한 음식 사진에서 음식명 후보(`detected_candidates`)와 식단 챌린지(`DIT-10` 가정통신문 + 일일 식사 확인 표)용 확인 항목 체크 제안(`suggested_item_codes`)만 추출하여 사용자 확인·수정 화면으로 임시 반환한다(`REQ-FOOD-001`, `REQ-FOOD-003`, 챌린지 설계 v0.3 §5.1). **정밀 칼로리·세부 영양성분·중량·섭취량(`IN-083` 폐기) 추정은 수행하지 않으며, 사진은 서버와 단말 앱 어디에도 보관하지 않고(식단 사진 앨범 미도입) 인식·확인 즉시 삭제한다(`SR-039`, `TBD-036`).**
   * **이미지 보안 · 파기 및 외부 인식 서비스 필수 조건 (`SR-039`, `SR-041`, `SR-042`)**:
     1. **메타데이터 제거 및 서버 측 확인**: 클라이언트 업로드 시뿐 아니라 **서버 수신 즉시 이미지의 EXIF 등 메타데이터(GPS 위치·촬영 시각·단말기 식별 정보 등) 제거 여부를 확인하고 강제 제거(재인코딩/스트립)** 한 뒤에만 인식 파이프라인에 전달한다.
-    2. **즉시 파기 및 비정상 종료 시 최대 30분 이내 강제 파기**: 정상 인식 완료 후뿐 아니라 인식 실패·타임아웃·사용자 취소·검증 오류 시에도 원본 및 임시 파일·캐시를 즉시 파기하며, **프로세스 크래시·비정상 종료 등 예외 상황에서도 잔여 임시 파일이 최대 30분 이내에 반드시 파기되도록 만료 정리(TTL/배치)를 적용**한다.
-    3. **외부 서비스 검토 전 합성 데이터 전용 제한**: 외부 이미지 인식 서비스의 개인정보 처리위탁·국외 이전 해당 여부, 제공자의 원본 미보관·재학습 미사용 보장 등 법적·계약적 검토(`SR-041`, `TBD-029`, `TBD-030`)가 완료되기 전까지는 실제 사용자 사진을 외부 서비스로 전송하지 않으며 **개발·시연·검증에는 합성 데이터(또는 적법하게 확보된 비개인 테스트 이미지)만 사용**한다(사진 외 개인 식별정보 동시 전송 금지).
+    2. **즉시 파기 및 비정상 종료 시 최대 30분 이내 강제 파기**: 정상 인식 완료 후뿐 아니라 인식 실패·타임아웃·사용자 취소·검증 오류 시에도 원본 및 임시 파일·캐시를 즉시 파기하며, **프로세스 크래시·비정상 종료 등 예외 상황에서도 잔여 임시 파일이 최대 30분 이내에 반드시 파기되도록 만료 정리(TTL/배치)를 적용**한다. 외부 인식 호출량·지연시간은 원문·식별자 없이 `llm_usage_logs`(`feature = 'FOOD_RECOGNITION'`)에 집계한다(`NFR-108`).
+    3. **외부 서비스 검토 전 합성 데이터 전용 제한**: 외부 이미지 인식 서비스의 개인정보 처리위탁·국외 이전 해당 여부, 제공자의 원본 미보관·재학습 미사용 보장 등 법적·계약적 검토(`SR-041`, `TBD-029`, `TBD-030`)가 완료되기 전까지는 실제 사용자 사진을 외부 서비스로 전송하지 않으며 **개발·시연·검증에는 합성 데이터(또는 적법하게 확보된 비개인 테스트 이미지)만 사용**한다(사진 외 개인 식별정보 동시 전송 금지). 실제 사용자 음식 사진 처리 전에는 `SR-042`(동의·접근통제·파기·처리방침 등) 출시 조건을 충족해야 한다.
 
 * **인증**: 필요 (`HEALTH_DATA` 및 ERD v3.0 기준 **`IMAGE_PROCESSING`** 사전 동의 필수 — 미동의·철회 시 `403 CONSENT_REQUIRED`)
 
@@ -471,7 +473,7 @@
 
 * **Request Body (`multipart/form-data`)**:
 
-  * `image` (file, 필수: `jpg`, `jpeg`, `png`, `webp`, 최대 10MB)
+  * `image` (file, 필수: `jpg`, `jpeg`, `png`, `webp` — 매직 바이트 검증, 최대 **10MB**)
 
 * **Response Body (`200 OK` — DB 및 스토리지 미저장, 확인 화면 프리필 데이터)**:
 
@@ -479,13 +481,19 @@
   {
     "input_source": "PHOTO_CONFIRMED",
     "detected_candidates": [
-      { "food_name": "고등어구이", "suggested_unit": "토막" },
-      { "food_name": "현미밥", "suggested_unit": "공기" },
-      { "food_name": "된장찌개", "suggested_unit": "그릇" },
-      { "food_name": "나물무침", "suggested_unit": "접시" }
+      { "food_name": "고등어구이" },
+      { "food_name": "잡곡밥" },
+      { "food_name": "된장찌개" },
+      { "food_name": "시금치나물" }
+    ],
+    "suggested_item_codes": [
+      "DIT-01",
+      "DIT-03",
+      "DIT-04",
+      "DIT-05"
     ],
     "requires_user_confirmation": true,
-    "notice": "인식된 음식명을 확인·수정하고 섭취량을 입력한 뒤 저장해 주세요. 업로드한 음식 사진 원본과 임시 파일은 결과 반환 즉시 파기되며 보관되지 않습니다."
+    "notice": "인식된 음식명과 제안된 식사 확인 항목이 맞는지 확인·수정한 뒤 저장해 주세요. 업로드한 음식 사진 원본과 임시 파일은 결과 반환 즉시 파기되며 보관되지 않습니다."
   }
   ```
 
@@ -493,21 +501,23 @@
 
   * `200 OK`: 음식명 후보 추출 성공 (반환 즉시 원본·임시 파일 파기)
 
-  * `400 Bad Request`: 지원하지 않는 이미지 확장자·용량 초과 (`VALIDATION_ERROR` — 수신된 임시 파일 즉시 파기)
+  * `400 Bad Request`: 지원하지 않는 이미지 확장자·매직 바이트 불일치 (`VALIDATION_ERROR` — 수신된 임시 파일 즉시 파기)
 
   * `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
 
   * `403 Forbidden`: `HEALTH_DATA` 또는 `IMAGE_PROCESSING` 사전 동의 미확보·철회 (`CONSENT_REQUIRED`), 미성년 확인 계정 기능 중지 (`USER_RESTRICTED`)
 
-  * `422 Unprocessable Entity` / `503 Service Unavailable`: 음식 미인식 또는 외부 이미지 인식 일시 장애 — **원본·임시 파일 즉시 파기** 후 프론트엔드에서 직접 입력(`52번`)으로 즉시 전환 (`NFR-102`)
+  * `413 Payload Too Large`: 이미지 파일 크기 상한(10MB) 초과 (`FILE_TOO_LARGE` — 즉시 차단 및 버퍼 파기 `NFR-101`)
 
-* **관련 테이블 · 요구사항**: 미저장(사용자 확인 후 52번 API에서 저장) · `REQ-FOOD-001`, `NFR-102`, `NFR-108`, `SR-039`, `SR-041~042`, `TBD-029`, `TBD-030`, `TBD-036`
+  * `422 Unprocessable Entity` / `503 Service Unavailable`: 음식 미인식(`OCR_RECOGNITION_FAILED`) 또는 외부 이미지 인식 일시 장애 — **원본·임시 파일 즉시 파기** 후 프론트엔드에서 직접 입력(`52번` 및 `04 구역 36-1번` 직접 체크)으로 즉시 전환 (`NFR-102`)
+
+* **관련 테이블 · 요구사항**: 미저장(사용자 확인 후 52번 및 04 구역 36-1번 API에서 저장), `llm_usage_logs` · `REQ-FOOD-001`, `REQ-FOOD-003`, `NFR-101~102`, `NFR-108`, `SR-039`, `SR-041~042`, `TBD-029`, `TBD-030`, `TBD-036`
 
 ### 52. 식단 기록 저장 및 일반 식습관 안내 (`meal_logs` · `meal_items`) · P1
 
 * **Method / Endpoint**: `POST /api/v1/diet-analyses`
 
-* **Description**: 직접 입력(`DIRECT`) 또는 사진 인식(`51-1`) 후 사용자가 확인·수정한 음식명과 직접 입력한 섭취량(`amount`)·단위(`amount_unit`)·실제 섭취 일시(`eaten_at`, 신규 과거 기록은 최근 7일 이내)를 ERD v3.0 `meal_logs` 및 `meal_items`에 저장하고, 일반적인 식습관 참고 안내(`feedback_content`)를 제공한다(`REQ-FOOD-001~002`, `SR-018`). **정밀 칼로리·영양소 수치 및 식사 단위의 단정적 적합도 등급은 제공하지 않으며, 음식 사진 원본 URL을 서버에 보관하지 않고, 사진 인식 결과만으로 챌린지 달성을 자동 확정하지 않는다(`REQ-FOOD-001`, `REQ-FOOD-003`, `SR-039`).**
+* **Description**: 직접 입력(`DIRECT`) 또는 사진 인식(`51-1번`) 후 사용자가 확인·수정한 음식명 목록(`foods`), 식사 구분(`meal_type`), 실제 섭취 일시(`eaten_at`, 신규 과거 기록은 최근 7일 이내)를 `meal_logs` 및 `meal_items`에 저장하고 일반적인 식습관 참고 안내(`feedback_content`)를 제공한다(`REQ-FOOD-001~002`, `SR-018`). **정량 영양 분석·칼로리 계산을 수행하지 않으므로 섭취량·단위(`IN-083` 폐기, `#111`)는 수집하지 않으며, 식사 단위의 단정적 적합도 등급은 제공하지 않고, 음식 사진 원본은 보관하지 않으며, 식단 기록 저장만으로 `DIT-10` 챌린지 확인 항목 달성을 자동 확정하지 않는다(`REQ-FOOD-001~003`, `SR-039`).**
 
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 
@@ -519,15 +529,15 @@
 
   ```json
   {
-    "input_source": "DIRECT",
+    "input_source": "PHOTO_CONFIRMED",
     "is_user_confirmed": true,
     "meal_type": "LUNCH",
-    "eaten_at": "2026-11-26T12:30:00+09:00",
+    "eaten_at": "2026-12-08T12:30:00+09:00",
     "foods": [
-      { "food_name": "고등어구이", "amount": 1.0, "amount_unit": "토막" },
-      { "food_name": "현미밥", "amount": 0.7, "amount_unit": "공기" },
-      { "food_name": "된장찌개", "amount": 0.5, "amount_unit": "그릇" },
-      { "food_name": "나물무침", "amount": 1.0, "amount_unit": "접시" }
+      { "food_name": "고등어구이" },
+      { "food_name": "잡곡밥" },
+      { "food_name": "된장찌개" },
+      { "food_name": "시금치나물" }
     ]
   }
   ```
@@ -537,20 +547,20 @@
   ```json
   {
     "diet_analysis_id": 33,
-    "input_source": "DIRECT",
-    "meal_date": "2026-11-26",
+    "input_source": "PHOTO_CONFIRMED",
+    "meal_date": "2026-12-08",
     "meal_type": "LUNCH",
     "foods": [
-      { "food_name": "고등어구이", "amount": 1.0, "amount_unit": "토막" },
-      { "food_name": "현미밥", "amount": 0.7, "amount_unit": "공기" },
-      { "food_name": "된장찌개", "amount": 0.5, "amount_unit": "그릇" },
-      { "food_name": "나물무침", "amount": 1.0, "amount_unit": "접시" }
+      { "food_name": "고등어구이" },
+      { "food_name": "잡곡밥" },
+      { "food_name": "된장찌개" },
+      { "food_name": "시금치나물" }
     ],
     "feedback_content": "등푸른생선(불포화지방)과 통곡물·채소(식이섬유)가 포함되어 건강한 식습관 형성에 도움이 되는 구성입니다. 국물 요리는 건더기 위주로 드시면 더욱 좋습니다.",
     "challenge_auto_completed": false,
-    "eaten_at": "2026-11-26T12:30:00+09:00",
+    "eaten_at": "2026-12-08T12:30:00+09:00",
     "disclaimer": "식단 기록 안내는 일반적인 식습관 참고 정보이며, 정밀 영양소 분석이나 의학적 식사 처방을 대체하지 않습니다.",
-    "created_at": "2026-11-26T12:31:05+09:00"
+    "created_at": "2026-12-08T12:31:05+09:00"
   }
   ```
 
@@ -558,7 +568,7 @@
 
   * `201 Created`: 식단 기록 및 일반 식습관 안내 저장 성공
 
-  * `400 Bad Request`: `foods` 빈 배열, `is_user_confirmed`가 `true`가 아닌 경우, 신규 과거 기록이 최근 7일 범위를 초과한 경우, 허용되지 않은 `meal_type` 또는 음수 섭취량 (`VALIDATION_ERROR`)
+  * `400 Bad Request`: `foods` 빈 배열, `food_name` 누락, `is_user_confirmed`가 `true`가 아닌 경우, 신규 과거 기록이 최근 7일 범위를 초과한 경우, 허용되지 않은 `meal_type` (`VALIDATION_ERROR`)
 
   * `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
 
@@ -566,14 +576,11 @@
 
 * **관련 테이블 · 요구사항**: `meal_logs`, `meal_items` · `REQ-FOOD-001~003`, `REQ-LLM-003`, `NFR-102`, `SR-018~019`, `SR-039`, `TBD-017`, `TBD-036`
 
-### 53. 식단 기록 목록 조회 (`fields=id` 로컬 식단 앨범 동기화는 조건부 기능) · P1
+### 53. 식단 기록 목록 조회 · P1
 
 * **Method / Endpoint**: `GET /api/v1/diet-analyses`
 
-* **Description**: 사용자가 저장한 식단 기록(`meal_logs`, `meal_items`) 및 일반 식습관 안내 이력을 최신 섭취 일시(`eaten_at`) 순으로 조회한다(`REQ-FOOD-001~002`). 동의 철회·미성년 확인 계정(`status = RESTRICTED`)이라도 저장된 본인 식단 기록 열람 권리 행사로 조회할 수 있다(`SR-037`).
-  * **[조건부 기능] 로컬 식단 앨범 동기화용 `fields=id` 경량 조회 (`TBD-036`)**:
-    1. `fields=id` 경량 ID 목록 조회 및 확대 페이지 상한(`size` 최대 `500`)은 **단말 로컬 식단 앨범 기능 도입이 최종 확정(`TBD-036`)된 이후 적용하는 조건부 기능**이다.
-    2. **전체 ID 조회 완료 후 동기화 원칙**: 클라이언트가 일부 페이지만 조회한 상태에서 로컬 사진을 삭제하면 정상 사진이 유실될 수 있으므로, **`has_more == false`(마지막 페이지 도달 및 `ids` 누적 개수와 `total` 일치 확인)가 될 때까지 전체 기록 ID 목록 조회를 모두 완료한 뒤에만** 로컬 앨범과 대조하여 고아 사진을 정리(동기화)해야 한다(중간 페이지 요청 실패 시 동기화 중단).
+* **Description**: 사용자가 확인·저장한 식단 기록(`meal_logs`, `meal_items`: 음식명·식사 구분·섭취 일시) 및 일반 식습관 안내 이력을 최신 섭취 일시(`eaten_at`) 순으로 조회한다(`REQ-FOOD-001~002`). 식단 사진 앨범은 두지 않으며, 날짜별 닫은 양은 도시락 그림 재구성은 `04 구역 36-3번`(`GET /api/v1/challenges/active/{user_challenge_id}/checklist`)을 함께 사용한다(챌린지 설계 v0.3 §5.1). 동의 철회·미성년 확인 계정(`status = RESTRICTED`)이라도 저장된 본인 식단 기록 열람 권리 행사로 조회할 수 있다(`SR-037`).
 
 * **인증**: 필요
 
@@ -583,47 +590,34 @@
   * `from_date` (`YYYY-MM-DD`, 선택): `meal_date` 기준 시작일
   * `to_date` (`YYYY-MM-DD`, 선택): `meal_date` 기준 종료일
   * `meal_type` (`Meal_type`, 선택)
-  * `fields` (string, 선택 · **식단 앨범 도입 확정 시 조건부 지원**: `id` 지정 시 경량 ID 목록만 반환 — 미지정 시 전체 상세 반환)
   * `page` (integer, 선택, 기본 `1`)
-  * `size` (integer, 선택, 기본 `20`, 전체 조회 최대 `100` / 조건부 `fields=id`일 때 최대 `500`)
+  * `size` (integer, 선택, 기본 `20`, 최대 `100`)
 
 * **Request Body**: -
 
-* **Response Body (`200 OK` — 기본 상세 조회 예시)**:
+* **Response Body (`200 OK`)**:
 
   ```json
   {
     "items": [
       {
         "diet_analysis_id": 33,
-        "input_source": "DIRECT",
-        "meal_date": "2026-11-26",
+        "input_source": "PHOTO_CONFIRMED",
+        "meal_date": "2026-12-08",
         "meal_type": "LUNCH",
         "foods": [
-          { "food_name": "고등어구이", "amount": 1.0, "amount_unit": "토막" },
-          { "food_name": "현미밥", "amount": 0.7, "amount_unit": "공기" },
-          { "food_name": "된장찌개", "amount": 0.5, "amount_unit": "그릇" },
-          { "food_name": "나물무침", "amount": 1.0, "amount_unit": "접시" }
+          { "food_name": "고등어구이" },
+          { "food_name": "잡곡밥" },
+          { "food_name": "된장찌개" },
+          { "food_name": "시금치나물" }
         ],
         "feedback_content": "등푸른생선(불포화지방)과 통곡물·채소(식이섬유)가 포함되어 건강한 식습관 형성에 도움이 되는 구성입니다. 국물 요리는 건더기 위주로 드시면 더욱 좋습니다.",
-        "eaten_at": "2026-11-26T12:30:00+09:00"
+        "eaten_at": "2026-12-08T12:30:00+09:00"
       }
     ],
     "total": 1,
     "page": 1,
     "size": 20
-  }
-  ```
-
-* **Response Body (`200 OK` — 조건부 `fields=id` 경량 조회 예시: `has_more: false`까지 전 페이지 수집 완료 후 동기화 수행)**:
-
-  ```json
-  {
-    "ids": [33, 32, 29],
-    "total": 3,
-    "page": 1,
-    "size": 500,
-    "has_more": false
   }
   ```
 
@@ -635,7 +629,7 @@
 
 * **Method / Endpoint**: `PATCH /api/v1/diet-analyses/{diet_analysis_id}`
 
-* **Description**: 본인이 저장한 식단 기록의 식사 구분(`meal_type`), 섭취 일시(`eaten_at`), 음식 목록 및 섭취량(`foods[]`)을 정정하고, **수정된 항목명(`changed_fields`, 이전 원시값 미보존)과 시각을 `record_change_logs`(`changed_at + 30일` 만료 파기)에 기록**한다(`REQ-FOOD-001~002`, `REQ-LOG-005`, `SR-037`).
+* **Description**: 본인이 저장한 식단 기록의 식사 구분(`meal_type`), 섭취 일시(`eaten_at`), 음식명 목록(`foods[]`)을 정정하고, **수정된 항목명(`changed_fields`, 이전 원시값 미보존)과 시각을 `record_change_logs`(`changed_at + 30일` 만료 파기)에 기록**한다(`REQ-FOOD-001~002`, `REQ-LOG-005`, `SR-037`).
 
 * **인증**: 필요
 
@@ -649,9 +643,9 @@
   {
     "meal_type": "LUNCH",
     "foods": [
-      { "food_name": "고등어구이", "amount": 1.0, "amount_unit": "토막" },
-      { "food_name": "현미밥", "amount": 1.0, "amount_unit": "공기" },
-      { "food_name": "나물무침", "amount": 1.0, "amount_unit": "접시" }
+      { "food_name": "고등어구이" },
+      { "food_name": "잡곡밥" },
+      { "food_name": "시금치나물" }
     ]
   }
   ```
@@ -682,11 +676,11 @@
 
 ### 📋 05 구역 미확정 사항(TBD) 및 팀 확인 포인트
 
-| \# | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 | 
-| ----- | ----- | ----- | ----- | 
-| 1 | 외부 LLM·음식 이미지 인식 개인정보 처리 및 세션 파기 정책 | `TBD-029`, `TBD-030`, `SR-039`, `SR-041`, `REQ-LLM-003`, `REQ-FOOD-001` | 현재 세션 내 문맥 유지·종료 시 원문/응답 파기·대화 이력 및 내용 포함 지속 로그 저장 금지(`46번 MVP 제외`) 반영 완료. 외부 서비스 검토 완료 전 합성 데이터만 사용하며, 위탁·국외 이전 검토 일정 확인 필요 | 
-| 2 | LLM 출력 안전 필터 전송 방식 및 응급 규칙 상세 설계 | `TBD-031`, `REQ-LLM-004~006`, `SR-032~033` | 전체 응답 검증 후 전송 방식 vs 청크 버퍼링 스트리밍 방식은 LLM 상세 설계에서 확정. 입·출력 금칙어(`wording_rules`) 패턴 및 근거 미확보 임계값 확정 필요 | 
-| 3 | 상담용 리포트 실시간 집계(1안) 확정 및 PDF 구현 범위 | `TBD-024`, `TBD-026`, `TBD-030`, `REQ-RPT-001~003`, `SR-037` | **1안(스냅샷 및 영구 PDF 미저장 · 조회 시 최신 원본 실시간 재계산, `50-1번` 삭제 API 포함) 반영 완료 — ERD `health_reports`(`id`, `user_id`, `period_start`, `period_end`, `include_sections`, `created_at`) 동기화 요청**. P2 PDF 다운로드(`51번`) MVP 포함 여부 확인 필요 | 
-| 4 | 식단 기록 세부 정책 및 조건부 식단 앨범 동기화 | `TBD-017`, `TBD-023`, `TBD-036`, `REQ-FOOD-001~003` | 섭취량 단위 목록, 단말 로컬 식단 앨범 도입 확정 여부(`53번 fields=id` 조건부 적용 · 전 페이지 ID 조회 완료 후 동기화), 고정 문구(`message_templates`) 동기화 필요 | 
+| # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
+| ----- | ----- | ----- | ----- |
+| 1 | 외부 LLM·음식 이미지 인식 개인정보 처리 및 구현 범위 | `TBD-029`, `TBD-030`, `SR-039`, `SR-041`, `REQ-LLM-003`, `REQ-FOOD-001` | 대화 이력·지속 로그 저장 금지(`46번 MVP 제외`) 및 PR #81 기준 LLM 코칭(`44·45번`) 구현 보류, 외부 OCR·식단 사진 인식 사용량(`llm_usage_logs`) MVP 기록 반영 완료. 외부 인식 위탁·국외 이전 검토 전에는 합성 데이터만 사용 |
+| 2 | LLM 출력 안전 필터 전송 방식 및 응급 규칙 상세 설계 | `TBD-031`, `REQ-LLM-004~006`, `SR-032~033` | 코칭 재개 시 전체 응답 검증 후 전송 vs 청크 버퍼링 스트리밍 방식 확정 및 입·출력 금칙어(`wording_rules`) 패턴 검증 |
+| 3 | 상담용 리포트 실시간 집계(1안) 확정 및 PDF 구현 범위 | `TBD-024`, `TBD-026`, `TBD-030`, `REQ-RPT-001~003`, `SR-037` | 1안(스냅샷·영구 PDF 미저장 · 조회 시 최신 원본 실시간 재계산, `50-1번` 삭제 포함) 및 `questionnaires.lipid_lowering_med` 참조 반영 완료. P2 PDF 다운로드(`51번`) 구현 시점 확인 |
+| 4 | 식단 섭취량 폐기(`#111`) 및 사진 앨범 미도입 확정 동기화 | `TBD-036`, `TBD-037`, `IN-083`, `IN-085`, `REQ-FOOD-001~003` | 섭취량·단위(`amount`, `amount_unit`) 삭제 및 로컬 식단 앨범(`53번 fields=id`) 미도입 확정 반영 완료(ERD `meal_items` 컬럼 삭제 동기화 완료). 식단 피드백(`feedback_content`, `DR-028`) 고정 문구(`message_templates`) 매핑 확인 필요 |
 
 <!-- 05 END -->
