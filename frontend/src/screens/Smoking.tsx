@@ -63,7 +63,8 @@ export default function Smoking() {
           <h1>금연 출석부</h1>
           <button className="chip" onClick={() => nav("/challenges/smoking-help")}>금연 도움말</button>
         </div>
-        <p style={{ margin: "6px 0 10px", fontWeight: 700 }}>개근 {streak}일째 · 정근 {total}일</p>
+        {/* 연속이 멈추면 "다시 시작해요"로 통일. 정근(누적)은 그대로 (REQ-CHAL-006) */}
+        <p style={{ margin: "6px 0 10px", fontWeight: 700 }}>{streak === 0 && total > 0 ? `개근 다시 시작해요 · 정근 ${total}일` : `개근 ${streak}일째 · 정근 ${total}일`}</p>
         {logs.smokingStartedOn && logs.smokingStartedOn > t && <p className="sub" style={{ margin: "0 0 8px" }}>{logs.smokingStartedOn}부터 시작해요.</p>}
         <div className="attend">
           {"월화수목금토일".split("").map((d) => <span key={d} className="h">{d}</span>)}
@@ -79,7 +80,7 @@ export default function Smoking() {
         <h2>오늘 담배(전자담배 포함)를 피우지 않았나요?</h2>
         {logs.smoking[t] ? (
           <p className="sub" style={{ margin: 0 }}>
-            {logs.smoking[t] === "NO_SMOKE" ? "오늘 출석했어요." : "괜찮아요, 내일 다시 출석해요. 지금까지 지킨 날은 그대로예요."}
+            {logs.smoking[t] === "NO_SMOKE" ? "오늘 출석했어요." : "괜찮아요, 다시 시작해요. 지금까지 지킨 날(정근)은 그대로예요."}
             <button className="link" onClick={() => setLogs((l) => { const s = { ...l.smoking }; delete s[t]; return { ...l, smoking: s }; })}>고치기</button>
           </p>
         ) : (
@@ -90,7 +91,7 @@ export default function Smoking() {
         )}
         {!logs.smoking[yesterday] && (
           <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>
-            어제 기록이 비어 있어요. 오늘까지는 남길 수 있어요.
+            어제 기록이 비어 있어요. 오늘까지는 남길 수 있고, 그동안 개근은 이어져요.
             <button className="link" onClick={() => mark(yesterday, "NO_SMOKE")}>어제 피우지 않았어요</button>
           </p>
         )}

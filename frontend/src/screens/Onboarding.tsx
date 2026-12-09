@@ -1,9 +1,16 @@
-// 데모 시안의 가입·초기 평가 8단계. 문항은 요구사항 3장 입력 사전(IN-0xx)과 맞춘다.
+// 데모 시안의 가입·초기 평가 단계. 문항은 요구사항 3장 입력 사전(IN-0xx)과 맞춘다.
+// - 성별·생년월일은 직접 고르고 넣어야 넘어간다. 만 19세 미만은 가입할 수 없다 (REQ-AUTH-001, IN-007·021).
+// - Q0 해당·모름이면 Q1·Q2를 묻지 않고 판정 불가(C)로 둔다. Q2는 Q1=3개월 미만일 때만 묻는다 (§3.2, REQ-ASMT-002·005).
+// - 키·체중(IN-041·042), 의료진 식이 제한(IN-049)은 필수다 (REQ-ASMT-001·003).
+// - 검사 결과는 §3.6 검증과 확인 화면을 거친 뒤에만 저장한다 (REQ-ASMT-004·009).
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Choices, Pills, Progress, Segmented, TopBar } from "../components/ui";
+import { CheckupConfirm, CheckupFields, CheckupGuide, DraftChecks, toDraft, validateDraft, type CheckupDraft } from "./Checkup";
+import { ageOn } from "../logic/dates";
+import { checkBody, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
 import { useApp } from "../state/AppState";
-import type { TgStatus } from "../types";
+import type { Sex } from "../types";
 
 const yn = [
   { value: "YES" as const, label: "예" },
@@ -11,62 +18,125 @@ const yn = [
   { value: "UNKNOWN" as const, label: "모름" },
 ];
 // 초기 문진 간소화(TBD-012, #104, 챌린지 설계서 v0.3 4.2): 홍조·야간발한·불편도, 운동 습관, 금연 의향은 여기서 묻지 않는다.
-const STEPS = 7;
-
-function ageOn(birth: string, today = new Date()): number {
-  const b = new Date(birth);
-  let age = today.getFullYear() - b.getFullYear();
-  const m = today.getMonth() - b.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < b.getDate())) age--;
-  return age;
-}
+const STEPS = 8;
 
 export default function Onboarding() {
   const nav = useNavigate();
-  const { profile, setProfile, assessment: a, update, finishOnboarding } = useApp();
+  const { profile, setProfile, assessment: a, update, setAssessment, finishOnboarding, onboarded, auth, login } = useApp();
   const [step, setStep] = useState(0);
   const [showExample, setShowExample] = useState(false);
+  // 처음 가입이면 성별·생년월일을 미리 채우지 않는다 (직접 선택)
+  const [sex, setSex] = useState<Sex | "">(onboarded ? profile.sex : "");
+  const [birth, setBirth] = useState(onboarded ? profile.birth_date : "");
+  // 이메일 가입(IN-001·002). 로그인·소셜 가입으로 들어왔으면 묻지 않는다. 백엔드 연결 전 가짜 가입.
+  const needAccount = !auth.email;
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
   // 와이어프레임 02: 필수 동의 2개를 따로 받는다 (IN-003 일반 개인정보, IN-004 건강정보)
   const [agreePrivacy, setAgreePrivacy] = useState(false);
   const [agreeHealth, setAgreeHealth] = useState(false); // 미리 체크해 두지 않는다
+  const [height, setHeight] = useState(a.height_cm != null ? String(a.height_cm) : "");
+  const [weight, setWeight] = useState(a.weight_kg != null ? String(a.weight_kg) : "");
+  const [bodyAck, setBodyAck] = useState(false);
+  const [bodyTried, setBodyTried] = useState(false);
+  const [hasCheckup, setHasCheckup] = useState(a.checkup != null);
+  const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(a.checkup));
+  const [ckAck, setCkAck] = useState(false);
+  const [ckTried, setCkTried] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setCkAck(false); };
+
+  const age = birth ? ageOn(birth) : null;
+  const tooYoung = age != null && age < 19; // 만 19세 미만 가입 불가 (REQ-AUTH-001)
+  const futureBirth = !!birth && new Date(birth) > new Date();
+  const accountOk = !needAccount || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && pw.length >= 8);
+  const step0Ok = accountOk && sex !== "" && !!birth && !tooYoung && !futureBirth;
+
+  const h = parseNum(height), w = parseNum(weight);
+  const body = summarize([checkRange("height", h), checkRange("weight", w), checkBody(h, w)]);
+  const ck = validateDraft(draft, a.checkup?.exam_date ?? null, h);
+  const skipQ = a.menstrual_confounder !== "NONE"; // Q0 해당·모름 → Q1·Q2 생략
 
   const finish = (to = "/today") => { finishOnboarding(); nav(to); };
-  const next = () => (step < STEPS - 1 ? setStep(step + 1) : finish());
-  const prev = () => setStep(Math.max(0, step - 1));
-  const tooYoung = profile.birth_date !== "" && ageOn(profile.birth_date) < 19; // 만 19세 미만 가입 불가 (REQ-AUTH-001)
-  const checkup = a.checkup;
+  const next = () => {
+    switch (step) {
+      case 0:
+        if (!step0Ok) return;
+        if (needAccount) login(email, "EMAIL");
+        setProfile({ sex: sex as Sex, birth_date: birth });
+        return setStep(1);
+      case 1:
+        update("consent_health_data", true);
+        return setStep(2);
+      case 2:
+        return setStep(skipQ ? 4 : 3);
+      case 5:
+        setBodyTried(true);
+        if (h == null || w == null || body.reject.length || (body.confirm.length && !bodyAck)) return;
+        setAssessment({ ...a, height_cm: h, weight_kg: w });
+        return setStep(6);
+      case 7:
+        if (!hasCheckup) { update("checkup", null); return finish(); }
+        setCkTried(true);
+        if (ck.reject.length || (ck.confirm.length && !ckAck)) return;
+        return setReviewing(true);
+      default:
+        return setStep(step + 1);
+    }
+  };
+  const prev = () => {
+    if (reviewing) return setReviewing(false);
+    setStep(step === 4 && skipQ ? 2 : Math.max(0, step - 1));
+  };
+  const saveCheckup = () => {
+    setAssessment({ ...a, checkup: ck.value, checkup_history: withHistory(a.checkup, a.checkup_history, ck.value) });
+    finish();
+  };
 
-  let body: JSX.Element;
+  let body0: JSX.Element;
   let primary = "다음";
+  let disabled = false;
   switch (step) {
     case 0:
       primary = "시작하기";
-      body = (
+      disabled = !step0Ok;
+      body0 = (
         <>
           <div className="board"><h1>폐경 전후 건강,<br />작은 습관부터 함께해요</h1></div>
           <div className="notice">
             <span>ⓘ</span>
             <span>WELLOOP은 치료가 아닌 생활습관 관리를 돕는 서비스예요. 의료적 진단이나 치료를 대신하지 않아요. 질환이 있으시면 의사와 상담 후 이용해 주세요.</span>
           </div>
+          {needAccount && (
+            <div className="card">
+              <h2>계정 만들기</h2>
+              <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+              <label className="field" style={{ marginTop: 10 }}>비밀번호 (8자 이상)<input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+              <p className="sub" style={{ margin: "8px 0 0" }}>지금은 프로토타입이라 실제 계정은 만들어지지 않아요.</p>
+            </div>
+          )}
           <div className="card">
-            <h2>성별</h2>
-            <Segmented
+            <h2>성별 (필수)</h2>
+            <Segmented<Sex | "">
               options={[{ value: "FEMALE", label: "여성" }, { value: "MALE", label: "남성" }]}
-              value={profile.sex}
-              onChange={(sex) => setProfile({ ...profile, sex })}
+              value={sex}
+              onChange={setSex}
             />
             <label className="field" style={{ marginTop: 12 }}>
-              생년월일
-              <input type="date" value={profile.birth_date} onChange={(e) => setProfile({ ...profile, birth_date: e.target.value })} />
+              생년월일 (필수)
+              <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} />
             </label>
             {tooYoung && <div className="notice warn" style={{ marginTop: 10 }}>만 19세 이상만 가입할 수 있어요.</div>}
+            {futureBirth && <div className="notice warn" style={{ marginTop: 10 }}>생년월일을 확인해 주세요.</div>}
+            {!step0Ok && !tooYoung && !futureBirth && <p className="sub" style={{ margin: "10px 0 0" }}>{needAccount ? "이메일·비밀번호, " : ""}성별, 생년월일을 넣어야 시작할 수 있어요.</p>}
           </div>
         </>
       );
       break;
     case 1:
       primary = "동의하고 계속";
-      body = (
+      disabled = !(agreePrivacy && agreeHealth);
+      body0 = (
         <>
           <h1>개인정보·건강정보 동의</h1>
           <div className="card">
@@ -75,79 +145,107 @@ export default function Onboarding() {
               <input type="checkbox" checked={agreePrivacy} onChange={(e) => setAgreePrivacy(e.target.checked)} />
             </label>
             <label className="toggle-row">
-              <span><b>[필수]</b> 건강정보(민감정보) 수집·이용 동의<br /><span className="sub">폐경 단계·검사 결과·혈압·실천 기록. 챌린지 추천과 기록 관리에만 써요.</span></span>
+              <span><b>[필수]</b> 건강정보(민감정보) 수집·이용 동의<br /><span className="sub">폐경 단계·키·체중·검사 결과·혈압·실천 기록. 챌린지 추천과 기록 관리에만 써요.</span></span>
               <input type="checkbox" checked={agreeHealth} onChange={(e) => setAgreeHealth(e.target.checked)} />
             </label>
           </div>
           <div className="notice">
             <span>🛡</span>
-            <span>건강정보는 보험 가입 심사나 보험료 산정에 쓰지 않아요. 건강정보에 동의하지 않으면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없고, 설정에서 언제든 동의하거나 철회할 수 있어요.</span>
+            <span>건강정보는 보험 가입 심사나 보험료 산정에 쓰지 않아요. 건강정보에 동의하지 않으면 초기 평가·건강 기록·맞춤 챌린지 추천·내 건강을 쓸 수 없고, 설정에서 언제든 동의하거나 철회할 수 있어요.</span>
           </div>
         </>
       );
       break;
     case 2:
-      body = (
+      body0 = (
         <div className="card">
-          <h2>월경 주기에 영향을 줄 수 있는 상황이 있나요?</h2>
+          <h2>월경 주기에 영향을 줄 수 있는 다음 상황 중 하나라도 해당하나요?</h2>
           <button className="link" onClick={() => setShowExample(!showExample)}>{showExample ? "▼" : "▶"} 예시 보기</button>
-          {showExample && <p className="sub" style={{ marginTop: 6 }}>자궁·난소 수술, 호르몬제 사용(최근 3개월, 주사는 6개월) 등. 자세한 사유는 묻지 않아요.</p>}
+          {showExample && (
+            <ul className="plain" style={{ marginTop: 6, fontSize: 13 }}>
+              <li>임신·수유</li>
+              <li>자궁적출·난소절제</li>
+              <li>현재 또는 최근 3개월 이내 호르몬 피임제·호르몬 요법·호르몬 자궁내장치 사용</li>
+              <li>최근 6개월 이내 호르몬 피임 주사제 투여</li>
+              <li>항암·방사선 치료에 따른 월경 변화</li>
+              <li>기존 질환에 따른 월경불순</li>
+              <li className="sub">자세한 사유는 묻지 않아요.</li>
+            </ul>
+          )}
           <div style={{ height: 8 }} />
           <Choices
             options={[{ value: "NONE", label: "해당 없음" }, { value: "YES", label: "해당 있음" }, { value: "UNKNOWN", label: "잘 모르겠어요" }]}
             value={a.menstrual_confounder}
             onChange={(v) => update("menstrual_confounder", v)}
           />
+          {skipQ && <p className="sub" style={{ margin: "10px 0 0" }}>이 경우 월경으로 폐경 단계를 알 수 없어 다음 두 질문은 건너뛰어요.</p>}
         </div>
       );
       break;
     case 3:
-      body = (
+      body0 = (
         <>
           <div className="card">
-            <h2>마지막 월경은 언제 시작했나요?</h2>
+            <h2>마지막 월경 시작일로부터 얼마나 지났나요?</h2>
             <Choices
               options={[
                 { value: "LT_3M", label: "3개월 미만" },
-                { value: "3_12M", label: "3~12개월 전" },
-                { value: "GE_12M", label: "12개월 이상 전" },
-                { value: "NONE_OR_UNKNOWN", label: "없음 · 기억나지 않음" },
+                { value: "3_12M", label: "3개월 이상~12개월 미만" },
+                { value: "GE_12M", label: "12개월 이상" },
+                { value: "NONE_OR_UNKNOWN", label: "월경 경험 없음 · 기억나지 않음" },
               ]}
               value={a.last_period}
               onChange={(v) => update("last_period", v)}
             />
           </div>
-          <div className="card">
-            <h2>최근 1년, 월경 주기가 달라졌나요?</h2>
-            <Choices
-              options={[
-                { value: "NO_CHANGE", label: "변화 없음" },
-                { value: "CHANGED", label: "길어짐 · 짧아짐 · 불규칙 · 더 규칙적" },
-                { value: "UNKNOWN", label: "잘 모르겠어요" },
-              ]}
-              value={a.cycle_change}
-              onChange={(v) => update("cycle_change", v)}
-            />
-          </div>
+          {a.last_period === "LT_3M" && (
+            <div className="card">
+              <h2>최근 12개월 동안 평소와 비교해 월경 주기의 규칙성이나 간격이 달라졌나요?</h2>
+              <Choices
+                options={[
+                  { value: "NO_CHANGE", label: "변화 없음" },
+                  { value: "CHANGED", label: "변화 있음 (길어짐 · 짧아짐 · 불규칙 · 더 규칙적)" },
+                  { value: "UNKNOWN", label: "잘 모르겠어요" },
+                ]}
+                value={a.cycle_change}
+                onChange={(v) => update("cycle_change", v)}
+              />
+            </div>
+          )}
         </>
       );
       break;
     case 4:
-      body = (
+      body0 = (
         <>
           <div className="card">
             <h2>고LDL콜레스테롤혈증 진단을 받았나요?</h2>
             <Segmented options={yn} value={a.high_ldl_dx} onChange={(v) => update("high_ldl_dx", v)} />
           </div>
           <div className="card">
-            <h2>콜레스테롤 약을 먹고 있나요?</h2>
+            <h2>콜레스테롤 약을 지금 먹고 있나요?</h2>
             <Segmented options={yn} value={a.lipid_med} onChange={(v) => update("lipid_med", v)} />
           </div>
         </>
       );
       break;
     case 5:
-      body = (
+      disabled = !height.trim() || !weight.trim();
+      body0 = (
+        <div className="card">
+          <h2>키와 체중을 알려 주세요 (필수)</h2>
+          <div className="grid2">
+            <label className="field">키 (cm)<input inputMode="decimal" value={height} onChange={(e) => { setHeight(e.target.value); setBodyAck(false); }} /></label>
+            <label className="field">체중 (kg)<input inputMode="decimal" value={weight} onChange={(e) => { setWeight(e.target.value); setBodyAck(false); }} /></label>
+          </div>
+          <p className="sub" style={{ margin: "8px 0 0" }}>소수 첫째 자리까지 넣을 수 있어요. 운동·식단 안내의 안전 기준을 정하는 데 써요.</p>
+          {bodyTried && <DraftChecks reject={body.reject} confirm={body.confirm} ack={bodyAck} onAck={setBodyAck} />}
+        </div>
+      );
+      break;
+    case 6:
+      disabled = a.diet_restriction == null;
+      body0 = (
         <>
           <div className="card">
             <h2>담배를 피우시나요?</h2>
@@ -161,53 +259,45 @@ export default function Onboarding() {
           <div className="card">
             <h2>의료진이 운동을 제한했나요?</h2>
             <Pills
-              options={[{ value: "NONE", label: "없어요" }, { value: "WALK_ONLY", label: "걷기만" }, { value: "SEATED_ONLY", label: "앉아서만" }, { value: "PROHIBITED", label: "운동 금지" }, { value: "UNKNOWN", label: "모르겠어요" }]}
+              options={[{ value: "NONE", label: "없어요" }, { value: "WALK_ONLY", label: "가벼운 걷기만" }, { value: "SEATED_ONLY", label: "앉아서만" }, { value: "PROHIBITED", label: "운동 금지" }, { value: "UNKNOWN", label: "모르겠어요" }]}
               value={a.exercise_restriction}
               onChange={(v) => update("exercise_restriction", v)}
+            />
+          </div>
+          <div className="card">
+            <h2>의료진이 식사를 제한했나요?</h2>
+            <Segmented<"YES" | "NO" | "UNKNOWN" | "">
+              options={[{ value: "YES", label: "있어요" }, { value: "NO", label: "없어요" }, { value: "UNKNOWN", label: "모르겠어요" }]}
+              value={a.diet_restriction ?? ""}
+              onChange={(v) => update("diet_restriction", v === "" ? null : v)}
             />
           </div>
         </>
       );
       break;
     default:
-      primary = "완료";
-      body = (
+      primary = reviewing ? "" : hasCheckup ? "입력한 값 확인하기" : "완료";
+      body0 = reviewing ? (
+        <CheckupConfirm value={ck.value} onSave={saveCheckup} onEdit={() => setReviewing(false)} />
+      ) : (
         <>
           <div className="card">
             <h2>콜레스테롤 검사 결과가 있나요?</h2>
             <Segmented
               options={[{ value: "Y", label: "있어요" }, { value: "N", label: "없어요" }]}
-              value={checkup ? "Y" : "N"}
-              onChange={(v) => update("checkup", v === "Y" ? { ldl: null, exam_date: null, tg_status: "UNKNOWN", waist_cm: null, sbp: null } : null)}
+              value={hasCheckup ? "Y" : "N"}
+              onChange={(v) => setHasCheckup(v === "Y")}
             />
+            <p className="sub" style={{ margin: "8px 0 0" }}>없어도 평가를 마칠 수 있어요.</p>
           </div>
-          {checkup && (
+          {hasCheckup && (
             <div className="card">
               <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => finish("/checkup")}>결과지 사진·PDF로 넣기 (REQ-ASMT-008) ›</button>
-              <div className="grid2">
-                <label className="field">LDL (mg/dL)
-                  <input inputMode="numeric" value={checkup.ldl ?? ""} onChange={(e) => update("checkup", { ...checkup, ldl: e.target.value ? Number(e.target.value) : null })} />
-                </label>
-                <label className="field">검사일
-                  <input type="date" value={checkup.exam_date ?? ""} onChange={(e) => update("checkup", { ...checkup, exam_date: e.target.value || null })} />
-                </label>
-              </div>
-              <p className="sub" style={{ margin: "12px 0 6px" }}>중성지방</p>
-              <Segmented<TgStatus>
-                options={[{ value: "LT_400", label: "400 미만" }, { value: "GE_400", label: "400 이상" }, { value: "UNKNOWN", label: "모름" }]}
-                value={checkup.tg_status}
-                onChange={(v) => update("checkup", { ...checkup, tg_status: v })}
-              />
-              <div className="grid2" style={{ marginTop: 12 }}>
-                <label className="field">허리둘레 (cm)
-                  <input inputMode="decimal" value={checkup.waist_cm ?? ""} onChange={(e) => update("checkup", { ...checkup, waist_cm: e.target.value ? Number(e.target.value) : null })} />
-                </label>
-                <label className="field">수축기 혈압
-                  <input inputMode="numeric" value={checkup.sbp ?? ""} onChange={(e) => update("checkup", { ...checkup, sbp: e.target.value ? Number(e.target.value) : null })} />
-                </label>
-              </div>
+              <CheckupFields draft={draft} setDraft={setDraft} />
+              {ckTried && <DraftChecks reject={ck.reject} confirm={ck.confirm} ack={ckAck} onAck={setCkAck} />}
             </div>
           )}
+          <CheckupGuide />
         </>
       );
   }
@@ -216,19 +306,16 @@ export default function Onboarding() {
     <div className="phone">
       <TopBar right={<button className="icon-btn" onClick={() => nav("/demo")} aria-label="교육용 시연">▷</button>} />
       <Progress total={STEPS} current={step} />
-      <div className="content">{body}</div>
+      <div className="content">{body0}</div>
       <div className="footer">
-        <button
-          className="primary"
-          disabled={(step === 0 && tooYoung) || (step === 1 && !(agreePrivacy && agreeHealth))}
-          onClick={() => { if (step === 1) update("consent_health_data", true); next(); }}
-        >
-          {primary}
-        </button>
+        {primary && (
+          <button className="primary" disabled={disabled} onClick={next}>
+            {primary}
+          </button>
+        )}
         {step === 0 ? (
           <div className="links">
-            <button className="link" onClick={() => setStep(1)}>가입 건너뛰기 ›</button>
-            <button className="link" onClick={() => finish()}>평가까지 건너뛰기 »</button>
+            <button className="link" onClick={() => nav("/")}>이미 계정이 있어요 · 로그인 ›</button>
           </div>
         ) : step === 1 ? (
           <button className="link" disabled={!agreePrivacy} onClick={() => { update("consent_health_data", false); finish(); }}>
@@ -236,7 +323,7 @@ export default function Onboarding() {
           </button>
         ) : (
           <>
-            <button className="link" onClick={() => finish()}>평가 건너뛰기 ›</button>
+            {!reviewing && <button className="link" onClick={() => finish()}>평가 건너뛰기 ›</button>}
             <button className="link" onClick={prev}>이전</button>
           </>
         )}

@@ -3,21 +3,38 @@ import { useNavigate } from "react-router-dom";
 import { GuidanceCard } from "../components/ui";
 import { api } from "../api/client";
 import { buildGuidance } from "../logic/guidance";
-import { bpSeries as bp0, records as r0, weeklyRates as w0 } from "../mocks/data";
+import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
+import { weeklyRates as w0 } from "../mocks/data";
 import { useApp } from "../state/AppState";
 
 // 내 건강(대시보드, 4.7). 실측·기록 기반이며 예측 확률·추이는 표시하지 않는다 (REQ-DASH-001~005).
+// 혈압·허리둘레·LDL은 사용자가 남긴 기록에서만 보여 주고, 없으면 "기록 없음"으로 둔다 (목업 값 미사용, REQ-DASH-005).
 export default function MyHealth() {
   const nav = useNavigate();
-  const { assessment } = useApp();
+  const { assessment, logs } = useApp();
   const [weekly, setWeekly] = useState(w0);
-  const [bp, setBp] = useState(bp0);
-  const [r, setR] = useState(r0);
   useEffect(() => {
     api.weeklyChallengeRates().then(setWeekly);
-    api.bloodPressure().then(setBp);
-    api.recordsSummary().then(setR);
   }, []);
+
+  const t = todayKey();
+  const bp = Array.from({ length: 14 }, (_, i) => {
+    const k = addDays(t, i - 13);
+    const v = logs.homeBp?.[k];
+    return { date: shortLabel(k), sbp: v?.sbp ?? null, dbp: v?.dbp ?? null };
+  });
+  const hasBp = bp.some((d) => d.sbp != null);
+  const weekBp = weekKeys().map((k) => logs.homeBp?.[k]).filter((v): v is NonNullable<typeof v> => !!v);
+  const weekAvg = weekBp.length >= 3 // 최소 관측 3일 (TBD-013 제안, 평균 방식 TBD-024)
+    ? `${Math.round(weekBp.reduce((s, v) => s + v.sbp, 0) / weekBp.length)}/${Math.round(weekBp.reduce((s, v) => s + v.dbp, 0) / weekBp.length)}`
+    : null;
+
+  const ck = assessment.checkup;
+  const waistKeys = Object.keys(logs.waistLog ?? {}).sort();
+  const waistNow = waistKeys.length ? logs.waistLog![waistKeys[waistKeys.length - 1]] : ck?.waist_cm ?? null;
+  const waistDelta = waistKeys.length >= 2
+    ? Math.round((logs.waistLog![waistKeys[waistKeys.length - 1]] - logs.waistLog![waistKeys[waistKeys.length - 2]]) * 10) / 10
+    : null;
 
   return (
     <>
@@ -43,12 +60,26 @@ export default function MyHealth() {
       </div>
       <div className="card">
         <h2>혈압 · 2주</h2>
-        <BpChart data={bp} />
-        <div className="sub" style={{ margin: "6px 0 0" }}><span style={{ color: "var(--accent)" }}>●</span> 위 <span style={{ color: "var(--sage)" }}>●</span> 아래</div>
+        {hasBp ? (
+          <>
+            <BpChart data={bp} />
+            <div className="sub" style={{ margin: "6px 0 0" }}><span style={{ color: "var(--accent)" }}>●</span> 위 <span style={{ color: "var(--sage)" }}>●</span> 아래</div>
+          </>
+        ) : (
+          <p className="sub" style={{ margin: 0 }}>기록 없음 · 기록 탭에서 가정혈압을 남기면 여기에 보여요.</p>
+        )}
+        <p className="sub" style={{ margin: "6px 0 0" }}>이번 주 평균: {weekAvg ? `${weekAvg} mmHg (${weekBp.length}일)` : `기록 없음 (3일 이상 재면 보여요)`}</p>
       </div>
       <div className="stat-grid">
-        <div className="stat"><div className="k">LDL · {r.ldl.exam_date.slice(2).split("-").join(".")}</div><div className="v">{r.ldl.value}<span className="u">mg/dL</span></div></div>
-        <div className="stat"><div className="k">허리둘레</div><div className="v">{r.waist_cm}<span className="u">cm</span></div><div className="k">{r.waist_delta > 0 ? "+" : ""}{r.waist_delta} cm</div></div>
+        <div className="stat">
+          <div className="k">LDL{ck?.ldl != null && ck.exam_date ? ` · ${ck.exam_date.slice(2).split("-").join(".")}` : ""}</div>
+          {ck?.ldl != null ? <div className="v">{ck.ldl}<span className="u">mg/dL</span></div> : <div className="v" style={{ fontSize: 15, color: "var(--muted)" }}>기록 없음</div>}
+        </div>
+        <div className="stat">
+          <div className="k">허리둘레 (실측)</div>
+          {waistNow != null ? <div className="v">{waistNow}<span className="u">cm</span></div> : <div className="v" style={{ fontSize: 15, color: "var(--muted)" }}>기록 없음</div>}
+          {waistDelta != null && <div className="k">지난 기록보다 {waistDelta > 0 ? "+" : ""}{waistDelta} cm</div>}
+        </div>
       </div>
       <button className="card list-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav("/report")}>
         <div className="ico">📄</div><div className="t">건강관리 리포트 (의료진 상담용)</div><span style={{ marginLeft: "auto" }}>›</span>

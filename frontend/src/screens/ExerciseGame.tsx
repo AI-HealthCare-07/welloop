@@ -5,6 +5,7 @@ import { glassDailyCap, recommend, roundsOnDay, type Code } from "../logic/chall
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { ChalkErase } from "../components/ChalkErase";
+import { BpHoldCard, pausedText } from "./ChallengePicker";
 
 // 집 운동 카메라 게임 (챌린지 설계서 v0.3 5.2.2·5.2.3).
 // - 달성은 1분 타이머로만 판정한다. 카메라 횟수·점수는 달성률·구슬에 쓰지 않는다 (REQ-CHAL-005, REQ-GAME-004).
@@ -74,7 +75,8 @@ export default function ExerciseGame() {
     return (
       <>
         <h1>{c.title}</h1>
-        <div className="notice warn"><span>🔒</span><span>{view.locked}</span></div>
+        <div className="notice warn"><span>🔒</span><span>{view.locked}. {pausedText(view)}</span></div>
+        {view.lockKind === "BP" && <BpHoldCard />}
         <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
       </>
     );

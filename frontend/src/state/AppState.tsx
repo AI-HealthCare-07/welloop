@@ -18,6 +18,7 @@ interface Persisted {
   cameraNoticeSeen: boolean;
   readNotifications: number[];
   notificationSettings: NotificationSettings;
+  challengeNoticeSeen?: boolean; // REQ-CHAL-009 챌린지 첫 시작 안내를 확인함
 }
 
 interface AppState extends Persisted {
@@ -35,6 +36,7 @@ interface AppState extends Persisted {
   markRead: (id: number) => void;
   setNotificationSettings: (s: NotificationSettings) => void;
   resetAll: () => void;
+  markChallengeNotice: () => void;
 }
 
 const KEY = "welloop-proto-v2";
@@ -92,6 +94,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     markRead: (id) => setS((cur) => ({ ...cur, readNotifications: [...new Set([...cur.readNotifications, id])] })),
     setNotificationSettings: (notificationSettings) => patch({ notificationSettings }),
     resetAll: () => setS(initial()),
+    markChallengeNotice: () => patch({ challengeNoticeSeen: true }),
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

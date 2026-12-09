@@ -23,6 +23,10 @@ export interface Assessment {
   quit_intent: boolean | null; // IN-050. null = 아직 묻지 않음 (SMK-10 시작 화면에서 받는다)
   exercise_restriction: ExerciseRestriction; // IN-048 운동 허용 범위
   checkup: Checkup | null;
+  height_cm?: number | null; // IN-041 키 (초기 건강평가 필수, §3.6)
+  weight_kg?: number | null; // IN-042 체중 (초기 건강평가 필수, §3.6)
+  diet_restriction?: YesNoUnknown | null; // IN-049 의료진 식이 제한 있음/없음/모름
+  checkup_history?: Checkup[]; // REQ-LOG-003 이전 검사 기록 (새 검사를 넣으면 덮어쓰지 않고 쌓는다)
 }
 
 export interface Checkup {
@@ -62,4 +66,27 @@ export interface PracticeLogs {
   smoking: Record<string, "NO_SMOKE" | "SMOKED">;
   homeBp?: Record<string, { sbp: number; dbp: number; at: string }>; // 가정혈압 (그날 마지막 측정, SR-035)
   smokingStartedOn?: string; // SMK-10 시작일 YYYY-MM-DD (시작 화면에서 고름, 설계서 v0.3 5.3)
+  meals?: Record<string, MealEntry[]>; // REQ-FOOD-002 음식명 직접 입력 (섭취 날짜 키). 섭취량은 받지 않고 구슬·달성과 무관
+  bpTiming?: Record<string, BpTiming>; // 가정혈압 측정 시점 (§3.5, IN-064). 키는 homeBp와 같은 실제 측정일
+  bpHold?: BpHold | null; // 혈압 안전 제한 (REQ-CHAL-002, SR-035). 재측정·의료진 확인 전까지 유지
+  bpResumeConfirmedOn?: string | null; // "의료진에게 재개 확인했어요"를 누른 날 (판정·면책 근거 아님)
+  waistLog?: Record<string, number>; // 허리둘레 실측 일상 기록 cm (REQ-LOG-002, §3.6)
+  weightLog?: Record<string, number>; // 체중 일상 기록 kg (REQ-LOG-002, §3.6)
+}
+
+/** 혈압 측정 시점 (§3.5): 방금 / 오늘 / 1~2일 전 / 3일 이상 전 */
+export type BpTiming = "NOW" | "TODAY" | "DAYS_1_2" | "DAYS_3_PLUS";
+
+/** 혈압 안전 제한. 다음 날 저절로 풀리지 않는다 (SR-035 "재측정 거부·미실시"). */
+export interface BpHold {
+  reason: "HIGH" | "LOW" | "EMERGENCY";
+  since: string; // YYYY-MM-DD
+}
+
+/** 식단 직접 입력 한 끼 (REQ-FOOD-002). 음식명만 받고 섭취량·단위는 받지 않는다(IN-083 폐기). */
+export interface MealEntry {
+  id: string;
+  meal: "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
+  at: string; // 실제 섭취 일시 YYYY-MM-DDTHH:mm
+  foods: string[];
 }

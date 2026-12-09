@@ -1,14 +1,16 @@
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { challengeIcon } from "./ChallengePicker";
 import { challenges, weeklyRates } from "../mocks/data";
 import { marbleCounts, recommend, weeklyProgress } from "../logic/challenges";
+import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 
 // 생활통지표 (설계서 v0.3 5.8, 6.6). 내 기록만 보여주고 다른 사람과 비교하지 않는다 (REQ-GAME-003).
 export function ReportCard() {
   const nav = useNavigate();
   const { assessment, profile, selectedChallenges, logs } = useApp();
-  const views = recommend(assessment, profile, logs).filter((v) => selectedChallenges.includes(v.code) && !v.locked);
+  const views = recommend(assessment, profile, logs).filter((v) => selectedChallenges.includes(v.code));
   const m = marbleCounts(logs);
   const recorded = weeklyRates.filter((w) => w.rate != null).length;
 
@@ -24,10 +26,12 @@ export function ReportCard() {
           <tbody>
             {views.map((v) => {
               const p = weeklyProgress(v.code, logs);
+              // 안전 조건으로 쉬는 챌린지는 미달성이 아니라 "쉬는 중" (REQ-CHAL-008)
+              const cell = v.locked ? "쉬는 중" : p.rate == null ? (v.code === "SMK-10" ? p.label : "기록 없음") : `${Math.round(p.rate * 100)}%`;
               return (
                 <tr key={v.code}>
                   <td>{challengeIcon[v.category]} {v.title}</td>
-                  <td>{p.rate == null ? (v.code === "SMK-10" ? p.label : "기록 없음") : `${Math.round(p.rate * 100)}%`}</td>
+                  <td>{cell}</td>
                   <td>{v.levels ? "1단계" : "-"}</td>
                 </tr>
               );
@@ -45,14 +49,23 @@ export function ReportCard() {
 }
 
 // 챌린지 안내서: 근거와 방법. 화면의 추천 이유에는 출처를 쓰지 않고 여기에 둔다 (설계서 1.2).
+// 카드의 ⓘ "근거 보기"로 오면 해당 챌린지로 스크롤하고 잠깐 강조한다 (REQ-CHAL-010).
 export function ChallengeGuide() {
   const nav = useNavigate();
+  const focus = (useLocation().state as { focus?: string } | null)?.focus ?? null;
+  const [hi, setHi] = useState<string | null>(focus);
+  useEffect(() => {
+    if (!focus) return;
+    document.getElementById(`guide-${focus}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const t = setTimeout(() => setHi(null), 2500);
+    return () => clearTimeout(t);
+  }, [focus]);
   return (
     <>
       <h1>챌린지 안내서</h1>
       <p className="sub">챌린지는 생활습관 실천을 돕는 도구예요. 질병을 예방하거나 치료한다는 뜻은 아니에요.</p>
       {challenges.map((c) => (
-        <div key={c.code} className="card">
+        <div key={c.code} id={`guide-${c.code}`} className="card" style={{ scrollMarginTop: 12, ...(hi === c.code ? { outline: "2px solid var(--accent)" } : {}) }}>
           <div className="list-row" style={{ marginBottom: 8 }}>
             <div className="ico">{challengeIcon[c.category]}</div>
             <div><div className="t">{c.title}</div><div className="d">{c.levels ? `주 ${c.levels.join(" → ")}${c.unit} (1→3단계)` : "단계 없음 · 매일"}</div></div>
@@ -74,15 +87,20 @@ export function ChallengeGuide() {
   );
 }
 
-// 응급 안내. 재측정하거나 기다리라고 하지 않는다 (설계서 4.3).
+// 응급 안내. 재측정하거나 기다리라고 하지 않는다 (설계서 4.3, SR-035).
+// 운동 중·혈압 기록 중 어느 쪽에서 와도 맞는 문구를 쓴다. 들어오면 몸을 움직이는 챌린지·독려를 멈춘다(재개는 의료진 확인 표시 후).
 export function Emergency() {
   const nav = useNavigate();
+  const { logs, setLogs } = useApp();
+  useEffect(() => {
+    if (logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className="emergency">
         <div style={{ fontSize: 42, fontWeight: 800 }}>119</div>
-        <h1 style={{ color: "inherit" }}>지금 바로 119에 전화하세요</h1>
-        <p style={{ margin: "0 0 14px" }}>운동을 멈추고 편한 자세로 쉬면서 도움을 요청하세요.</p>
+        <h1 style={{ color: "inherit" }}>응급상황이 의심돼요. 지금 바로 119에 전화하세요</h1>
+        <p style={{ margin: "0 0 14px" }}>하던 운동이나 일을 멈추고, 앉거나 누워 편한 자세로 쉬면서 도움을 요청하세요. 혈압을 다시 재거나 기다리지 않아도 돼요.</p>
         <a className="primary call" href="tel:119">119 전화하기</a>
         <p style={{ fontSize: 12, marginTop: 8, opacity: .85 }}>전화 버튼이 동작하지 않으면 휴대폰에서 직접 119를 눌러 주세요.</p>
       </div>
@@ -95,6 +113,10 @@ export function Emergency() {
           <li>갑자기 앞이 잘 안 보이거나 심한 두통</li>
         </ul>
         <p className="sub" style={{ margin: 0 }}>출처: 질병관리청 심뇌혈관질환 조기증상, 미국심장협회·뇌졸중협회 경고 증상 (설계서 G14~G16)</p>
+      </div>
+      <div className="notice">
+        <span>⏸</span>
+        <span>몸을 움직이는 챌린지와 실천 독려는 잠시 멈춰요. 의료진이 활동을 다시 해도 된다고 안내하면 기록 탭이나 챌린지 고르기에서 다시 시작할 수 있어요.</span>
       </div>
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/today")}>홈으로 돌아가기</button>
     </>

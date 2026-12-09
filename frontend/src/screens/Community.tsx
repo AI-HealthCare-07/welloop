@@ -1,109 +1,124 @@
-import { useState } from "react";
-import { MarbleBag } from "./Challenges";
-import { marbleCounts } from "../logic/challenges";
+import { useEffect, useRef, useState } from "react";
+import { glassDailyCap, marbleCounts } from "../logic/challenges";
 import { useApp } from "../state/AppState";
 
-// 커뮤니티 "구슬 모으기" (챌린지 설계서 v0.3 6.6, P2 미리보기).
-// - 협동 항아리는 뺐다(12/4). 항아리 · 삼각형 구슬치기 · 구슬 왕 · 안부 구슬.
-// - 구슬치기 승패·구슬 왕은 REQ-GAME-003 "순위·경쟁 금지"의 예외 제안이라 커뮤니티 담당·기획 결정 대기.
-// - 친구는 데모용 이름이다. 실제 그룹·초대·차단 기능은 없다.
-const friends = ["보라", "달맞이", "수국"];
-const greetings = ["오늘도 무릎 조심하세요", "물 한 잔 챙겨요", "같이 한 판 해요"];
-
-interface GameResult { bet: number; won: number; log: string[] }
+// 커뮤니티 탭 (요구사항 4.13 REQ-COMM-001~003, P2 제안 · 준비 중).
+// - 게시판은 미리보기만 둔다. 글·댓글·공감·닉네임·친구 수락·신고/차단(REQ-COMM-004)은 아직 없다.
+// - 구슬: MVP는 누적 획득 구슬(줄지 않음)만 보여준다 (REQ-GAME-005, 12/8 팀 논의).
+//   항아리 옮기기·삼각형 따먹기·딴 개수 구슬 왕은 12/8 기준에 맞지 않아 뺐다.
+// - 구슬치기(REQ-GAME-006, P2)는 커뮤니티 안의 놀이다. 컴퓨터와 대결하는 연습 데모만 있고 기록·구슬에 반영하지 않는다.
+const topics = ["폐경 증상 이야기", "챌린지 후기", "생활 팁", "자유"] as const;
+type Topic = (typeof topics)[number];
 
 export default function Community() {
-  const { logs, jar, setJar } = useApp();
+  const { logs } = useApp();
   const m = marbleCounts(logs);
-  const inBag = Math.max(0, m.total - jar.moved);
-  const [move, setMove] = useState(1);
-  const [confirmMove, setConfirmMove] = useState(false);
-  const [bet, setBet] = useState(1);
-  const [result, setResult] = useState<GameResult | null>(null);
-  const [king, setKing] = useState<{ name: string; net: number }[]>([{ name: "보라", net: 3 }, { name: "달맞이", net: -1 }]);
-  const [sent, setSent] = useState<string | null>(null);
-
-  const play = () => {
-    // 데모: 4명이 같은 수를 걸고 최대 5바퀴. 친구 차례는 바로 진행한다.
-    const players = ["라일락 (나)", ...friends];
-    let pot = bet * players.length;
-    const got: Record<string, number> = Object.fromEntries(players.map((p) => [p, 0]));
-    const log: string[] = [];
-    for (let round = 1; round <= 5 && pot > 0; round++) {
-      for (const p of players) {
-        if (pot === 0) break;
-        const hit = Math.random() < 0.35 ? Math.min(pot, 1 + Math.floor(Math.random() * 2)) : 0;
-        if (hit) { pot -= hit; got[p] += hit; log.push(`${round}바퀴 · ${p} ${hit}개 쳐냄`); }
-      }
-    }
-    // 끝까지 남은 구슬은 주인에게 돌아간다
-    const refund = Math.floor(pot / players.length);
-    const won = got[players[0]] + refund;
-    setJar({ ...jar, balance: jar.balance - bet + won });
-    setResult({ bet, won, log: log.length ? log : ["아무도 쳐내지 못해 구슬이 모두 주인에게 돌아갔어요"] });
-    setKing(players.map((p) => ({ name: p, net: got[p] + refund - bet })).sort((a, b) => b.net - a.net));
-  };
+  const [topic, setTopic] = useState<Topic>("폐경 증상 이야기");
 
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1>구슬 모으기</h1>
-        <span className="chip">P2 미리보기</span>
+        <h1>커뮤니티</h1>
+        <span className="chip">P2 제안 · 준비 중</span>
       </div>
-      <p className="sub">초대한 친구끼리만 해요. 구슬은 돈이나 경품으로 바꾸지 않아요.</p>
-      <MarbleBag title="내 구슬 주머니" note={`주머니 ${inBag}개`} />
 
-      <div className="card">
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <h2>🏺 내 항아리</h2>
-          <span className="sub" style={{ margin: 0 }}>{jar.balance}개</span>
-        </div>
-        <p className="sub" style={{ margin: "0 0 8px" }}>주머니 구슬을 옮겨 구슬치기에 걸어요. 옮긴 구슬은 다시 꺼낼 수 없지만, 생활통지표의 모은 구슬 수는 그대로예요.</p>
-        {confirmMove ? (
-          <div className="notice warn" style={{ alignItems: "center" }}>
-            <span>{move}개를 항아리로 옮길까요? 다시 꺼낼 수 없어요.</span>
-            <button className="pill on" onClick={() => { setJar({ moved: jar.moved + move, balance: jar.balance + move }); setConfirmMove(false); }}>옮기기</button>
-            <button className="pill" onClick={() => setConfirmMove(false)}>취소</button>
-          </div>
-        ) : (
-          <div className="grid2">
-            <input type="number" min={1} max={inBag} value={move} onChange={(e) => setMove(Math.max(1, Math.min(inBag, Number(e.target.value) || 1)))} aria-label="옮길 구슬 수" />
-            <button className="ghost" disabled={inBag === 0} onClick={() => setConfirmMove(true)}>항아리로 옮기기</button>
-          </div>
-        )}
+      {/* REQ-COMM-003 상단 고정 안내 */}
+      <div className="notice warn">
+        <span>!</span>
+        <span>이곳은 이용자 간 경험 나눔이며 의료 상담이 아니에요. 진단·약은 의료진과 상의하세요.</span>
+      </div>
+
+      {/* REQ-COMM-002 처음 이용 시 공개 범위 안내 */}
+      <div className="notice">
+        <span>ⓘ</span>
+        <span>쓴 글은 로그인한 모든 이용자가 볼 수 있어요. 닉네임으로만 표시되고, 내 글은 언제든 고치거나 지울 수 있어요. 건강 기록·구슬 수는 자동으로 올라가지 않아요.</span>
       </div>
 
       <div className="card">
-        <h2>🔺 삼각형 구슬치기</h2>
-        <p className="sub" style={{ margin: "0 0 8px" }}>2~4명이 항아리 구슬을 1~5개씩 걸고 차례로 쳐낸 구슬을 가져가요. 최대 5바퀴, 남은 구슬은 주인에게 돌아가요.</p>
+        <h2>게시판 미리보기</h2>
         <div className="pills" style={{ marginBottom: 8 }}>
-          {[1, 2, 3, 4, 5].map((n) => <button key={n} className={`pill ${bet === n ? "on" : ""}`} onClick={() => setBet(n)}>{n}개 걸기</button>)}
+          {topics.map((t) => <button key={t} className={`pill ${topic === t ? "on" : ""}`} onClick={() => setTopic(t)}>{t}</button>)}
         </div>
-        <button className="primary" style={{ width: "100%" }} disabled={jar.balance < bet} onClick={play}>
-          {jar.balance < bet ? "항아리에 구슬을 먼저 옮겨 주세요" : `보라·달맞이·수국과 한 판 (데모)`}
-        </button>
-        {result && (
-          <div style={{ marginTop: 10 }}>
-            <p style={{ fontWeight: 700, margin: "0 0 4px" }}>{result.bet}개 걸고 {result.won}개 가져왔어요</p>
-            {result.log.slice(0, 6).map((l, i) => <div key={i} className="d" style={{ fontSize: 12, color: "var(--muted)" }}>{l}</div>)}
+        {topic === "폐경 증상 이야기" && (
+          <div className="notice warn" style={{ marginBottom: 8 }}>
+            <span>!</span>
+            <span>응급 의심 증상이 있으면 글을 남기지 말고 즉시 119에 연락하세요.</span>
           </div>
         )}
+        <p className="sub" style={{ margin: "0 0 8px" }}>게시판은 준비 중이에요. 글·댓글·공감을 쓸 수 있게 되면 알려 드릴게요.</p>
+        <textarea disabled rows={2} style={{ width: "100%", boxSizing: "border-box" }} placeholder="글쓰기는 준비 중이에요" aria-label="글쓰기 (준비 중)" />
+        <p className="sub" style={{ margin: "4px 0 0", fontSize: 12 }}>검사 수치·약 이름·진단·연락처를 쓰면 다른 사람이 볼 수 있어요.</p>
       </div>
 
       <div className="card">
-        <h2>👑 이번 주 우리 학교 구슬 왕</h2>
-        <p className="sub" style={{ margin: "0 0 6px" }}>구슬치기로 딴 개수만 봐요. 실천 기록·달성률·모은 구슬 수로는 순위를 만들지 않아요. 매주 월요일 초기화.</p>
-        <div className="d" style={{ fontSize: 13 }}>{king[0].name} ({king[0].net >= 0 ? "+" : ""}{king[0].net}개)</div>
-        <p className="sub" style={{ marginTop: 6, marginBottom: 0 }}>※ REQ-GAME-003 예외 제안 · 커뮤니티 담당·기획 결정 대기</p>
-      </div>
-
-      <div className="card">
-        <h2>💌 안부 구슬</h2>
-        <div className="pills">
-          {greetings.map((g) => <button key={g} className="pill" onClick={() => setSent(g)}>{g}</button>)}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+          <h2>모은 구슬</h2>
+          <span style={{ fontSize: 22, fontFamily: "Georgia, serif" }}>{m.total}개</span>
         </div>
-        {sent && <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>"{sent}"를 친구들에게 보냈어요 (데모 · 실제로 보내지 않음)</p>}
+        <p className="sub" style={{ margin: 0 }}>
+          유리구슬 {m.glass} · 사이다 구슬 {m.cider} · 호박색 구슬 {m.amber}. 지금까지 받은 구슬이라 쉬어 간 날에도 줄지 않아요. 돈이나 경품으로 바꾸지 않아요.
+        </p>
+        <p className="sub" style={{ margin: "4px 0 0", fontSize: 12 }}>
+          게임 한 판마다 유리구슬 1개(하루 {glassDailyCap()}개까지) · 식단 확인을 마친 날 사이다 구슬 1개 · 금연 개근 5일·정근 100일마다 호박색 구슬 1개
+        </p>
       </div>
+
+      <MarbleGamePreview />
     </>
+  );
+}
+
+/** 구슬치기 P2 미리보기 (REQ-GAME-006, 12/8 기준). 결과는 저장하지 않고 구슬도 늘거나 줄지 않는다. */
+function MarbleGamePreview() {
+  const [power, setPower] = useState(0);
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<{ me: number; com: number } | null>(null);
+  const dir = useRef(1);
+
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => {
+      setPower((p) => {
+        const n = p + dir.current * 4;
+        if (n >= 100 || n <= 0) dir.current *= -1;
+        return Math.max(0, Math.min(100, n));
+      });
+    }, 30);
+    return () => clearInterval(id);
+  }, [running]);
+
+  const tap = () => {
+    if (!running) { setResult(null); setPower(0); dir.current = 1; setRunning(true); return; }
+    setRunning(false);
+    // 세기 70 근처가 가장 멀리 굴러가는 것으로 두고, 약간의 무작위를 섞는다.
+    const score = (p: number) => Math.max(0, Math.round(100 - Math.abs(p - 70) * 1.5 + (Math.random() * 16 - 8)));
+    setResult({ me: score(power), com: score(40 + Math.random() * 60) });
+  };
+
+  return (
+    <div className="card">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h2>구슬치기</h2>
+        <span className="chip">P2 미리보기 · 준비 중</span>
+      </div>
+      <ul className="sub" style={{ margin: "0 0 8px", paddingLeft: 18 }}>
+        <li>컴퓨터와 대결해요. 탭 타이밍으로 세기를 정하고 결과에 약간의 운이 섞여요. 친구 구슬을 걸거나 따먹지 않아요.</li>
+        <li>순위판 판은 하루 3판(주 21판)까지 누구나 무료예요.</li>
+        <li>더 하고 싶으면 구슬 1개로 한 판 더 할 수 있고, 이 판은 순위에 넣지 않아요.</li>
+        <li>순위는 순위판 판 중 한 판 최고 점수로, 서로 수락한 친구 안에서만 보여요. 공개 여부는 직접 골라요.</li>
+        <li>주간 1등은 "이번 주 구슬 왕" 타이틀, 월간 1등은 왕구슬·상장을 받아요. 앱 안에서만 쓰고 실물 경품은 없어요.</li>
+      </ul>
+      <div style={{ background: "var(--board)", border: "4px solid var(--board-frame)", borderRadius: 6, height: 18, position: "relative", marginBottom: 8 }} aria-hidden>
+        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${power}%`, background: "#5b8db8" }} />
+      </div>
+      <button className="ghost" style={{ width: "100%" }} onClick={tap}>
+        {running ? "지금 탭해서 세기 정하기" : "컴퓨터와 연습 한 판 (데모)"}
+      </button>
+      {result && (
+        <p className="sub" style={{ margin: "8px 0 0" }}>
+          내 점수 {result.me} · 컴퓨터 {result.com}. {result.me >= result.com ? "이번 판은 내가 이겼어요" : "이번 판은 컴퓨터가 이겼어요"}. 연습 판이라 기록·구슬에는 반영하지 않아요.
+        </p>
+      )}
+    </div>
   );
 }
