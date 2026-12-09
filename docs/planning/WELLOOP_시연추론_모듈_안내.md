@@ -92,7 +92,7 @@ rows = compare_ldl(LDL_COMPARISON_BASE, LDL_COMPARISON_VALUES)  # 출발 LDL-C�
 | C | `ldl_out_of_range` | LDL-C 25 미만 |
 | A | `ldl_missing` | 다른 조건은 충족하고 LDL-C만 없음 |
 
-C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 단, `tg_unknown`은 LDL-C가 있을 때만 붙고, LDL-C가 없으면 A(`ldl_missing`)다. 시연과 프로젝트 B 분기 예측은 같은 적용 조건을 쓴다(DR-030).
+C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 단, `tg_unknown`은 LDL-C가 있을 때만 붙고, LDL-C가 없으면 A(`ldl_missing`)다. 실제 계정에서는 LDL-C 유효기간(2년)이 지난 경우도 LDL-C가 없는 것과 같게 A다(#128). 시연은 유효기간을 쓰지 않는다. 시연과 프로젝트 B 분기 예측은 같은 적용 조건을 쓴다(DR-030).
 
 ---
 
