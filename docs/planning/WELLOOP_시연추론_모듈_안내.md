@@ -44,7 +44,7 @@ rows = compare_ldl(LDL_COMPARISON_BASE, LDL_COMPARISON_VALUES)  # 출발 LDL-C�
 | `stage` | `pre` / `early` / `late` / `post` / `unknown` | 폐경 전 / 이행기 초기 / 이행기 후기 / 폐경 후 / 판정 불가 |
 | `ldl` | float 또는 None | LDL-C (mg/dL). 없으면 A 분기 |
 | `ldl_method` | `direct` / `friedewald` / `unknown` | v0.2부터 계산에 쓰지 않는다(측정 방법 미수집, 모든 입력에 통합 표). 예전 호출과의 호환을 위해 남겨 둔 필드 |
-| `tg_status` | `lt400` / `ge400` / `unknown` | 같은 검사의 중성지방 상태 |
+| `tg_status` | `lt400` / `ge400` / `unknown` | 같은 검사의 중성지방 상태. 기본값 `unknown`이라 B 예시는 `lt400`을 넣어야 한다 |
 | `diagnosed` | bool | 고LDL콜레스테롤혈증 진단 |
 | `on_lipid_drug` | bool | 지질강하제 현재 복용 |
 | `menstrual_confounder` | bool | Q0 월경 기반 분류 제한 조건 해당 |
@@ -85,13 +85,14 @@ rows = compare_ldl(LDL_COMPARISON_BASE, LDL_COMPARISON_VALUES)  # 출발 LDL-C�
 | C | `diagnosed_or_medicated` | 진단 또는 지질강하제 복용 |
 | C | `ldl_ge_160` | LDL-C 160 이상 |
 | C | `tg_ge_400` | 중성지방 400 이상 |
+| C | `tg_unknown` | 중성지방 상태 미확인 (LDL-C가 있을 때만, #128) |
 | C | `menstrual_confounder` | Q0 해당 |
 | C | `stage_unknown` | 폐경 단계 판정 불가 |
 | C | `age_out_of_range` | 검사 당시 나이가 학습 범위(42~56세) 밖 |
 | C | `ldl_out_of_range` | LDL-C 25 미만 |
 | A | `ldl_missing` | 다른 조건은 충족하고 LDL-C만 없음 |
 
-C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 시연과 프로젝트 B 분기 예측은 같은 적용 조건을 쓴다(DR-030).
+C 조건이 하나라도 있으면 LDL-C가 없어도 C다. 단, `tg_unknown`은 LDL-C가 있을 때만 붙고, LDL-C가 없으면 A(`ldl_missing`)다. 시연과 프로젝트 B 분기 예측은 같은 적용 조건을 쓴다(DR-030).
 
 ---
 

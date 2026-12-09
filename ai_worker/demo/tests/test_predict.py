@@ -50,9 +50,9 @@ def test_probability_rises_with_starting_ldl() -> None:
 
 def test_measurement_method_is_ignored_and_pooled_table_used() -> None:
     """측정 방법을 받지 않고 모든 입력에 통합 표를 쓴다 (2026-12-08 팀 결정, #116)."""
-    base = predict_demo(DemoInput(age=48, stage="early", ldl=130))
+    base = predict_demo(DemoInput(age=48, stage="early", ldl=130, tg_status="lt400"))
     for method in ("direct", "friedewald"):
-        r = predict_demo(DemoInput(age=48, stage="early", ldl=130, ldl_method=method))
+        r = predict_demo(DemoInput(age=48, stage="early", ldl=130, ldl_method=method, tg_status="lt400"))
         assert r["probability"] == base["probability"]
     assert base["ldl_percentile"]["table"] == "pooled"
     assert base["notes"] == []
@@ -95,6 +95,7 @@ def test_exclusions_take_precedence_over_missing_ldl() -> None:
         (DemoInput(age=48, stage="unknown", ldl=120), "stage_unknown"),
         (DemoInput(age=48, stage="early", ldl=120, menstrual_confounder=True), "menstrual_confounder"),
         (DemoInput(age=48, stage="early", ldl=120, tg_status="ge400"), "tg_ge_400"),
+        (DemoInput(age=48, stage="early", ldl=120, tg_status="unknown"), "tg_unknown"),
         (DemoInput(age=48, stage="early", ldl=20), "ldl_out_of_range"),
         (DemoInput(age=48, stage="early", ldl=160), "ldl_ge_160"),
     ],
@@ -103,6 +104,20 @@ def test_c_branch_reasons(inp: DemoInput, code: str) -> None:
     r = predict_demo(inp)
     assert r["branch"] == "C"
     assert code in [x["code"] for x in r["reasons"]]
+
+
+def test_tg_unknown_without_ldl_stays_a() -> None:
+    # TG 미확인 C는 LDL-C가 있을 때만 (#128 합의). LDL-C가 없으면 검사 등록 안내(A)
+    r = predict_demo(DemoInput(age=48, stage="early", ldl=None, tg_status="unknown"))
+    assert r["branch"] == "A"
+    assert [x["code"] for x in r["reasons"]] == ["ldl_missing"]
+
+
+def test_other_c_reasons_still_win_without_ldl_when_tg_unknown() -> None:
+    # C 우선 판정 유지: 다른 C 사유가 있으면 LDL-C·TG를 몰라도 C
+    r = predict_demo(DemoInput(age=48, stage="early", ldl=None, tg_status="unknown", on_lipid_drug=True))
+    assert r["branch"] == "C"
+    assert [x["code"] for x in r["reasons"]] == ["diagnosed_or_medicated"]
 
 
 def test_percentile_shown_outside_model_age_but_inside_table() -> None:

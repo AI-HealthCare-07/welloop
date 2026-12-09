@@ -58,6 +58,7 @@ REASONS = {
     "diagnosed_or_medicated": "고LDL콜레스테롤혈증 진단 또는 지질강하제 복용 중이라 신규 발생 예측을 하지 않아요",
     "ldl_ge_160": "LDL-C가 160 mg/dL 이상이라 신규 발생 예측 대상이 아니에요",
     "tg_ge_400": "중성지방이 400 mg/dL 이상이라 LDL-C 값을 그대로 쓰기 어려워요",
+    "tg_unknown": "같은 검사의 중성지방 상태를 확인하면 예측할 수 있어요",
     "menstrual_confounder": "월경 기반 분류에 영향을 주는 조건이 있어 폐경 단계를 판정할 수 없어요",
     "stage_unknown": "폐경 단계를 판정할 수 없어요",
     "age_out_of_range": "검사 당시 나이가 모델 학습 범위(만 {age_lo}~{age_hi}세) 밖이에요",
@@ -124,6 +125,15 @@ def percentile_display(pct: float) -> dict[str, Any]:
     return {"rank": rank, "label": f"같은 나이 한국 여성 100명을 LDL-C 낮은 순으로 세우면 {rank}번째쯤"}
 
 
+def _tg_reasons(inp: DemoInput) -> list[str]:
+    """TG 상태 사유. 미확인은 LDL-C가 있을 때만 C (없으면 A로 검사 등록 안내, #128 합의 2026-12-09)."""
+    if inp.tg_status == "ge400":
+        return ["tg_ge_400"]
+    if inp.tg_status == "unknown" and inp.ldl is not None:
+        return ["tg_unknown"]
+    return []
+
+
 def judge(inp: DemoInput) -> tuple[str, list[str]]:
     """시연용 A/B/C 판정과 사유 코드."""
     m = _model()
@@ -133,8 +143,7 @@ def judge(inp: DemoInput) -> tuple[str, list[str]]:
         reasons.append("diagnosed_or_medicated")
     if inp.ldl is not None and inp.ldl >= LDL_MAX_EXCL:
         reasons.append("ldl_ge_160")
-    if inp.tg_status == "ge400":
-        reasons.append("tg_ge_400")
+    reasons += _tg_reasons(inp)
     if inp.menstrual_confounder:
         reasons.append("menstrual_confounder")
     elif inp.stage == "unknown":
