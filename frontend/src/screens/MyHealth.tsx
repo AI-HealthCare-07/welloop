@@ -11,7 +11,7 @@ import { useApp } from "../state/AppState";
 // 혈압·허리둘레·LDL은 사용자가 남긴 기록에서만 보여 주고, 없으면 "기록 없음"으로 둔다 (목업 값 미사용, REQ-DASH-005).
 export default function MyHealth() {
   const nav = useNavigate();
-  const { assessment, logs, live, server, sv } = useApp();
+  const { assessment, profile, logs, live, server, sv } = useApp();
   // 서버 모드: GET /dashboard 의 challenge_achievement_trends. 목업 모드: 시드 주간 달성률
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -41,7 +41,7 @@ export default function MyHealth() {
   return (
     <>
       <h1>내 건강</h1>
-      <GuidanceCard items={buildGuidance(assessment)} />
+      <GuidanceCard items={buildGuidance(assessment, profile.sex)} />
       <div className="card">
         <h2>주간 달성률</h2>
         {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}

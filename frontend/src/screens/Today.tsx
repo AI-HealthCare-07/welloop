@@ -16,7 +16,7 @@ const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확�
 
 /**
  * 오늘 화면 배치 (2026-12-10 사용자 이해도 개선).
- * "new": 내 검사 결과(진료지침 기준 비교·같은 나이 백분위)를 맨 위에, 교육용 연구 계산은 접힌 카드로 아래에 둔다.
+ * "new": 내 검사 결과(검사일·값·기존 상담 안내·같은 나이 백분위)와 교육용 연구 계산(중립 막대·고정 안내 한 상자·쉬운 SHAP)을 영역을 나눠 모두 보여 준다.
  * "old": 이전 배치(연구용 계산 카드 먼저 + 고정 안내 4개 + SHAP). 팀 결정에 따라 되돌릴 수 있게 남겨 둔다.
  */
 const RESULT_LAYOUT: "new" | "old" = "new";
@@ -37,9 +37,8 @@ export default function Today() {
     const hasLdl = assessment.consent_health_data && c?.ldl != null;
     const examDate = c?.exam_date ?? null;
     const ageAtExam = profile.birth_date ? ageOn(profile.birth_date, examDate ? fromKey(examDate) : new Date()) : null;
-    // 검사 결과 카드가 LDL 해석을 맡으므로 공통 안내에서 겹치는 LDL 문구는 뺀다
-    const LDL_DUP = ["검사 결과를 기록했어요", "가까운 시일 안에 진료", "검사 결과는 의료진과 상의", "중성지방이 400 이상이라", "검사일로부터 2년이 지났어요"];
-    const guidance = buildGuidance(assessment).filter((g) => !LDL_DUP.some((d) => g.text.includes(d)));
+    // 검사 결과 카드가 같은 내용(검사 기록·만료·160·190·TG 400 상담)을 보여 주므로 공통 안내에서는 뺀다
+    const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result"));
     return (
       <>
         <h1>오늘의 건강</h1>
@@ -52,7 +51,6 @@ export default function Today() {
             female={profile.sex === "FEMALE"}
             tgOver400={c!.tg_status === "GE_400"}
             expired={!!j?.expired}
-            onChallenge={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}
             onReport={() => nav("/report")}
             onEdit={() => nav("/checkup")}
           />
@@ -60,7 +58,7 @@ export default function Today() {
         {assessment.consent_health_data && !hasLdl && (
           <div className="card">
             <h2>검사 결과를 넣어 보세요</h2>
-            <p className="sub" style={{ margin: "0 0 10px" }}>건강검진 LDL 콜레스테롤 값을 넣으면 진료지침 기준과 비교해 드려요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
+            <p className="sub" style={{ margin: "0 0 10px" }}>건강검진 LDL 콜레스테롤 값과 검사일을 넣으면 내 검사 결과로 모아 볼 수 있어요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
             <button className="primary" style={{ width: "100%" }} onClick={() => nav("/checkup")}>검진 결과 넣기</button>
           </div>
         )}
@@ -79,7 +77,7 @@ export default function Today() {
       <h1>평가를 마쳤어요</h1>
       {assessment.consent_health_data && <WeekStreak compact />}
       {j && <ResultCard j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} />}
-      <GuidanceCard items={buildGuidance(assessment)} />
+      <GuidanceCard items={buildGuidance(assessment, profile.sex)} />
       <EmergencyInfoCard />
       {assessment.consent_health_data && c?.ldl != null && (
         <div className="card">
@@ -132,18 +130,19 @@ function ResearchSection({ j, onCheckup, onReport }: { j: UserJudgment; onChecku
   }
   return (
     <div className="card">
-      <h2 style={{ marginBottom: 6 }}>교육용 연구 계산 (3년)</h2>
+      <h2 style={{ marginBottom: 6 }}>교육용 AI 연구 계산 (3년)</h2>
       {j.reasons.map((r, i) => (
         <p key={`${r}-${i}`} className="sub" style={{ margin: "0 0 6px" }}>· {NEW_REASON_TEXT[r] ?? j.reasonTexts?.[i] ?? REASON_TEXT[r] ?? r}</p>
       ))}
-      <p className="sub" style={{ margin: "4px 0 0" }}>위의 검사 결과 비교, 챌린지, 기록은 모두 그대로 쓸 수 있어요.</p>
+      <p className="sub" style={{ margin: "4px 0 0" }}>검사 결과 기록, 챌린지, 건강 기록은 모두 그대로 쓸 수 있어요.</p>
       {j.reasons.includes("TG_UNKNOWN") && <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={onCheckup}>중성지방 상태 고치기</button>}
     </div>
   );
 }
 
 function ResultCard({ j, onCheckup, onReport }: { j: UserJudgment; onCheckup: () => void; onReport: () => void }) {
-  const stageLine = (
+  // 남성은 폐경 단계를 묻지 않아 단계 줄을 숨긴다 (계산 제외 사유 문구는 그대로 보여 준다)
+  const stageLine = j.reasons.includes("SEX_NOT_FEMALE") ? null : (
     <p className="sub" style={{ margin: "0 0 8px" }}>
       문진으로 본 현재 폐경 단계: <b>{STAGE_KO[j.stage]}</b> (진단 아님)
     </p>
