@@ -3,7 +3,7 @@
 // (현재 프로젝트는 B 분기에 표시, 실제 출시 때 PREDICTION_ENABLED=false로 끈다 — SR-040).
 // 확률을 등급·점수로 바꾸지 않는다(SR-012). 분기 판정은 백엔드가 하고, 여기서는 연결 전까지 같은 규칙을 흉내 낸다.
 import type { Assessment, GuidanceItem, Sex } from "../types";
-import { bpLevel } from "./challenges";
+import { bpBand } from "./challenges";
 import { todayKey } from "./dates";
 import { isExpired, stageFromAnswers } from "./judgeUser";
 
@@ -20,12 +20,14 @@ export function buildGuidance(a: Assessment, sex?: Sex): GuidanceItem[] {
     items.push({ icon: "info", text: "건강정보에 동의하지 않아 초기 평가·건강 기록·맞춤 추천·내 건강을 쓸 수 없어요. 설정 › 동의 관리에서 동의할 수 있어요." });
     return items;
   }
-  // 검진 혈압은 과거 값이라 응급으로 보지 않고 다시 재 보도록만 안내한다 (SR-035)
-  const level = bpLevel(c?.sbp);
-  if (level === "HIGH") {
-    items.push({ icon: "warn", text: "검진 혈압이 매우 높게 적혀 있어요. 지금 다시 재 보고, 계속 높으면 가능한 한 빨리 의료진에게 연락하세요." });
-  } else if (level === "LOW") {
-    items.push({ icon: "warn", text: "검진 혈압이 낮게 적혀 있어요. 지금 다시 재 보고, 어지러움 같은 증상이 계속되면 진료를 받아 보세요." });
+  // 검진 혈압은 지난 값이라 그 수치만으로 응급 판정·챌린지 제한을 하지 않는다. 일반 범위 밖이면 지금 다시 재 보도록,
+  // 필요하면 상담하도록만 안내하고, 다시 잰 가정혈압에 SR-035 구간별 대응을 적용한다 (요구사항 담당 확인 2026-12-10).
+  // 검진 입력에 이완기 칸이 생기기 전(검진 입력 화면 담당 후속)에는 수축기만 보고, 이완기를 정상으로 추정하지 않는다.
+  const band = bpBand(c?.sbp);
+  if (band === "EXTREME_HIGH" || band === "VERY_HIGH" || band === "HIGH" || band === "ELEVATED") {
+    items.push({ icon: "warn", text: "검진 혈압이 높게 적혀 있어요. 지금 혈압을 다시 재서 기록해 보고, 필요하면 진료 상담을 받아 보세요." });
+  } else if (band === "LOW" || band === "EXTREME_LOW") {
+    items.push({ icon: "warn", text: "검진 혈압이 낮게 적혀 있어요. 지금 혈압을 다시 재서 기록해 보고, 필요하면 진료 상담을 받아 보세요." });
   }
   if (a.high_ldl_dx === "YES") {
     items.push({ icon: "info", text: "고LDL콜레스테롤혈증 진단을 받으셨다면 관리 방법은 의료진 안내를 따라 주세요. 생활습관 챌린지는 함께 할 수 있어요." });

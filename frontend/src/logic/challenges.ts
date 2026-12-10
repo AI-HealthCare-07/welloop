@@ -24,14 +24,52 @@ const allowedByRestriction: Record<Assessment["exercise_restriction"], Code[]> =
 };
 
 /**
- * 혈압 수치 구분 (SR-035). 높음: 수축기 >180 또는 이완기 >120 (엄격 초과, AHA).
- * 낮음: 수축기 <90 또는 이완기 <60 (질병관리청). 이완기를 모르면 수축기만 본다.
+ * 혈압 구간 (SR-035 세부, 요구사항 #148 개정 2026-12-10). 이완기를 모르면 수축기만 본다.
+ * 극심한 구간을 먼저 보고, 나머지는 챌린지를 제한하는 구간(매우 높음·저혈압)부터 본다.
+ * - EXTREME_HIGH 수축기 ≥220 · EXTREME_LOW 수축기 <80: 지금 잰 값이면 바로 119, 응급 제한
+ * - VERY_HIGH 수축기 >180 또는 이완기 >120 · LOW 수축기 <90 또는 이완기 <60: 처음 잰 값부터 집 운동 일시 제한
+ * - HIGH 수축기 ≥160 또는 이완기 ≥100 · ELEVATED 수축기 ≥135 또는 이완기 ≥85: 다시 재기·무리한 활동 자제 안내, 제한 없음
+ * - NORMAL 수축기 90~134 및 이완기 60~84
+ * 고·저혈압 조건을 함께 충족하는 값(예: 150/55)은 제한하는 쪽(LOW)으로 본다. 동시 충족 입력 확인(NFR-103)은 따로다.
  */
-export function bpLevel(sbp: number | null | undefined, dbp?: number | null): "HIGH" | "LOW" | "OK" | null {
+export type BpBandKind = "EXTREME_HIGH" | "VERY_HIGH" | "HIGH" | "ELEVATED" | "NORMAL" | "LOW" | "EXTREME_LOW";
+
+/** 구간 경계 (mmHg). 혈압 구간 막대(components/bpViz.tsx BP_ZONES)와 같은 값이다. 바꾸면 두 곳을 같이 고친다.
+ *  low: 이 값 미만이면 저혈압 · elevated/high: 이 값 이상 · veryHigh: 이 값 초과 · extremeHigh: 이상 · extremeLow: 미만 */
+export const BP_BOUNDS = {
+  sbp: { extremeLow: 80, low: 90, elevated: 135, high: 160, veryHigh: 180, extremeHigh: 220 },
+  dbp: { low: 60, elevated: 85, high: 100, veryHigh: 120 },
+} as const;
+
+export function bpBand(sbp: number | null | undefined, dbp?: number | null): BpBandKind | null {
   if (sbp == null && dbp == null) return null;
-  if ((sbp != null && sbp > 180) || (dbp != null && dbp > 120)) return "HIGH";
-  if ((sbp != null && sbp < 90) || (dbp != null && dbp < 60)) return "LOW";
-  return "OK";
+  const S = BP_BOUNDS.sbp, D = BP_BOUNDS.dbp;
+  if (sbp != null && sbp >= S.extremeHigh) return "EXTREME_HIGH";
+  if (sbp != null && sbp < S.extremeLow) return "EXTREME_LOW";
+  if ((sbp != null && sbp > S.veryHigh) || (dbp != null && dbp > D.veryHigh)) return "VERY_HIGH";
+  if ((sbp != null && sbp < S.low) || (dbp != null && dbp < D.low)) return "LOW";
+  if ((sbp != null && sbp >= S.high) || (dbp != null && dbp >= D.high)) return "HIGH";
+  if ((sbp != null && sbp >= S.elevated) || (dbp != null && dbp >= D.elevated)) return "ELEVATED";
+  return "NORMAL";
+}
+
+/** 지금 잰 값이면 바로 119인 구간 */
+export const bpBandExtreme = (b: BpBandKind | null) => b === "EXTREME_HIGH" || b === "EXTREME_LOW";
+
+/** 챌린지를 제한하는 구간이면 제한 사유(높은 쪽 HIGH / 낮은 쪽 LOW), 아니면 null */
+export function bpBandSide(b: BpBandKind | null): "HIGH" | "LOW" | null {
+  if (b === "EXTREME_HIGH" || b === "VERY_HIGH") return "HIGH";
+  if (b === "EXTREME_LOW" || b === "LOW") return "LOW";
+  return null;
+}
+
+/** 오늘 잰 가정혈압이 제한 없는 높은 구간(높은 혈압·일반 고혈압)이면 그 구간. 집 운동 시작 화면의 "무리하지 말고" 안내용 */
+export function todayMildHighBand(logs?: PracticeLogs, today?: string): "HIGH" | "ELEVATED" | null {
+  const bp = latestHomeBp(logs);
+  if (!bp || (today && bp.date !== today)) return null;
+  if ((logs?.bpTiming?.[bp.date] ?? "NOW") === "DAYS_3_PLUS") return null;
+  const b = bpBand(bp.sbp, bp.dbp);
+  return b === "HIGH" || b === "ELEVATED" ? b : null;
 }
 
 /** 가장 최근(실제 측정일 기준) 가정혈압 기록 */
@@ -51,17 +89,11 @@ export type BpHoldReason = "HIGH" | "LOW" | "EMERGENCY" | "CHECKUP";
  * - 이상 혈압·응급 의심 답을 남기면 logs.bpHold에 저장하고, 다음 날이 되어도 저절로 풀지 않는다.
  * - HIGH·LOW: 나중에 "방금" 잰 혈압이 기준 안이거나, 사용자가 "의료진에게 재개 확인했어요"를 누르면 풀린다.
  * - EMERGENCY: 의료진 재개 확인 표시로만 풀린다 (기준 안 혈압 한 번으로 재개를 보장하지 않음).
- * - 가정혈압 기록이 하나도 없으면 검진 수축기를 본다 (기존 설계서 4.3 동작 유지).
+ * - 검진 혈압은 검진일과 관계없이 그 수치만으로 제한하지 않는다. 지금 다시 재도록 안내하고, 다시 잰 가정혈압에
+ *   SR-035 구간별 대응을 적용한다 (요구사항 담당 확인 2026-12-10). "CHECKUP" 사유는 서버가 아직 보낼 수 있어 타입에 남긴다.
  */
-export function bpHoldInfo(a: Assessment, logs?: PracticeLogs): { reason: BpHoldReason; since: string | null } | null {
-  if (logs?.bpHold) return { reason: logs.bpHold.reason, since: logs.bpHold.since };
-  // "방금"(또는 시점 구분 전 기록) 잰 가정혈압이 있으면 검진 수치 대신 그 기록과 bpHold로 판단한다
-  const hasCurrent = Object.keys(logs?.homeBp ?? {}).some((k) => (logs?.bpTiming?.[k] ?? "NOW") === "NOW");
-  if (!hasCurrent && !logs?.bpResumeConfirmedOn) {
-    const level = bpLevel(a.checkup?.sbp);
-    if (level === "HIGH" || level === "LOW") return { reason: "CHECKUP", since: a.checkup?.exam_date ?? null };
-  }
-  return null;
+export function bpHoldInfo(_a: Assessment, logs?: PracticeLogs): { reason: BpHoldReason; since: string | null } | null {
+  return logs?.bpHold ? { reason: logs.bpHold.reason, since: logs.bpHold.since } : null;
 }
 
 /** 혈압 안전 제한 중이면 몸을 움직이는 챌린지를 잠근다 (설계서 4.3, SR-035). */

@@ -3,7 +3,7 @@
 // - 구간 막대: 넣은 수치가 지금 앱의 혈압 안전 기준(SR-035)에서 어디쯤인지 보여 준다. 진단 표시가 아니고 색은 중립색이다(SR-012).
 //   일반 범위 밖 구간은 멀어질수록 진한 같은 색으로 칠한다(빨강·초록 신호색 없음).
 //   구간은 SR-035 혈압 구간 7개(요구사항 #148, 챌린지 설계서 8장 #152)를 따른다.
-//   shortcut: logic/challenges.ts bpLevel(안전 제한 판정)은 은지님 #148 후속에서 같은 경계로 맞춘다.
+//   안전 제한 판정(logic/challenges.ts bpBand·BP_BOUNDS)과 경계가 같다. 경계를 바꾸면 두 곳을 같이 고친다.
 // - 재측정 타이머: "1~2분 쉬고 다시 재 보세요" 안내 옆에서 1분을 세어 준다. 119 안내를 늦추지 않도록 응급 안내에는 붙이지 않는다.
 import { useEffect, useState } from "react";
 import { ICONS, type IconKey } from "./vizIcons";

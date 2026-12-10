@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { challenges } from "../mocks/data";
-import { glassDailyCap, roundsOnDay, type Code } from "../logic/challenges";
+import { glassDailyCap, roundsOnDay, todayMildHighBand, type Code } from "../logic/challenges";
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { ChalkErase } from "../components/ChalkErase";
@@ -38,6 +38,7 @@ export default function ExerciseGame() {
   const c = challenges.find((x) => x.code === code);
   const view = useChallengeViews().find((v) => v.code === code);
   const active = useActiveItem(code as Code);
+  const mildHigh = todayMildHighBand(logs, todayKey());
   // 서버 모드: 오늘 유리구슬 수·상한은 POST /activity-logs 응답(marbles_earned)과 GET /marbles 에서
   const [liveGlass, setLiveGlass] = useState<{ count: number; limit: number } | null>(null);
   const [apiErr, setApiErr] = useState<string | null>(null);
@@ -153,6 +154,10 @@ export default function ExerciseGame() {
           {howMemo[c.code].map((t) => <span key={t} className="memoline">{t}</span>)}
         </div>
       ) : <p className="dnote">{c.how}</p>}
+      {/* 오늘 잰 혈압이 높은 혈압·일반 고혈압이면 막지 않고 한 줄만 (SR-035 세부, 설계서 v0.3 4.3 제안 4) */}
+      {mildHigh && phase !== "playing" && (
+        <div className="notice"><span>ⓘ</span><span>오늘은 무리하지 말고 천천히 해요.</span></div>
+      )}
       <SafetyAlertNotice alert={safetyAlert} onEmergency={() => { stopCamera(); nav("/emergency"); }} />
 
       {phase === "notice" && (
