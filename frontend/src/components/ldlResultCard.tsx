@@ -37,10 +37,12 @@ export function LdlResultCard(props: {
   expired: boolean;
   /** 2년 막대를 보여 줄지. 연구 계산을 하는 사용자(B)나 2년이 지난 검사일 때만 (#166 리뷰) */
   showWindow: boolean;
+  /** 위에 LDL 흐름 그래프가 있을 때: 값 위치 막대·점 100개를 빼고 숫자·안내만 (같은 위치를 두 번 그리지 않음) */
+  compact?: boolean;
   onReport: () => void;
   onEdit: () => void;
 }) {
-  const { ldl, examDate, ageAtExam, female, tgOver400, expired, showWindow } = props;
+  const { ldl, examDate, ageAtExam, female, tgOver400, expired, showWindow, compact = false } = props;
   const consult = consultText(ldl);
   const pct = female && ageAtExam != null ? ldlPercentile(ldl, ageAtExam) : null;
   const pd = pct ? percentileDisplay(pct.pct, pct.table) : null;
@@ -63,7 +65,7 @@ export function LdlResultCard(props: {
       </div>
 
       {/* 값 위치 막대: 중립 색, 눈금은 기존 상담·진료 안내 기준(160·190)만 */}
-      <div style={{ position: "relative", height: 34, margin: "10px 4px 4px" }} aria-label={`LDL ${ldl}, 상담 안내 기준선 160·190`}>
+      {!compact && <div style={{ position: "relative", height: 34, margin: "10px 4px 4px" }} aria-label={`LDL ${ldl}, 상담 안내 기준선 160·190`}>
         <div style={{ position: "absolute", top: 10, left: 0, right: 0, height: 8, borderRadius: 4, background: "var(--accent-soft)" }} />
         {TICKS.map((t) => (
           <div key={t} style={{ position: "absolute", left: pos(t), top: 6, transform: "translateX(-50%)", textAlign: "center" }}>
@@ -72,7 +74,7 @@ export function LdlResultCard(props: {
           </div>
         ))}
         <div style={{ position: "absolute", left: pos(ldl), top: 6, transform: "translateX(-50%)", width: 16, height: 16, borderRadius: 8, background: "var(--ink)", border: "3px solid #fff", boxShadow: "0 0 0 1px var(--ink)" }} />
-      </div>
+      </div>}
 
       {consult && <div className="notice warn" style={{ marginTop: 6 }}><span>!</span><span>{consult}</span></div>}
       {tgOver400 && <div className="notice warn"><span>!</span><span>중성지방이 400 이상이라 의료진 상담을 먼저 권해요.</span></div>}
@@ -81,7 +83,7 @@ export function LdlResultCard(props: {
       {pd && (
         <>
         {/* 2026-12-10: 100명 문장을 점 100개로 (중립색, 판단 기준 아님은 아래 문장 그대로) */}
-        <PercentileDots rank={pd.rank} />
+        {!compact && <PercentileDots rank={pd.rank} />}
         <p className="sub" style={{ margin: "4px 0 8px" }}>
           {pd.label}이에요. 정상·비정상을 판단하는 기준이 아니에요. <span style={{ opacity: 0.75 }}>({pctCitation} · 모델 아님)</span>
         </p>

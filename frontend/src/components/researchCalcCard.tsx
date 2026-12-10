@@ -19,8 +19,10 @@ const SHAP_TEXT: Record<number, { name: string; fixed: boolean }> = {
 // 소수 넷째 자리에서 0이면 '영향 없음'으로 보여 준다(0을 '올림'으로 표시하지 않음, #142 리뷰)
 const isZero = (v: number) => Math.abs(v) < 0.00005;
 
-export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
+export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded = false }: {
   r: DemoResult; stage: Stage; examDate: string | null; age: number | null; onReport: () => void;
+  /** 오늘 화면 맨 위 카드의 "자세히 보기" 안에 넣을 때: 카드 테두리·제목·큰 숫자 막대 없이 (숫자는 위 카드에 이미 있음) */
+  embedded?: boolean;
 }) {
   const p = r.probability! * 100;
   const items = r.contributions?.items ?? [];
@@ -29,8 +31,8 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
   const shown = useCountUp(p);
   const on = useReveal([p]);
   return (
-    <div className="card">
-      <h2 style={{ marginBottom: 4 }}>교육용 AI 연구 계산 ({r.horizonYears}년)</h2>
+    <div className={embedded ? undefined : "card"}>
+      {!embedded && <h2 style={{ marginBottom: 4 }}>교육용 AI 연구 계산 ({r.horizonYears}년)</h2>}
       <p className="sub" style={{ margin: "0 0 6px" }}>
         검사일 {examDate ?? "-"}부터 3년 안에 <b>LDL-C 160 mg/dL 이상 또는 지질강하제 시작</b>이 나타날 가능성을
         미국 SWAN 자료로 만든 연구 모델이 계산한 값이에요. 모델에 넣은 값은 세 가지예요.
@@ -42,6 +44,7 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
       </ul>
 
       {/* 중립 막대: 0~100%, 구간·색 구분 없음 */}
+      {!embedded && <>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
         <span className="sub" style={{ margin: 0 }}>연구 모델 계산값</span>
         <span className="big-num" style={{ fontSize: 28, fontVariantNumeric: "tabular-nums" }}>{shown.toFixed(1)}<span className="sub"> %</span></span>
@@ -53,6 +56,7 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
         <span>0%</span><span>50%</span><span>100%</span>
       </div>
       {unstable && <p className="sub" style={{ margin: "6px 0 0" }}>⚠ 이 단계는 값이 크게 달라질 수 있어요.</p>}
+      </>}
 
       <div className="notice" style={{ marginTop: 10 }}>
         <span>ⓘ</span>
