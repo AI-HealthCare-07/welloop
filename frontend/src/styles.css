@@ -201,3 +201,29 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .nb-day { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; background: var(--line); color: var(--muted); transition: transform .35s ease-out; }
 .nb-day.on { background: var(--sage); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .nb-day { transition: none; } }
+/* 단계별 설명 애니메이션 (구슬치기 규칙 등) */
+.step-anim { background: var(--phone); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 6px; margin: 4px 0 8px; }
+.step-scene { animation: step-in .35s ease-out; }
+.step-cap { font-size: 12.5px; margin: 4px 0 6px; min-height: 36px; line-height: 1.45; }
+.step-cap b { color: var(--accent); margin-right: 4px; }
+.step-ctl { display: flex; align-items: center; gap: 6px; }
+.step-dot { width: 8px; height: 8px; border-radius: 50%; border: 0; padding: 0; background: var(--line); }
+.step-dot.on { background: var(--accent); width: 18px; border-radius: 4px; }
+.step-play { margin-left: auto; font-size: 12px; }
+@keyframes step-in { from { opacity: .4; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+.ma-gauge { transform-box: fill-box; transform-origin: left; animation: ma-gauge 1s ease-out both; }
+.ma-tap { transform-box: fill-box; transform-origin: center; animation: ma-tap .5s ease-out 1s both; }
+.ma-roll { animation: ma-roll 1.4s cubic-bezier(.2,.7,.3,1) 1.2s both; }
+.ma-roll2 { animation: ma-roll2 1.4s cubic-bezier(.2,.7,.3,1) 1.5s both; }
+.ma-pop { transform-box: fill-box; transform-origin: center; animation: ma-pop .45s cubic-bezier(.3,1.6,.6,1) both; }
+.ma-slide { animation: ma-slide .8s ease-in-out .2s both; }
+.ma-bar { transform-box: fill-box; transform-origin: left; animation: ma-gauge .8s ease-out both; }
+@keyframes ma-gauge { from { transform: scaleX(0); } }
+@keyframes ma-tap { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@keyframes ma-roll { to { transform: translateX(200px); } }
+@keyframes ma-roll2 { to { transform: translate(150px, 16px); } }
+@keyframes ma-pop { from { transform: scale(0); opacity: 0; } }
+@keyframes ma-slide { 50% { transform: translateX(14px); } }
+@media (prefers-reduced-motion: reduce) {
+  .step-scene, .ma-gauge, .ma-tap, .ma-roll, .ma-roll2, .ma-pop, .ma-slide, .ma-bar { animation: none; }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { MarbleGuide } from "../components/marbleGuide";
 import { glassDailyCap } from "../logic/challenges";
 import { useMarbles } from "../state/views";
 
@@ -100,13 +101,17 @@ function MarbleGamePreview() {
         <h2>구슬치기</h2>
         <span className="chip">P2 미리보기 · 준비 중</span>
       </div>
-      <ul className="sub" style={{ margin: "0 0 8px", paddingLeft: 18 }}>
+      <MarbleGuide />
+      <details style={{ margin: "0 0 8px" }}>
+        <summary className="sub" style={{ cursor: "pointer" }}>규칙 전체 글로 보기 ›</summary>
+      <ul className="sub" style={{ margin: "6px 0 0", paddingLeft: 18 }}>
         <li>컴퓨터와 대결해요. 탭 타이밍으로 세기를 정하고 결과에 약간의 운이 섞여요. 친구 구슬을 걸거나 따먹지 않아요.</li>
         <li>순위판 판은 하루 3판(주 21판)까지 누구나 무료예요.</li>
         <li>더 하고 싶으면 구슬 1개로 한 판 더 할 수 있고, 이 판은 순위에 넣지 않아요.</li>
         <li>순위는 순위판 판 중 한 판 최고 점수로, 서로 수락한 친구 안에서만 보여요. 공개 여부는 직접 골라요.</li>
         <li>주간 1등은 "이번 주 구슬 왕" 타이틀, 월간 1등은 왕구슬·상장을 받아요. 앱 안에서만 쓰고 실물 경품은 없어요.</li>
       </ul>
+      </details>
       <div style={{ background: "var(--board)", border: "4px solid var(--board-frame)", borderRadius: 6, height: 18, position: "relative", marginBottom: 8 }} aria-hidden>
         <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${power}%`, background: "#5b8db8" }} />
       </div>
