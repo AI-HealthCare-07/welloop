@@ -31,3 +31,4 @@
 @media (prefers-reduced-motion: reduce) {
   .v3-flow li, .v3-ring-arc, .v3-ten-fill { transition: none; }
 }
+.v3-flow-note { margin: -4px 0 10px; font-size: 11.5px; color: var(--muted); text-align: right; }

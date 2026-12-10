@@ -1,4 +1,3 @@
-import { HoldFlow } from "../components/viz3";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { type ChallengeView, type Code } from "../logic/challenges";
@@ -6,6 +5,7 @@ import { shortLabel, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { useBpHold, useChallengeViews } from "../state/views";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import { HoldFlow } from "../components/viz3";
 
 export const challengeIcon = { DIET: "🍱", ACTIVITY: "🏃", SMOKING: "🚭" } as const;
 

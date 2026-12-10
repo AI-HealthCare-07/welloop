@@ -11,9 +11,10 @@ const redo = <Ico><path d="M5 12a7 7 0 1 0 2-5" /><path d="M5 4v4h4" /><path d="
 const doctor = <Ico><circle cx="12" cy="7" r="3.5" /><path d="M5 21v-2a7 7 0 0 1 14 0v2" /><path d="M12 14v4M10 16h4" /></Ico>;
 const unlock = <Ico><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.5-2" /></Ico>;
 
-function Flow({ steps, current = 0, label }: { steps: { icon: ReactNode; text: string }[]; current?: number; label: string }) {
+function Flow({ steps, current = 0, label, note }: { steps: { icon: ReactNode; text: string }[]; current?: number; label: string; note?: string }) {
   const on = useReveal([]);
   return (
+    <>
     <ol className={`v3-flow ${on ? "on" : ""}`} aria-label={label}>
       {steps.map((s, i) => (
         <li key={s.text} className={i === current ? "cur" : ""} style={{ transitionDelay: `${i * 90}ms` }}>
@@ -22,6 +23,8 @@ function Flow({ steps, current = 0, label }: { steps: { icon: ReactNode; text: s
         </li>
       ))}
     </ol>
+    {note && <p className="v3-flow-note">{note}</p>}
+    </>
   );
 }
 
@@ -34,16 +37,20 @@ export function CheckupSteps() {
   ]} />;
 }
 
-/** 챌린지 혈압 제한 카드: 어떻게 다시 열리는지 (BpHoldCard의 안내 문장과 같은 흐름) */
+/**
+ * 챌린지 혈압 제한 카드: 어떻게 다시 열리는지 (SR-035 #148, ERD #149).
+ * 비응급 제한은 다시 잰 값이 일반 범위(90–134 / 60–84)일 때만 풀린다. 의료진 확인은 응급 의심일 때의 재개 조건.
+ * 실천 독려는 해제 다음 날부터 다시 온다.
+ */
 export function HoldFlow({ emergency }: { emergency: boolean }) {
-  return <Flow label="다시 시작하는 방법" current={0} steps={emergency ? [
+  return <Flow label="다시 시작하는 방법" current={0} note="실천 독려 알림은 풀린 다음 날부터 다시 와요." steps={emergency ? [
     { icon: pause, text: "지금은 쉬는 중" },
     { icon: doctor, text: "의료진이 다시 해도 된다고 안내" },
     { icon: unlock, text: "아래 버튼으로 다시 시작" },
   ] : [
     { icon: pause, text: "지금은 쉬는 중" },
-    { icon: redo, text: "1~2분 쉬고 '방금' 잰 값 기록 (또는 의료진 확인)" },
-    { icon: unlock, text: "기준 안이면 다시 열려요" },
+    { icon: redo, text: "1~2분 쉬고 '방금' 잰 값 기록" },
+    { icon: unlock, text: "다시 잰 값이 일반 범위면 다시 열려요" },
   ]} />;
 }
 
@@ -69,16 +76,18 @@ function Ring({ value, max, label, sub }: { value: number; max: number; label: s
 
 /** 금연 출석부: 개근 5일·정근 100일마다 받는 호박색 구슬까지 남은 날 (규칙 문장은 화면에 그대로 둔다) */
 export function NextMarble({ streak, total }: { streak: number; total: number }) {
+  // 5·100의 배수에 막 닿은 날은 비어 보이지 않게 꽉 찬 고리로 "구슬 받았어요"를 보여 준다
   const s = streak % 5, t = total % 100;
+  const sGot = streak > 0 && s === 0, tGot = total > 0 && t === 0;
   return (
     <div className="v3-rings" aria-label="다음 호박색 구슬까지">
-      <Ring value={s} max={5} label={`개근 ${s}/5`} sub={`다음 구슬까지 ${5 - s}일`} />
-      <Ring value={t} max={100} label={`정근 ${t}/100`} sub={`다음 구슬까지 ${100 - t}일`} />
+      <Ring value={sGot ? 5 : s} max={5} label={sGot ? "개근 5/5" : `개근 ${s}/5`} sub={sGot ? "호박색 구슬 받았어요" : `다음 구슬까지 ${5 - s}일`} />
+      <Ring value={tGot ? 100 : t} max={100} label={tGot ? "정근 100/100" : `정근 ${t}/100`} sub={tGot ? "호박색 구슬 받았어요" : `다음 구슬까지 ${100 - t}일`} />
     </div>
   );
 }
 
-/** 운동 직접 입력: 10분 이상이어야 챌린지에 들어간다 */
+/** 운동 직접 입력: ACT-11 유산소(WEEKLY_TOTAL)만 10분 이상이 주간 시간에 더해진다. 추가 운동을 재촉하지 않고 기준만 보여 준다. */
 export function TenMinBar({ minutes }: { minutes: number }) {
   const max = 30, goal = 10;
   const ok = minutes >= goal;
@@ -93,7 +102,7 @@ export function TenMinBar({ minutes }: { minutes: number }) {
         <span style={{ left: `${(goal / max) * 100}%` }}>10분</span>
       </div>
       <p className="sub" style={{ margin: "2px 0 0", fontSize: 12 }}>
-        {minutes === 0 ? "10분 이상 한 운동이 챌린지에 들어가요" : ok ? `✓ ${minutes}분 · 챌린지에 들어가요` : `${minutes}분 · ${goal - minutes}분 더 하면 챌린지에 들어가요`}
+        {ok ? `✓ ${minutes}분 · 주간 운동 시간에 더해져요` : "10분 이상 한 유산소 운동이 주간 운동 시간에 더해져요"}
       </p>
     </div>
   );

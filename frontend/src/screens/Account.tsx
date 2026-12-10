@@ -1,4 +1,3 @@
-import { LossKeep } from "../components/viz3";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PasswordInput, TopBar } from "../components/ui";
@@ -7,6 +6,7 @@ import { useNotifications } from "./notiBanner";
 import { useApp, type NotificationSettings } from "../state/AppState";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import { ApiError } from "../api/client";
+import { LossKeep } from "../components/viz3";
 
 // 탈퇴 완료처럼 로그인 화면으로 돌아가며 한 번만 보여 줄 안내 (세션이 비워진 뒤라 상태 대신 sessionStorage에 둔다)
 const FLASH_KEY = "welloop-flash";
@@ -237,10 +237,11 @@ export function Settings() {
             <b>건강정보 동의를 철회할까요?</b>
             <span>철회하면 바로 지워지고 되돌릴 수 없어요.</span>
             <LossKeep
-              lost={["초기 평가 답변(폐경 단계 문항, 진단·복약, 키·체중, 흡연, 운동·식이 제한)", "검진 결과와 이전 검사 기록, 연구용 계산 결과", "챌린지·식단·운동·혈압 등 실천 기록과 구슬"]}
-              kept={["계정(이메일·로그인)"]}
+              lost={["초기 평가 답변(폐경 단계 문항, 진단·복약, 키·체중, 흡연, 운동·식이 제한)", "검진 결과와 이전 검사 기록, 연구용 계산 결과", "챌린지·식단·운동·혈압 등 실천 기록과 구슬", "수면·증상(MRS) 기록", "리포트와 알림 기록"]}
+              kept={["계정(이메일·로그인)", "동의·철회 이력", "알림 설정"]}
             />
-            <span>철회 뒤에는 초기 평가·맞춤 챌린지 추천·챌린지·건강 기록·내 건강·리포트를 쓸 수 없어요. 필요하면 철회 전에 리포트로 기록을 따로 보관해 두세요. 다시 동의하면 처음부터 새로 입력해요.</span>
+            <span>건강정보를 쓰는 알림(챌린지 독려·건강 기록·생활통지표)은 멈춰요.</span>
+            <span>철회 뒤에는 초기 평가·맞춤 챌린지 추천·챌린지·건강 기록·내 건강·리포트를 쓸 수 없어요. 앱 안의 리포트도 지워지니 필요하면 철회 전에 리포트를 내려받아 보관해 두세요. 다시 동의하면 처음부터 새로 입력해요.</span>
             <div className="grid2" style={{ marginTop: 6 }}>
               <button className="pill on" onClick={withdrawHealthConsent}>철회하고 지우기</button>
               <button className="pill" onClick={() => setConsentStep(null)}>취소</button>
