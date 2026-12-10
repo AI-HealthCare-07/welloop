@@ -74,7 +74,7 @@ export function LdlResultCard(props: {
 
       {pd && (
         <p className="sub" style={{ margin: "4px 0 8px" }}>
-          {pd.label}이에요. <span style={{ opacity: 0.75 }}>({pctCitation} · 모델 아님)</span>
+          {pd.label}이에요. 정상·비정상을 판단하는 기준이 아니에요. <span style={{ opacity: 0.75 }}>({pctCitation} · 모델 아님)</span>
         </p>
       )}
 

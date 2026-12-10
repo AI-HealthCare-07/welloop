@@ -7,11 +7,14 @@
 import type { DemoResult, Stage } from "../logic/demoPredict";
 import { STAGE_KO } from "../logic/demoPredict";
 
+// 모델 입력 3개 그대로 (z = LDL-C 나이별 백분위, 검사 당시 나이, 현재 폐경 단계)
 const SHAP_TEXT: Record<number, { name: string; fixed: boolean }> = {
-  0: { name: "LDL 콜레스테롤 값이", fixed: false },
+  0: { name: "LDL-C 백분위가", fixed: false },
   1: { name: "검사 당시 나이가", fixed: true },
-  2: { name: "폐경 단계가", fixed: true },
+  2: { name: "현재 폐경 단계가", fixed: true },
 };
+// 소수 넷째 자리에서 0이면 '영향 없음'으로 보여 준다(0을 '올림'으로 표시하지 않음, #142 리뷰)
+const isZero = (v: number) => Math.abs(v) < 0.00005;
 
 export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
   r: DemoResult; stage: Stage; examDate: string | null; age: number | null; onReport: () => void;
@@ -23,10 +26,15 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
   return (
     <div className="card">
       <h2 style={{ marginBottom: 4 }}>교육용 AI 연구 계산 ({r.horizonYears}년)</h2>
-      <p className="sub" style={{ margin: "0 0 10px" }}>
-        검사일 {examDate ?? "-"}부터 3년 안에 <b>LDL-C 160 mg/dL 이상 또는 지질강하제 시작</b>이 나타난 경우를,
-        검사 당시 만 {age ?? "-"}세 · {STAGE_KO[stage]} · LDL 값이 비슷한 미국 여성 자료로 계산한 값이에요.
+      <p className="sub" style={{ margin: "0 0 6px" }}>
+        검사일 {examDate ?? "-"}부터 3년 안에 <b>LDL-C 160 mg/dL 이상 또는 지질강하제 시작</b>이 나타날 가능성을
+        미국 SWAN 자료로 만든 연구 모델이 계산한 값이에요. 모델에 넣은 값은 세 가지예요.
       </p>
+      <ul className="sub" style={{ margin: "0 0 10px", paddingLeft: 18, lineHeight: 1.6 }}>
+        <li><b>LDL-C 백분위</b>: 검사 당시 같은 나이 한국 여성 중 내 LDL-C의 위치 (국민건강영양조사 표)</li>
+        <li><b>검사 당시 나이</b>: 만 {age ?? "-"}세</li>
+        <li><b>현재 폐경 단계</b>: 문진으로 본 {STAGE_KO[stage]} (진단 아님)</li>
+      </ul>
 
       {/* 중립 막대: 0~100%, 구간·색 구분 없음 */}
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
@@ -55,13 +63,14 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
         <>
           <h2 style={{ margin: "14px 0 4px", fontSize: 15 }}>무엇이 계산값을 움직였나요?</h2>
           {items.map((it, i) => {
-            const up = it.value >= 0;
+            const zero = isZero(it.value);
+            const up = it.value > 0;
             const meta = SHAP_TEXT[i] ?? { name: it.feature, fixed: true };
-            const w = Math.max(4, Math.round((Math.abs(it.value) / max) * 100));
+            const w = zero ? 0 : Math.max(4, Math.round((Math.abs(it.value) / max) * 100));
             return (
               <div key={it.feature} style={{ margin: "8px 0" }}>
                 <div style={{ fontSize: 13 }}>
-                  <b>{meta.name}</b> 계산값을 <b>{up ? "올렸어요 ▲" : "내렸어요 ▼"}</b>
+                  <b>{meta.name}</b> {zero ? <>계산값에 <b>영향을 주지 않았어요</b></> : <>계산값을 <b>{up ? "올렸어요 ▲" : "내렸어요 ▼"}</b></>}
                   {meta.fixed && <span className="sub" style={{ margin: 0 }}> · 생활습관으로 바뀌는 부분은 아니에요</span>}
                 </div>
                 <div style={{ height: 6, marginTop: 4, background: "var(--accent-soft)", borderRadius: 4 }}>
