@@ -14,6 +14,8 @@ const RANGES = {
   waist: { name: "허리둘레", ok: [55, 130], confirm: [40, 200], unit: "cm" },
   // 혈압은 TBD-021 결정분(SBP 일반 70~250, 재확인 50~69·251~300)
   sbp: { name: "수축기 혈압", ok: [70, 250], confirm: [50, 300], unit: "mmHg", integer: true },
+  // DBP 일반 30~170, 재확인 20~29·171~200 (NFR-103)
+  dbp: { name: "이완기 혈압", ok: [30, 170], confirm: [20, 200], unit: "mmHg", integer: true },
 } satisfies Record<string, Range>;
 
 /** 문자열 입력을 숫자로. 빈칸은 null, 숫자가 아니면 NaN */
@@ -46,10 +48,20 @@ export function checkBody(height: number | null, weight: number | null, waist?: 
   return { level: "ok" };
 }
 
-/** 검사일: LDL-C를 넣으면 필수, 미래 불가, 신규 입력은 최근 2년 (IN-033, §3.6) */
-export function checkExamDate(ldl: number | null, date: string | null, isNew = true): Check {
-  if (ldl == null) return { level: "ok" };
-  if (!date) return { level: "reject", msg: "LDL 콜레스테롤을 넣으면 검사일도 꼭 넣어 주세요." };
+/** 검진 혈압은 선택이지만 넣으면 수축기·이완기 둘 다 (IN-064, REQ-ASMT-004). 칸 바뀜·맥압은 NFR-103 */
+export function checkBpPair(sbp: number | null, dbp: number | null): Check {
+  if (sbp == null && dbp == null) return { level: "ok" };
+  if (sbp == null || dbp == null) return { level: "reject", msg: "혈압은 수축기와 이완기를 둘 다 넣어 주세요. 하나만 있으면 비워 두세요." };
+  if (Number.isNaN(sbp) || Number.isNaN(dbp)) return { level: "ok" }; // 숫자 오류는 checkRange가 알려 준다
+  if (sbp <= dbp) return { level: "reject", msg: "수축기(위) 혈압이 이완기(아래)보다 커야 해요. 두 칸이 바뀌지 않았는지 확인해 주세요." };
+  if (sbp - dbp < 10) return { level: "confirm", msg: `혈압 ${sbp}/${dbp} mmHg가 맞나요? 위아래 차이가 작아 한 번 더 확인해 주세요.` };
+  return { level: "ok" };
+}
+
+/** 검사일: LDL-C나 검진 혈압을 넣으면 필수, 미래 불가, 신규 입력은 최근 2년 (IN-033, §3.6) */
+export function checkExamDate(ldl: number | null, date: string | null, isNew = true, hasBp = false): Check {
+  if (ldl == null && !hasBp) return { level: "ok" };
+  if (!date) return { level: "reject", msg: ldl != null ? "LDL 콜레스테롤을 넣으면 검사일도 꼭 넣어 주세요." : "검진 혈압을 넣으면 검사일(측정일)도 꼭 넣어 주세요." };
   const today = todayKey();
   if (date > today) return { level: "reject", msg: "검사일이 오늘보다 뒤예요. 날짜를 확인해 주세요." };
   if (isNew) {

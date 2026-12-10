@@ -2,22 +2,23 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
-import { checkBody, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
+import { checkBody, checkBpPair, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
 import { addDays, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
-import { GuideStepper, ResultSheetHint, TgPath } from "../components/checkupViz";
+import { ChoiceSteps, GuideStepper, ReadScope, ResultSheetHint, TgPath } from "../components/checkupViz";
 import type { IconKey } from "../components/vizIcons";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
 import type { ReportDetail } from "../api/types";
+import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 
 // TG 상태 표시는 입력·확인·리포트 모두 '미확인'으로 맞춘다 (IN-032)
 export const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
 
 /** 입력 중인 값. 확인 전에는 문자열로만 들고 있고 저장하지 않는다 (REQ-ASMT-009, §2 '미확인 값 저장 금지'). */
-export interface CheckupDraft { ldl: string; exam_date: string; tg_status: TgStatus; waist: string; sbp: string }
+export interface CheckupDraft { ldl: string; exam_date: string; tg_status: TgStatus; waist: string; sbp: string; dbp: string }
 
 export const toDraft = (c: Checkup | null): CheckupDraft => ({
   ldl: c?.ldl != null ? String(c.ldl) : "",
@@ -25,6 +26,7 @@ export const toDraft = (c: Checkup | null): CheckupDraft => ({
   tg_status: c?.tg_status ?? "UNKNOWN",
   waist: c?.waist_cm != null ? String(c.waist_cm) : "",
   sbp: c?.sbp != null ? String(c.sbp) : "",
+  dbp: c?.dbp != null ? String(c.dbp) : "",
 });
 
 /** §3.6·IN-033 검증. reject가 있으면 확인 화면으로 못 간다. confirm은 사용자가 '맞아요'를 눌러야 넘어간다. */
@@ -32,15 +34,18 @@ export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heig
   const ldl = parseNum(d.ldl);
   const waist = parseNum(d.waist);
   const sbp = parseNum(d.sbp);
+  const dbp = parseNum(d.dbp);
   const isNew = !d.exam_date || d.exam_date !== prevExamDate; // 기존 기록 수정에는 신규 입력 기간 제한을 두지 않는다
   const r = summarize([
     checkRange("ldl", ldl),
-    checkExamDate(ldl, d.exam_date || null, isNew),
+    checkExamDate(ldl, d.exam_date || null, isNew, sbp != null || dbp != null),
     checkRange("waist", waist),
     checkRange("sbp", sbp),
+    checkRange("dbp", dbp),
+    checkBpPair(sbp, dbp),
     checkBody(heightCm ?? null, null, waist),
   ]);
-  const value: Checkup = { ldl, exam_date: d.exam_date || null, tg_status: d.tg_status, waist_cm: waist, sbp };
+  const value: Checkup = { ldl, exam_date: d.exam_date || null, tg_status: d.tg_status, waist_cm: waist, sbp, dbp };
   return { ...r, value };
 }
 
@@ -59,8 +64,13 @@ export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDra
       {draft.ldl.trim() && <TgPath value={draft.tg_status} />}
       <div className="grid2" style={{ marginTop: 12 }}>
         <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist} onChange={(e) => setDraft({ ...draft, waist: e.target.value })} /></label>
-        <label className="field">수축기 혈압 (mmHg)<input inputMode="numeric" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
       </div>
+      {/* 검진 혈압: 선택이지만 넣으면 두 값 모두, 검사일을 측정일로 저장 (IN-064, REQ-ASMT-004) */}
+      <div className="grid2" style={{ marginTop: 12 }}>
+        <label className="field">수축기 혈압 (위, mmHg)<input inputMode="numeric" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
+        <label className="field">이완기 혈압 (아래, mmHg)<input inputMode="numeric" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
+      </div>
+      <p className="sub" style={{ margin: "6px 0 0" }}>혈압은 결과지에 있을 때만, 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>
     </>
   );
 }
@@ -93,7 +103,7 @@ export function CheckupConfirm({ value, onSave, onEdit }: { value: Checkup; onSa
           <tr><td>검사일</td><td>{value.exam_date ?? "입력 안 함"}</td></tr>
           <tr><td>같은 검사의 중성지방</td><td>{TG_LABEL[value.tg_status]}</td></tr>
           <tr><td>허리둘레</td><td>{value.waist_cm != null ? `${value.waist_cm} cm` : "입력 안 함"}</td></tr>
-          <tr><td>수축기 혈압</td><td>{value.sbp != null ? `${value.sbp} mmHg` : "입력 안 함"}</td></tr>
+          <tr><td>검진 혈압</td><td>{value.sbp != null && value.dbp != null ? `${value.sbp}/${value.dbp} mmHg` : "입력 안 함"}</td></tr>
         </tbody>
       </table>
       {value.ldl != null && value.tg_status === "UNKNOWN" && (
@@ -159,9 +169,11 @@ export function CheckupGuide() {
       </p>
       {/* 2026-12-10 인터페이스 개선 2단계: 서비스별 접힌 글 목록 → 서비스를 고르면 단계 그림으로 보여 준다 */}
       <GuideStepper guides={GUIDES} />
+      {/* 2026-12-10: 결과지에서 볼 칸은 접지 않고 그림으로 보여 준다 */}
+      <p style={{ margin: "12px 0 0", fontWeight: 700, fontSize: 13 }}>결과지에서 볼 칸</p>
+      <ResultSheetHint />
       <details style={{ borderTop: "1px dashed var(--line)", padding: "8px 0 0", marginTop: 8 }}>
-        <summary style={{ cursor: "pointer" }}><b>결과지에서 볼 것 · 올리기가 안 될 때</b></summary>
-        <ResultSheetHint />
+        <summary style={{ cursor: "pointer" }}><b>올리기가 안 될 때</b></summary>
         <ul className="plain" style={{ margin: "8px 0 0" }}>
           <li>암호가 걸린 PDF는 비밀번호를 넣어야 열려요. 비밀번호는 파일을 여는 데만 쓰고 저장하지 않아요.</li>
           <li>사진·PDF로 읽은 값은 확인 화면에서 고칠 수 있고, 읽지 못하면 직접 입력으로 넘어가요.</li>
@@ -182,7 +194,7 @@ export function CheckupInput() {
   const { assessment, update, setAssessment, live, sv, server } = useApp();
   const req = useAsync();
   const [saved, setSaved] = useState<string | null>(null);
-  const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "form" | "confirm">("pick");
+  const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "sample" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
   const [pdfPw, setPdfPw] = useState("");
   const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(assessment.checkup));
@@ -192,7 +204,7 @@ export function CheckupInput() {
   const v = validateDraft(draft, assessment.checkup?.exam_date ?? null, assessment.height_cm);
 
   const recognize = (kind: "photo" | "pdf") => {
-    // TODO(시윤·승환): ocr-extract 응답 { ldl, exam_date, tg_status, waist_cm, sbp }로 draft 채우기
+    // TODO(시윤·승환): ocr-extract 응답 { ldl, exam_date, tg_status, waist_cm, sbp, dbp }로 draft 채우기
     setNote(`${kind === "photo" ? "사진" : "PDF"} 인식은 아직 연결 전이에요. 값을 직접 넣어 주세요. 올린 파일은 저장하지 않았어요.`);
     setStep("form");
   };
@@ -234,21 +246,24 @@ export function CheckupInput() {
       <h1>검진 결과 입력</h1>
       {step === "pick" && (
         <>
-          <p className="sub">건강검진 결과지에서 LDL 콜레스테롤·중성지방·허리둘레·혈압·검사일만 읽어요. 이름·주민번호 같은 정보는 쓰지 않아요.</p>
+          {/* 2026-12-10: 읽는 범위 문장을 칩으로 (같은 내용) */}
+          <ReadScope />
           <div className="choices">
             {assessment.consent_image_processing ? (
               <>
-                <label className="choice upload">📷 결과지 사진 찍기·올리기
+                <label className="choice upload"><span className="choice-title">📷 결과지 사진 찍기·올리기</span><ChoiceSteps steps={["찍거나 올리기", "필요한 칸 자동 인식", "값 확인·고치기"]} />
                   <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files?.length) recognize("photo"); e.target.value = ""; }} />
                 </label>
-                <label className="choice upload">📄 결과지 PDF 올리기
+                <label className="choice upload"><span className="choice-title">📄 결과지 PDF 올리기</span><ChoiceSteps steps={["PDF 올리기", "필요하면 비밀번호", "자동 인식", "값 확인"]} />
                   <input type="file" accept="application/pdf" hidden onChange={(e) => { if (e.target.files?.length) setStep("pdfpw"); e.target.value = ""; }} />
                 </label>
               </>
             ) : (
-              <button className="choice" onClick={() => setStep("imgconsent")}>📷 결과지 사진·PDF로 넣기</button>
+              <button className="choice" onClick={() => setStep("imgconsent")}><span className="choice-title">📷 결과지 사진·PDF로 넣기</span><ChoiceSteps steps={["사진·PDF 올리기", "필요한 칸 자동 인식", "값 확인·고치기"]} /></button>
             )}
-            <button className="choice" onClick={() => setStep("form")}>⌨ 직접 입력하기</button>
+            <button className="choice" onClick={() => setStep("form")}><span className="choice-title">⌨ 직접 입력하기</span><ChoiceSteps steps={["결과지 보며 칸에 적기", "값 확인"]} /></button>
+            {/* 시연용: 결과지 인식 연결 전에도 흐름을 보여 준다. 가짜 데이터 모드에서만 보인다. */}
+            {!live && <button className="choice" onClick={() => setStep("sample")}><span className="choice-title">🧪 예시 결과지로 해 보기 (시연용)</span><ChoiceSteps steps={["가상 결과지 보기", "읽은 값 채우기", "값 확인"]} /></button>}
           </div>
           <CheckupGuide />
           {live ? (
@@ -276,6 +291,22 @@ export function CheckupInput() {
             </div>
           )}
         </>
+      )}
+
+      {step === "sample" && (
+        <div className="card">
+          <h2>예시 결과지로 해 보기</h2>
+          <p className="sub" style={{ margin: "0 0 8px" }}>결과지를 올리면 이렇게 필요한 칸만 읽어요. 그림과 수치는 모두 가상이에요.</p>
+          <SampleSheet />
+          <div className="grid2" style={{ marginTop: 10 }}>
+            <button className="primary" onClick={() => {
+              setDraft({ ...draft, ...SAMPLE_SHEET });
+              setNote("예시 결과지에서 읽은 값이에요(가상). 실제 결과지라면 여기서 값이 맞는지 확인해요.");
+              setStep("form");
+            }}>읽은 값 채우기</button>
+            <button className="ghost" onClick={() => setStep("pick")}>돌아가기</button>
+          </div>
+        </div>
       )}
 
       {step === "imgconsent" && (

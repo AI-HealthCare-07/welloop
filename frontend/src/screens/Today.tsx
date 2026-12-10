@@ -11,6 +11,7 @@ import { useApp } from "../state/AppState";
 import { WeekStreak } from "./notiStreak";
 import { judgmentFromServer } from "../api/assessment";
 import { EmergencyInfoCard } from "../components/emergencyCard";
+import { CheckupSteps } from "../components/viz3";
 
 const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" } as const;
 
@@ -58,7 +59,8 @@ export default function Today() {
         {assessment.consent_health_data && !hasLdl && (
           <div className="card">
             <h2>검사 결과를 넣어 보세요</h2>
-            <p className="sub" style={{ margin: "0 0 10px" }}>건강검진 LDL 콜레스테롤 값과 검사일을 넣으면 내 검사 결과로 모아 볼 수 있어요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
+            <CheckupSteps />
+            <p className="sub" style={{ margin: "0 0 10px" }}>검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
             <button className="primary" style={{ width: "100%" }} onClick={() => nav("/checkup")}>검진 결과 넣기</button>
           </div>
         )}

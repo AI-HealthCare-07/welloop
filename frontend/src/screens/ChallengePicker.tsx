@@ -5,6 +5,7 @@ import { shortLabel, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { useBpHold, useChallengeViews } from "../state/views";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import { HoldFlow } from "../components/viz3";
 
 export const challengeIcon = { DIET: "🍱", ACTIVITY: "🏃", SMOKING: "🚭" } as const;
 
@@ -56,6 +57,7 @@ export function BpHoldCard() {
         <span>⏸</span>
         <span>{why} 몸을 움직이는 챌린지와 실천 독려를 쉬고 있어요{since}. 다음 날이 되어도 저절로 풀리지 않아요.</span>
       </div>
+      <HoldFlow emergency={hold.reason === "EMERGENCY"} />
       <p className="sub" style={{ margin: "0 0 8px" }}>
         {hold.reason === "EMERGENCY"
           ? "의료진이 활동을 다시 해도 된다고 안내했다면 아래 버튼을 눌러 주세요. 증상이 이어지면 119나 진료가 먼저예요."

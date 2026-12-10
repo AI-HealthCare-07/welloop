@@ -84,6 +84,12 @@ export default function MyHealth() {
           <p className="sub" style={{ margin: 0 }}>기록 없음 · 기록 탭에서 가정혈압을 남기면 여기에 보여요.</p>
         )}
         <p className="sub" style={{ margin: "6px 0 0" }}>이번 주 평균: {weekAvg ? `${weekAvg} mmHg (${weekBp.length}일)` : `기록 없음 (3일 이상 재면 보여요)`}</p>
+        {/* 검진 혈압은 출처를 나눠 보여 주고 가정혈압 평균에는 넣지 않는다 (IN-064, REQ-LOG-002) */}
+        {ck?.sbp != null && ck.dbp != null && (
+          <p className="sub" style={{ margin: "4px 0 0" }}>
+            검진 혈압: {ck.sbp}/{ck.dbp} mmHg{ck.exam_date ? ` · ${ck.exam_date} 검진에서 잰 값` : ""} · 위 평균에는 넣지 않아요
+          </p>
+        )}
       </div>
       <div className="stat-grid">
         <div className="stat">
