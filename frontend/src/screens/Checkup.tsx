@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
-import { checkBody, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
+import { checkBody, checkBpPair, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
 import { addDays, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
@@ -18,7 +18,7 @@ import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 export const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
 
 /** 입력 중인 값. 확인 전에는 문자열로만 들고 있고 저장하지 않는다 (REQ-ASMT-009, §2 '미확인 값 저장 금지'). */
-export interface CheckupDraft { ldl: string; exam_date: string; tg_status: TgStatus; waist: string; sbp: string }
+export interface CheckupDraft { ldl: string; exam_date: string; tg_status: TgStatus; waist: string; sbp: string; dbp: string }
 
 export const toDraft = (c: Checkup | null): CheckupDraft => ({
   ldl: c?.ldl != null ? String(c.ldl) : "",
@@ -26,6 +26,7 @@ export const toDraft = (c: Checkup | null): CheckupDraft => ({
   tg_status: c?.tg_status ?? "UNKNOWN",
   waist: c?.waist_cm != null ? String(c.waist_cm) : "",
   sbp: c?.sbp != null ? String(c.sbp) : "",
+  dbp: c?.dbp != null ? String(c.dbp) : "",
 });
 
 /** §3.6·IN-033 검증. reject가 있으면 확인 화면으로 못 간다. confirm은 사용자가 '맞아요'를 눌러야 넘어간다. */
@@ -33,15 +34,18 @@ export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heig
   const ldl = parseNum(d.ldl);
   const waist = parseNum(d.waist);
   const sbp = parseNum(d.sbp);
+  const dbp = parseNum(d.dbp);
   const isNew = !d.exam_date || d.exam_date !== prevExamDate; // 기존 기록 수정에는 신규 입력 기간 제한을 두지 않는다
   const r = summarize([
     checkRange("ldl", ldl),
-    checkExamDate(ldl, d.exam_date || null, isNew),
+    checkExamDate(ldl, d.exam_date || null, isNew, sbp != null || dbp != null),
     checkRange("waist", waist),
     checkRange("sbp", sbp),
+    checkRange("dbp", dbp),
+    checkBpPair(sbp, dbp),
     checkBody(heightCm ?? null, null, waist),
   ]);
-  const value: Checkup = { ldl, exam_date: d.exam_date || null, tg_status: d.tg_status, waist_cm: waist, sbp };
+  const value: Checkup = { ldl, exam_date: d.exam_date || null, tg_status: d.tg_status, waist_cm: waist, sbp, dbp };
   return { ...r, value };
 }
 
@@ -60,8 +64,13 @@ export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDra
       {draft.ldl.trim() && <TgPath value={draft.tg_status} />}
       <div className="grid2" style={{ marginTop: 12 }}>
         <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist} onChange={(e) => setDraft({ ...draft, waist: e.target.value })} /></label>
-        <label className="field">수축기 혈압 (mmHg)<input inputMode="numeric" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
       </div>
+      {/* 검진 혈압: 선택이지만 넣으면 두 값 모두, 검사일을 측정일로 저장 (IN-064, REQ-ASMT-004) */}
+      <div className="grid2" style={{ marginTop: 12 }}>
+        <label className="field">수축기 혈압 (위, mmHg)<input inputMode="numeric" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
+        <label className="field">이완기 혈압 (아래, mmHg)<input inputMode="numeric" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
+      </div>
+      <p className="sub" style={{ margin: "6px 0 0" }}>혈압은 결과지에 있을 때만, 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>
     </>
   );
 }
@@ -94,7 +103,7 @@ export function CheckupConfirm({ value, onSave, onEdit }: { value: Checkup; onSa
           <tr><td>검사일</td><td>{value.exam_date ?? "입력 안 함"}</td></tr>
           <tr><td>같은 검사의 중성지방</td><td>{TG_LABEL[value.tg_status]}</td></tr>
           <tr><td>허리둘레</td><td>{value.waist_cm != null ? `${value.waist_cm} cm` : "입력 안 함"}</td></tr>
-          <tr><td>수축기 혈압</td><td>{value.sbp != null ? `${value.sbp} mmHg` : "입력 안 함"}</td></tr>
+          <tr><td>검진 혈압</td><td>{value.sbp != null && value.dbp != null ? `${value.sbp}/${value.dbp} mmHg` : "입력 안 함"}</td></tr>
         </tbody>
       </table>
       {value.ldl != null && value.tg_status === "UNKNOWN" && (
@@ -193,7 +202,7 @@ export function CheckupInput() {
   const v = validateDraft(draft, assessment.checkup?.exam_date ?? null, assessment.height_cm);
 
   const recognize = (kind: "photo" | "pdf") => {
-    // TODO(시윤·승환): ocr-extract 응답 { ldl, exam_date, tg_status, waist_cm, sbp }로 draft 채우기
+    // TODO(시윤·승환): ocr-extract 응답 { ldl, exam_date, tg_status, waist_cm, sbp, dbp }로 draft 채우기
     setNote(`${kind === "photo" ? "사진" : "PDF"} 인식은 아직 연결 전이에요. 값을 직접 넣어 주세요. 올린 파일은 저장하지 않았어요.`);
     setStep("form");
   };
