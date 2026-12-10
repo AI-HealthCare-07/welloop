@@ -6,6 +6,7 @@ import * as logApi from "../api/healthLogs";
 import * as asmtApi from "../api/assessment";
 import type { BpLog, CheckupItem, HealthLog } from "../api/types";
 import { shortLabel, toKey } from "../logic/dates";
+import { EmergencyInfoCard } from "../components/emergencyCard";
 
 // 제한 계정 (REQ-AUTH-004): 생년월일 정정으로 만 19세 미만이 확인되면 개인 기능(오늘 결과·챌린지·게임·기록 입력·내 건강·리포트)을 멈춘다.
 // 정보주체 권리(SR-037)는 계속 보장한다: 본인 기록 열람·삭제, 동의 철회, 회원 탈퇴, 로그아웃.
@@ -40,6 +41,7 @@ export function RestrictedNotice({ name }: { name?: string }) {
         </div>
         <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>생년월일을 잘못 넣었다면 설정 › 회원정보 수정에서 고칠 수 있어요.</p>
       </div>
+      <EmergencyInfoCard />
     </>
   );
 }

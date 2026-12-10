@@ -7,6 +7,7 @@ import { FIXED_NOTICES, PREDICTION_ENABLED, REASON_TEXT, judgeUser, type UserJud
 import { useApp } from "../state/AppState";
 import { WeekStreak } from "./notiStreak";
 import { judgmentFromServer } from "../api/assessment";
+import { EmergencyInfoCard } from "../components/emergencyCard";
 
 const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" } as const;
 
@@ -28,6 +29,7 @@ export default function Today() {
       {assessment.consent_health_data && <WeekStreak compact />}
       {j && <ResultCard j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} />}
       <GuidanceCard items={buildGuidance(assessment)} />
+      <EmergencyInfoCard />
       {assessment.consent_health_data && c?.ldl != null && (
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

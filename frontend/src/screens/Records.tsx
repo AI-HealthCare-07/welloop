@@ -181,8 +181,20 @@ function HomeBpCard() {
 
   // 응급 판단에는 입력 범위 밖 수치도 쓴다 (검증 통과가 응급 안내의 선행 조건이 아님, §3.5)
   const rawS = /^\d+$/.test(sbp) ? s : null, rawD = /^\d+$/.test(dbp) ? d : null;
-  const currentHigh = timing === "NOW" && ((rawS != null && rawS > 180) || (rawD != null && rawD > 120));
-  const emergency = (q1 === "YES" && (currentHigh || q1Acute === "YES")) || (q2 === "YES" && q2Acute === "YES");
+  // 혈압 구간별 증상 문진 (12/10 구조 변경): 두 값을 다 넣은 뒤 고혈압 구간이면 ①만, 저혈압 구간이면 ②만, 그 외는 생략.
+  // 갑작스러운 흉통·마비 같은 공통 응급 증상은 혈압과 무관하므로 오늘 화면의 상시 119 안내로 분리했다.
+  const bothRaw = rawS != null && rawD != null;
+  const rangeHigh = bothRaw && (rawS! > 180 || rawD! > 120);
+  const rangeLow = bothRaw && !rangeHigh && (rawS! < 90 || rawD! < 60);
+  const currentHigh = timing === "NOW" && rangeHigh;
+  const emergency = (rangeHigh && q1 === "YES" && (currentHigh || q1Acute === "YES")) || (rangeLow && q2 === "YES" && q2Acute === "YES");
+
+  // 구간이 바뀌면 이전 구간의 증상 답은 지운다 (다른 구간 답이 판정에 섞이지 않게)
+  const range = rangeHigh ? "HIGH" : rangeLow ? "LOW" : "OK";
+  useEffect(() => {
+    if (range !== "HIGH") { setQ1(null); setQ1Acute(null); }
+    if (range !== "LOW") { setQ2(null); setQ2Acute(null); }
+  }, [range]);
 
   // 응급 의심이면 관련 챌린지·독려를 멈춘다 (SR-035). 저장 여부와 관계없다.
   useEffect(() => {
@@ -209,10 +221,10 @@ function HomeBpCard() {
           measure_timing: TIMING_TO_DTO[timing],
           confirm_extreme_value: confirm,
           has_emergency_symptom: emergency,
-          high_bp_symptom: q1 == null ? null : q1 === "YES",
-          high_bp_symptom_acute: q1Acute == null ? null : q1Acute === "YES",
-          low_bp_symptom: q2 == null ? null : q2 === "YES",
-          low_bp_symptom_acute: q2Acute == null ? null : q2Acute === "YES",
+          high_bp_symptom: !rangeHigh || q1 == null ? null : q1 === "YES",
+          high_bp_symptom_acute: !rangeHigh || q1Acute == null ? null : q1Acute === "YES",
+          low_bp_symptom: !rangeLow || q2 == null ? null : q2 === "YES",
+          low_bp_symptom_acute: !rangeLow || q2Acute == null ? null : q2Acute === "YES",
         }).catch((e: unknown) => {
           if (e instanceof ApiError && e.safetyAlert) setRejectAlert(e.safetyAlert);
           throw e;
@@ -286,7 +298,8 @@ function HomeBpCard() {
       {(timing === "TODAY" || timing === "DAYS_1_2") && <p className="sub" style={{ margin: "6px 0 0" }}>기록은 남기고, 지금 상태는 다시 재서 '방금'으로 넣어 주세요.</p>}
       {timing === "DAYS_3_PLUS" && <p className="sub" style={{ margin: "6px 0 0" }}>지난 수치로는 지금 상태를 판단하지 않아요. 기록만 남겨요.</p>}
 
-      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>지금 이런 증상이 있나요? ①</p>
+      {rangeHigh && (<>
+      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>혈압이 높아요. 지금 이런 증상이 있나요?</p>
       <p className="sub" style={{ margin: "0 0 6px" }}>가슴 통증 · 숨이 참 · 등 통증 · 저린 느낌(감각이 둔해짐) · 갑자기 팔·다리에 힘이 빠짐 · 앞이 다르게 보임 · 갑자기 말이 어눌해지거나 상황에 맞지 않는 말을 함</p>
       {yn(q1, (v) => { setQ1(v); setQ1Acute(null); })}
       {q1 === "YES" && !currentHigh && (
@@ -298,8 +311,10 @@ function HomeBpCard() {
           )}
         </>
       )}
+      </>)}
 
-      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>지금 이런 증상이 있나요? ②</p>
+      {rangeLow && (<>
+      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>혈압이 낮아요. 지금 이런 증상이 있나요?</p>
       <p className="sub" style={{ margin: "0 0 6px" }}>정신이 혼란스러움 · 어지러움 · 메스꺼움 · 기절 · 피로 · 목이나 허리 통증 · 두통 · 흐릿하게 보임 · 가슴 두근거림</p>
       {yn(q2, (v) => { setQ2(v); setQ2Acute(null); })}
       {q2 === "YES" && (
@@ -311,9 +326,10 @@ function HomeBpCard() {
           )}
         </>
       )}
+      </>)}
 
       <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave || req.busy} onClick={() => save()}>저장하기</button>
-      <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>
+      {(rangeHigh || rangeLow) && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
 
       {result && <BpResult r={result} />}
       <SafetyAlertNotice alert={rejectAlert} onEmergency={() => nav("/emergency")} />
