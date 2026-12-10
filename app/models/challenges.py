@@ -255,6 +255,28 @@ class WeeklySummary(models.Model):
         unique_together = (("user_id", "week_start"),)
 
 
+class UserCategory(models.Model):
+    """ERD v3.0 user_categories — 사용자별 관리·기록 카테고리 (API 30·31, REQ-CHAL-001).
+
+    ERD 복합 PK (user_id, category)는 대리 키 id + 고유 제약으로 구현.
+    priority는 추천 순서(1이 먼저)이며 모델 예측값·SHAP은 쓰지 않음.
+    """
+
+    id = fields.BigIntField(primary_key=True)
+    user: fields.ForeignKeyRelation[User] = fields.ForeignKeyField(
+        "models.User", related_name="categories", source_field="user_id"
+    )
+    category = fields.CharEnumField(enum_type=ChallengeCategory)
+    priority = fields.IntField(null=True)
+    is_active = fields.BooleanField(default=True)
+    created_at = fields.DatetimeField(auto_now_add=True)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+    class Meta:
+        table = "user_categories"
+        unique_together = (("user_id", "category"),)
+
+
 class UserStreak(models.Model):
     """ERD v3.0 user_streaks — 서비스 전체 연속 기록 (REQ-GAME-001). TOOL 챌린지 제외.
 
