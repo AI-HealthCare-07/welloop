@@ -1,9 +1,13 @@
 """커뮤니티 게시판 (REQ-COMM-001~005) 통합 테스트."""
 
+from unittest.mock import patch
+
 from httpx import ASGITransport, AsyncClient
 from starlette import status
 from tortoise.contrib.test import TestCase
 
+from app.core import config
+from app.core.config import Env
 from app.main import app
 from app.models.community import CommunityPost
 from app.models.users import User, UserStatus
@@ -95,6 +99,10 @@ class TestCommunityApis(TestCase):
             mine = (await c.get(f"{API}/posts", headers=author)).json()["items"]
             assert [(p["post_id"], p["is_hidden"]) for p in mine] == [(pid, True)]
             assert (await c.get(f"{API}/posts/{pid}", headers=author)).json()["is_hidden"] is True
+            # 본인은 언제든 고칠 수 있고(REQ-COMM-001), 고쳐도 숨김은 유지된다
+            res = await c.patch(f"{API}/posts/{pid}", json={"content": "고친 글"}, headers=author)
+            assert res.status_code == status.HTTP_200_OK and res.json()["is_hidden"] is True, res.text
+            assert (await c.get(f"{API}/posts", headers=others[0])).json()["total"] == 0
             assert (await c.delete(f"{API}/posts/{pid}", headers=author)).status_code == 204
 
             pid2 = (await c.post(f"{API}/posts", json={"topic": "FREE", "content": "안녕"}, headers=author)).json()[
@@ -135,3 +143,12 @@ class TestCommunityApis(TestCase):
             assert not await CommunityPost.filter(id=lone).exists()
             assert (await CommunityPost.get(id=kept)).is_deleted
             assert (await User.get(id=user.id)).nickname is None
+
+    async def test_disabled_in_prod(self):
+        # SR-042 출시 조건 충족 전까지 운영에서는 닫는다 (REQ-COMM-002)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as c:
+            h = await member(c, "comm_p@example.com", None)
+            with patch.object(config, "ENV", Env.PROD):
+                res = await c.get(f"{API}/posts", headers=h)
+            assert res.status_code == status.HTTP_403_FORBIDDEN
+            assert "COMMUNITY_DISABLED" in res.text

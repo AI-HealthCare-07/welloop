@@ -159,7 +159,7 @@ function PostCard({ post, open, onToggle, onChanged, onGone, onError }: {
       ) : (
         <p style={{ margin: "8px 0", whiteSpace: "pre-wrap" }}>{post.is_deleted ? "작성자가 지운 글이에요." : post.content}</p>
       )}
-      {post.is_hidden && <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>신고가 쌓여 다른 사람에게는 보이지 않아요. 관리자 확인 전까지 고칠 수 없고, 지울 수는 있어요.</p>}
+      {post.is_hidden && <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>신고가 쌓여 관리자 확인 전까지 다른 사람에게는 보이지 않아요. 고치거나 지울 수 있지만, 고쳐도 숨김은 그대로예요.</p>}
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
         {!post.is_deleted && !post.is_hidden && (
           <button className="link" aria-pressed={post.liked_by_me} onClick={() => act(async () => onChanged({ post_id: post.post_id, ...(await api.likePost(post.post_id, !post.liked_by_me)) }))}>
@@ -169,7 +169,7 @@ function PostCard({ post, open, onToggle, onChanged, onGone, onError }: {
         <button className="link" aria-expanded={open} onClick={onToggle}>댓글 {post.comment_count}</button>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
           {post.is_mine && !post.is_deleted && editing === null && <>
-            {!post.is_hidden && <button className="link" onClick={() => setEditing(post.content)}>고치기</button>}
+            <button className="link" onClick={() => setEditing(post.content)}>고치기</button>
             <button className="link" onClick={() => window.confirm("글을 지울까요? 지운 글은 되돌릴 수 없어요.") && act(async () => { await api.deletePost(post.post_id); onGone(); })}>지우기</button>
           </>}
           {!post.is_mine && !post.is_deleted && <Moderate target={{ post_id: post.post_id }} onDone={onGone} onError={onError} />}

@@ -197,7 +197,8 @@
 // 3. 탈퇴(REQ-COMM-005): users 행을 지우지 않으므로 FK CASCADE가 아니라 탈퇴 처리에서 직접 정리 — 댓글·공감·신고·차단 삭제,
 //    다른 사람 댓글이 달린 글은 본문을 비우고 is_deleted로 남기고, 나머지 글은 삭제
 // 4. 미처리 신고 3건 누적 시 임시 숨김(is_hidden), 처리(resolved_at)는 관리자 기능(4.12). 숨김 기준·금칙어 목록은 도입 전 확정(REQ-COMM-003·004), 지금은 코드 상수
-// 5. API 명세서에는 아직 없음(P2) — 명세서 반영 시 이 구조에 맞춤. 친구 수락·댓글/공감 알림은 미구현이라 테이블 없음
+// 5. 운영(ENV=prod)에서는 SR-042 출시 조건 충족 전까지 커뮤니티 API를 닫음(REQ-COMM-002, #146 리뷰) — 테이블은 만들어 두되 실제 사용자 글은 받지 않음
+// 6. API 명세서에는 아직 없음(P2) — 명세서 반영 시 이 구조에 맞춤. 친구 수락·댓글/공감 알림은 미구현이라 테이블 없음
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -1230,7 +1231,7 @@ Table community_posts {
   user_id bigint [not null, note: '작성자 id — 화면에는 users.nickname만 표시']
   topic Community_topic [not null, note: '주제']
   content text [not null, note: '본문 (1~2000자, 텍스트만). 금칙어가 있으면 재확인 후 등록 (REQ-COMM-004)']
-  is_hidden bool [not null, default: false, note: '신고 누적 임시 숨김 (관리자 확인 전, 숨김 중에는 작성자도 수정 불가)']
+  is_hidden bool [not null, default: false, note: '신고 누적 임시 숨김 (관리자 확인 전). 작성자 본인에게만 보이고 수정·삭제 가능, 수정해도 숨김 유지 (REQ-COMM-001)']
   is_deleted bool [not null, default: false, note: '다른 사람 댓글이 달린 글을 지우면 본문을 비우고 "삭제된 글"로 남김']
   created_at timestamp [not null]
   updated_at timestamp [not null]

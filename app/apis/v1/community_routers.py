@@ -23,9 +23,9 @@ from app.dtos.community import (
 )
 from app.models.community import CommunityTopic
 from app.models.users import User
-from app.services.community import CommunityService
+from app.services.community import CommunityService, ensure_community_enabled
 
-community_router = APIRouter(prefix="/community", tags=["community"])
+community_router = APIRouter(prefix="/community", tags=["community"], dependencies=[Depends(ensure_community_enabled)])
 
 UserDep = Annotated[User, Depends(get_request_user)]
 ServiceDep = Annotated[CommunityService, Depends(CommunityService)]
