@@ -279,7 +279,7 @@ export function Settings() {
             <b>회원 탈퇴할까요?</b>
             <span>탈퇴하면 계정과 검진·혈압·허리둘레·실천 기록 등 건강정보가 바로 지워지고 되돌릴 수 없어요. 필요하면 탈퇴 전에 리포트로 기록을 따로 보관해 두세요.</span>
             <label className="field" style={{ marginTop: 6 }}>비밀번호 확인
-              <input type="password" autoComplete="current-password" value={withdrawPw} onChange={(e) => setWithdrawPw(e.target.value)} />
+              <PasswordInput autoComplete="current-password" value={withdrawPw} onChange={setWithdrawPw} />
             </label>
             <ApiNotice error={wreq.error} />
             <div className="grid2" style={{ marginTop: 6 }}>
