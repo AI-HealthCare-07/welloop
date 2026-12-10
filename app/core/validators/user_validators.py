@@ -37,7 +37,27 @@ def validate_birthday(birthday: date | str) -> date:
             raise ValueError("올바르지 않은 날짜 형식입니다. format: YYYY-MM-DD") from e
 
     # 만 19세 이상만 가입 (REQ-AUTH-001, API 1 UNDERAGE_RESTRICTED)
-    if birthday > datetime.now(tz=config.TIMEZONE).date() - relativedelta(years=19):
+    if is_minor(birthday):
         raise ValueError("만 19세 미만은 회원가입이 불가합니다.")
 
+    return birthday
+
+
+def is_minor(birthday: date) -> bool:
+    """만 19세 미만 여부 (기준일: 오늘 KST)."""
+    return birthday > datetime.now(tz=config.TIMEZONE).date() - relativedelta(years=19)
+
+
+def validate_birth_date_correction(birthday: date | str) -> date:
+    """회원정보 수정(API 6)용 생년월일 검증 — 형식·미래 날짜만 거절한다.
+
+    미성년이어도 거절하지 않고 서비스에서 status=RESTRICTED 로 바꾼다 (REQ-AUTH-004).
+    """
+    if isinstance(birthday, str):
+        try:
+            birthday = date.fromisoformat(birthday)
+        except ValueError as e:
+            raise ValueError("올바르지 않은 날짜 형식입니다. format: YYYY-MM-DD") from e
+    if birthday > datetime.now(tz=config.TIMEZONE).date():
+        raise ValueError("생년월일은 미래 날짜일 수 없어요.")
     return birthday
