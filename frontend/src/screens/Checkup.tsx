@@ -12,6 +12,7 @@ import type { IconKey } from "../components/vizIcons";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
 import type { ReportDetail } from "../api/types";
+import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 
 // TG 상태 표시는 입력·확인·리포트 모두 '미확인'으로 맞춘다 (IN-032)
 export const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
@@ -182,7 +183,7 @@ export function CheckupInput() {
   const { assessment, update, setAssessment, live, sv, server } = useApp();
   const req = useAsync();
   const [saved, setSaved] = useState<string | null>(null);
-  const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "form" | "confirm">("pick");
+  const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "sample" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
   const [pdfPw, setPdfPw] = useState("");
   const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(assessment.checkup));
@@ -249,6 +250,8 @@ export function CheckupInput() {
               <button className="choice" onClick={() => setStep("imgconsent")}>📷 결과지 사진·PDF로 넣기</button>
             )}
             <button className="choice" onClick={() => setStep("form")}>⌨ 직접 입력하기</button>
+            {/* 시연용: 결과지 인식 연결 전에도 흐름을 보여 준다. 가짜 데이터 모드에서만 보인다. */}
+            {!live && <button className="choice" onClick={() => setStep("sample")}>🧪 예시 결과지로 해 보기 (시연용)</button>}
           </div>
           <CheckupGuide />
           {live ? (
@@ -276,6 +279,22 @@ export function CheckupInput() {
             </div>
           )}
         </>
+      )}
+
+      {step === "sample" && (
+        <div className="card">
+          <h2>예시 결과지로 해 보기</h2>
+          <p className="sub" style={{ margin: "0 0 8px" }}>결과지를 올리면 이렇게 필요한 칸만 읽어요. 그림과 수치는 모두 가상이에요.</p>
+          <SampleSheet />
+          <div className="grid2" style={{ marginTop: 10 }}>
+            <button className="primary" onClick={() => {
+              setDraft({ ...draft, ...SAMPLE_SHEET });
+              setNote("예시 결과지에서 읽은 값이에요(가상). 실제 결과지라면 여기서 값이 맞는지 확인해요.");
+              setStep("form");
+            }}>읽은 값 채우기</button>
+            <button className="ghost" onClick={() => setStep("pick")}>돌아가기</button>
+          </div>
+        </div>
       )}
 
       {step === "imgconsent" && (

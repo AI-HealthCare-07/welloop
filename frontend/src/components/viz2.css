@@ -10,10 +10,13 @@
 .bp-band-name b { color: var(--ink); font-size: 14px; margin-left: 2px; }
 .bp-band { position: relative; height: 10px; margin-top: 4px; border-radius: 5px; overflow: visible; }
 .bp-band .z { position: absolute; top: 0; bottom: 0; }
-.bp-band .z.in { background: var(--line); }
-.bp-band .z.out { background: var(--accent-soft); }
+.bp-band .z.t0 { background: var(--line); }
+.bp-band .z.t1 { background: var(--accent-soft); }
+.bp-band .z.t2 { background: var(--accent); opacity: .35; }
+.bp-band .z.t3 { background: var(--accent); opacity: .6; }
 .bp-band .z:first-child { border-radius: 5px 0 0 5px; }
-.bp-band .z:nth-child(3) { border-radius: 0 5px 5px 0; }
+.bp-band .z:nth-last-child(2) { border-radius: 0 5px 5px 0; }
+.bp-band-where { margin-left: 4px; color: var(--ink); font-weight: 600; }
 .bp-mark { position: absolute; top: -4px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--card); border: 3px solid var(--ink); box-sizing: border-box; opacity: 0; transition: left .6s cubic-bezier(.2,.8,.2,1), opacity .3s; }
 .bp-mark.on { opacity: 1; }
 .bp-band-ticks { position: relative; height: 16px; margin-top: 4px; font-size: 10.5px; color: var(--muted); }
@@ -55,3 +58,10 @@ details[open] > .em-summary .em-peek { display: none; }
   .bp-mark, .rm-ring, .tg-col { transition: none; }
   .g-steps li { animation: none; }
 }
+
+/* 예시 결과지 (sampleSheet.tsx) */
+.sample-sheet { width: 100%; max-width: 360px; display: block; margin: 0 auto; }
+.sample-sheet .read { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+.sample-sheet .row { opacity: .25; transition: opacity .35s; }
+.sample-sheet.on .row { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .sample-sheet .row { transition: none; } }

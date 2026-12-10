@@ -1,8 +1,9 @@
 // 혈압 기록 시각화 (2026-12-10 인터페이스 개선 2단계).
 // - 증상 칩: 점으로 이어 붙인 긴 증상 문장을 아이콘 칩으로 보여 준다. 문항과 판정 로직은 그대로다.
 // - 구간 막대: 넣은 수치가 지금 앱의 혈압 안전 기준(SR-035)에서 어디쯤인지 보여 준다. 진단 표시가 아니고 색은 중립색이다(SR-012).
-//   기준 밖 구간만 옅은 강조색으로 칠한다. 경계값은 logic/challenges.ts bpLevel과 같아야 한다.
-//   shortcut: SR-035 구간 개정(요구사항 PR #148, 220/180/160/135 · 90/80)이 머지되면 BP_ZONES와 bpLevel을 같이 고친다.
+//   일반 범위 밖 구간은 멀어질수록 진한 같은 색으로 칠한다(빨강·초록 신호색 없음).
+//   구간은 SR-035 혈압 구간 7개(요구사항 #148, 챌린지 설계서 8장 #152)를 따른다.
+//   shortcut: logic/challenges.ts bpLevel(안전 제한 판정)은 은지님 #148 후속에서 같은 경계로 맞춘다.
 // - 재측정 타이머: "1~2분 쉬고 다시 재 보세요" 안내 옆에서 1분을 세어 준다. 119 안내를 늦추지 않도록 응급 안내에는 붙이지 않는다.
 import { useEffect, useState } from "react";
 import { ICONS, type IconKey } from "./vizIcons";
@@ -24,7 +25,7 @@ export const LOW_BP_SYMPTOMS: { icon: IconKey; text: string }[] = [
   { icon: "dizzy", text: "어지러움" },
   { icon: "nausea", text: "메스꺼움" },
   { icon: "faint", text: "기절" },
-  { icon: "tired", text: "피로" },
+  // 피로는 넣지 않는다: 비특이적 증상이라 응급 안내가 지나치게 많아질 수 있다 (SR-035, #148)
   { icon: "neck", text: "목이나 허리 통증" },
   { icon: "head", text: "두통" },
   { icon: "blur", text: "흐릿하게 보임" },
@@ -41,32 +42,57 @@ export function SymptomChips({ items, label }: { items: { icon: IconKey; text: s
   );
 }
 
-// [축 최소, 낮음 경계, 높음 경계, 축 최대] (mmHg). 낮음: 값 < 낮음 경계, 매우 높음: 값 > 높음 경계 — bpLevel과 같다.
-const BP_ZONES = {
-  sbp: { name: "수축기", min: 60, low: 90, high: 180, max: 240 },
-  dbp: { name: "이완기", min: 30, low: 60, high: 120, max: 150 },
-} as const;
+// SR-035 혈압 구간 (mmHg). to는 그 구간의 위쪽 끝(미만). 수축기·이완기를 따로 그린다.
+// tone: 0 일반 범위, 1~3 일반 범위에서 멀어질수록 진하게.
+type Zone = { to: number; name: string; tone: 0 | 1 | 2 | 3 };
+const BP_ZONES: Record<"sbp" | "dbp", { name: string; min: number; max: number; zones: Zone[] }> = {
+  sbp: {
+    name: "수축기", min: 60, max: 240,
+    zones: [
+      { to: 80, name: "극심한 저혈압", tone: 3 },
+      { to: 90, name: "저혈압", tone: 2 },
+      { to: 135, name: "일반 범위", tone: 0 },
+      { to: 160, name: "일반 고혈압", tone: 1 },
+      { to: 181, name: "높은 혈압", tone: 1 }, // 160 이상 180 이하
+      { to: 220, name: "매우 높은 혈압", tone: 2 }, // 180 초과
+      { to: Infinity, name: "극심한 고혈압", tone: 3 }, // 220 이상
+    ],
+  },
+  dbp: {
+    name: "이완기", min: 40, max: 140,
+    zones: [
+      { to: 60, name: "저혈압", tone: 2 },
+      { to: 85, name: "일반 범위", tone: 0 },
+      { to: 100, name: "일반 고혈압", tone: 1 },
+      { to: 121, name: "높은 혈압", tone: 1 }, // 100 이상 120 이하
+      { to: Infinity, name: "매우 높은 혈압", tone: 2 }, // 120 초과
+    ],
+  },
+};
+
+export function bpZoneName(kind: "sbp" | "dbp", v: number): string {
+  return BP_ZONES[kind].zones.find((z) => v < z.to)!.name;
+}
 
 function BandRow({ kind, value, on }: { kind: keyof typeof BP_ZONES; value: number; on: boolean }) {
   const z = BP_ZONES[kind];
   const pct = (v: number) => ((Math.min(Math.max(v, z.min), z.max) - z.min) / (z.max - z.min)) * 100;
-  const lowP = pct(z.low), highP = pct(z.high);
-  const where = value < z.low ? "낮음" : value > z.high ? "매우 높음" : "기준 안";
+  const where = bpZoneName(kind, value);
+  let from = z.min;
+  const segs = z.zones.map((s) => { const seg = { ...s, l: pct(from), r: pct(Math.min(s.to, z.max)) }; from = Math.min(s.to, z.max); return seg; });
+  // 경계 숫자는 일반 범위 양 끝과 응급 경계만 적는다 (좁은 화면에서 겹치지 않게)
+  const ticks = kind === "sbp" ? [80, 90, 135, 180, 220] : [60, 85, 120];
   return (
     <div className="bp-band-row">
-      <span className="bp-band-name">{z.name} <b>{value}</b></span>
+      <span className="bp-band-name">{z.name} <b>{value}</b> <span className="bp-band-where">{where}</span></span>
       <div className="bp-band" role="img" aria-label={`${z.name} ${value} mmHg, 앱 안전 기준에서 ${where} 구간`}>
-        <span className="z out" style={{ left: 0, width: `${lowP}%` }} />
-        <span className="z in" style={{ left: `${lowP}%`, width: `${highP - lowP}%` }} />
-        <span className="z out" style={{ left: `${highP}%`, width: `${100 - highP}%` }} />
+        {segs.map((s, i) => (
+          <span key={s.name + i} className={`z t${s.tone}`} style={{ left: `${s.l}%`, width: `${s.r - s.l}%` }} />
+        ))}
         <span className={`bp-mark ${on ? "on" : ""}`} style={{ left: `${on ? pct(value) : 50}%` }} />
       </div>
       <div className="bp-band-ticks" aria-hidden="true">
-        <span style={{ left: `${lowP / 2}%` }}>낮음</span>
-        <span style={{ left: `${lowP}%` }} className="tick">{z.low}</span>
-        <span style={{ left: `${(lowP + highP) / 2}%` }}>기준 안</span>
-        <span style={{ left: `${highP}%` }} className="tick">{z.high}</span>
-        <span style={{ left: `${(highP + 100) / 2}%` }}>매우 높음</span>
+        {ticks.map((t) => <span key={t} style={{ left: `${pct(t)}%` }} className="tick">{t}</span>)}
       </div>
     </div>
   );
