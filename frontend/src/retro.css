@@ -1,6 +1,6 @@
 /* 챌린지 탭 뉴트로 테마 (챌린지 설계서 v0.3 5.8). 디자인은 은지 데모(wf_demo_v03)를 옮겼고, 문구·동작은 프로토타입 그대로다.
    MainLayout이 /challenges 아래 화면에만 .retro를 붙인다. 다른 탭은 styles.css 토큰을 그대로 쓴다. */
-@import url("https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&family=Noto+Serif+KR:wght@700;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&family=Nanum+Pen+Script&family=Noto+Serif+KR:wght@700;900&display=swap");
 
 .retro {
   --card: #fffaf0;
@@ -127,3 +127,50 @@
 .retro .memolead { font-family: "Jua", "Gowun Dodum", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--stamp); letter-spacing: .02em; margin-bottom: 4px; }
 .retro .memoline { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: 1rem; padding: 5px 0 4px; border-bottom: 1px dashed #c9b88f; }
 .retro .memoline:last-child { border-bottom: 0; }
+
+/* 맞춤 챌린지: 원 안에 빨간 체크, 모두 선택 */
+.retro .check { position: relative; background: #fffaf0; border-color: #b9a77f; }
+.retro .check.on { background: #fffaf0; border-color: var(--board); }
+.retro .check.on::after { content: ""; position: absolute; left: 6px; top: 1px; width: 6px; height: 12px; border: solid var(--stamp); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.retro .selall { display: flex; align-items: center; gap: 8px; font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: .95rem; cursor: pointer; }
+.retro .selall input { width: 18px; height: 18px; accent-color: var(--board); }
+.retro .t .titlesub { font-size: .8em; }
+
+/* 생활통지표: 옛 통지표 양식 (칸 표 · 손글씨 · 도장) */
+.tongji { background: #fffdf4; border: 1px solid #cdbf9c; padding: 14px 12px 16px; box-shadow: 0 3px 6px rgba(80, 60, 30, .18); color: #2f2a22; }
+.tj-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.tj-title { font-weight: 700; letter-spacing: .4em; font-size: 1.1rem; }
+.tj-sec { font-weight: 700; font-size: .92rem; margin: 14px 0 6px; }
+.tj-grid { width: 100%; border-collapse: collapse; border: 2px solid #3b3326; table-layout: fixed; font-size: .8rem; }
+.tj-grid th, .tj-grid td { border: 1px solid #3b3326; padding: 6px 2px; text-align: center; vertical-align: middle; word-break: keep-all; }
+.tj-grid th { font-weight: 400; font-size: .74rem; line-height: 1.25; background: #f7f0dc; }
+.tj-grid .rowh { width: 4.2em; }
+.tj-grid td { height: 2.2em; }
+.hand { font-family: "Nanum Pen Script", cursive; font-size: 1.35rem; color: #26304a; line-height: 1; }
+.tj-grid td.note { text-align: left; padding: 8px 10px; }
+.tj-grid td.note .hand { font-size: 1.3rem; line-height: 1.3; }
+.tj-grid td.seal { height: 3em; }
+.tj-seal { display: inline-flex; width: 34px; height: 34px; border-radius: 50%; border: 2px solid #c0392b; color: #c0392b; font-size: .62rem; font-weight: 700; align-items: center; justify-content: center; transform: rotate(-10deg); opacity: .85; }
+.tj-foot { font-size: .8rem; margin: 8px 0 0; color: #5a4a36; }
+
+/* 글이 많은 챌린지 화면(안내서·양은 도시락·맞춤 챌린지·생활통지표 아래 설명): 글꼴은 같은 명조(고운바탕).
+   크기를 키우고, 진한 색 + 얇은 외곽선으로 획을 조금 두껍게 */
+.rpage.readable .card p { font-size: 15.5px !important; line-height: 1.7 !important; color: #2a241b; -webkit-text-stroke: .25px currentColor; }
+.rpage.readable .card .sub, .rpage.readable > .sub, .rpage.readable .tj-foot { font-size: 14.5px !important; line-height: 1.6 !important; color: #3d3326; -webkit-text-stroke: .2px currentColor; }
+.rpage.readable .t { font-size: 16px; font-weight: 700; color: #2a241b; }
+.rpage.guide .t { font-size: 17px; }
+.rpage.readable .d { font-size: 14px; color: #3d3326; -webkit-text-stroke: .2px currentColor; }
+.rpage.readable .notice span:last-child { font-size: 14px; line-height: 1.6; color: #2a241b; }
+.rpage.readable .dnote { font-size: 15px; color: #2a241b; -webkit-text-stroke: .2px currentColor; }
+.rpage.guide .gmeta { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(120, 95, 55, .08); border: 1px dashed #cdbf9c; display: flex; flex-direction: column; gap: 6px; }
+.rpage.guide .gmrow { display: flex; gap: 8px; align-items: baseline; font-size: 13px; line-height: 1.5; color: #4a3e2e; }
+.rpage.guide .gmtag { flex: none; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--board); color: #f3efe2; }
+/* 생활통지표: 표 아래 설명 두 줄만 같은 방식으로 키운다 (표 안 손글씨는 그대로) */
+.rpage.rc .tj-foot, .rpage.rc > .sub { font-size: 14.5px; line-height: 1.6; color: #3d3326; -webkit-text-stroke: .2px currentColor; }
+/* 양은 도시락 확인 항목 ○/✕ (WELLOOP 로고 주황 #b85a3e): 누른 쪽만 또렷하게, 안 누른 쪽은 흐리게 */
+.retro .seg.ox button { display: flex; align-items: center; justify-content: center; line-height: 1; padding: 6px 12px; color: #b85a3e; }
+.retro .seg.ox:has(button.on) button:not(.on) { opacity: .35; }
+.retro .seg.ox button.on { background: #f9e1d7; color: #b85a3e; }
+/* 등푸른 생선 +1회: ○/✕ 버튼과 같은 모서리 둥근 네모 상자, 글자는 한 줄 */
+.retro .pill.fishbtn { flex: none; white-space: nowrap; border-radius: 10px; border: 1px solid var(--line); background: #fffaf0; color: #b85a3e; font-weight: 700; font-size: 14px; padding: 7px 14px; }
+.retro .pill.fishbtn.on { background: #f9e1d7; }

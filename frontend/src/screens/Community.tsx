@@ -49,13 +49,13 @@ function Board() {
   const [topic, setTopic] = useState<Topic>("폐경 증상 이야기");
   return (
     <>
-      {/* REQ-COMM-003 상단 고정 안내 · REQ-COMM-002 공개 범위 안내: ⓘ로 접어 둔다 */}
+      {/* REQ-COMM-003 상단 고정 안내: 접지 않고 항상 한 줄로 보인다 */}
+      <p className="commfixed" role="note">
+        <span aria-hidden>!</span>이곳은 이용자 간 경험 나눔이며 의료 상담이 아니에요. 진단·약은 의료진과 상의하세요.
+      </p>
+      {/* REQ-COMM-002 공개 범위 안내: ⓘ로 접어 둔다 */}
       <div>
         <InfoToggle label="이용 상 주의사항">
-          <div className="notice warn">
-            <span>!</span>
-            <span>이곳은 이용자 간 경험 나눔이며 의료 상담이 아니에요. 진단·약은 의료진과 상의하세요.</span>
-          </div>
           <div className="notice">
             <span>ⓘ</span>
             <span>쓴 글은 로그인한 모든 이용자가 볼 수 있어요. 닉네임으로만 표시되고, 내 글은 언제든 고치거나 지울 수 있어요. 건강 기록·구슬 수는 자동으로 올라가지 않아요.</span>

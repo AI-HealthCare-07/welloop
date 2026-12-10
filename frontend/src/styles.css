@@ -273,3 +273,5 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .kname { font-size: 1.5rem; font-weight: 700; margin: 2px 0 6px; }
 .kprize { display: flex; flex-wrap: wrap; gap: 6px; }
 .kprize span { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.commfixed { display: flex; gap: 8px; align-items: baseline; margin: 0 0 2px; padding: 7px 12px; border-radius: 10px; background: #fff4e0; color: #7a5a1e; font-size: 12.5px; line-height: 1.45; }
+.commfixed > span { font-weight: 700; }

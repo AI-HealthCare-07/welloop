@@ -144,7 +144,7 @@ export default function ExerciseGame() {
   );
 
   return (
-    // 양은 냄비·금연 출석부와 같은 갱지 바탕
+    // 양은 도시락·금연 출석부와 같은 갱지 바탕
     <div className="rpage">
       <div className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code={c.code} /></h1></div>
       {howMemo[c.code] ? (

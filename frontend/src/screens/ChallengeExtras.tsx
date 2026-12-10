@@ -4,7 +4,8 @@ import { challengeIcon } from "./ChallengePicker";
 import { challenges, weeklyRates } from "../mocks/data";
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
-import { useChallengeViews, useMarbles, useProgress } from "../state/views";
+import { useChallengeViews, useMarbles } from "../state/views";
+import { BackBar, BoardTitle, boardName, useBoardProgress } from "./Challenges";
 import { weeklyRatesFromDashboard } from "../api/engagement";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 
@@ -14,7 +15,7 @@ export function ReportCard() {
   const { selectedChallenges, live, server, sv } = useApp();
   const views = useChallengeViews().filter((v) => selectedChallenges.includes(v.code));
   const m = useMarbles();
-  const weeklyProgress = useProgress();
+  const weeklyProgress = useBoardProgress(); // 교실 칠판과 같은 기준 (금연은 이번 주 출석일 ÷ 7일)
   const levelOf = (code: string) => server.active?.items.find((i) => i.code === code && i.status !== "ENDED")?.week_level ?? 1;
   const req = useAsync();
   // 서버 모드: 주간 달성률 이력은 대시보드(challenge_achievement_trends)에서, 단계 조정 제안은 GET /challenges/weekly-transition
@@ -23,33 +24,68 @@ export function ReportCard() {
   const recorded = rates.filter((w) => w.rate != null).length;
   const suggestions = (server.transition?.items ?? []).filter((i) => i.suggestion_type && i.suggestion_type !== "MAINTAIN");
 
+  const teacher = views.length ? "이번 주도 자기 속도로 잘 이어 가고 있어요." : "하고 싶은 챌린지를 골라 보세요.";
+
+  // 옛 생활통지표 양식 (칸 표 + 손글씨 + 도장). 내용은 프로토타입 그대로이고, 성적 등급(수우미양가)은 쓰지 않는다.
   return (
-    <>
-      <div className="paper">
-        <div className="paper-head">
-          <span>생 활 통 지 표</span>
+    <div className="rpage rc">
+      <span className="titleback"><BackBar /><h1 className="dtitle">생활통지표</h1></span>
+      <div className="tongji">
+        <div className="tj-head">
+          <span className="tj-title">생 활 통 지 표</span>
           {m.total > 0 && <span className="stamp">참 잘했어요</span>}
         </div>
-        <table className="ledger">
-          <thead><tr><th>챌린지</th><th>이번 주</th><th>단계</th></tr></thead>
+
+        <div className="tj-sec">1. 챌린지 실천 상황</div>
+        <table className="tj-grid">
+          <thead>
+            <tr>
+              <th className="rowh">구분</th>
+              {views.map((v) => <th key={v.code}>{boardName[v.code][0]}</th>)}
+            </tr>
+          </thead>
           <tbody>
-            {views.map((v) => {
-              const p = weeklyProgress(v.code);
-              // 안전 조건으로 쉬는 챌린지는 미달성이 아니라 "쉬는 중" (REQ-CHAL-008)
-              const cell = v.locked ? "쉬는 중" : p.rate == null ? (v.code === "SMK-10" ? p.label : "기록 없음") : `${Math.round(p.rate * 100)}%`;
-              return (
-                <tr key={v.code}>
-                  <td>{challengeIcon[v.category]} {v.title}</td>
-                  <td>{cell}</td>
-                  <td>{v.levels ? `${live ? levelOf(v.code) : 1}단계` : "-"}</td>
-                </tr>
-              );
-            })}
+            <tr>
+              <th className="rowh">이번 주</th>
+              {views.map((v) => {
+                const p = weeklyProgress(v.code);
+                // 안전 조건으로 쉬는 챌린지는 미달성이 아니라 "쉬는 중" (REQ-CHAL-008). 기록 없는 칸은 0이 아니라 빈칸
+                const cell = v.locked ? "쉬는 중" : p.rate == null ? "" : `${Math.round(p.rate * 100)}%`;
+                return <td key={v.code} aria-label={cell || "기록 없음"}><span className="hand">{cell}</span></td>;
+              })}
+            </tr>
+            <tr>
+              <th className="rowh">단계</th>
+              {views.map((v) => <td key={v.code}><span className="hand">{v.levels ? `${live ? levelOf(v.code) : 1}단계` : "-"}</span></td>)}
+            </tr>
+            <tr>
+              <th className="rowh">특기<br />사항</th>
+              <td className="note" colSpan={Math.max(views.length, 1)}><span className="hand">{teacher}</span></td>
+            </tr>
           </tbody>
         </table>
-        <p className="paper-line">지난 {live ? rates.length : 5}주 중 {recorded}주를 기록했어요. 기록하지 않은 주는 0점이 아니라 빈칸으로 남겨요.</p>
-        <p className="paper-line">지금까지 모은 구슬 <b>{m.total}개</b> (유리 {m.glass} · 사이다 {m.cider} · 호박색 {m.amber})</p>
-        <p className="paper-line">담임 한마디: {views.length ? "이번 주도 자기 속도로 잘 이어 가고 있어요." : "하고 싶은 챌린지를 골라 보세요."}</p>
+
+        <div className="tj-sec">2. 구슬 모음 상황</div>
+        <table className="tj-grid">
+          <thead><tr><th>유리구슬</th><th>사이다 구슬</th><th>호박색 구슬</th><th>모두</th></tr></thead>
+          <tbody><tr>
+            <td><span className="hand">{m.glass}</span></td><td><span className="hand">{m.cider}</span></td>
+            <td><span className="hand">{m.amber}</span></td><td><span className="hand">{m.total}</span></td>
+          </tr></tbody>
+        </table>
+
+        <div className="tj-sec">3. 주별 확인</div>
+        <table className="tj-grid">
+          <thead><tr>{rates.map((w) => <th key={w.week}>{w.week}</th>)}</tr></thead>
+          <tbody><tr>
+            {rates.map((w) => (
+              <td key={w.week} className="seal" aria-label={w.rate == null ? "기록 없음" : "기록함"}>
+                {w.rate != null && <span className="tj-seal">확인</span>}
+              </td>
+            ))}
+          </tr></tbody>
+        </table>
+        <p className="tj-foot">지난 {rates.length}주 중 {recorded}주를 기록했어요. 기록하지 않은 주는 0점이 아니라 빈칸으로 남겨요.</p>
       </div>
       {!live ? (
         <p className="sub">단계 조정(3단계 100% 4주 → 유지 모드 등)은 주간 판정 로직이 연결되면 여기에 보여요.</p>
@@ -71,7 +107,7 @@ export function ReportCard() {
         </div>
       )}
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
-    </>
+    </div>
   );
 }
 
@@ -88,18 +124,23 @@ export function ChallengeGuide() {
     return () => clearTimeout(t);
   }, [focus]);
   return (
-    <>
-      <h1>챌린지 안내서</h1>
+    <div className="rpage readable guide">
+      <span className="titleback"><BackBar /><h1 className="dtitle">챌린지 안내서</h1></span>
       <p className="sub">챌린지는 생활습관 실천을 돕는 도구예요. 질병을 예방하거나 치료한다는 뜻은 아니에요.</p>
       {challenges.map((c) => (
         <div key={c.code} id={`guide-${c.code}`} className="card" style={{ scrollMarginTop: 12, ...(hi === c.code ? { outline: "2px solid var(--accent)" } : {}) }}>
           <div className="list-row" style={{ marginBottom: 8 }}>
             <div className="ico">{challengeIcon[c.category]}</div>
-            <div><div className="t">{c.title}</div><div className="d">{c.levels ? `주 ${c.levels.join(" → ")}${c.unit} (1→3단계)` : "단계 없음 · 매일"}</div></div>
+            <div><div className="t"><BoardTitle code={c.code} /></div><div className="d">{c.levels ? `주 ${c.levels.join(" → ")}${c.unit} (1→3단계)` : "단계 없음 · 매일"}</div></div>
           </div>
           <p style={{ fontSize: 13, margin: "0 0 6px", lineHeight: 1.6 }}>{c.how}</p>
-          {c.game && <p className="sub" style={{ margin: "0 0 6px" }}>게임: {c.game.name} · {c.game.posture === "SEATED" ? "앉아서" : "서서 (의자 잡기 허용)"} · 1분 한 판은 따라 하기 쉽게 정한 서비스 기준이에요</p>}
-          <p className="sub" style={{ margin: 0 }}>근거: {c.evidence}</p>
+          {/* 게임·근거는 본문과 구분해 작은 상자에 이름표를 붙여 둔다 */}
+          <div className="gmeta">
+            {c.game && (
+              <div className="gmrow"><span className="gmtag">게임</span><span>{c.game.name} · {c.game.posture === "SEATED" ? "앉아서" : "서서 (의자 잡기 허용)"} · 1분 한 판은 따라 하기 쉽게 정한 서비스 기준이에요</span></div>
+            )}
+            <div className="gmrow"><span className="gmtag">근거</span><span>{c.evidence}</span></div>
+          </div>
         </div>
       ))}
       <div className="card">
@@ -110,7 +151,7 @@ export function ChallengeGuide() {
         </p>
       </div>
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
-    </>
+    </div>
   );
 }
 

@@ -24,8 +24,8 @@ const route: Record<Code, string> = {
 };
 
 /** 칠판에 쓰는 이름: 놀이 이름 + 작은 글씨로 실제 챌린지 이름 */
-const boardName: Record<Code, [string, string]> = {
-  "DIT-10": ["양은 냄비", "식단사진기록"],
+export const boardName: Record<Code, [string, string]> = {
+  "DIT-10": ["양은 도시락", "식단사진기록"],
   "SMK-10": ["금연 출석부", "금연연속일수"],
   "ACT-11": ["연탄 부수기", "제자리 걷기"],
   "ACT-12": ["딱지 치기", "스쿼트"],
@@ -76,7 +76,7 @@ export function BackToClass() {
  * 교실·챌린지 화면에 보이는 진행. 금연은 이번 주(월~일) 출석일 ÷ 7일로 보여 준다.
  * 개근·정근 계산과 구슬은 그대로다. 서버 모드는 날짜별 출석 조회 API가 없어 이 기기에 남긴 기록만 센다.
  */
-function useBoardProgress(): (code: Code) => WeeklyProgress {
+export function useBoardProgress(): (code: Code) => WeeklyProgress {
   const { logs } = useApp();
   const progress = useProgress();
   return (code) => {
