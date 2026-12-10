@@ -73,7 +73,7 @@ export function Login() {
 
 const labels: Record<keyof NotificationSettings, string> = {
   challenge: "챌린지 실천 알림",
-  record: "건강 기록 알림 (혈압·허리둘레)",
+  record: "건강 기록 알림 (혈압)", // 허리둘레 측정 독려 알림은 제외 (12/10 정책, 자율 기록만)
   checkup: "검진 안내",
   weekly: "생활통지표(주간 결과)",
 };

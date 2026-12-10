@@ -235,13 +235,13 @@ class TestNotificationGeneration(TestCase):
         await service.generate_daily_notifications(user.id, kst(today_kst() + timedelta(days=1), 10))
         assert len(await self._reminders(user)) == 1
 
-    async def test_waist_weekly_notification_disabled(self):
-        """MSG-065: 카테고리 수락(user_categories) 판정 전까지 생성하지 않음."""
+    async def test_no_waist_reminder(self):
+        """허리둘레 측정 독려 알림은 기능 자체를 제외했다 (12/10 정책). 기록이 오래돼도 만들지 않는다."""
         user = await self._user_with_challenge("gen_waist@example.com")
         await HealthLog.create(user=user, log_date=today_kst() - timedelta(days=14), waist_size=Decimal("84.0"))
         await ns.NotificationService().generate_daily_notifications(user.id, kst(today_kst(), 10))
-        assert ns.WAIST_NOTIFICATION_ENABLED is False
         assert await Notification.filter(user_id=user.id, ntf_type=NotificationType.HEALTH_RECORD).count() == 0
+        assert not hasattr(ns, "TPL_WAIST")
 
     async def test_reminder_stops_after_28_days_and_restart_once(self):
         user = await self._user_with_challenge("gen4@example.com", started_days_ago=40)
