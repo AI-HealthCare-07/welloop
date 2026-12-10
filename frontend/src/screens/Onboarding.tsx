@@ -157,9 +157,17 @@ export default function Onboarding() {
             <div className="card">
               <h2>계정 만들기</h2>
               <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-              <label className="field" style={{ marginTop: 10 }}>비밀번호 (8자 이상)<input type={showPw ? "text" : "password"} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
-              <label className="sub" style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
-                <input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />비밀번호 보기
+              <label className="field" style={{ marginTop: 10 }}>비밀번호 (8자 이상)
+                <span className="pw-wrap">
+                  <input type={showPw ? "text" : "password"} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+                  <button type="button" className="pw-eye" aria-label={showPw ? "비밀번호 숨기기" : "비밀번호 보기"} aria-pressed={showPw} onClick={() => setShowPw(!showPw)}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                      <circle cx="12" cy="12" r="3" />
+                      {showPw && <line x1="3" y1="3" x2="21" y2="21" />}
+                    </svg>
+                  </button>
+                </span>
               </label>
               <p className="sub" style={{ margin: "8px 0 0" }}>{live ? "대문자·소문자·숫자·특수문자를 하나씩 넣어 주세요." : "지금은 프로토타입이라 실제 계정은 만들어지지 않아요."}</p>
             </div>
