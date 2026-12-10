@@ -1,8 +1,8 @@
 """통합 모델 적용 조건 판정(A/B/C)과 B 분기 예측·SHAP (API 20~24번).
 
 REQ-PRED-001·002·004·005·007·011·012, DR-030, §2 분기표. 규칙은 프론트엔드 logic/judgeUser.ts와 같다.
-  - C 우선: 남성 / 고LDL 진단·지질강하제 복용·모름 / LDL-C 160 이상 / TG 400 이상 /
-    유효한 LDL-C가 있는데 TG 미확인 / Q0 해당·모름 / 폐경 단계 판정 불가 /
+  - C 우선: 남성 / 고LDL 진단·지질강하제 복용·모름 / LDL-C 160 이상 /
+    유효한 LDL-C가 있는데 TG 400 이상 또는 미확인 (만료 검사의 TG는 보지 않음) / Q0 해당·모름 / 폐경 단계 판정 불가 /
     나이 42~56 밖(유효 LDL-C가 있으면 검사 당시, 없으면 현재 만 나이) / LDL-C 25 미만
   - A: C 사유 없음 + 유효한 LDL-C 없음(미보유 LDL_MISSING, 검사일부터 2년 경과 LDL_EXPIRED)
   - B: 모두 충족 → unified-pct-v0.2-candidate 확률·SHAP (PREDICTION_ENABLED일 때만, SR-040)
@@ -114,7 +114,9 @@ def _ldl_reasons(valid_ldl: int | None, checkup: CheckupRecord | None) -> list[R
         reasons.append(ReasonCode.LDL_OVER_190)
     elif valid_ldl is not None and valid_ldl >= policy.LDL_MODEL_MAX_EXCL:
         reasons.append(ReasonCode.LDL_OVER_160)
-    if checkup is not None and checkup.tg_status == TgStatus.OVER_400:
+    # TG 상태는 유효한 LDL-C가 있는 검사에서만 본다. 유효기간이 지난 검사는 TG와 관계없이
+    # LDL-C 미보유와 같게 처리한다(다른 C 사유가 없으면 A) — 2026-12-10 기획 결정(#137 리뷰).
+    if valid_ldl is not None and checkup is not None and checkup.tg_status == TgStatus.OVER_400:
         reasons.append(ReasonCode.LDL_TG_OVER_400)
     elif valid_ldl is not None and checkup is not None and checkup.tg_status == TgStatus.UNKNOWN:
         reasons.append(ReasonCode.TG_UNKNOWN)  # 유효한 LDL-C가 있을 때만 (PR #128·129)

@@ -45,7 +45,8 @@ export function buildGuidance(a: Assessment): GuidanceItem[] {
     // LDL-C 안내 문구 (챌린지 설계서 v0.3 4.2). 분류 이름(경계·높음)은 판정처럼 보여주지 않는다.
     if (c.ldl >= 190) items.push({ icon: "warn", text: "가까운 시일 안에 진료를 받아 보세요." });
     else if (c.ldl >= 160) items.push({ icon: "warn", text: "검사 결과는 의료진과 상의해 보세요." });
-    if (c.tg_status === "GE_400") items.push({ icon: "info", text: "중성지방이 400 이상이라 의료진 상담을 먼저 권해요." });
+    // 만료 검사의 TG는 판정·상담 안내에 쓰지 않는다 (백엔드 safety_alert와 같음, 2026-12-10 기획 결정)
+    if (c.tg_status === "GE_400" && !expired) items.push({ icon: "info", text: "중성지방이 400 이상이라 의료진 상담을 먼저 권해요." });
     else if (c.tg_status === "UNKNOWN" && !expired) {
       // TG 미확인은 이상 소견이 아니며 재검사를 권고하지 않는다 (REQ-PRED-004)
       items.push({ icon: "info", text: "같은 검사의 중성지방 400 미만 확인이 필요해요. 결과지에 중성지방이 있으면 검진 결과 고치기에서 바꿀 수 있어요." });

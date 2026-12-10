@@ -100,7 +100,9 @@ export function judgeUser(profile: Profile, a: Assessment, today = todayKey()): 
     age: age ?? -1,
     stage,
     ldl: validLdl ? c!.ldl : null, // 유효기간 경과는 LDL-C 미보유와 같게 본다 → TG 미확인만으로 C가 되지 않는다
-    tgStatus: c ? TG_MAP[c.tg_status] : "unknown",
+    // TG 상태는 유효한 LDL-C가 있는 검사에서만 본다. 만료 검사는 TG와 관계없이 미보유와 같게(다른 C 사유 없으면 A)
+    // — 2026-12-10 기획 결정(#137 리뷰). ldl이 null이면 "unknown"은 C 사유가 되지 않는다.
+    tgStatus: validLdl ? TG_MAP[c!.tg_status] : "unknown",
     diagnosed: a.high_ldl_dx === "YES",
     onLipidDrug: a.lipid_med === "YES",
     menstrualConfounder: a.menstrual_confounder !== "NONE",
