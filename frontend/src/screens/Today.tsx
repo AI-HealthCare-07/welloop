@@ -28,7 +28,7 @@ export default function Today() {
       <h1>평가를 마쳤어요</h1>
       {assessment.consent_health_data && <WeekStreak compact />}
       {j && <ResultCard j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} />}
-      <GuidanceCard items={buildGuidance(assessment)} />
+      <GuidanceCard items={buildGuidance(assessment, profile.sex)} />
       <EmergencyInfoCard />
       {assessment.consent_health_data && c?.ldl != null && (
         <div className="card">
@@ -61,7 +61,8 @@ export default function Today() {
 }
 
 function ResultCard({ j, onCheckup, onReport }: { j: UserJudgment; onCheckup: () => void; onReport: () => void }) {
-  const stageLine = (
+  // 남성은 폐경 단계를 묻지 않아 단계 줄을 숨긴다 (계산 제외 사유 문구는 그대로 보여 준다)
+  const stageLine = j.reasons.includes("SEX_NOT_FEMALE") ? null : (
     <p className="sub" style={{ margin: "0 0 8px" }}>
       문진으로 본 현재 폐경 단계: <b>{STAGE_KO[j.stage]}</b> (진단 아님)
     </p>

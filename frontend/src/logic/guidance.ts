@@ -2,7 +2,7 @@
 // 연구용 예측 확률과 SHAP은 여기서 만들지 않고 결과 카드(Today.tsx, logic/judgeUser.ts)가 따로 보여 준다
 // (현재 프로젝트는 B 분기에 표시, 실제 출시 때 PREDICTION_ENABLED=false로 끈다 — SR-040).
 // 확률을 등급·점수로 바꾸지 않는다(SR-012). 분기 판정은 백엔드가 하고, 여기서는 연결 전까지 같은 규칙을 흉내 낸다.
-import type { Assessment, GuidanceItem } from "../types";
+import type { Assessment, GuidanceItem, Sex } from "../types";
 import { bpLevel } from "./challenges";
 import { todayKey } from "./dates";
 import { isExpired, stageFromAnswers } from "./judgeUser";
@@ -12,7 +12,7 @@ export function stageUndetermined(a: Assessment): boolean {
   return stageFromAnswers(a) === "unknown";
 }
 
-export function buildGuidance(a: Assessment): GuidanceItem[] {
+export function buildGuidance(a: Assessment, sex?: Sex): GuidanceItem[] {
   const items: GuidanceItem[] = [];
   const c = a.checkup;
 
@@ -51,7 +51,8 @@ export function buildGuidance(a: Assessment): GuidanceItem[] {
       items.push({ icon: "info", text: "같은 검사의 중성지방 400 미만 확인이 필요해요. 결과지에 중성지방이 있으면 검진 결과 고치기에서 바꿀 수 있어요." });
     }
   }
-  if (stageUndetermined(a)) {
+  // 남성은 폐경 단계를 묻지 않으므로(가입 시 Q0~Q2 생략) 단계 안내를 하지 않는다
+  if (sex !== "MALE" && stageUndetermined(a)) {
     items.push({ icon: "info", text: "폐경 단계를 알기 어려워 단계별 안내는 하지 않아요." });
   }
   return items;
