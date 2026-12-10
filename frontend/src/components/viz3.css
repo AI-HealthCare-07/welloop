@@ -1,0 +1,34 @@
+/* 시각화 3단계 (2026-12-10 인터페이스 개선). styles.css와 겹치지 않게 따로 둔다. */
+.v3-flow { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; position: relative; }
+.v3-flow li { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; font-size: 11.5px; line-height: 1.35; color: var(--muted); opacity: .3; transform: translateY(4px); transition: opacity .35s, transform .35s; }
+.v3-flow.on li { opacity: 1; transform: none; }
+.v3-flow li:not(:last-child)::after { content: ""; position: absolute; top: 20px; left: calc(50% + 24px); right: calc(-50% + 24px); height: 2px; background: var(--line); }
+.v3-flow-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--phone); border: 1px solid var(--line); color: var(--accent); }
+.v3-flow li.cur .v3-flow-ico { background: var(--accent-soft); border-color: var(--accent); }
+.v3-flow li.cur { color: var(--ink); font-weight: 600; }
+.v3-flow-text { min-width: 0; }
+
+.v3-rings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
+.v3-ring { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); min-width: 0; }
+.v3-ring-arc { transition: stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1); }
+
+.v3-ten { margin-top: 8px; }
+.v3-ten-track { position: relative; height: 10px; border-radius: 5px; background: var(--line); overflow: visible; }
+.v3-ten-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--muted); transition: width .3s ease-out, background .2s; }
+.v3-ten-fill.ok { background: var(--accent); }
+.v3-ten-goal { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); opacity: .6; }
+.v3-ten-label { position: relative; height: 14px; font-size: 10.5px; color: var(--muted); }
+.v3-ten-label span { position: absolute; transform: translateX(-50%); }
+
+.v3-lk { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
+.v3-lk-col { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 12px; line-height: 1.45; min-width: 0; }
+.v3-lk-col b { display: block; font-size: 12.5px; margin-bottom: 4px; }
+.v3-lk-col ul { margin: 0; padding-left: 16px; }
+.v3-lk-col.lost { border-color: var(--accent); }
+@media (max-width: 380px) { .v3-lk { grid-template-columns: 1fr; } }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .v3-flow li, .v3-ring-arc, .v3-ten-fill { transition: none; }
+}
+.v3-flow-note { margin: -4px 0 10px; font-size: 11.5px; color: var(--muted); text-align: right; }

@@ -6,6 +6,7 @@ import { useApp } from "../state/AppState";
 import { Segmented } from "../components/ui";
 import { useActiveItem } from "../state/views";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import { NextMarble } from "../components/viz3";
 
 // 금연 출석부 SMK-10 (챌린지 설계서 v0.3 5.3).
 // - 흡연한 날·기록 없는 날은 표시 없는 빈칸. "결석·실패" 같은 표현을 쓰지 않는다 (SR-034).
@@ -132,7 +133,8 @@ export default function Smoking() {
           </span>
         </div>
       )}
-      <p className="sub">개근 5일마다, 정근 100일마다 호박색 구슬을 받아요. 다시 피워도 받은 구슬은 그대로예요.</p>
+      <NextMarble streak={streak} total={total} />
+      <p className="sub">다시 피워도 받은 구슬은 그대로예요.</p>
     </>
   );
 }

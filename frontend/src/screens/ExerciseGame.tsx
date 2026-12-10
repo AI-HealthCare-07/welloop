@@ -10,6 +10,7 @@ import { useActiveItem, useChallengeViews } from "../state/views";
 import { HOME_EXERCISE } from "../api/challenges";
 import { ApiError, errorText, type SafetyAlertLike } from "../api/client";
 import { SafetyAlertNotice } from "../components/apiNotice";
+import { TenMinBar } from "../components/viz3";
 
 // 집 운동 카메라 게임 (챌린지 설계서 v0.3 5.2.2·5.2.3).
 // - 달성은 1분 타이머로만 판정한다. 카메라 횟수·점수는 달성률·구슬에 쓰지 않는다 (REQ-CHAL-005, REQ-GAME-004).
@@ -194,6 +195,7 @@ export default function ExerciseGame() {
           <label className="field">운동한 시간 (분)
             <input inputMode="numeric" value={manualMin} onChange={(e) => setManualMin(e.target.value.replace(/\D/g, ""))} placeholder="예: 20" />
           </label>
+          {code === "ACT-11" && <TenMinBar minutes={Number(manualMin || 0)} />}
           <button
             className="primary" style={{ width: "100%", marginTop: 10 }} disabled={!manualMin}
             onClick={() => {
