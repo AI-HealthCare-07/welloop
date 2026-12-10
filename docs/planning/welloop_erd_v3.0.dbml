@@ -16,7 +16,7 @@
 // 8. 동의 유형 재정의(일반·민감정보·이미지·Push), 동의 이력 행 단위 저장 (REQ-AUTH-003, SR-036)
 // 9. 알림함(notifications)·Push 구독·문구 템플릿·금지어 규칙(wording_rules) 추가 (REQ-NOTI-001~007, 문구 표준표)
 // 10. 게이미피케이션(주간 요약·연속 기록·배지), 안전 안내 이력(safety_alerts), LLM 사용량, 관리자 접근 이력 보강
-//     안전 기준은 요구사항 정의서 SR-035(2026-12-01): SBP>180 또는 DBP>120, 저혈압 SBP<90 또는 DBP<60, 1~2분 재측정,
+//     안전 기준은 요구사항 정의서 SR-035(2026-12-01, 12/10 #148에서 구간 7개로 개정 — 아래 #148 정합): 1~2분 재측정,
 //     측정 시점 분류(Bp_measure_timing), 안전 제한(SAFETY_HOLD)·해제 근거(Safety_clear_reason), 제한 중 실천 독려 중단
 // 11. 삭제: checkins(기분·스트레스·감정 메모 — 입력 사전에 없음), users.name(입력 사전에 없음), Medication_type
 //     v2.0에서 주석으로 남겨 둔 삭제 항목(가족 공유, SOS 등)은 git 이력(welloop_erd_v2.0.dbml)으로 대신함
@@ -199,6 +199,17 @@
 // 4. 미처리 신고 3건 누적 시 임시 숨김(is_hidden), 처리(resolved_at)는 관리자 기능(4.12). 숨김 기준·금칙어 목록은 도입 전 확정(REQ-COMM-003·004), 지금은 코드 상수
 // 5. 운영(ENV=prod)에서는 SR-042 출시 조건 충족 전까지 커뮤니티 API를 닫음(REQ-COMM-002, #146 리뷰) — 테이블은 만들어 두되 실제 사용자 글은 받지 않음
 // 6. API 명세서에는 아직 없음(P2) — 명세서 반영 시 이 구조에 맞춤. 친구 수락·댓글/공감 알림은 미구현이라 테이블 없음
+//
+// ===== 요구사항 PR #148(SR-035 혈압 구간별 대응 개정) 정합 (2026-12-10) =====
+// 1. 혈압 구간 7개(mmHg): 극심한 고혈압 SBP≥220 · 매우 높은 혈압 SBP>180 또는 DBP>120 · 높은 혈압 SBP≥160 또는 DBP≥100 ·
+//    일반 고혈압 SBP≥135 또는 DBP≥85 · 일반 범위 SBP 90~134 및 DBP 60~84 · 저혈압 SBP<90 또는 DBP<60 · 극심한 저혈압 SBP<80.
+//    극심한 구간 우선, 나머지는 중증도 높은 구간부터. 구간 자체는 저장하지 않고 측정값으로 계산
+// 2. Alert_type 값은 그대로 두고 메모만 새 구간에 맞춤: 극심한 고·저혈압은 최초 측정 즉시 EMERGENCY_119(문진 없음),
+//    매우 높은 혈압·저혈압은 최초 측정부터 restricts_challenge = true(일시 제한), 높은 혈압·일반 고혈압은 제한 없이 재측정 후 CONSULT
+// 3. 고·저혈압 동시 충족(SBP≥135 및 DBP<60, SBP<90 및 DBP≥85)은 오타 확인·재측정 후에도 지속되면 저장하지 않음(NFR-103) — 저장 칸 없음
+// 4. safety_alerts.reason_code 예시에 새 구간 코드 후보 추가. 이름은 백엔드 bp_safety.py 후속 구현 PR에서 확정(현재 코드는 옛 기준 BP_HIGH_180_120·BP_LOW_90_60)
+// 5. Safety_clear_reason.REMEASURE_NORMAL: 재측정 후 일반 범위 회복 때만 해제(증상 없음만으로는 해제 아님), SAFETY_HOLD: 해제 다음 날부터 독려 재개 (#149 리뷰)
+// 6. Notification_type.HEALTH_RECORD 메모에서 "허리둘레 주 1회" 삭제 — 허리둘레 측정 독려 알림 제외(#141), 챌린지 설계서 #152와 맞춤
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -385,7 +396,7 @@ enum User_challenge_status {
   ACTIVE [note: '진행 중']
   MAINTENANCE [note: '유지 모드 (주 1회 확인, 챌린지 설계서 7장)']
   PAUSED [note: '잠시 쉬기 (사용자 선택)']
-  SAFETY_HOLD [note: '안전 제한 (SR-035). 실천 독려 알림 대상에서 제외. 해제 근거는 safety_alerts.cleared_reason, 챌린지별 세부 기준 TBD-015']
+  SAFETY_HOLD [note: '안전 제한 (SR-035). 실천 독려 알림 대상에서 제외, 해제 다음 날부터 독려 재개(REQ-NOTI-002). 해제 근거는 safety_alerts.cleared_reason, 챌린지별 세부 기준 TBD-015']
   ENDED [note: '종료·변경 — 사유는 user_challenges.end_reason']
 }
 
@@ -455,11 +466,11 @@ enum Meal_type {
 // --- 안전·알림·문구 ---
 
 enum Alert_type {
-  EMERGENCY_119 [note: '응급 의심 증상(혈압 수치·측정 시점과 무관) 또는 저혈압 + 실신·의식 변화·급격한 악화 → 119/응급실 안내 (SR-033, SR-035)']
-  REMEASURE [note: '이상 혈압(SBP>180 또는 DBP>120, SBP<90 또는 DBP<60) 증상 없음 → 1~2분 후 재측정 권고. 오늘·1~2일 전 측정값도 현재 재측정 권고 (SR-035)']
-  CONTACT_CLINICIAN [note: '재측정 후에도 SBP>180 또는 DBP>120 → 가능한 한 빨리 의료진 연락 (SR-035)']
-  CLINIC_VISIT [note: '저혈압(SBP<90 또는 DBP<60)과 증상 지속 → 의료진 진료 안내 (SR-035)']
-  CONSULT [note: '의료진 상담 권유 (LDL 160·190, TG 400, 주간 평균 135/85 등)']
+  EMERGENCY_119 [note: '119 안내 (SR-033, SR-035): 공통 응급 증상(혈압 수치·측정 시점과 무관), 극심한 고혈압 SBP≥220·극심한 저혈압 SBP<80(최초 측정 즉시, 문진 없음), 재측정 후 매우 높은 혈압·저혈압 지속 + 관련 증상 하나라도 있음. 정상 수치만으로 해제하지 않음']
+  REMEASURE [note: '일반 범위 밖 혈압(SBP≥135 또는 DBP≥85, SBP<90 또는 DBP<60) → 1~2분 후 재측정 권고. 매우 높은 혈압·저혈압은 최초 측정부터 일시 제한(restricts_challenge). 오늘·1~2일 전 측정값도 현재 재측정 권고 (SR-035). 극심한 구간은 EMERGENCY_119와 함께 표시하되 신고를 지연하지 않음']
+  CONTACT_CLINICIAN [note: '재측정 후에도 매우 높은 혈압(SBP>180 또는 DBP>120) + 고혈압 증상 없음 → 당일 의료진 상담·진료, 일시 제한 유지 (SR-035)']
+  CLINIC_VISIT [note: '재측정 후에도 저혈압(SBP<90 또는 DBP<60) + 저혈압 증상 없음 → 당일 의료진 상담·진료, 일시 제한 유지 (SR-035)']
+  CONSULT [note: '의료진 상담 권유 (LDL 160·190, TG 400, 주간 평균 135/85 등). 재측정 후 높은 혈압(SBP≥160 또는 DBP≥100) 지속 → 가까운 시일 내 상담·진료, 일반 고혈압(SBP≥135 또는 DBP≥85) 지속 → 높은 혈압 안내. 둘 다 챌린지 제한 없이 무리한 활동 자제 안내 (SR-035)']
 }
 
 enum Bp_measure_timing {
@@ -470,7 +481,7 @@ enum Bp_measure_timing {
 }
 
 enum Safety_clear_reason {
-  REMEASURE_NORMAL [note: '비응급 이상 혈압 후 재측정·증상 확인으로 해제']
+  REMEASURE_NORMAL [note: '비응급 이상 혈압 후 재측정해 일반 범위로 회복하면 해제. 증상이 없다는 것만으로는 해제하지 않음, 미재측정도 해제 아님 (SR-035, #148)']
   CLINICIAN_CONFIRMED [note: '사용자가 의료진에게 활동 재개 가능을 확인했다고 표시 (의학적 판정·면책 근거 아님, SR-035)']
 }
 
@@ -486,7 +497,7 @@ enum Alert_source {
 
 enum Notification_type {
   CHALLENGE_REMINDER [note: '챌린지 실천 독려 (하루 1건으로 묶음)']
-  HEALTH_RECORD [note: '건강 기록 (허리둘레 주 1회 등)']
+  HEALTH_RECORD [note: '건강 기록 (가정혈압·체중 등, 사용자가 켠 경우만). 허리둘레 측정 독려 알림은 두지 않음 (#141)']
   WEEKLY_SUMMARY [note: '주간 요약 (월요일)']
   CHECKUP [note: '검진 시기 안내']
   ACHIEVEMENT [note: '성취 (연속 기록·배지)']
@@ -753,7 +764,7 @@ Table blood_pressure_logs {
   pressure_systolic integer [not null, note: '수축기 mmHg, 정수. 일반 70~250, 오타 재확인 50~69·251~300, 그 밖 거부 (NFR-103, TBD-021)']
   pressure_diastolic integer [not null, note: '이완기 mmHg, 정수. 일반 30~170, 오타 재확인 20~29·171~200, 그 밖 거부. SBP ≤ DBP 거부, 맥압 10 미만 경고 후 허용 (NFR-103)']
   measure_timing Bp_measure_timing [not null, note: '측정 시점 분류 (요구사항 정의서 §3.5, SR-035). 3일 이상 전 값은 현재 급성 대응 판정에 쓰지 않음']
-  is_remeasure bool [not null, default: false, note: '이상 혈압(SBP>180 또는 DBP>120, SBP<90 또는 DBP<60) 후 1~2분 뒤 다시 잰 값 여부 (SR-035)']
+  is_remeasure bool [not null, default: false, note: '일반 범위 밖 혈압(SBP≥135 또는 DBP≥85, SBP<90 또는 DBP<60) 후 1~2분 뒤 다시 잰 값 여부 (SR-035)']
   created_at timestamp [not null]
 
   indexes {
@@ -1176,7 +1187,7 @@ Table safety_alerts {
   id bigint [not null, note: 'safety_alerts TBL id']
   user_id bigint [not null, note: '사용자 id']
   alert_type Alert_type [not null, note: '안내 종류']
-  reason_code varchar [not null, note: '사유 코드 (예: BP_HIGH_180_120, BP_LOW_90_60, LDL_OVER_160, EMERGENCY_SYMPTOM)']
+  reason_code varchar [not null, note: '사유 코드 (예: BP_HIGH_180_120, BP_LOW_90_60, LDL_OVER_160, EMERGENCY_SYMPTOM). #148 새 구간 후보: BP_SEVERE_HIGH_220, BP_SEVERE_LOW_80, BP_HIGH_160_100, BP_HIGH_135_85 — 이름은 bp_safety.py 후속 구현에서 확정']
   source Alert_source [not null, note: '어느 기록 경로에서 발생했는지']
   restricts_challenge bool [not null, default: false, note: '관련 챌린지 안전 제한 발생 여부 (true면 해당 user_challenges를 SAFETY_HOLD로 전환, 실천 독려 알림 중단)']
   cleared_at timestamp [note: '제한 해제 시각. 재측정하지 않거나 거절하면 null 유지 (SR-035)']
@@ -1335,7 +1346,7 @@ Table operational_policies {
   unit varchar [note: '단위 (mg/dL, mmHg)']
   caution_value decimal(6,1) [note: '주의 기준값 (예: LDL-C 160)']
   danger_value decimal(6,1) [note: '위험 기준값 (예: LDL-C 190)']
-  extra_config json [note: '추가 설정 — 혈압: SBP>180 또는 DBP>120, 저혈압 SBP<90 또는 DBP<60, 1~2분 재측정 (SR-035). 모델: 통합 모델 연령(LDL-C 검사 당시 42~56세)·LDL-C(25 이상 160 미만) 범위, LDL-C 유효기간 2년 (DR-030, API 67 ldl_valid_years: 2)']
+  extra_config json [note: '추가 설정 — 혈압: SR-035 구간 경계(극심 220·80, 매우 높음 180/120, 높음 160/100, 일반 고혈압 135/85, 저혈압 90/60), 1~2분 재측정 (#148). 모델: 통합 모델 연령(LDL-C 검사 당시 42~56세)·LDL-C(25 이상 160 미만) 범위, LDL-C 유효기간 2년 (DR-030, API 67 ldl_valid_years: 2)']
   policy_version varchar [not null, note: '정책 버전 (model_determinations.policy_version과 같은 값, NFR-107)']
   verification_ref varchar [not null, note: '검증 근거 문서 (API 68, NFR-107)']
   description varchar [note: '설명']
