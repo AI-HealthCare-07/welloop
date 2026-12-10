@@ -350,7 +350,11 @@ class TestDeterminationApis(TestCase):
         assert body["previous_branch"] == "A" and body["branch_changed"] is False
 
     async def test_expired_checkup_ignores_tg_over_400(self) -> None:
-        """만료 검사는 TG 400 이상이어도 LDL-C 미보유와 같게 A (2026-12-10 기획 결정, #137 리뷰)."""
+        """만료 검사는 TG 400 이상이어도 LDL-C 미보유와 같게 A (2026-12-10 기획 결정, #137 리뷰).
+
+        판정 응답의 safety_alert는 판정 사유에서 나오므로 없다. 검진 저장 때의 이상 소견 상담 안내(SR-014,
+        assessment_checkups.consult_reason)는 모델 적용과 별개라 만료와 관계없이 유지한다.
+        """
         async with client() as c:
             headers = await ready_user(c, "asmt_d_exp_tg@example.com", birth=date(TODAY.year - 50, 1, 1))
             user = await User.get(email="asmt_d_exp_tg@example.com")
