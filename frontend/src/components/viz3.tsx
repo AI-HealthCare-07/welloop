@@ -39,7 +39,8 @@ export function CheckupSteps() {
 
 /**
  * 챌린지 혈압 제한 카드: 어떻게 다시 열리는지 (SR-035 #148, ERD #149).
- * 비응급 제한은 다시 잰 값이 일반 범위(90–134 / 60–84)일 때만 풀린다. 의료진 확인은 응급 의심일 때의 재개 조건.
+ * 비응급 제한은 다시 잰 값이 제한하는 구간(매우 높은 혈압·저혈압)을 벗어나면 풀린다 (챌린지 설계서 v0.3 4.3·8장, #152).
+ * 일반 범위면 그냥 풀리고, 높은 혈압·일반 고혈압이면 풀리면서 무리한 활동 자제 안내가 붙는다. 의료진 확인은 응급 의심일 때의 재개 조건.
  * 실천 독려는 해제 다음 날부터 다시 온다.
  */
 export function HoldFlow({ emergency }: { emergency: boolean }) {
@@ -50,7 +51,7 @@ export function HoldFlow({ emergency }: { emergency: boolean }) {
   ] : [
     { icon: pause, text: "지금은 쉬는 중" },
     { icon: redo, text: "1~2분 쉬고 '방금' 잰 값 기록" },
-    { icon: unlock, text: "다시 잰 값이 일반 범위면 다시 열려요" },
+    { icon: unlock, text: "다시 잰 값이 매우 높은 혈압·저혈압을 벗어나면 다시 열려요" },
   ]} />;
 }
 
