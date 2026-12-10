@@ -100,3 +100,58 @@ class SafetyAlert(models.Model):
     class Meta:
         table = "safety_alerts"
         indexes = (("user_id", "created_at"), ("user_id", "cleared_at"))
+
+
+class SleepLog(models.Model):
+    """ERD v3.0 sleep_logs — 수면 기록 (IN-067, P1, API 28-5·28-6). 챌린지가 아니라 건강 기록 (챌린지 설계서 v0.3 8장).
+
+    ERD 복합 PK (user_id, log_date)는 대리 키 id + 고유 제약으로 구현.
+    잠든·일어난 시각은 선택. 둘 다 있을 때만 sleep_hours를 계산하고 woke_at은 slept_at보다 늦어야 함(서비스에서 검증).
+    """
+
+    id = fields.BigIntField(primary_key=True)
+    user: fields.ForeignKeyRelation[User] = fields.ForeignKeyField(
+        "models.User", related_name="sleep_logs", source_field="user_id"
+    )
+    log_date = fields.DateField()
+    sleep_hours = fields.DecimalField(max_digits=3, decimal_places=1, null=True)  # '잘게요'만 누른 상태는 null
+    slept_at = fields.DatetimeField(null=True)
+    woke_at = fields.DatetimeField(null=True)
+    created_at = fields.DatetimeField(auto_now_add=True)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+    class Meta:
+        table = "sleep_logs"
+        unique_together = (("user_id", "log_date"),)
+
+
+class MrsLog(models.Model):
+    """ERD v3.0 mrs_logs — 폐경 증상 기록 MRS 11문항 (REQ-LOG-007, IN-066). 4주마다 권장, 수시 기록 가능.
+
+    각 문항 0~4점, null = 미응답(0으로 처리 금지). total_score는 11문항 모두 응답(is_complete)일 때만 계산.
+    """
+
+    id = fields.BigIntField(primary_key=True)
+    user: fields.ForeignKeyRelation[User] = fields.ForeignKeyField(
+        "models.User", related_name="mrs_logs", source_field="user_id"
+    )
+    recorded_at = fields.DatetimeField()
+    mrs_01 = fields.SmallIntField(null=True)  # 열감·발한
+    mrs_02 = fields.SmallIntField(null=True)  # 심장 불편감 — 응답 시 추가 안내 (REQ-LOG-007)
+    mrs_03 = fields.SmallIntField(null=True)  # 수면 문제
+    mrs_04 = fields.SmallIntField(null=True)  # 우울감
+    mrs_05 = fields.SmallIntField(null=True)  # 짜증
+    mrs_06 = fields.SmallIntField(null=True)  # 불안
+    mrs_07 = fields.SmallIntField(null=True)  # 신체적·정신적 피로
+    mrs_08 = fields.SmallIntField(null=True)  # 성 문제
+    mrs_09 = fields.SmallIntField(null=True)  # 방광 문제
+    mrs_10 = fields.SmallIntField(null=True)  # 질 건조
+    mrs_11 = fields.SmallIntField(null=True)  # 관절·근육 불편
+    is_complete = fields.BooleanField(default=False)
+    total_score = fields.SmallIntField(null=True)  # 0~44, 미완료면 null
+    created_at = fields.DatetimeField(auto_now_add=True)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+    class Meta:
+        table = "mrs_logs"
+        indexes = (("user_id", "recorded_at"),)

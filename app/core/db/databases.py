@@ -14,6 +14,7 @@ TORTOISE_APP_MODELS = [
     "app.models.predictions",
     "app.models.challenges",
     "app.models.reports",
+    "app.models.community",
 ]
 
 TORTOISE_ORM = {

@@ -11,8 +11,9 @@ from tortoise.contrib.test import TestCase
 from app.core import config
 from app.main import app
 from app.models.assessments import CheckupInputSource, CheckupRecord, Questionnaire
+from app.models.challenges import ChallengeCategory, UserCategory
 from app.models.consents import Consent, ConsentType
-from app.models.health_logs import BloodPressureLog, BpMeasureTiming, HealthLog
+from app.models.health_logs import BloodPressureLog, BpMeasureTiming, HealthLog, MrsLog, SleepLog
 from app.models.notifications import NotificationSetting, NotificationType
 from app.models.users import User, UserStatus
 
@@ -182,6 +183,9 @@ class TestWithdrawal(TestCase):
             await _seed_records(user)
             await Questionnaire.create(user=user, is_completed=True, completed_at=datetime.now(config.TIMEZONE))
             await NotificationSetting.create(user=user, ntf_type=NotificationType.CHECKUP, ntf_enabled=True)
+            await SleepLog.create(user=user, log_date=date.today())
+            await MrsLog.create(user=user, recorded_at=datetime.now(config.TIMEZONE))
+            await UserCategory.create(user=user, category=ChallengeCategory.DIET)
 
             res = await client.request(
                 "DELETE", "/api/v1/users/me", json={"password": PASSWORD, "refresh_token": refresh}, headers=headers
@@ -194,7 +198,17 @@ class TestWithdrawal(TestCase):
             assert withdrawn.status == UserStatus.WITHDRAWN
             assert withdrawn.withdrawn_at is not None
             assert withdrawn.email != email  # 이메일 익명화 → 같은 이메일로 다시 가입 가능
-            for model in (CheckupRecord, BloodPressureLog, HealthLog, Questionnaire, Consent, NotificationSetting):
+            for model in (
+                CheckupRecord,
+                BloodPressureLog,
+                HealthLog,
+                SleepLog,
+                MrsLog,
+                UserCategory,
+                Questionnaire,
+                Consent,
+                NotificationSetting,
+            ):
                 assert await model.filter(user_id=user.id).count() == 0, model.__name__
 
             # 남은 access 토큰 → 401 ACCOUNT_NOT_FOUND
