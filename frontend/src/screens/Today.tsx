@@ -138,9 +138,13 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
       <p className="sub" style={{ margin: "0 0 6px" }}>아래 조건이 모두 맞을 때만 계산해요.</p>
       <CalcChecklist
         reasons={j.reasons}
+        ldl={!j.examDate ? "missing" : j.expired ? "expired" : "valid"}
+        ageBasis={j.ageBasis}
         text={(code) => { const i = j.reasons.indexOf(code as never); return NEW_REASON_TEXT[code] ?? j.reasonTexts?.[i] ?? REASON_TEXT[code as keyof typeof REASON_TEXT] ?? code; }}
         action={(code) =>
-          code === "TG_UNKNOWN" ? <button className="link" style={{ padding: 0, justifySelf: "start", color: "var(--accent)" }} onClick={onCheckup}>중성지방 상태 고치기 ›</button>
+          code === "NO_CHECKUP" || code === "OLD_CHECKUP" || code === "LDL_EXPIRED"
+            ? code !== "OLD_CHECKUP" && <button className="link" style={{ padding: 0, justifySelf: "start", color: "var(--accent)" }} onClick={onCheckup}>검진 결과 넣기 ›</button>
+          : code === "TG_UNKNOWN" ? <button className="link" style={{ padding: 0, justifySelf: "start", color: "var(--accent)" }} onClick={onCheckup}>중성지방 상태 고치기 ›</button>
           : code === "DX_OR_MED_UNKNOWN" ? <button className="link" style={{ padding: 0, justifySelf: "start", color: "var(--accent)" }} onClick={onSettings}>설정에서 답 바꾸기 ›</button>
           : null}
       />
