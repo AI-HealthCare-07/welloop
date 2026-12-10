@@ -159,8 +159,9 @@ function PostCard({ post, open, onToggle, onChanged, onGone, onError }: {
       ) : (
         <p style={{ margin: "8px 0", whiteSpace: "pre-wrap" }}>{post.is_deleted ? "작성자가 지운 글이에요." : post.content}</p>
       )}
+      {post.is_hidden && <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>신고가 쌓여 다른 사람에게는 보이지 않아요. 관리자 확인 전까지 고칠 수 없고, 지울 수는 있어요.</p>}
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-        {!post.is_deleted && (
+        {!post.is_deleted && !post.is_hidden && (
           <button className="link" aria-pressed={post.liked_by_me} onClick={() => act(async () => onChanged({ post_id: post.post_id, ...(await api.likePost(post.post_id, !post.liked_by_me)) }))}>
             {post.liked_by_me ? "♥" : "♡"} 공감 {post.like_count}
           </button>
@@ -168,7 +169,7 @@ function PostCard({ post, open, onToggle, onChanged, onGone, onError }: {
         <button className="link" aria-expanded={open} onClick={onToggle}>댓글 {post.comment_count}</button>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
           {post.is_mine && !post.is_deleted && editing === null && <>
-            <button className="link" onClick={() => setEditing(post.content)}>고치기</button>
+            {!post.is_hidden && <button className="link" onClick={() => setEditing(post.content)}>고치기</button>}
             <button className="link" onClick={() => window.confirm("글을 지울까요? 지운 글은 되돌릴 수 없어요.") && act(async () => { await api.deletePost(post.post_id); onGone(); })}>지우기</button>
           </>}
           {!post.is_mine && !post.is_deleted && <Moderate target={{ post_id: post.post_id }} onDone={onGone} onError={onError} />}
@@ -181,7 +182,7 @@ function PostCard({ post, open, onToggle, onChanged, onGone, onError }: {
             <div key={c.comment_id} style={{ marginBottom: 8 }}>
               <div style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
                 <b style={{ fontSize: 13 }}>{c.nickname}</b>
-                <span className="sub" style={{ margin: 0, fontSize: 11 }}>{when(c.created_at)}{c.edited ? " · 수정됨" : ""}</span>
+                <span className="sub" style={{ margin: 0, fontSize: 11 }}>{when(c.created_at)}{c.edited ? " · 수정됨" : ""}{c.is_hidden ? " · 신고로 숨겨짐(나에게만 보여요)" : ""}</span>
                 <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
                   {c.is_mine
                     ? <button className="link" onClick={() => window.confirm("댓글을 지울까요?") && act(async () => { await api.deleteComment(c.comment_id); if (detail.is_deleted && detail.comments.length === 1) onGone(); else apply(await api.getPost(post.post_id)); })}>지우기</button>
@@ -191,7 +192,7 @@ function PostCard({ post, open, onToggle, onChanged, onGone, onError }: {
               <p style={{ margin: "2px 0 0", whiteSpace: "pre-wrap", fontSize: 14 }}>{c.content}</p>
             </div>
           ))}
-          {!post.is_deleted && (
+          {!post.is_deleted && !post.is_hidden && (
             <div style={{ display: "flex", gap: 8 }}>
               <input value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} placeholder="댓글 달기" aria-label="댓글 내용" style={{ flex: 1, minWidth: 0 }} />
               <button className="primary" disabled={!comment.trim()} onClick={() => act(async () => { const d = await sendChecked((cf) => api.createComment(post.post_id, comment.trim(), cf)); if (d) { apply(d); setComment(""); } })}>등록</button>

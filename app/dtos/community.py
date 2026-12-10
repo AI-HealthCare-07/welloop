@@ -35,6 +35,7 @@ class CommentResponse(BaseModel):
     nickname: str | None
     content: str
     is_mine: bool
+    is_hidden: bool  # 신고로 숨겨짐 — 작성자 본인에게만 내려간다
     created_at: datetime
     edited: bool
 
@@ -46,6 +47,7 @@ class PostResponse(BaseModel):
     content: str
     is_mine: bool
     is_deleted: bool
+    is_hidden: bool  # 신고로 숨겨짐 — 작성자 본인에게만 내려간다
     like_count: int
     liked_by_me: bool
     comment_count: int

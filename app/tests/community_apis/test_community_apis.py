@@ -91,6 +91,11 @@ class TestCommunityApis(TestCase):
             res = await c.post(f"{API}/reports", json={"post_id": pid, "reason": "AD"}, headers=others[0])
             assert res.status_code == status.HTTP_404_NOT_FOUND  # 3건 쌓여 숨겨짐
             assert (await c.get(f"{API}/posts", headers=others[0])).json()["total"] == 0
+            # 작성자 본인에게는 숨김 표시와 함께 보이고, 지울 수 있다 (#146 리뷰)
+            mine = (await c.get(f"{API}/posts", headers=author)).json()["items"]
+            assert [(p["post_id"], p["is_hidden"]) for p in mine] == [(pid, True)]
+            assert (await c.get(f"{API}/posts/{pid}", headers=author)).json()["is_hidden"] is True
+            assert (await c.delete(f"{API}/posts/{pid}", headers=author)).status_code == 204
 
             pid2 = (await c.post(f"{API}/posts", json={"topic": "FREE", "content": "안녕"}, headers=author)).json()[
                 "post_id"

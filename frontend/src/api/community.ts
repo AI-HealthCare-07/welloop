@@ -4,9 +4,9 @@ import { http, request } from "./client";
 export type CommunityTopic = "SYMPTOM" | "CHALLENGE_REVIEW" | "TIP" | "FREE";
 export type ReportReason = "MEDICAL_MISINFO" | "AD" | "PRIVACY" | "ABUSE" | "ETC";
 
-export interface CommunityComment { comment_id: number; nickname: string | null; content: string; is_mine: boolean; created_at: string; edited: boolean }
+export interface CommunityComment { comment_id: number; nickname: string | null; content: string; is_mine: boolean; is_hidden: boolean; created_at: string; edited: boolean }
 export interface CommunityPost {
-  post_id: number; topic: CommunityTopic; nickname: string | null; content: string; is_mine: boolean; is_deleted: boolean;
+  post_id: number; topic: CommunityTopic; nickname: string | null; content: string; is_mine: boolean; is_deleted: boolean; is_hidden: boolean;
   like_count: number; liked_by_me: boolean; comment_count: number; created_at: string; edited: boolean;
 }
 export interface CommunityPostDetail extends CommunityPost { comments: CommunityComment[] }

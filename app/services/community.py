@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import HTTPException, status
 from tortoise.exceptions import IntegrityError
+from tortoise.expressions import Q
 from tortoise.functions import Count
 
 from app.dtos.community import (
@@ -100,8 +101,14 @@ class CommunityService:
         theirs = await UserBlock.filter(blocked_id=user_id).values_list("blocker_id", flat=True)
         return {int(x) for x in [*mine, *theirs]}  # type: ignore[call-overload]
 
-    async def _visible_post(self, user: User, post_id: int) -> CommunityPost:
-        post = await CommunityPost.get_or_none(id=post_id, is_hidden=False).select_related("user")
+    @staticmethod
+    def _shown(user: User) -> Q:
+        """숨겨진 글·댓글은 작성자 본인에게만 보인다(지울 수 있게, #146 리뷰)."""
+        return Q(is_hidden=False) | Q(user_id=user.id)
+
+    async def _visible_post(self, user: User, post_id: int, *, own_hidden: bool = False) -> CommunityPost:
+        cond = self._shown(user) if own_hidden else Q(is_hidden=False)
+        post = await CommunityPost.filter(cond, id=post_id).select_related("user").first()
         if not post or post.user_id in await self.hidden_user_ids(user.id):  # type: ignore[attr-defined]
             raise _not_found()
         return post
@@ -132,6 +139,7 @@ class CommunityService:
                 content="" if p.is_deleted else p.content,
                 is_mine=p.user_id == user.id,  # type: ignore[attr-defined]
                 is_deleted=p.is_deleted,
+                is_hidden=p.is_hidden,
                 like_count=l_n.get(p.id, 0),
                 liked_by_me=p.id in mine,
                 comment_count=c_n.get(p.id, 0),
@@ -159,7 +167,7 @@ class CommunityService:
     async def list_posts(self, user: User, topic: CommunityTopic | None, page: int, size: int) -> PostListResponse:
         self.ensure_allowed(user)
         hidden = await self.hidden_user_ids(user.id)
-        qs = CommunityPost.filter(is_hidden=False).exclude(user_id__in=hidden or {0})
+        qs = CommunityPost.filter(self._shown(user)).exclude(user_id__in=hidden or {0})
         if topic:
             qs = qs.filter(topic=topic)
         total = await qs.count()
@@ -170,11 +178,11 @@ class CommunityService:
 
     async def get_post(self, user: User, post_id: int) -> PostDetailResponse:
         self.ensure_allowed(user)
-        post = await self._visible_post(user, post_id)
+        post = await self._visible_post(user, post_id, own_hidden=True)
         hidden = await self.hidden_user_ids(user.id)
         [base] = await self._post_responses(user, [post], hidden)
         comments = (
-            await CommunityComment.filter(post_id=post.id, is_hidden=False)
+            await CommunityComment.filter(self._shown(user), post_id=post.id)
             .exclude(user_id__in=hidden or {0})
             .order_by("created_at", "id")
             .select_related("user")
@@ -187,6 +195,7 @@ class CommunityService:
                     nickname=c.user.nickname,
                     content=c.content,
                     is_mine=c.user_id == user.id,  # type: ignore[attr-defined]
+                    is_hidden=c.is_hidden,
                     created_at=c.created_at,
                     edited=_edited(c),
                 )
