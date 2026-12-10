@@ -40,11 +40,25 @@ export class ApiError extends Error {
   get needsConfirm() { return this.code === "CONFIRM_REQUIRED"; }
   /** OCR·사진 인식·수면·MRS·PDF 등 서버가 아직 준비 중 */
   get notReady() { return this.status === 501; }
+  /** 생년월일 정정으로 미성년 확인된 제한 계정 (REQ-AUTH-004). 개인 기능은 403 USER_RESTRICTED */
+  get restricted() { return this.status === 403 && this.code === "USER_RESTRICTED"; }
+  /** 입력이 거부돼도(400) 응급 의심이면 서버가 함께 주는 안전 안내 (SR-035) */
+  get safetyAlert(): SafetyAlertLike | null {
+    const a = this.extra.safety_alert;
+    return a && typeof a === "object" ? (a as SafetyAlertLike) : null;
+  }
 }
+
+/** 혈압·운동 기록 응답과 400 오류 본문에 공통으로 오는 안전 안내 모양 */
+export interface SafetyAlertLike { alert_type: string; title?: string | null; message?: string | null; guidance?: string[] }
 
 /** 로그인이 풀렸을 때(갱신 실패) 상태 쪽에서 로그아웃 처리하도록 알린다 */
 let onAuthLost: (() => void) | null = null;
 export function setOnAuthLost(fn: (() => void) | null) { onAuthLost = fn; }
+
+/** 403 USER_RESTRICTED를 받으면 상태 쪽에서 내 정보(users/me)를 다시 불러와 제한 화면으로 바꾸도록 알린다 */
+let onRestricted: ((e: ApiError) => void) | null = null;
+export function setOnRestricted(fn: ((e: ApiError) => void) | null) { onRestricted = fn; }
 
 const FIELD_HINT: Record<string, string> = {
   password: "비밀번호는 8자 이상이고 대문자·소문자·숫자·특수문자를 하나씩 넣어 주세요.",
@@ -92,8 +106,12 @@ async function refresh(): Promise<boolean> {
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 type Query = Record<string, string | number | boolean | null | undefined>;
 
-export async function request<T>(method: Method, path: string, opts: { body?: unknown; query?: Query; auth?: boolean } = {}): Promise<T> {
-  const { body, query, auth = true } = opts;
+/**
+ * passwordCheck: 본문의 비밀번호를 서버가 확인하는 요청(회원 탈퇴). 서버는 비밀번호 불일치도 401로 주므로,
+ * 토큰 갱신이 성공했는데도 401이면 로그아웃시키지 않고 서버 문구(비밀번호 확인 등)를 그대로 오류로 돌려준다.
+ */
+export async function request<T>(method: Method, path: string, opts: { body?: unknown; query?: Query; auth?: boolean; passwordCheck?: boolean } = {}): Promise<T> {
+  const { body, query, auth = true, passwordCheck = false } = opts;
   const qs = query
     ? Object.entries(query).filter(([, v]) => v != null).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join("&")
     : "";
@@ -117,14 +135,20 @@ export async function request<T>(method: Method, path: string, opts: { body?: un
   }
   // 인증이 필요한 요청인데 토큰이 없거나 만료됐으면(서버는 토큰 없음을 403으로 준다) 한 번만 갱신해 본다
   if (auth && (res.status === 401 || (res.status === 403 && !accessToken))) {
-    if (await refresh()) res = await send();
+    const refreshed = await refresh();
+    if (refreshed) res = await send();
+    if (passwordCheck && refreshed && res.status === 401) throw await toError(res);
     if (res.status === 401 || (res.status === 403 && !accessToken)) {
       setToken(null);
       onAuthLost?.();
       throw new ApiError(401, "UNAUTHORIZED", "로그인이 만료됐어요. 다시 로그인해 주세요.");
     }
   }
-  if (!res.ok) throw await toError(res);
+  if (!res.ok) {
+    const err = await toError(res);
+    if (err.restricted) onRestricted?.(err);
+    throw err;
+  }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;

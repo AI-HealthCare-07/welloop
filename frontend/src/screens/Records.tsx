@@ -6,8 +6,8 @@ import { bpLevel, latestHomeBp } from "../logic/challenges";
 import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { BpHold, BpTiming, PracticeLogs, YesNoUnknown } from "../types";
-import { ApiError } from "../api/client";
-import { ApiNotice, useAsync } from "../components/apiNotice";
+import { ApiError, type SafetyAlertLike } from "../api/client";
+import { ApiNotice, SafetyAlertNotice, useAsync } from "../components/apiNotice";
 import { TIMING_TO_DTO, measuredAt } from "../api/healthLogs";
 import type { BpLogSaved } from "../api/types";
 
@@ -155,6 +155,7 @@ function HomeBpCard() {
   const { logs, setLogs, live, sv } = useApp();
   const req = useAsync();
   const [saved, setSaved] = useState<BpLogSaved | null>(null);
+  const [rejectAlert, setRejectAlert] = useState<SafetyAlertLike | null>(null); // 400 본문의 safety_alert
   const t = todayKey();
   const [sbp, setSbp] = useState("");
   const [dbp, setDbp] = useState("");
@@ -195,7 +196,11 @@ function HomeBpCard() {
     const day = timing === "NOW" || timing === "TODAY" ? t : timing === "DAYS_1_2" ? addDays(t, -Number(pastDay)) : oldDate;
     if (live) {
       // POST /blood-pressure-logs. 증상 답은 판정에만 쓰고 저장하지 않는다. 안전 안내는 서버 safety_alert를 먼저 보여 준다.
+      // 응답이 오면 다른 API(다시 불러오기)를 기다리지 않고 바로 안내를 띄운다 (sv.addBp가 응답을 먼저 돌려준다).
+      // 입력이 거부된 400이어도 본문에 safety_alert가 있으면 응급 안내를 먼저 보여 준다.
       setResult(null);
+      setSaved(null);
+      setRejectAlert(null);
       req.run(async () => {
         const r = await sv.addBp({
           measured_at: measuredAt(day, timing),
@@ -208,6 +213,9 @@ function HomeBpCard() {
           high_bp_symptom_acute: q1Acute == null ? null : q1Acute === "YES",
           low_bp_symptom: q2 == null ? null : q2 === "YES",
           low_bp_symptom_acute: q2Acute == null ? null : q2Acute === "YES",
+        }).catch((e: unknown) => {
+          if (e instanceof ApiError && e.safetyAlert) setRejectAlert(e.safetyAlert);
+          throw e;
         });
         setSaved(r);
       });
@@ -308,6 +316,7 @@ function HomeBpCard() {
       <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>
 
       {result && <BpResult r={result} />}
+      <SafetyAlertNotice alert={rejectAlert} onEmergency={() => nav("/emergency")} />
       <ApiNotice error={req.error} onConfirm={() => save(true)} />
       {saved && <LiveBpResult r={saved} onEmergency={() => nav("/emergency")} />}
     </div>
@@ -319,15 +328,7 @@ function LiveBpResult({ r, onEmergency }: { r: BpLogSaved; onEmergency: () => vo
   const a = r.safety_alert;
   return (
     <>
-      {a && (
-        <div className="notice warn" style={{ marginTop: 10 }}>
-          <span>⚠</span>
-          <span>
-            {a.title && <b>{a.title}</b>} {a.message}
-            {a.alert_type === "EMERGENCY_119" && <button className="ghost danger" style={{ width: "100%", marginTop: 8 }} onClick={onEmergency}>119 안내 보기</button>}
-          </span>
-        </div>
-      )}
+      <SafetyAlertNotice alert={a} onEmergency={onEmergency} />
       <div className="notice" style={{ marginTop: 10 }}>
         <span>✓</span>
         <span>

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Assessment, Challenge, Checkup, PracticeLogs, Profile, YesNoUnknown } from "../types";
 import { defaultAssessment, defaultProfile, seededLogs } from "../mocks/data";
-import { USE_MOCK, getToken, setOnAuthLost } from "../api/client";
+import { ApiError, USE_MOCK, getToken, setOnAuthLost, setOnRestricted } from "../api/client";
 import * as authApi from "../api/auth";
 import * as asmtApi from "../api/assessment";
 import * as logApi from "../api/healthLogs";
@@ -12,7 +12,7 @@ import type {
   ConsentList, ConsentType, Dashboard, Determination, GamificationSummary, HealthLog, Marbles, NotificationList,
   NotificationSetting, Questionnaire, Recommendations, TransitionList, UserInfo,
 } from "../api/types";
-import { todayKey } from "../logic/dates";
+import { ageOn, todayKey } from "../logic/dates";
 
 // 앱 상태.
 // - 기본(VITE_USE_MOCK 미설정): 백엔드 없이 이 브라우저의 localStorage에만 저장하는 프로토타입 가짜 데이터.
@@ -53,6 +53,8 @@ export interface ServerState {
   ntfSettings: NotificationSetting[];
   hold: BpHoldDto | null;
   dashboard: Dashboard | null;
+  /** 마지막으로 받은 403 USER_RESTRICTED 서버 문구 (제한 안내 화면에 그대로 보여 준다) */
+  restrictedMsg: string | null;
 }
 
 /** 서버 호출 동작. 실패하면 ApiError를 던지고, 화면은 detail(한국어)을 안내 문구로 보여 준다. */
@@ -75,6 +77,8 @@ export interface ServerActions {
   readNotification: (id: number) => Promise<void>;
   saveNotificationSettings: (s: NotificationSettings) => Promise<void>;
   updateBirth: (birth: string) => Promise<void>;
+  /** 회원 탈퇴 (DELETE /users/me). 성공하면 세션·화면 상태를 비운다 */
+  withdrawAccount: (password: string) => Promise<void>;
   loadDashboard: () => Promise<void>;
   /** 진행·구슬·생활통지표만 다시 불러오기 (실천 기록 뒤) */
   reloadProgress: () => Promise<void>;
@@ -85,6 +89,12 @@ export interface ServerActions {
 interface AppState extends Persisted {
   /** 실제 서버 연결 모드 (VITE_USE_MOCK=false) */
   live: boolean;
+  /**
+   * 생년월일 정정으로 만 19세 미만이 확인된 제한 계정 (REQ-AUTH-004).
+   * 서버: users/me status === "RESTRICTED". 가짜 데이터: 수정한 생년월일 기준 만 19세 미만.
+   * 개인 기능은 막고, 본인 기록 열람·삭제·동의 철회·탈퇴·로그아웃은 계속 허용한다 (SR-037).
+   */
+  restricted: boolean;
   server: ServerState;
   sv: ServerActions;
   login: (email: string, provider: Persisted["auth"]["provider"]) => void;
@@ -127,6 +137,7 @@ const initial = (): Persisted => ({
 const emptyServer = (booting = false): ServerState => ({
   booting, user: null, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null,
   active: null, marbles: null, gamification: null, transition: null, notifications: null, ntfSettings: [], hold: null, dashboard: null,
+  restrictedMsg: null,
 });
 
 function load(): Persisted {
@@ -234,6 +245,25 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return () => setOnAuthLost(null);
   }, [hydrate, clearSession]);
 
+  // 403 USER_RESTRICTED (REQ-AUTH-004): 서버 문구를 남기고 users/me를 다시 불러와 제한 화면으로 바꾼다.
+  // hydrate 중 여러 요청이 한꺼번에 403을 받아도 users/me는 한 번만 부른다.
+  const meInflight = useRef<Promise<void> | null>(null);
+  useEffect(() => {
+    if (USE_MOCK) return;
+    setOnRestricted((e) => {
+      setServer((x) => ({ ...x, restrictedMsg: e.detail }));
+      if (serverRef.current.user?.status === "RESTRICTED" || meInflight.current) return;
+      meInflight.current = authApi.getMe()
+        .then((user) => {
+          setServer((x) => ({ ...x, user }));
+          setS((cur) => ({ ...cur, profile: authApi.profileFromUser(user) }));
+        })
+        .catch(() => undefined)
+        .finally(() => { meInflight.current = null; });
+    });
+    return () => setOnRestricted(null);
+  }, []);
+
   const reloadProgress = useCallback(async () => {
     const [active, marbles, gamification] = await Promise.all([opt(chApi.getActive()), opt(chApi.getMarbles()), opt(chApi.getGamification())]);
     setServer((x) => ({ ...x, active: active ?? x.active, marbles: marbles ?? x.marbles, gamification: gamification ?? x.gamification }));
@@ -288,8 +318,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       await hydrate(); // 복약이 바뀌면 서버가 판정을 다시 한다
     },
     addBp: async (body) => {
-      const r = await logApi.createBpLog(body);
-      await hydrate();
+      // SR-035: 저장 응답의 safety_alert(119·재측정 안내)를 화면이 바로 보여 주도록 응답을 먼저 돌려주고,
+      // 기록·제한 상태 다시 불러오기(hydrate)는 뒤에서 한다. 400이어도 응급 안내가 있으면 제한 상태가 바뀌었으니 다시 불러온다.
+      let r: BpLogSaved;
+      try {
+        r = await logApi.createBpLog(body);
+      } catch (e) {
+        if (e instanceof ApiError && e.safetyAlert) hydrate().catch(() => undefined);
+        throw e;
+      }
+      hydrate().catch(() => undefined);
       return r;
     },
     addHealthLog: async (body) => {
@@ -325,8 +363,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       await hydrate();
     },
     logActivity: async (body) => {
+      // 응답(구슬·safety_alert)을 먼저 돌려주고 진행 상태는 뒤에서 다시 불러온다 (SR-035 안전 안내 즉시 표시)
       const r = await chApi.postActivity(body);
-      await reloadProgress();
+      reloadProgress().catch(() => undefined);
+      if (r.safety_alert) hydrate().catch(() => undefined); // 응급 안내면 신체활동 챌린지 SAFETY_HOLD로 바뀜
       return r;
     },
     decideTransition: async (userChallengeId, accept) => {
@@ -356,7 +396,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     updateBirth: async (birth) => {
       const u = await authApi.updateMe({ birth_date: birth });
       setS((cur) => ({ ...cur, profile: authApi.profileFromUser(u) }));
+      // RESTRICTED로 바뀌었으면 바로 제한 화면으로 (REQ-AUTH-004). 서버 안내 문구(restriction_notice)도 함께 보여 준다
+      setServer((x) => ({ ...x, user: u, restrictedMsg: u.status === "RESTRICTED" ? (u.restriction_notice ?? x.restrictedMsg) : null }));
       await hydrate(); // 나이가 바뀌면 판정이 바뀔 수 있다
+    },
+    withdrawAccount: async (password) => {
+      await authApi.deleteMe(password);
+      clearSession(); // 서버가 계정·건강정보를 파기했으니 기기에 남은 토큰·화면 상태도 비운다
     },
     loadDashboard: async () => {
       const dashboard = await engApi.getDashboard("3m");
@@ -369,6 +415,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const value: AppState = {
     ...s,
     live: !USE_MOCK,
+    restricted: USE_MOCK ? !!s.profile.birth_date && ageOn(s.profile.birth_date) < 19 : server.user?.status === "RESTRICTED",
     server,
     sv,
     login: (email, provider) => patch({ auth: { email, provider } }),

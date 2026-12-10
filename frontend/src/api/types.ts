@@ -6,6 +6,8 @@ export interface LoginResponse { access_token: string }
 export interface UserInfo {
   id: number; email: string; birth_date: string; sex: "FEMALE" | "MALE";
   role: string; status: "ACTIVE" | "RESTRICTED" | "WITHDRAWN" | string; created_at: string;
+  /** PATCH /users/me 응답에만: 미성년 정정으로 RESTRICTED가 되면 탈퇴 안내 문구 (API 6) */
+  restriction_notice?: string | null;
 }
 
 // ── 동의 ──

@@ -12,7 +12,7 @@ const bannerTabs = ["/today", "/challenges", "/records", "/community", "/my-heal
 export default function MainLayout() {
   const nav = useNavigate();
   const { pathname } = useLocation();
-  const { assessment, setAssessment, live } = useApp();
+  const { assessment, setAssessment, live, restricted } = useApp();
   const { list, read } = useNotifications();
   const unread = list.filter((n) => !read.includes(n.id)).length;
   const [sheet, setSheet] = useState(false);
@@ -31,7 +31,7 @@ export default function MainLayout() {
         }
       />
       <div className="content with-nav">
-        {bannerTabs.includes(pathname) && <NotiBanner />}
+        {bannerTabs.includes(pathname) && !restricted && <NotiBanner />}
         <Outlet />
       </div>
       <BottomNav />

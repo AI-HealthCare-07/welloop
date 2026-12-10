@@ -26,6 +26,9 @@ export const createCheckup = (c: Checkup, confirm: boolean) =>
 export const updateCheckup = (id: number, c: Checkup, confirm: boolean) =>
   http.patch<CheckupSaveResponse>(`/checkups/${id}`, { is_user_confirmed: true, confirm_extreme_value: confirm, ...checkupToDto(c) });
 export const deleteCheckup = (id: number) => http.del(`/checkups/${id}`);
+/** 검진 LDL만 정정 (부분 PATCH). 제한 계정의 본인 기록 정정에 쓴다 (SR-037) */
+export const patchCheckupLdl = (id: number, ldl: number, confirm: boolean) =>
+  http.patch<CheckupSaveResponse>(`/checkups/${id}`, { ldl_cholesterol: ldl, is_user_confirmed: true, confirm_extreme_value: confirm });
 
 export const getMedication = () => http.get<MedicationStatus>("/medication-status");
 export const patchMedication = (v: YesNoUnknown) => http.patch<MedicationStatus>("/medication-status", { lipid_lowering_med: v });
@@ -168,7 +171,7 @@ export function judgmentFromServer(d: Determination, profile: Profile, q: Questi
       horizonYears: d.prediction_horizon_years ?? 3,
       outcome: d.prediction.outcome_definition,
       probability: d.prediction.probability,
-      contributions: ordered.length ? { baselineProbability: 0, items: ordered.map((s) => ({ feature: s.label, value: s.direction === "DECREASE" ? -Math.abs(s.value) : Math.abs(s.value) })) } : null,
+      contributions: ordered.length ? { items: ordered.map((s) => ({ feature: s.label, value: s.direction === "DECREASE" ? -Math.abs(s.value) : Math.abs(s.value) })) } : null,
       ldlPercentile: null,
       notes: [],
     };

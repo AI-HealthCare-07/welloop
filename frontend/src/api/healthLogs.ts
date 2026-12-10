@@ -11,7 +11,15 @@ export const createHealthLog = (body: { log_date: string; weight?: number | null
 export const listBpLogs = () => http.get<Page<BpLog>>("/blood-pressure-logs", { size: 100 });
 export const createBpLog = (body: BpLogRequest) => http.post<BpLogSaved>("/blood-pressure-logs", body);
 
-export const getHold = () => http.get<BpHoldDto>("/safety/hold");
+// 본인 기록 정정·삭제: 제한 계정(REQ-AUTH-004)도 정보주체 권리로 열람·정정·삭제는 계속 할 수 있다 (SR-037)
+export const updateHealthLog = (id: number, body: { weight?: number | null; waist_size?: number | null; confirm_extreme_value?: boolean }) =>
+  http.patch<HealthLog>(`/health-logs/${id}`, body);
+export const updateBpLog = (id: number, body: { pressure_systolic?: number; pressure_diastolic?: number; confirm_extreme_value?: boolean }) =>
+  http.patch<BpLog>(`/blood-pressure-logs/${id}`, body);
+export const deleteHealthLog = (id: number) => http.del(`/health-logs/${id}`);
+export const deleteBpLog = (id: number) => http.del(`/blood-pressure-logs/${id}`);
+
+export const getHold =() => http.get<BpHoldDto>("/safety/hold");
 export const resumeConfirm = () => http.post<BpHoldDto & { cleared_count: number }>("/safety/hold/resume-confirm", { confirmed: true });
 
 export const TIMING_TO_DTO: Record<BpTiming, BpTimingDto> = { NOW: "JUST_NOW", TODAY: "TODAY", DAYS_1_2: "ONE_TWO_DAYS_AGO", DAYS_3_PLUS: "THREE_PLUS_DAYS_AGO" };

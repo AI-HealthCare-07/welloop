@@ -8,7 +8,8 @@ import { ChalkErase } from "../components/ChalkErase";
 import { BpHoldCard, pausedText } from "./ChallengePicker";
 import { useActiveItem, useChallengeViews } from "../state/views";
 import { HOME_EXERCISE } from "../api/challenges";
-import { errorText } from "../api/client";
+import { ApiError, errorText, type SafetyAlertLike } from "../api/client";
+import { SafetyAlertNotice } from "../components/apiNotice";
 
 // 집 운동 카메라 게임 (챌린지 설계서 v0.3 5.2.2·5.2.3).
 // - 달성은 1분 타이머로만 판정한다. 카메라 횟수·점수는 달성률·구슬에 쓰지 않는다 (REQ-CHAL-005, REQ-GAME-004).
@@ -27,6 +28,8 @@ export default function ExerciseGame() {
   // 서버 모드: 오늘 유리구슬 수·상한은 POST /activity-logs 응답(marbles_earned)과 GET /marbles 에서
   const [liveGlass, setLiveGlass] = useState<{ count: number; limit: number } | null>(null);
   const [apiErr, setApiErr] = useState<string | null>(null);
+  // 서버 safety_alert (SR-033·035): 응답·400 본문에 오면 진행 단계와 관계없이 맨 위에 바로 보여 준다
+  const [safetyAlert, setSafetyAlert] = useState<SafetyAlertLike | null>(null);
   const cap = liveGlass?.limit ?? server.marbles?.today_glass_status.daily_limit ?? glassDailyCap();
   const glassToday = live ? (liveGlass?.count ?? server.marbles?.today_glass_status.earned_today ?? 0) : Math.min(roundsOnDay(logs, todayKey()), cap);
   /** 서버 모드 운동 기록. TIMER는 끝낸 판(1판=1분), MANUAL은 직접 입력 분. 강도는 종목 기본값 */
@@ -38,10 +41,15 @@ export default function ExerciseGame() {
       ...(source === "TIMER" ? { rounds: minutes } : {}),
       user_challenge_id: active?.user_challenge_id ?? null,
     }).then((r) => {
+      if (r.safety_alert) setSafetyAlert(r.safety_alert);
       const m = r.marbles_earned;
       if (m?.today_glass_count != null) setLiveGlass({ count: m.today_glass_count, limit: m.today_glass_limit ?? cap });
       return r;
-    }).catch((e) => { setApiErr(errorText(e)); throw e; });
+    }).catch((e) => {
+      if (e instanceof ApiError && e.safetyAlert) setSafetyAlert(e.safetyAlert);
+      setApiErr(errorText(e));
+      throw e;
+    });
   };
 
   const [phase, setPhase] = useState<Phase>(cameraNoticeSeen ? "camera" : "notice");
@@ -103,6 +111,8 @@ export default function ExerciseGame() {
     return (
       <>
         <h1>{c.title}</h1>
+        {/* 응급 안내 뒤 다시 불러오기로 SAFETY_HOLD가 되어도 받은 안내는 계속 보인다 */}
+        <SafetyAlertNotice alert={safetyAlert} onEmergency={() => { stopCamera(); nav("/emergency"); }} />
         <div className="notice warn"><span>🔒</span><span>{view.locked}. {pausedText(view)}</span></div>
         {view.lockKind === "BP" && <BpHoldCard />}
         <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
@@ -124,6 +134,7 @@ export default function ExerciseGame() {
     <>
       <h1>{c.title} · {c.game.name}</h1>
       <p className="sub">{c.how}</p>
+      <SafetyAlertNotice alert={safetyAlert} onEmergency={() => { stopCamera(); nav("/emergency"); }} />
 
       {phase === "notice" && (
         <div className="card">
