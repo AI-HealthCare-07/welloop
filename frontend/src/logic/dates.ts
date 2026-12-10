@@ -41,9 +41,27 @@ export function ageOn(birth: string, today = new Date()): number {
   return age;
 }
 
-/** 생년월일 입력 범위. max를 주면 브라우저 날짜 칸이 연도를 4자리로 막는다 (5자리 연도 입력 방지) */
+/** 생년월일 입력 범위 */
 export const BIRTH_MIN = "1900-01-01";
-/** 생년월일이 YYYY-MM-DD 형식이고 1900-01-01~오늘 안인지 */
+/** YYYY-MM-DD 형식이고 달력에 있는 날짜인지 (1985-05-45, 2023-02-29 같은 값은 false) */
+export function isRealDate(v: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
+/** 생년월일이 달력에 있는 날짜이고 1900-01-01~오늘 안인지 */
 export function isValidBirth(v: string, today = todayKey()): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= BIRTH_MIN && v <= today;
+  return isRealDate(v) && v >= BIRTH_MIN && v <= today;
+}
+/** 숫자만 넣어도 YYYY-MM-DD로 맞춘다: "19850505" → "1985-05-05", 쓰는 중이면 "198505" → "1985-05".
+ *  "1985.5.5"·"1985/05/05"·"1985년 5월 5일"처럼 구분자를 넣은 값은 월·일을 두 자리로 채운다. */
+export function formatDateDigits(raw: string): string {
+  // 점·빗금·"년월일"로 나눈 값만 구분자로 읽는다. 붙임표(-)는 이 칸이 넣는 글자라, 지우는 중인 "1985-05-0"을
+  // "1985-05-00"으로 채우지 않도록 숫자 경로로 보낸다.
+  const sep = /[^\d\s-]/.test(raw) ? /^\s*(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/.exec(raw) : null;
+  if (sep) return `${sep[1]}-${sep[2].padStart(2, "0")}-${sep[3].padStart(2, "0")}`;
+  const d = raw.replace(/\D/g, "").slice(0, 8);
+  return d.slice(0, 4) + (d.length > 4 ? "-" + d.slice(4, 6) : "") + (d.length > 6 ? "-" + d.slice(6) : "");
 }
