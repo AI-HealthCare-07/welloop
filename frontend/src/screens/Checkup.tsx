@@ -7,6 +7,8 @@ import { addDays, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import { GuideStepper, ResultSheetHint, TgPath } from "../components/checkupViz";
+import type { IconKey } from "../components/vizIcons";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
 import type { ReportDetail } from "../api/types";
@@ -54,6 +56,7 @@ export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDra
         options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
         value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
       />
+      {draft.ldl.trim() && <TgPath value={draft.tg_status} />}
       <div className="grid2" style={{ marginTop: 12 }}>
         <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist} onChange={(e) => setDraft({ ...draft, waist: e.target.value })} /></label>
         <label className="field">수축기 혈압 (mmHg)<input inputMode="numeric" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
@@ -108,10 +111,13 @@ export function CheckupConfirm({ value, onSave, onEdit }: { value: Checkup; onSa
   );
 }
 
-const GUIDES: { title: string; note: string; steps: string[] }[] = [
+/** icons: 단계마다 보여 줄 그림(components/vizIcons). 단계 문구를 바꾸면 그림도 같이 맞춘다. */
+export type CheckupGuideItem = { title: string; note: string; icons: IconKey[]; steps: string[] };
+const GUIDES: CheckupGuideItem[] = [
   {
     title: "국민건강보험공단 누리집",
     note: "검진 결과 조회 · PDF 받기 가능",
+    icons: ["login", "menu", "pdf", "upload"],
     steps: [
       "컴퓨터나 휴대폰 브라우저로 국민건강보험공단 누리집에 들어가 본인 인증으로 로그인해요.",
       "건강검진 결과 조회 메뉴에서 등록할 검진 회차를 골라요.",
@@ -122,6 +128,7 @@ const GUIDES: { title: string; note: string; steps: string[] }[] = [
   {
     title: "건강보험25시 앱 (국민건강보험공단)",
     note: "검진 결과 조회 · PDF 받기 가능",
+    icons: ["login", "menu", "pdf", "upload"],
     steps: [
       "건강보험25시 앱을 열고 간편인증 등으로 로그인해요.",
       "건강검진 결과 조회 메뉴에서 등록할 검진 회차를 골라요.",
@@ -132,6 +139,7 @@ const GUIDES: { title: string; note: string; steps: string[] }[] = [
   {
     title: "나의건강기록 앱 (보건복지부)",
     note: "검진 결과 조회만 · PDF 받기 안 돼요",
+    icons: ["login", "menu", "look", "type"],
     steps: [
       "나의건강기록 앱을 열고 로그인해요.",
       "건강검진 이력에서 등록할 검진을 골라요.",
@@ -149,18 +157,12 @@ export function CheckupGuide() {
       <p className="sub" style={{ margin: "0 0 8px", lineHeight: 1.6 }}>
         이미 쓰고 있는 곳에서 조회하면 돼요. 검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
       </p>
-      {GUIDES.map((g) => (
-        <details key={g.title} style={{ borderTop: "1px dashed var(--line)", padding: "8px 0" }}>
-          <summary style={{ cursor: "pointer" }}><b>{g.title}</b> <span className="sub">· {g.note}</span></summary>
-          <ol style={{ margin: "8px 0 0", paddingLeft: 20, fontSize: 13, lineHeight: 1.6 }}>
-            {g.steps.map((t) => <li key={t}>{t}</li>)}
-          </ol>
-        </details>
-      ))}
-      <details style={{ borderTop: "1px dashed var(--line)", padding: "8px 0 0" }}>
+      {/* 2026-12-10 인터페이스 개선 2단계: 서비스별 접힌 글 목록 → 서비스를 고르면 단계 그림으로 보여 준다 */}
+      <GuideStepper guides={GUIDES} />
+      <details style={{ borderTop: "1px dashed var(--line)", padding: "8px 0 0", marginTop: 8 }}>
         <summary style={{ cursor: "pointer" }}><b>결과지에서 볼 것 · 올리기가 안 될 때</b></summary>
+        <ResultSheetHint />
         <ul className="plain" style={{ margin: "8px 0 0" }}>
-          <li>LDL 콜레스테롤은 mg/dL 단위 숫자, 같은 검사의 중성지방은 400 미만인지, 그리고 검사일을 확인해요.</li>
           <li>암호가 걸린 PDF는 비밀번호를 넣어야 열려요. 비밀번호는 파일을 여는 데만 쓰고 저장하지 않아요.</li>
           <li>사진·PDF로 읽은 값은 확인 화면에서 고칠 수 있고, 읽지 못하면 직접 입력으로 넘어가요.</li>
         </ul>

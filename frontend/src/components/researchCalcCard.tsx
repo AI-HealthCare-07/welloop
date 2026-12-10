@@ -4,8 +4,11 @@
 //   검사일부터 3년)를 한 상자에 담는다. CHARLS 점검은 v0.1 기준이고 현행 v0.2는 독립 외부 검증을 하지 않았음을 밝힌다.
 // - 결과 정의는 정확한 표현 그대로: "LDL-C 160 mg/dL 이상 또는 지질강하제 시작".
 // - SHAP은 방향만 쉬운 문장으로(SR-027: 원인·예방 효과 아님).
+// - 막대는 처음 보일 때 한 번 차오른다(움직임 줄이기 설정이면 바로 표시). SHAP은 가운데 0에서 양쪽으로 뻗는 회색 막대로,
+//   색이 좋음·나쁨처럼 읽히지 않게 방향(▲▼)으로만 구분한다(2026-12-10 인터페이스 개선).
 import type { DemoResult, Stage } from "../logic/demoPredict";
 import { STAGE_KO } from "../logic/demoPredict";
+import { useCountUp, useReveal } from "./motion";
 
 // 모델 입력 3개 그대로 (z = LDL-C 나이별 백분위, 검사 당시 나이, 현재 폐경 단계)
 const SHAP_TEXT: Record<number, { name: string; fixed: boolean }> = {
@@ -23,6 +26,8 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
   const items = r.contributions?.items ?? [];
   const max = Math.max(...items.map((x) => Math.abs(x.value)), 1e-6);
   const unstable = stage === "late" || stage === "post";
+  const shown = useCountUp(p);
+  const on = useReveal([p]);
   return (
     <div className="card">
       <h2 style={{ marginBottom: 4 }}>교육용 AI 연구 계산 ({r.horizonYears}년)</h2>
@@ -39,10 +44,10 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
       {/* 중립 막대: 0~100%, 구간·색 구분 없음 */}
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
         <span className="sub" style={{ margin: 0 }}>연구 모델 계산값</span>
-        <span className="big-num" style={{ fontSize: 28 }}>{p.toFixed(1)}<span className="sub"> %</span></span>
+        <span className="big-num" style={{ fontSize: 28, fontVariantNumeric: "tabular-nums" }}>{shown.toFixed(1)}<span className="sub"> %</span></span>
       </div>
       <div style={{ height: 10, borderRadius: 5, background: "var(--accent-soft)", overflow: "hidden", marginTop: 6 }} aria-label={`연구 모델 계산값 ${p.toFixed(1)}%`}>
-        <div style={{ width: `${Math.min(Math.max(p, 0), 100)}%`, height: "100%", background: "var(--ink)", opacity: 0.55 }} />
+        <div className="grow-x" style={{ width: on ? `${Math.min(Math.max(p, 0), 100)}%` : 0, height: "100%", background: "var(--ink)", opacity: 0.55 }} />
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, opacity: 0.6, marginTop: 2 }}>
         <span>0%</span><span>50%</span><span>100%</span>
@@ -66,15 +71,16 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
             const zero = isZero(it.value);
             const up = it.value > 0;
             const meta = SHAP_TEXT[i] ?? { name: it.feature, fixed: true };
-            const w = zero ? 0 : Math.max(4, Math.round((Math.abs(it.value) / max) * 100));
+            const w = zero ? 0 : Math.max(4, Math.round((Math.abs(it.value) / max) * 50)); // 가운데 기준 한쪽 최대 50%
             return (
               <div key={it.feature} style={{ margin: "8px 0" }}>
                 <div style={{ fontSize: 13 }}>
                   <b>{meta.name}</b> {zero ? <>계산값에 <b>영향을 주지 않았어요</b></> : <>계산값을 <b>{up ? "올렸어요 ▲" : "내렸어요 ▼"}</b></>}
                   {meta.fixed && <span className="sub" style={{ margin: 0 }}> · 생활습관으로 바뀌는 부분은 아니에요</span>}
                 </div>
-                <div style={{ height: 6, marginTop: 4, background: "var(--accent-soft)", borderRadius: 4 }}>
-                  <div style={{ width: `${w}%`, height: "100%", borderRadius: 4, background: "var(--ink)", opacity: 0.45 }} />
+                <div className="diverge" aria-hidden="true">
+                  <span className="mid" />
+                  <span className="grow-x" style={{ [up ? "left" : "right"]: "50%", width: on ? `${w}%` : 0 }} />
                 </div>
               </div>
             );
