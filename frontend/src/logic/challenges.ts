@@ -11,6 +11,7 @@ export interface ChallengeView extends Challenge {
   recommended: boolean; // "함께 해 볼까요?" 표시
   preselect: boolean; // 처음에 미리 골라 둠 (DIT-10만)
   locked: string | null; // 잠금 사유. null이면 고를 수 있음
+  lockKind?: "RESTRICTION" | "BP"; // 운동 허용 범위(멈춤) / 혈압 안전 제한(잠시 쉼)
 }
 
 // 운동 허용 범위(IN-048)별로 할 수 있는 집 운동 (설계서 4.3, 5.2.3)
@@ -33,14 +34,45 @@ export function bpLevel(sbp: number | null | undefined, dbp?: number | null): "H
   return "OK";
 }
 
+/** 가장 최근(실제 측정일 기준) 가정혈압 기록 */
+export function latestHomeBp(logs?: PracticeLogs): { date: string; sbp: number; dbp: number; at: string } | null {
+  const bp = logs?.homeBp;
+  if (!bp) return null;
+  const keys = Object.keys(bp).sort();
+  if (!keys.length) return null;
+  const k = keys[keys.length - 1];
+  return { date: k, ...bp[k] };
+}
+
+export type BpHoldReason = "HIGH" | "LOW" | "EMERGENCY" | "CHECKUP";
+
 /**
- * 혈압 안전 제한 중이면 몸을 움직이는 챌린지를 잠근다 (설계서 4.3, SR-035).
- * 오늘 잰 가정혈압이 있으면 그것을, 없으면 검진 수축기를 본다. 과거 혈압으로 응급을 판단하지는 않는다.
+ * 혈압 안전 제한 상태 (REQ-CHAL-002, SR-035, §3.5).
+ * - 이상 혈압·응급 의심 답을 남기면 logs.bpHold에 저장하고, 다음 날이 되어도 저절로 풀지 않는다.
+ * - HIGH·LOW: 나중에 "방금" 잰 혈압이 기준 안이거나, 사용자가 "의료진에게 재개 확인했어요"를 누르면 풀린다.
+ * - EMERGENCY: 의료진 재개 확인 표시로만 풀린다 (기준 안 혈압 한 번으로 재개를 보장하지 않음).
+ * - 가정혈압 기록이 하나도 없으면 검진 수축기를 본다 (기존 설계서 4.3 동작 유지).
  */
+export function bpHoldInfo(a: Assessment, logs?: PracticeLogs): { reason: BpHoldReason; since: string | null } | null {
+  if (logs?.bpHold) return { reason: logs.bpHold.reason, since: logs.bpHold.since };
+  // "방금"(또는 시점 구분 전 기록) 잰 가정혈압이 있으면 검진 수치 대신 그 기록과 bpHold로 판단한다
+  const hasCurrent = Object.keys(logs?.homeBp ?? {}).some((k) => (logs?.bpTiming?.[k] ?? "NOW") === "NOW");
+  if (!hasCurrent && !logs?.bpResumeConfirmedOn) {
+    const level = bpLevel(a.checkup?.sbp);
+    if (level === "HIGH" || level === "LOW") return { reason: "CHECKUP", since: a.checkup?.exam_date ?? null };
+  }
+  return null;
+}
+
+/** 혈압 안전 제한 중이면 몸을 움직이는 챌린지를 잠근다 (설계서 4.3, SR-035). */
 export function bpSafetyHold(a: Assessment, logs?: PracticeLogs): boolean {
-  const today = logs?.homeBp?.[todayKey()];
-  const level = today ? bpLevel(today.sbp, today.dbp) : bpLevel(a.checkup?.sbp);
-  return level === "HIGH" || level === "LOW";
+  return bpHoldInfo(a, logs) != null;
+}
+
+export function bpHoldLockText(reason: BpHoldReason): string {
+  return reason === "EMERGENCY"
+    ? "응급 의심 증상을 알려 주셔서 몸을 움직이는 챌린지는 쉬어요"
+    : "혈압이 안정될 때까지 몸을 움직이는 챌린지는 쉬어요";
 }
 
 export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): ChallengeView[] {
@@ -65,15 +97,20 @@ export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): Chall
       views.push({ ...c, reason: "흡연 중이라 금연을 함께 권해요", recommended: true, preselect: false, locked: null });
     } else {
       let locked: string | null = null;
-      if (noExercise) locked = "운동 범위를 의료진과 상의해 보세요";
-      else if (!allowed.includes(c.code)) locked = "의료진과 상의 후 이용할 수 있어요";
-      else if (bpSafetyHold(a, logs)) locked = "혈압이 안정될 때까지 몸을 움직이는 챌린지는 쉬어요";
+      let lockKind: ChallengeView["lockKind"];
+      if (noExercise) { locked = "운동 범위를 의료진과 상의해 보세요"; lockKind = "RESTRICTION"; }
+      else if (!allowed.includes(c.code)) { locked = "의료진과 상의 후 이용할 수 있어요"; lockKind = "RESTRICTION"; }
+      else {
+        const hold = bpHoldInfo(a, logs);
+        if (hold) { locked = bpHoldLockText(hold.reason); lockKind = "BP"; }
+      }
       views.push({
         ...c,
         reason: locked ? null : "권장 운동량(주 150분)을 집에서 1분씩 채워 봐요",
         recommended: !locked && suggested.includes(c.code),
         preselect: false,
         locked,
+        lockKind,
       });
     }
   }
@@ -102,10 +139,16 @@ function exerciseMinutes(logs: PracticeLogs, day: string, code: Code): number {
   return rounds + manual; // 1판 = 1분. 직접 입력은 10분 이상만 (설계서 5.2)
 }
 
+/**
+ * 금연 개근(연속)·정근(누적) (REQ-CHAL-006, 설계서 v0.3 5.3).
+ * 기록 수정 허용 기간은 당일·전날(TBD-013 제안)이라, 오늘·어제가 비어 있으면 아직 남길 수 있으므로 연속을 유지한다.
+ * 그 전날까지 비어 있으면 실패가 아니라 "기록 없음"으로 연속이 멈춘다. 피운 날도 연속이 멈춘다("다시 시작해요").
+ */
 export function smokingStreak(logs: PracticeLogs, today = todayKey()): { streak: number; total: number } {
   let streak = 0;
-  // 오늘 기록이 없으면 어제부터 센다 (수정 허용 기간: 당일·전날)
-  let k = logs.smoking[today] ? today : addDays(today, -1);
+  let k = today;
+  // 허용 기간(오늘·어제) 안의 빈칸은 건너뛴다
+  for (let i = 0; i < 2 && !logs.smoking[k]; i++) k = addDays(k, -1);
   while (logs.smoking[k] === "NO_SMOKE") { streak++; k = addDays(k, -1); }
   const total = Object.values(logs.smoking).filter((v) => v === "NO_SMOKE").length;
   return { streak, total };
@@ -124,16 +167,18 @@ export function weeklyProgress(code: Code, logs: PracticeLogs): WeeklyProgress {
   }
   if (code === "DIT-10") {
     const rates = week.map((d) => dietDayRate(logs.diet[d])).filter((r): r is number => r != null);
-    if (!rates.length) return { value: 0, target, rate: null, label: `이번 주 기록 없음 · 목표 주 ${target}일` };
+    if (!rates.length) return { value: 0, target, rate: null, label: `이번 주 기록이 없어요 · 목표 주 ${target}일` };
     const rate = Math.min(rates.reduce((s, r) => s + r, 0) / target!, 1);
     return { value: rates.length, target, rate, label: `${rates.length}일 기록 · 목표 주 ${target}일` };
   }
   if (c.type === "WEEKLY_TOTAL") {
     const min = week.reduce((s, d) => s + exerciseMinutes(logs, d, code), 0);
-    return { value: min, target, rate: min ? Math.min(min / target!, 1) : null, label: `${min}분 / 주 ${target}분` };
+    if (!min) return { value: 0, target, rate: null, label: `이번 주 기록이 없어요 · 목표 주 ${target}분` };
+    return { value: min, target, rate: Math.min(min / target!, 1), label: `${min}분 / 주 ${target}분` };
   }
   const days = week.filter((d) => exerciseMinutes(logs, d, code) > 0).length;
-  return { value: days, target, rate: days ? Math.min(days / target!, 1) : null, label: `${days}일 / 주 ${target}일` };
+  if (!days) return { value: 0, target, rate: null, label: `이번 주 기록이 없어요 · 목표 주 ${target}일` };
+  return { value: days, target, rate: Math.min(days / target!, 1), label: `${days}일 / 주 ${target}일` };
 }
 
 /**

@@ -1,38 +1,112 @@
-import { useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { recommend } from "../logic/challenges";
+import { bpHoldInfo, recommend, type ChallengeView, type Code } from "../logic/challenges";
+import { shortLabel, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 
 export const challengeIcon = { DIET: "🍱", ACTIVITY: "🏃", SMOKING: "🚭" } as const;
+
+/** 안내서의 해당 챌린지 근거로 바로 이동 (REQ-CHAL-010). MemoryRouter에서도 되도록 hash 대신 navigate state를 쓴다. */
+export function EvidenceLink({ code }: { code: Code }) {
+  const nav = useNavigate();
+  return (
+    <button
+      className="link"
+      style={{ padding: 0, color: "var(--accent)" }}
+      aria-label="근거 보기"
+      onClick={(e) => { e.stopPropagation(); nav("/challenges/guide", { state: { focus: code } }); }}
+    >ⓘ 근거 보기</button>
+  );
+}
+
+/** 선택했지만 지금 잠긴 챌린지 안내 (REQ-CHAL-008). 조용히 빼지 않고 쉬는 이유를 보여 준다. */
+export function pausedText(v: ChallengeView): string {
+  return v.lockKind === "BP"
+    ? "지금은 쉬어요 · 미달성으로 치지 않아요"
+    : "운동 범위가 바뀌어 멈췄어요 · 미달성으로 치지 않아요";
+}
+
+/**
+ * 혈압 안전 제한 안내 + "의료진에게 재개 확인했어요" (REQ-CHAL-002, SR-035).
+ * 다음 날이 되어도 저절로 풀리지 않는다. 확인 버튼은 의료진 판단이나 면책 근거가 아니다.
+ */
+export function BpHoldCard() {
+  const { assessment, logs, setLogs } = useApp();
+  const [asking, setAsking] = useState(false);
+  const hold = bpHoldInfo(assessment, logs);
+  if (!hold) return null;
+  const why = {
+    HIGH: "매우 높은 혈압을 기록해서",
+    LOW: "낮은 혈압을 기록해서",
+    EMERGENCY: "응급 의심 증상을 알려 주셔서",
+    CHECKUP: "검진 혈압이 기준 밖이라",
+  }[hold.reason];
+  const since = hold.since ? ` (${shortLabel(hold.since)}부터)` : "";
+  const resume = () => { setLogs((l) => ({ ...l, bpHold: null, bpResumeConfirmedOn: todayKey() })); setAsking(false); };
+
+  return (
+    <div className="card">
+      <div className="notice warn">
+        <span>⏸</span>
+        <span>{why} 몸을 움직이는 챌린지와 실천 독려를 쉬고 있어요{since}. 다음 날이 되어도 저절로 풀리지 않아요.</span>
+      </div>
+      <p className="sub" style={{ margin: "0 0 8px" }}>
+        {hold.reason === "EMERGENCY"
+          ? "의료진이 활동을 다시 해도 된다고 안내했다면 아래 버튼을 눌러 주세요. 증상이 이어지면 119나 진료가 먼저예요."
+          : "1~2분 쉬고 다시 재서 '방금' 잰 값으로 기록하면 다시 확인해요. 의료진에게 다시 해도 된다고 들었다면 아래 버튼을 눌러도 돼요."}
+      </p>
+      {asking ? (
+        <>
+          <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: 13 }}>의료진에게 활동을 다시 해도 된다는 안내를 받으셨나요?</p>
+          <div className="grid2">
+            <button className="primary" onClick={resume}>네, 안내받았어요</button>
+            <button className="ghost" onClick={() => setAsking(false)}>아직이에요</button>
+          </div>
+        </>
+      ) : (
+        <button className="ghost" style={{ width: "100%" }} onClick={() => setAsking(true)}>의료진에게 재개 확인했어요</button>
+      )}
+      <p className="sub" style={{ margin: "8px 0 0" }}>이 버튼은 사용자가 확인했다는 표시일 뿐, 의료진의 판단을 대신하거나 책임을 면제하는 확인이 아니에요.</p>
+    </div>
+  );
+}
 
 // 맞춤 챌린지 고르기 (설계서 v0.3 4.1). 안전 제외는 직접 고를 때도 똑같이 적용한다 (REQ-CHAL-002).
 // 동시에 하는 챌린지 수는 제한하지 않는다 (v0.3, TBD-012 제안).
 export default function ChallengePicker() {
   const nav = useNavigate();
-  const { assessment, profile, selectedChallenges, toggleChallenge, setSelected, logs } = useApp();
+  const { assessment, profile, selectedChallenges, toggleChallenge, setSelected, logs, challengeNoticeSeen, markChallengeNotice } = useApp();
   const list = recommend(assessment, profile, logs);
 
-  // 잠긴 챌린지는 선택에서 뺀다 (운동 범위·혈압이 바뀐 경우)
-  useEffect(() => {
-    const ok = selectedChallenges.filter((c) => list.some((v) => v.code === c && !v.locked));
-    if (ok.length !== selectedChallenges.length) setSelected(ok);
-  }, [assessment]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  // 잠긴 챌린지는 조용히 빼지 않는다. 선택은 남겨 두고 "지금은 쉬어요"로 안내한다 (REQ-CHAL-008).
+  // 잠긴 동안은 달성률·독려에서 빠지고, 제한이 풀리면 다시 이어 간다.
+  const active = selectedChallenges.filter((c) => list.some((v) => v.code === c && !v.locked));
   const allRecommended = list.filter((v) => v.recommended && !v.locked).map((v) => v.code);
 
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1>맞춤 챌린지</h1>
-        <span className="chip">{selectedChallenges.length}개 선택</span>
+        <span className="chip">{active.length}개 선택</span>
       </div>
+      {/* 챌린지 첫 시작 안내 (REQ-CHAL-009, 비의료 건강관리서비스 가이드라인 "반드시 안내") */}
+      {!challengeNoticeSeen && (
+        <div className="card">
+          <div className="notice">
+            <span>ⓘ</span>
+            <span><b>WELLOOP은 치료가 아닌 생활습관 관리를 돕는 서비스예요.</b> 질환이 있으시면 의사와 상담 후 이용해 주세요.</span>
+          </div>
+          <button className="primary" style={{ width: "100%" }} onClick={markChallengeNotice}>확인했어요</button>
+        </div>
+      )}
+      <BpHoldCard />
       <p className="sub">원하면 모두 함께 할 수 있어요. 모든 챌린지는 1단계부터 시작해요.</p>
       {list.map((c) => {
         const on = selectedChallenges.includes(c.code);
         return (
           <div key={c.code} className={`card list-row ${c.locked ? "locked" : ""}`}>
             <div className="ico">{c.locked ? "🔒" : challengeIcon[c.category]}</div>
-            <div style={{ minWidth: 0 }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <div className="t">{c.title}</div>
               <div className="d">
                 {c.levels ? `주 ${c.levels[0]}${c.unit}부터` : "매일 하루 한 번 기록"}
@@ -43,12 +117,16 @@ export default function ChallengePicker() {
               ) : (
                 c.reason && <div className="d">{c.reason}</div>
               )}
-              {!c.locked && !c.preselect && c.recommended && <span className="chip sage" style={{ marginTop: 4, display: "inline-block" }}>함께 해 볼까요?</span>}
+              {c.locked && on && <div className="d" style={{ color: "var(--warn-ink)", fontWeight: 600 }}>고른 챌린지예요. {pausedText(c)}</div>}
+              <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
+                {!c.locked && !c.preselect && c.recommended && <span className="chip sage">함께 해 볼까요?</span>}
+                <EvidenceLink code={c.code} />
+              </div>
             </div>
             <button
               className={`check ${on ? "on" : ""}`}
               aria-label={`${c.title} ${on ? "선택 해제" : "선택"}`}
-              disabled={!!c.locked}
+              disabled={!!c.locked && !on}
               onClick={() => toggleChallenge(c.code)}
             />
           </div>
@@ -58,7 +136,7 @@ export default function ChallengePicker() {
         {allRecommended.some((c) => !selectedChallenges.includes(c)) && (
           <button className="ghost" onClick={() => setSelected([...new Set([...selectedChallenges, ...allRecommended])])}>추천 모두 함께 하기</button>
         )}
-        <button className="primary" disabled={!selectedChallenges.length} onClick={() => nav("/challenges")}>이대로 시작할게요</button>
+        <button className="primary" disabled={!active.length} onClick={() => { markChallengeNotice(); nav("/challenges"); }}>이대로 시작할게요</button>
       </div>
     </>
   );

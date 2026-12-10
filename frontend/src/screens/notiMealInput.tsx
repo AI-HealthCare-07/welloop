@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { addDays, shortLabel, toKey, todayKey } from "../logic/dates";
+import { useApp } from "../state/AppState";
+import type { MealEntry } from "../types";
+
+// REQ-FOOD-002 음식명 직접 입력 (P1). DietCheck 화면에서 쓴다.
+// - 한 끼에 여러 음식, 식사 구분, 실제 섭취 일시(지금이 기본, 최근 7일까지 고칠 수 있음).
+// - 섭취량·단위는 받지 않는다(IN-083 폐기, 12/8). 칼로리·영양 분석·등급을 만들지 않는다.
+// - 챌린지 달성·구슬과 무관하다. 달성은 아래 확인 항목을 사용자가 직접 체크한 것만 센다 (REQ-FOOD-003).
+const mealLabels: Record<MealEntry["meal"], string> = { BREAKFAST: "아침", LUNCH: "점심", DINNER: "저녁", SNACK: "간식" };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const nowLocal = () => { const d = new Date(); return `${toKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+export function MealInput() {
+  const { logs, setLogs } = useApp();
+  const t = todayKey();
+  const [meal, setMeal] = useState<MealEntry["meal"]>("LUNCH");
+  const [at, setAt] = useState(nowLocal);
+  const [food, setFood] = useState("");
+  const [foods, setFoods] = useState<string[]>([]);
+  const minAt = `${addDays(t, -7)}T00:00`;
+  const maxAt = nowLocal();
+
+  const addFood = () => {
+    const f = food.trim();
+    if (f && !foods.includes(f)) setFoods([...foods, f]);
+    setFood("");
+  };
+  const save = () => {
+    const day = at.slice(0, 10);
+    const entry: MealEntry = { id: `${Date.now()}`, meal, at, foods };
+    setLogs((l) => ({ ...l, meals: { ...(l.meals ?? {}), [day]: [...(l.meals?.[day] ?? []), entry] } }));
+    setFoods([]);
+  };
+  const remove = (day: string, id: string) =>
+    setLogs((l) => ({ ...l, meals: { ...(l.meals ?? {}), [day]: (l.meals?.[day] ?? []).filter((m) => m.id !== id) } }));
+
+  const recent = Object.entries(logs.meals ?? {})
+    .filter(([d]) => d >= addDays(t, -7))
+    .flatMap(([d, list]) => list.map((m) => ({ d, m })))
+    .sort((a, b) => b.m.at.localeCompare(a.m.at));
+
+  return (
+    <div className="card">
+      <h2>음식 이름 직접 적기 <span className="chip">P1</span></h2>
+      <div className="pills" style={{ marginBottom: 8 }}>
+        {(Object.keys(mealLabels) as MealEntry["meal"][]).map((k) => (
+          <button key={k} className={`pill ${meal === k ? "on" : ""}`} onClick={() => setMeal(k)}>{mealLabels[k]}</button>
+        ))}
+      </div>
+      <label className="field">먹은 때
+        <input type="datetime-local" value={at} min={minAt} max={maxAt} onChange={(e) => setAt(e.target.value || nowLocal())} />
+      </label>
+      <form className="grid2" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); addFood(); }}>
+        <input value={food} onChange={(e) => setFood(e.target.value)} placeholder="예: 현미밥, 된장국" aria-label="음식 이름" maxLength={30} />
+        <button className="ghost" disabled={!food.trim()}>음식 추가</button>
+      </form>
+      {foods.length > 0 && (
+        <div className="chips" style={{ marginTop: 8 }}>
+          {foods.map((f) => <button key={f} className="chip" onClick={() => setFoods(foods.filter((x) => x !== f))} aria-label={`${f} 빼기`}>{f} ✕</button>)}
+        </div>
+      )}
+      <button className="primary" style={{ width: "100%", marginTop: 8 }} disabled={foods.length === 0} onClick={save}>
+        {mealLabels[meal]} 기록하기
+      </button>
+      <p className="sub" style={{ margin: "6px 0 0", fontSize: 12 }}>먹은 양은 적지 않아요. 지난 기록은 최근 7일까지 새로 남길 수 있어요. 적은 음식은 구슬·달성과 따로예요.</p>
+      {recent.length > 0 && (
+        <div style={{ marginTop: 8 }}>
+          {recent.map(({ d, m }) => (
+            <div key={m.id} className="diet-row">
+              <div style={{ minWidth: 0 }}>
+                <div className="t">{shortLabel(d)} {mealLabels[m.meal]} · {m.at.slice(11)}</div>
+                <div className="d">{m.foods.join(", ")}</div>
+              </div>
+              <button className="link" onClick={() => remove(d, m.id)}>지우기</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

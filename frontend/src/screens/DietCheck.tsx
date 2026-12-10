@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { dietItems } from "../mocks/data";
 import { weekKeys, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
+import { MealInput } from "./notiMealInput";
 
 // 식단 사진 기록 DIT-10 (챌린지 설계서 v0.3 5.1).
 // - 사진은 음식명 인식에만 쓰고 남기지 않는다. 인식(P1, POST /diet-analyses/photo-recognize)은 연결 전.
@@ -37,13 +38,15 @@ export default function DietCheck() {
         <label className="ghost upload">
           📷 아침·점심·저녁·간식 사진 올리기
           <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => {
-            if (e.target.files?.length) setPhotoNote("사진 인식은 아직 연결 전이에요. 아래 항목을 직접 체크해 주세요. 올린 사진은 저장하지 않았어요.");
+            if (e.target.files?.length) setPhotoNote("사진 인식은 아직 연결 전이에요. 아래에 음식 이름을 직접 적고, 확인 항목을 체크해 주세요. 올린 사진은 저장하지 않았어요.");
             e.target.value = "";
           }} />
         </label>
         )}
         {photoNote && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>{photoNote}</span></div>}
       </div>
+
+      <MealInput />
 
       <div className="card lunchbox">
         <h2>오늘의 확인 항목</h2>

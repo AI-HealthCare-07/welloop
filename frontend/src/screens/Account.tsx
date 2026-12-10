@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { TopBar } from "../components/ui";
-import { notifications } from "../mocks/data";
+import { notiIcon } from "../logic/notiRules";
+import { useNotifications } from "./notiBanner";
 import { useApp, type NotificationSettings } from "../state/AppState";
 
-// 로그인 (REQ-AUTH). 백엔드 연결 전에는 가짜로 로그인한다.
+// 로그인 (REQ-AUTH). 백엔드 연결 전에는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
 // TODO(승환): POST /api/v1/auth/login, /auth/signup, /auth/oauth/{provider}, 토큰 갱신(/auth/refresh) 연결.
 export function Login() {
   const nav = useNavigate();
@@ -37,7 +38,6 @@ export function Login() {
         <div className="choices">
           <button className="social kakao" onClick={() => done("kakao-user@example.com", "KAKAO")}>카카오로 계속하기</button>
           <button className="social naver" onClick={() => done("naver-user@example.com", "NAVER")}>네이버로 계속하기</button>
-          <button className="social google" onClick={() => done("google-user@example.com", "GOOGLE")}>Google로 계속하기</button>
         </div>
         <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요. 지금은 프로토타입이라 어떤 값을 넣어도 가짜로 로그인돼요.</p>
         <button className="link" style={{ width: "100%" }} onClick={() => nav("/demo")}>교육용 AI 예측 시연 보기 ›</button>
@@ -56,8 +56,50 @@ const labels: Record<keyof NotificationSettings, string> = {
 // 설정: 알림, 동의 관리, 계정 (REQ-NOTI, REQ-AUTH, 동의 철회)
 export function Settings() {
   const nav = useNavigate();
-  const { auth, logout, assessment, update, notificationSettings: ns, setNotificationSettings, resetAll } = useApp();
+  const { auth, logout, assessment, update, setAssessment, setLogs, setSelected, setJar, profile, setProfile, notificationSettings: ns, setNotificationSettings, resetAll } = useApp();
   const [confirm, setConfirm] = useState<"withdraw" | "reset" | null>(null);
+  // 건강정보 동의 철회 (REQ-AUTH-005, SR-037): 사전 파기 안내 → 확인 → 건강정보·파생정보 파기, 계정은 유지. 재동의 시 새로 입력.
+  const [consentStep, setConsentStep] = useState<"confirm-withdraw" | "withdrawn" | "reconsented" | null>(null);
+  // 회원정보 수정 (REQ-AUTH-004): 생년월일 수정 시 성인 재확인, 연구용 계산 대상 여부 재판정
+  const [birth, setBirth] = useState(profile.birth_date);
+  const [profileMsg, setProfileMsg] = useState<{ warn: boolean; text: string } | null>(null);
+  const ageOn = (b: string) => {
+    const d = new Date(b), t = new Date();
+    return t.getFullYear() - d.getFullYear() - (t.getMonth() < d.getMonth() || (t.getMonth() === d.getMonth() && t.getDate() < d.getDate()) ? 1 : 0);
+  };
+
+  const withdrawHealthConsent = () => {
+    setAssessment({
+      ...assessment,
+      consent_health_data: false,
+      menstrual_confounder: "UNKNOWN",
+      last_period: "NONE_OR_UNKNOWN",
+      cycle_change: "UNKNOWN",
+      high_ldl_dx: "UNKNOWN",
+      lipid_med: "UNKNOWN",
+      smoking: false,
+      quit_intent: null,
+      exercise_restriction: "UNKNOWN",
+      checkup: null,
+      height_cm: null,
+      weight_kg: null,
+      diet_restriction: null,
+      checkup_history: [],
+    });
+    setLogs(() => ({ rounds: {}, manualExercise: {}, diet: {}, fish: {}, smoking: {} }));
+    setSelected([]);
+    setJar({ moved: 0, balance: 0 });
+    setConsentStep("withdrawn");
+  };
+  const saveBirth = () => {
+    if (!birth) return setProfileMsg({ warn: true, text: "생년월일을 넣어 주세요." });
+    if (new Date(birth) > new Date()) return setProfileMsg({ warn: true, text: "생년월일을 확인해 주세요." });
+    if (ageOn(birth) < 19) {
+      return setProfileMsg({ warn: true, text: "WELLOOP은 만 19세 이상만 이용할 수 있어요. 생년월일이 맞다면 개인 기능을 쓸 수 없고 회원 탈퇴로 이어져요. 동의 철회·탈퇴는 계속 할 수 있어요." });
+    }
+    setProfile({ ...profile, birth_date: birth });
+    setProfileMsg({ warn: false, text: "생년월일을 바꿨어요. 나이가 바뀌어 연구용 계산 대상 여부를 오늘 화면에서 다시 판정해요." });
+  };
 
   return (
     <>
@@ -67,6 +109,18 @@ export function Settings() {
         <p className="sub" style={{ margin: 0 }}>{auth.email ?? "로그인하지 않음"}{auth.provider && auth.provider !== "EMAIL" ? ` · ${auth.provider}` : ""}</p>
       </div>
       <div className="card">
+        <h2>회원정보 수정</h2>
+        <p className="sub" style={{ margin: "0 0 8px" }}>성별: {profile.sex === "FEMALE" ? "여성" : "남성"}</p>
+        <label className="field">생년월일<input type="date" value={birth} onChange={(e) => { setBirth(e.target.value); setProfileMsg(null); }} /></label>
+        <button className="ghost" style={{ width: "100%", marginTop: 10 }} disabled={birth === profile.birth_date} onClick={saveBirth}>저장</button>
+        {profileMsg && (
+          <div className={`notice ${profileMsg.warn ? "warn" : ""}`} style={{ marginTop: 8, marginBottom: 0 }}><span>{profileMsg.warn ? "!" : "✓"}</span><span>{profileMsg.text}</span></div>
+        )}
+        {profileMsg?.warn && birth && ageOn(birth) < 19 && (
+          <button className="link" style={{ marginTop: 6 }} onClick={() => setConfirm("withdraw")}>회원 탈퇴로 가기</button>
+        )}
+      </div>
+      <div className="card">
         <h2>알림</h2>
         {(Object.keys(labels) as (keyof NotificationSettings)[]).map((k) => (
           <label key={k} className="toggle-row">
@@ -74,14 +128,50 @@ export function Settings() {
             <input type="checkbox" checked={ns[k]} onChange={(e) => setNotificationSettings({ ...ns, [k]: e.target.checked })} />
           </label>
         ))}
-        <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>알림에는 건강 수치를 담지 않아요. 보내는 시간대는 알림 정책이 정해지면 반영해요.</p>
+        <label className="toggle-row">
+          <span>서비스 공지 (끌 수 없어요)</span>
+          <input type="checkbox" checked disabled />
+        </label>
+        <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>알림에는 건강 수치를 담지 않아요. 실천 알림 시각·요일 설정과 성취·커뮤니티 알림(P2)은 준비 중이에요. 혈압 안전 제한 중에는 운동 독려를 보내지 않아요.</p>
       </div>
       <div className="card">
         <h2>동의 관리</h2>
         <label className="toggle-row">
           <span>건강정보(민감정보) 수집·이용<br /><span className="sub">건강 기능 이용 시 필수</span></span>
-          <input type="checkbox" checked={assessment.consent_health_data} onChange={(e) => update("consent_health_data", e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={assessment.consent_health_data}
+            onChange={(e) => {
+              if (e.target.checked) { update("consent_health_data", true); setConsentStep("reconsented"); }
+              else setConsentStep("confirm-withdraw"); // 바로 끄지 않고 파기 안내부터
+            }}
+          />
         </label>
+        {consentStep === "confirm-withdraw" && (
+          <div className="notice warn" style={{ flexDirection: "column", alignItems: "stretch" }}>
+            <b>건강정보 동의를 철회할까요?</b>
+            <span>철회하면 바로 아래 정보가 지워지고 되돌릴 수 없어요. 계정은 그대로 남아요.</span>
+            <ul className="plain" style={{ margin: "4px 0" }}>
+              <li>초기 평가 답변(폐경 단계 문항, 진단·복약, 키·체중, 흡연, 운동·식이 제한)</li>
+              <li>검진 결과와 이전 검사 기록, 연구용 계산 결과</li>
+              <li>챌린지·식단·운동·혈압 등 실천 기록과 구슬</li>
+            </ul>
+            <span>철회 뒤에는 초기 평가·맞춤 챌린지 추천·챌린지·건강 기록·내 건강·리포트를 쓸 수 없어요. 필요하면 철회 전에 리포트로 기록을 따로 보관해 두세요. 다시 동의하면 처음부터 새로 입력해요.</span>
+            <div className="grid2" style={{ marginTop: 6 }}>
+              <button className="pill on" onClick={withdrawHealthConsent}>철회하고 지우기</button>
+              <button className="pill" onClick={() => setConsentStep(null)}>취소</button>
+            </div>
+          </div>
+        )}
+        {consentStep === "withdrawn" && (
+          <div className="notice"><span>✓</span><span>건강정보 동의를 철회하고 건강정보를 지웠어요. 계정은 그대로예요.</span></div>
+        )}
+        {consentStep === "reconsented" && (
+          <div className="notice" style={{ alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ flex: 1 }}>건강정보에 동의했어요. 이전 정보는 남아 있지 않아 초기 평가를 새로 해 주세요.</span>
+            <button className="pill on" onClick={() => nav("/signup")}>초기 평가 하기</button>
+          </div>
+        )}
         <label className="toggle-row">
           <span>검진 결과지·음식 사진 처리<br /><span className="sub">사진·PDF 인식을 쓸 때 필수</span></span>
           <input type="checkbox" checked={!!assessment.consent_image_processing} onChange={(e) => update("consent_image_processing", e.target.checked)} />
@@ -111,18 +201,19 @@ export function Settings() {
 }
 
 export function Notifications() {
-  const { readNotifications, markRead, notificationSettings } = useApp();
-  const kindOn = { CHALLENGE: notificationSettings.challenge, RECORD: notificationSettings.record, CHECKUP: notificationSettings.checkup, WEEKLY: notificationSettings.weekly } as const;
-  const list = notifications.filter((n) => kindOn[n.kind as keyof typeof kindOn]);
+  // REQ-NOTI-001: 누르면 읽음 + 관련 화면으로 이동. 해소된 알림(오늘 기록한 뒤의 실천 독려 등)은 목록에서 빠진다.
+  const nav = useNavigate();
+  const { list, read: readNotifications, open } = useNotifications();
   return (
     <>
       <h1>알림</h1>
+      <p className="sub">알림에는 검사 수치를 담지 않아요. 누르면 해당 화면으로 가요.</p>
       {list.length === 0 && <p className="sub">받는 알림이 없어요. 설정에서 켤 수 있어요.</p>}
       {list.map((n) => {
         const read = readNotifications.includes(n.id);
         return (
-          <button key={n.id} className="card list-row" style={{ width: "100%", textAlign: "left", opacity: read ? 0.6 : 1 }} onClick={() => markRead(n.id)}>
-            <div className="ico">{n.kind === "CHALLENGE" ? "⚑" : n.kind === "RECORD" ? "♥" : n.kind === "CHECKUP" ? "🩺" : "📒"}</div>
+          <button key={n.id} className="card list-row" style={{ width: "100%", textAlign: "left", opacity: read ? 0.6 : 1 }} onClick={() => open(n, nav)}>
+            <div className="ico">{notiIcon(n.kind)}</div>
             <div style={{ minWidth: 0 }}><div className="t" style={{ fontWeight: read ? 400 : 700 }}>{n.text}</div><div className="d">{n.at}</div></div>
           </button>
         );

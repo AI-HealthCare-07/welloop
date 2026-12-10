@@ -88,11 +88,16 @@ export const records = {
   sleep: { slept: "23:10", woke: "06:40" },
 };
 
-export const notifications = [
-  { id: 1, kind: "CHALLENGE", text: "오늘 제자리 걷기 한 판 어때요? 1분이면 돼요.", at: "오늘 09:00" },
+// 알림 유형 (요구사항 4.9 표). ACHIEVEMENT·COMMUNITY는 유형 자리만 잡아 두고 아직 만들지 않는다.
+export type NotiKind = "CHALLENGE" | "RECORD" | "CHECKUP" | "WEEKLY" | "ACHIEVEMENT" | "COMMUNITY";
+
+// 알림 템플릿 (REQ-NOTI-007, 문구 확정은 TBD-025). 검진·주간 요약·실천 독려는 logic/notiRules.ts가
+// 지금 상태(검사일·기록·안전 제한)로 문구를 채우거나 숨긴다.
+export const notifications: { id: number; kind: NotiKind; text: string; at: string }[] = [
+  { id: 1, kind: "CHALLENGE", text: "오늘 기록할 챌린지가 있어요. 1분이면 돼요.", at: "오늘 09:00" },
   { id: 2, kind: "RECORD", text: "이번 주 혈압을 2일 더 재면 평균을 볼 수 있어요.", at: "어제 20:00" },
-  { id: 3, kind: "CHECKUP", text: "지난 검사가 6개월 전이에요. 다음 건강검진 때 결과를 등록해 주세요.", at: "12/1" },
-  { id: 4, kind: "WEEKLY", text: "지난주 생활통지표가 나왔어요.", at: "12/1" },
+  { id: 3, kind: "CHECKUP", text: "지질검사 시기 안내예요. 의료진 권고가 있으면 그에 따르세요.", at: "검진 안내" },
+  { id: 4, kind: "WEEKLY", text: "지난주 생활통지표가 나왔어요.", at: "월요일" },
 ];
 
 // 화면에 숫자가 보이도록 지난 기록 몇 개를 미리 넣어 둔다 (가짜).

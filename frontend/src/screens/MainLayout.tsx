@@ -1,15 +1,20 @@
 import { useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BottomNav, TopBar } from "../components/ui";
 import { scenarios } from "../mocks/scenarios";
-import { notifications } from "../mocks/data";
+import { NotiBanner, useNotifications } from "./notiBanner";
 import { useApp } from "../state/AppState";
+
+// 접속 배너는 하단 5탭 첫 화면에서만 보여준다 (게임·응급 안내 화면은 가리지 않게).
+const bannerTabs = ["/today", "/challenges", "/records", "/community", "/my-health"];
 
 // 하단 5탭 공통 틀. ▷ 버튼은 개발용 "데모 상황 고르기"와 교육용 시연 모드 진입점이다.
 export default function MainLayout() {
   const nav = useNavigate();
-  const { assessment, setAssessment, readNotifications } = useApp();
-  const unread = notifications.filter((n) => !readNotifications.includes(n.id)).length;
+  const { pathname } = useLocation();
+  const { assessment, setAssessment } = useApp();
+  const { list, read } = useNotifications();
+  const unread = list.filter((n) => !read.includes(n.id)).length;
   const [sheet, setSheet] = useState(false);
 
   return (
@@ -26,6 +31,7 @@ export default function MainLayout() {
         }
       />
       <div className="content with-nav">
+        {bannerTabs.includes(pathname) && <NotiBanner />}
         <Outlet />
       </div>
       <BottomNav />

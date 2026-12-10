@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { challengeIcon } from "./ChallengePicker";
+import { BpHoldCard, EvidenceLink, challengeIcon, pausedText } from "./ChallengePicker";
 import { dietDayRate, glassDailyCap, marbleCounts, recommend, weeklyProgress, type Code } from "../logic/challenges";
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
@@ -21,12 +21,14 @@ const route: Record<Code, string> = {
 export default function Challenges() {
   const nav = useNavigate();
   const { assessment, profile, selectedChallenges, logs } = useApp();
-  const views = recommend(assessment, profile, logs).filter((v) => selectedChallenges.includes(v.code) && !v.locked);
+  const mine = recommend(assessment, profile, logs).filter((v) => selectedChallenges.includes(v.code));
+  const views = mine.filter((v) => !v.locked);
+  const paused = mine.filter((v) => v.locked); // 안전 조건으로 잠긴 고른 챌린지: 조용히 빼지 않고 안내 (REQ-CHAL-008)
   const t = todayKey();
 
   const todayStatus = (code: Code): string => {
     if (code === "DIT-10") { const r = dietDayRate(logs.diet[t]); return r == null ? "오늘 확인 전" : `오늘 ${Math.round(r * 5)}/5 지켰어요`; }
-    if (code === "SMK-10") return logs.smoking[t] === "NO_SMOKE" ? "오늘 출석" : logs.smoking[t] === "SMOKED" ? "내일 다시 출석해요" : "오늘 기록 전";
+    if (code === "SMK-10") return logs.smoking[t] === "NO_SMOKE" ? "오늘 출석" : logs.smoking[t] === "SMOKED" ? "다시 시작해요" : "오늘 기록 전";
     const n = logs.rounds[t]?.[code] ?? 0;
     return n ? `오늘 ${n}판` : "오늘 아직";
   };
@@ -37,34 +39,55 @@ export default function Challenges() {
         <h1>우리 반 교실</h1>
         <p style={{ fontSize: 13, opacity: 0.85, margin: "4px 0 10px" }}>오늘 할 일을 칠판에 적어 뒀어요.</p>
         <p style={{ fontWeight: 700, margin: "0 0 6px" }}>· 오늘의 할 일 · {todayLabel()}</p>
-        {views.length === 0 ? (
+        {views.length === 0 && paused.length === 0 ? (
           <p style={{ fontSize: 12, opacity: 0.7 }}>아직 고른 챌린지가 없어요.</p>
         ) : (
-          views.map((v) => (
-            <div key={v.code} style={{ fontSize: 13, display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
-              <span>{challengeIcon[v.category]} {v.title}</span>
-              <span style={{ opacity: 0.8 }}>{todayStatus(v.code)}</span>
-            </div>
-          ))
+          <>
+            {views.map((v) => (
+              <div key={v.code} style={{ fontSize: 13, display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
+                <span>{challengeIcon[v.category]} {v.title}</span>
+                <span style={{ opacity: 0.8 }}>{todayStatus(v.code)}</span>
+              </div>
+            ))}
+            {paused.map((v) => (
+              <div key={v.code} style={{ fontSize: 13, display: "flex", justifyContent: "space-between", padding: "3px 0", opacity: 0.7 }}>
+                <span>🔒 {v.title}</span>
+                <span>쉬는 중</span>
+              </div>
+            ))}
+          </>
         )}
       </div>
+
+      <BpHoldCard />
+      {paused.map((v) => (
+        <div key={v.code} className="card list-row locked">
+          <div className="ico">🔒</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="t">{v.title}</div>
+            <div className="d" style={{ color: "var(--warn-ink)", fontWeight: 600 }}>{pausedText(v)}</div>
+            <div className="d">{v.locked}</div>
+          </div>
+        </div>
+      ))}
 
       {views.map((v) => {
         const p = weeklyProgress(v.code, logs);
         return (
-          <button key={v.code} className="card list-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav(route[v.code])}>
+          <div key={v.code} className="card list-row" role="button" tabIndex={0} style={{ width: "100%", textAlign: "left", cursor: "pointer" }}
+            onClick={() => nav(route[v.code])} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) nav(route[v.code]); }}>
             <div className="ico">{challengeIcon[v.category]}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="t">{v.title}</div>
+              <div className="t">{v.title} <EvidenceLink code={v.code} /></div>
               <div className="d">{p.label}</div>
               {p.target != null && (
-                <div className="meter" aria-label={`이번 주 ${p.rate == null ? "기록 없음" : Math.round(p.rate * 100) + "%"}`}>
+                <div className="meter" aria-label={`이번 주 ${p.rate == null ? "기록이 없어요" : Math.round(p.rate * 100) + "%"}`}>
                   <span style={{ width: `${(p.rate ?? 0) * 100}%` }} />
                 </div>
               )}
             </div>
             <span className="chip solid">{v.game ? "한 판 하기" : v.code === "DIT-10" ? "기록하기" : "출석"}</span>
-          </button>
+          </div>
         );
       })}
 
@@ -73,14 +96,14 @@ export default function Challenges() {
         <button className="ghost" onClick={() => nav("/challenges/pick")}>챌린지 고르기·바꾸기 →</button>
         <button className="ghost" onClick={() => nav("/challenges/report-card")}>생활통지표 보기 →</button>
         <button className="ghost" onClick={() => nav("/challenges/guide")}>챌린지 안내서 (근거·설명) →</button>
-        <button className="ghost" onClick={() => nav("/community")}>구슬 모으기 (커뮤니티, P2) →</button>
+        <button className="ghost" onClick={() => nav("/community")}>커뮤니티 (P2 준비 중) →</button>
       </div>
     </>
   );
 }
 
 export function MarbleBag({ title = "구슬 주머니", note = "실천하면 모여요" }: { title?: string; note?: string }) {
-  const { logs, jar } = useApp();
+  const { logs } = useApp();
   const m = marbleCounts(logs);
   const items = [
     { kind: "유리구슬", count: m.glass, desc: `게임 한 판마다 · 하루 ${glassDailyCap()}개까지`, color: "#5b8db8" },
@@ -106,7 +129,7 @@ export function MarbleBag({ title = "구슬 주머니", note = "실천하면 모
         ))}
       </div>
       <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>
-        모은 구슬 {m.total}개{jar.moved > 0 && ` (항아리로 옮긴 ${jar.moved}개 포함)`} · 돈이나 경품으로 바꾸지 않고, 모은 구슬 수는 줄지 않아요.
+        모은 구슬 {m.total}개 · 돈이나 경품으로 바꾸지 않고, 모은 구슬 수는 줄지 않아요.
       </p>
     </div>
   );

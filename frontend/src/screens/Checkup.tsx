@@ -2,26 +2,204 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
+import { checkBody, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
+import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 
-// 검진 결과 입력 (REQ-ASMT-008·009, 시윤님 PoC #91).
+// TG 상태 표시는 입력·확인·리포트 모두 '미확인'으로 맞춘다 (IN-032)
+export const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
+
+/** 입력 중인 값. 확인 전에는 문자열로만 들고 있고 저장하지 않는다 (REQ-ASMT-009, §2 '미확인 값 저장 금지'). */
+export interface CheckupDraft { ldl: string; exam_date: string; tg_status: TgStatus; waist: string; sbp: string }
+
+export const toDraft = (c: Checkup | null): CheckupDraft => ({
+  ldl: c?.ldl != null ? String(c.ldl) : "",
+  exam_date: c?.exam_date ?? "",
+  tg_status: c?.tg_status ?? "UNKNOWN",
+  waist: c?.waist_cm != null ? String(c.waist_cm) : "",
+  sbp: c?.sbp != null ? String(c.sbp) : "",
+});
+
+/** §3.6·IN-033 검증. reject가 있으면 확인 화면으로 못 간다. confirm은 사용자가 '맞아요'를 눌러야 넘어간다. */
+export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heightCm?: number | null) {
+  const ldl = parseNum(d.ldl);
+  const waist = parseNum(d.waist);
+  const sbp = parseNum(d.sbp);
+  const isNew = !d.exam_date || d.exam_date !== prevExamDate; // 기존 기록 수정에는 신규 입력 기간 제한을 두지 않는다
+  const r = summarize([
+    checkRange("ldl", ldl),
+    checkExamDate(ldl, d.exam_date || null, isNew),
+    checkRange("waist", waist),
+    checkRange("sbp", sbp),
+    checkBody(heightCm ?? null, null, waist),
+  ]);
+  const value: Checkup = { ldl, exam_date: d.exam_date || null, tg_status: d.tg_status, waist_cm: waist, sbp };
+  return { ...r, value };
+}
+
+export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDraft: (d: CheckupDraft) => void }) {
+  return (
+    <>
+      <div className="grid2">
+        <label className="field">LDL 콜레스테롤 (mg/dL)<input inputMode="numeric" value={draft.ldl} onChange={(e) => setDraft({ ...draft, ldl: e.target.value })} /></label>
+        <label className="field">검사일{draft.ldl.trim() ? " (필수)" : ""}<input type="date" max={todayKey()} value={draft.exam_date} onChange={(e) => setDraft({ ...draft, exam_date: e.target.value })} /></label>
+      </div>
+      <p className="sub" style={{ margin: "12px 0 6px" }}>같은 검사의 중성지방</p>
+      <Segmented<TgStatus>
+        options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
+        value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
+      />
+      <div className="grid2" style={{ marginTop: 12 }}>
+        <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist} onChange={(e) => setDraft({ ...draft, waist: e.target.value })} /></label>
+        <label className="field">수축기 혈압 (mmHg)<input inputMode="numeric" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
+      </div>
+    </>
+  );
+}
+
+/** 오류·재확인 메시지와 '확인하기' 버튼 */
+export function DraftChecks({ reject, confirm, ack, onAck }: { reject: string[]; confirm: string[]; ack: boolean; onAck: (v: boolean) => void }) {
+  return (
+    <>
+      {reject.map((m) => <div key={m} className="notice warn" style={{ marginTop: 8 }}><span>!</span><span>{m}</span></div>)}
+      {reject.length === 0 && confirm.length > 0 && (
+        <div className="notice" style={{ marginTop: 8, flexDirection: "column" }}>
+          {confirm.map((m) => <span key={m}>{m}</span>)}
+          <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
+            <input type="checkbox" checked={ack} onChange={(e) => onAck(e.target.checked)} /> 값을 다시 봤고 맞아요
+          </label>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** 확인 화면 (REQ-ASMT-009). 직접 입력·인식 모두 이 화면을 거친 뒤에만 저장한다. */
+export function CheckupConfirm({ value, onSave, onEdit }: { value: Checkup; onSave: () => void; onEdit: () => void }) {
+  return (
+    <div className="card">
+      <h2>이 값이 맞나요?</h2>
+      <table className="ledger plain-table">
+        <tbody>
+          <tr><td>LDL 콜레스테롤</td><td>{value.ldl != null ? `${value.ldl} mg/dL` : "입력 안 함"}</td></tr>
+          <tr><td>검사일</td><td>{value.exam_date ?? "입력 안 함"}</td></tr>
+          <tr><td>같은 검사의 중성지방</td><td>{TG_LABEL[value.tg_status]}</td></tr>
+          <tr><td>허리둘레</td><td>{value.waist_cm != null ? `${value.waist_cm} cm` : "입력 안 함"}</td></tr>
+          <tr><td>수축기 혈압</td><td>{value.sbp != null ? `${value.sbp} mmHg` : "입력 안 함"}</td></tr>
+        </tbody>
+      </table>
+      {value.ldl != null && value.tg_status === "UNKNOWN" && (
+        <div className="notice" style={{ marginTop: 8 }}>
+          <span>ⓘ</span>
+          <span>연구용 모델 계산에는 같은 검사의 중성지방 400 미만 확인이 필요해요. 미확인이어도 저장하고 챌린지·기록은 그대로 쓸 수 있어요.</span>
+        </div>
+      )}
+      <p className="sub" style={{ margin: "8px 0 0" }}>허리둘레·혈압은 건강 기록용이고 연구용 계산에는 쓰지 않아요.</p>
+      <div className="grid2" style={{ marginTop: 10 }}>
+        <button className="primary" onClick={onSave}>맞아요, 저장</button>
+        <button className="ghost" onClick={onEdit}>고치기</button>
+      </div>
+    </div>
+  );
+}
+
+const GUIDES: { title: string; note: string; steps: string[] }[] = [
+  {
+    title: "국민건강보험공단 누리집",
+    note: "검진 결과 조회 · PDF 받기 가능",
+    steps: [
+      "컴퓨터나 휴대폰 브라우저로 국민건강보험공단 누리집에 들어가 본인 인증으로 로그인해요.",
+      "건강검진 결과 조회 메뉴에서 등록할 검진 회차를 골라요.",
+      "결과지를 PDF로 저장해요. 비밀번호가 걸려 있으면 보통 생년월일 6자리예요.",
+      "WELLOOP에서 '결과지 PDF 올리기'로 올리거나, 결과지를 보며 '직접 입력하기'로 넣어요.",
+    ],
+  },
+  {
+    title: "건강보험25시 앱 (국민건강보험공단)",
+    note: "검진 결과 조회 · PDF 받기 가능",
+    steps: [
+      "건강보험25시 앱을 열고 간편인증 등으로 로그인해요.",
+      "건강검진 결과 조회 메뉴에서 등록할 검진 회차를 골라요.",
+      "결과지를 PDF로 내려받아요.",
+      "WELLOOP에서 '결과지 PDF 올리기'로 올리거나 '직접 입력하기'로 넣어요.",
+    ],
+  },
+  {
+    title: "나의건강기록 앱 (보건복지부)",
+    note: "검진 결과 조회만 · PDF 받기 안 돼요",
+    steps: [
+      "나의건강기록 앱을 열고 로그인해요.",
+      "건강검진 이력에서 등록할 검진을 골라요.",
+      "LDL 콜레스테롤(mg/dL), 중성지방, 검사일을 확인해요.",
+      "WELLOOP에서 '직접 입력하기'로 확인한 값을 넣어요.",
+    ],
+  },
+];
+
+/** 검진 결과 조회·발급·등록 안내 (REQ-ASMT-010). 초기 평가와 검진 결과 입력 화면에서 같이 쓰고, 언제든 다시 펼쳐 볼 수 있다. */
+export function CheckupGuide() {
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <h2>결과지가 없나요?</h2>
+      <p className="sub" style={{ margin: "0 0 8px", lineHeight: 1.6 }}>
+        이미 쓰고 있는 곳에서 조회하면 돼요. 검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
+      </p>
+      {GUIDES.map((g) => (
+        <details key={g.title} style={{ borderTop: "1px dashed var(--line)", padding: "8px 0" }}>
+          <summary style={{ cursor: "pointer" }}><b>{g.title}</b> <span className="sub">· {g.note}</span></summary>
+          <ol style={{ margin: "8px 0 0", paddingLeft: 20, fontSize: 13, lineHeight: 1.6 }}>
+            {g.steps.map((t) => <li key={t}>{t}</li>)}
+          </ol>
+        </details>
+      ))}
+      <details style={{ borderTop: "1px dashed var(--line)", padding: "8px 0 0" }}>
+        <summary style={{ cursor: "pointer" }}><b>결과지에서 볼 것 · 올리기가 안 될 때</b></summary>
+        <ul className="plain" style={{ margin: "8px 0 0" }}>
+          <li>LDL 콜레스테롤은 mg/dL 단위 숫자, 같은 검사의 중성지방은 400 미만인지, 그리고 검사일을 확인해요.</li>
+          <li>암호가 걸린 PDF는 비밀번호를 넣어야 열려요. 비밀번호는 파일을 여는 데만 쓰고 저장하지 않아요.</li>
+          <li>사진·PDF로 읽은 값은 확인 화면에서 고칠 수 있고, 읽지 못하면 직접 입력으로 넘어가요.</li>
+        </ul>
+      </details>
+      <p className="sub" style={{ margin: "8px 0 0" }}>메뉴 이름은 각 서비스 사정에 따라 바뀔 수 있어요.</p>
+    </div>
+  );
+}
+
+// 검진 결과 입력 (REQ-ASMT-004·008·009·010, REQ-LOG-003·004, 시윤님 PoC #91).
 // - 사진·PDF 인식은 POST /api/v1/checkups/ocr-extract 연결 전. 인식 실패 시처럼 직접 입력으로 넘어간다.
-// - 인식 결과든 직접 입력이든 확인 화면을 거친 뒤에만 저장한다. 원본 파일은 보관하지 않는다.
+// - 인식 결과든 직접 입력이든 검증(§3.6)과 확인 화면을 거친 뒤에만 저장한다. 원본 파일은 보관하지 않는다.
+// - 새 검사일로 저장하면 이전 검사는 이력으로 남긴다(REQ-LOG-003).
 // - PDF 비밀번호는 요청 본문으로만 보낸다 (쿼리스트링 금지).
 export function CheckupInput() {
   const nav = useNavigate();
-  const { assessment, update } = useApp();
+  const { assessment, update, setAssessment } = useApp();
   const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
   const [pdfPw, setPdfPw] = useState("");
-  const [draft, setDraft] = useState<Checkup>(assessment.checkup ?? { ldl: null, exam_date: null, tg_status: "UNKNOWN", waist_cm: null, sbp: null });
-  const num = (v: string) => (v ? Number(v) : null);
+  const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(assessment.checkup));
+  const [ack, setAck] = useState(false);
+  const [tried, setTried] = useState(false);
+  const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setAck(false); };
+  const v = validateDraft(draft, assessment.checkup?.exam_date ?? null, assessment.height_cm);
 
   const recognize = (kind: "photo" | "pdf") => {
     // TODO(시윤·승환): ocr-extract 응답 { ldl, exam_date, tg_status, waist_cm, sbp }로 draft 채우기
     setNote(`${kind === "photo" ? "사진" : "PDF"} 인식은 아직 연결 전이에요. 값을 직접 넣어 주세요. 올린 파일은 저장하지 않았어요.`);
     setStep("form");
+  };
+  const toConfirm = () => {
+    setTried(true);
+    if (v.reject.length || (v.confirm.length && !ack)) return;
+    setStep("confirm");
+  };
+  const save = () => {
+    setAssessment({
+      ...assessment,
+      checkup: v.value,
+      checkup_history: withHistory(assessment.checkup, assessment.checkup_history, v.value),
+    });
+    nav("/today");
   };
 
   if (!assessment.consent_health_data) {
@@ -55,17 +233,17 @@ export function CheckupInput() {
             )}
             <button className="choice" onClick={() => setStep("form")}>⌨ 직접 입력하기</button>
           </div>
-          <div className="card" style={{ marginTop: 12 }}>
-            <h2>결과지가 없나요?</h2>
-            <p className="sub" style={{ margin: 0, lineHeight: 1.6 }}>
-              이미 쓰고 있는 곳에서 조회하면 돼요. 검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
-            </p>
-            <ul className="plain" style={{ margin: "8px 0 0" }}>
-              <li><b>국민건강보험공단 누리집</b> · 검진 결과 조회, PDF로 받아 올리거나 직접 입력</li>
-              <li><b>건강보험25시 앱</b> · 검진 결과 조회, PDF로 받아 올리거나 직접 입력</li>
-              <li><b>나의건강기록 앱</b> · 검진 결과 조회 후 값을 직접 입력 (PDF 받기는 안 돼요)</li>
-            </ul>
-          </div>
+          <CheckupGuide />
+          {(assessment.checkup_history?.length ?? 0) > 0 && (
+            <div className="card">
+              <h2>이전 검사 기록</h2>
+              <ul className="plain" style={{ margin: 0 }}>
+                {assessment.checkup_history!.map((h) => (
+                  <li key={h.exam_date ?? ""}>{h.exam_date} · LDL {h.ldl} mg/dL · 중성지방 {TG_LABEL[h.tg_status]}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
 
@@ -100,42 +278,13 @@ export function CheckupInput() {
       {step === "form" && (
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
-          <div className="grid2">
-            <label className="field">LDL 콜레스테롤 (mg/dL)<input inputMode="numeric" value={draft.ldl ?? ""} onChange={(e) => setDraft({ ...draft, ldl: num(e.target.value) })} /></label>
-            <label className="field">검사일<input type="date" value={draft.exam_date ?? ""} onChange={(e) => setDraft({ ...draft, exam_date: e.target.value || null })} /></label>
-          </div>
-          <p className="sub" style={{ margin: "12px 0 6px" }}>중성지방</p>
-          <Segmented<TgStatus>
-            options={[{ value: "LT_400", label: "400 미만" }, { value: "GE_400", label: "400 이상" }, { value: "UNKNOWN", label: "모름" }]}
-            value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
-          />
-          <div className="grid2" style={{ marginTop: 12 }}>
-            <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist_cm ?? ""} onChange={(e) => setDraft({ ...draft, waist_cm: num(e.target.value) })} /></label>
-            <label className="field">수축기 혈압 (mmHg)<input inputMode="numeric" value={draft.sbp ?? ""} onChange={(e) => setDraft({ ...draft, sbp: num(e.target.value) })} /></label>
-          </div>
-          <button className="primary" style={{ width: "100%", marginTop: 12 }} onClick={() => setStep("confirm")}>확인하기</button>
+          <CheckupFields draft={draft} setDraft={setDraft} />
+          {tried && <DraftChecks reject={v.reject} confirm={v.confirm} ack={ack} onAck={setAck} />}
+          <button className="primary" style={{ width: "100%", marginTop: 12 }} onClick={toConfirm}>확인하기</button>
         </div>
       )}
 
-      {step === "confirm" && (
-        <div className="card">
-          <h2>이 값이 맞나요?</h2>
-          <table className="ledger plain-table">
-            <tbody>
-              <tr><td>LDL 콜레스테롤</td><td>{draft.ldl != null ? `${draft.ldl} mg/dL` : "입력 안 함"}</td></tr>
-              <tr><td>검사일</td><td>{draft.exam_date ?? "입력 안 함"}</td></tr>
-              <tr><td>중성지방</td><td>{{ LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" }[draft.tg_status]}</td></tr>
-              <tr><td>허리둘레</td><td>{draft.waist_cm != null ? `${draft.waist_cm} cm` : "입력 안 함"}</td></tr>
-              <tr><td>수축기 혈압</td><td>{draft.sbp != null ? `${draft.sbp} mmHg` : "입력 안 함"}</td></tr>
-            </tbody>
-          </table>
-          {draft.tg_status === "UNKNOWN" && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>중성지방 수치도 확인해 두면 좋아요.</span></div>}
-          <div className="grid2" style={{ marginTop: 10 }}>
-            <button className="primary" onClick={() => { update("checkup", draft); nav("/today"); }}>맞아요, 저장</button>
-            <button className="ghost" onClick={() => setStep("form")}>고치기</button>
-          </div>
-        </div>
-      )}
+      {step === "confirm" && <CheckupConfirm value={v.value} onSave={save} onEdit={() => setStep("form")} />}
     </>
   );
 }
