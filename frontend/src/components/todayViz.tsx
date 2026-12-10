@@ -38,12 +38,13 @@ export function ExamWindow({ examDate }: { examDate: string }) {
   const on = useReveal([examDate]);
   return (
     <div className="exam-win" role="img"
-      aria-label={over ? `검사일 ${examDate}부터 2년이 지났어요 (${end})` : `검사일 ${examDate}, 오늘, 연구 계산에 쓰는 기간은 ${end}까지`}>
+      aria-label={over ? `검사일 ${examDate}부터 2년이 지나 연구 계산에 쓰지 않아요. 재검사 권고 시점이 아니에요` : `검사일 ${examDate}, 연구 계산용 검사 활용 기한 ${end}. 재검사 권고 시점이 아니에요`}>
       <div className="ew-bar">
         <div className="ew-fill" style={{ width: on ? `${frac * 100}%` : 0 }} />
         <span className="ew-today" style={{ left: on ? `${frac * 100}%` : 0 }}><i>오늘</i></span>
       </div>
-      <div className="ew-ends"><span>검사일 {examDate.slice(2).split("-").join(".")}</span><span>{over ? "2년 지남" : `${end.slice(2).split("-").join(".")}까지 계산에 써요`}</span></div>
+      <div className="ew-ends"><span>검사일 {examDate.slice(2).split("-").join(".")}</span><span>{over ? "2년 지남 · 연구 계산에 쓰지 않아요" : `연구 계산용 검사 활용 기한 ${end.slice(2).split("-").join(".")}`}</span></div>
+      <p className="ew-note">재검사 권고 시점이 아니에요. 검사 주기는 의료진 안내를 따라요.</p>
     </div>
   );
 }
@@ -54,8 +55,8 @@ type Row = { key: RowKey; label: string; codes: UserReasonCode[]; unknownCodes?:
 const ROWS: Row[] = [
   { key: "who", label: "여성 · 검사 당시 만 42~56세", codes: ["SEX_NOT_FEMALE", "AGE_OUT_OF_RANGE"] },
   { key: "dxmed", label: "고LDL 진단·콜레스테롤 약 복용 없음", codes: ["DIAGNOSED", "MEDICATED"], unknownCodes: ["DX_OR_MED_UNKNOWN"] },
-  { key: "ldl", label: "LDL 콜레스테롤 25 이상 160 미만", codes: ["LDL_GE_160", "LDL_OUT_OF_RANGE"] },
-  { key: "tg", label: "같은 검사의 중성지방 400 미만", codes: ["LDL_TG_OVER_400"], unknownCodes: ["TG_UNKNOWN"] },
+  { key: "ldl", label: "LDL 콜레스테롤 25 mg/dL 이상 160 mg/dL 미만", codes: ["LDL_GE_160", "LDL_OUT_OF_RANGE"] },
+  { key: "tg", label: "같은 검사의 중성지방 400 mg/dL 미만", codes: ["LDL_TG_OVER_400"], unknownCodes: ["TG_UNKNOWN"] },
   { key: "stage", label: "폐경 단계 확인", codes: [], unknownCodes: ["MENSTRUAL_CONFOUNDER", "STAGE_UNKNOWN"] },
   { key: "window", label: "검사일부터 2년 안", codes: [] },
 ];

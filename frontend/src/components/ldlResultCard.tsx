@@ -35,10 +35,12 @@ export function LdlResultCard(props: {
   female: boolean;
   tgOver400: boolean;
   expired: boolean;
+  /** 2년 막대를 보여 줄지. 연구 계산을 하는 사용자(B)나 2년이 지난 검사일 때만 (#166 리뷰) */
+  showWindow: boolean;
   onReport: () => void;
   onEdit: () => void;
 }) {
-  const { ldl, examDate, ageAtExam, female, tgOver400, expired } = props;
+  const { ldl, examDate, ageAtExam, female, tgOver400, expired, showWindow } = props;
   const consult = consultText(ldl);
   const pct = female && ageAtExam != null ? ldlPercentile(ldl, ageAtExam) : null;
   const pd = pct ? percentileDisplay(pct.pct, pct.table) : null;
@@ -51,8 +53,9 @@ export function LdlResultCard(props: {
           검사일 <b>{examDate}</b> ({elapsed(examDate)}) · 검사 당시 값이라 지금 상태와 다를 수 있어요
         </p>
       )}
-      {/* 2026-12-10: 검사일부터 2년(연구 계산에 쓰는 기간, IN-033) 중 지금 어디쯤인지. 계산 대상인 여성에게만 */}
-      {examDate && female && <ExamWindow examDate={examDate} />}
+      {/* 2026-12-10: 검사일부터 2년(연구 계산용 검사 활용 기한, IN-033) 중 지금 어디쯤인지.
+          계산하지 않는 사용자(C)에게 "계산에 써요"로 오해되지 않게, 계산하는 사용자(B)나 2년이 지난 경우에만 (#166 리뷰) */}
+      {examDate && showWindow && <ExamWindow examDate={examDate} />}
       <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 8 }}>
         <span className="sub" style={{ margin: 0 }}>LDL 콜레스테롤</span>
         <span className="big-num" style={{ fontSize: 30, marginLeft: "auto" }}>{ldl}</span>

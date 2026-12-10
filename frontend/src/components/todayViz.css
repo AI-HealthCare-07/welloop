@@ -12,6 +12,7 @@
 .ew-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--accent-soft); transition: width .6s ease; }
 .ew-today { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--ink); transform: translateX(-1px); transition: left .6s ease; }
 .ew-today i { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; color: var(--ink); white-space: nowrap; }
+.ew-note { margin: 4px 0 0; font-size: 10.5px; color: var(--muted); }
 .ew-ends { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--muted); margin-top: 4px; }
 
 .calc-check { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
