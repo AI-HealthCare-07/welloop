@@ -40,3 +40,10 @@ export function ageOn(birth: string, today = new Date()): number {
   if (m < 0 || (m === 0 && today.getDate() < b.getDate())) age--;
   return age;
 }
+
+/** 생년월일 입력 범위. max를 주면 브라우저 날짜 칸이 연도를 4자리로 막는다 (5자리 연도 입력 방지) */
+export const BIRTH_MIN = "1900-01-01";
+/** 생년월일이 YYYY-MM-DD 형식이고 1900-01-01~오늘 안인지 */
+export function isValidBirth(v: string, today = todayKey()): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= BIRTH_MIN && v <= today;
+}
