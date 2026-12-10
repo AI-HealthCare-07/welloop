@@ -25,6 +25,7 @@ from app.dtos.engagement import (
     NotificationSettingUpdateResponse,
 )
 from app.models.challenges import UserChallenge, WeeklyResult
+from app.models.health_logs import AlertType
 from app.models.notifications import Notification, NotificationSetting, NotificationType
 from app.models.users import User, UserStatus
 from app.repositories.engagement_repository import EngagementReadRepository, NotificationRepository
@@ -147,6 +148,8 @@ QUIET_STOP_DAYS = 28  # 28일 이상 미기록 → 실천 독려 중지 + 복귀
 CHECKUP_INTERVAL_MONTHS = 12
 CHECKUP_MAX_SENDS = 4  # 시기 도래 1회 + 월 1회 이하 재안내 최대 3회 (REQ-NOTI-003)
 CHECKUP_RESEND_DAYS = 30
+# 허리둘레 주간 안내(MSG-065)는 카테고리 수락이 조건인데 user_categories 모델이 아직 없어 꺼 둔다 (TODO 참고)
+WAIST_NOTIFICATION_ENABLED = False
 
 
 def _as_time(value: time | timedelta | None) -> time | None:
@@ -352,7 +355,7 @@ class NotificationService:
         if now.timetz().replace(tzinfo=None) < reminder_time:
             return None  # 설정 시각 이후 첫 접속 때 (REQ-NOTI-002)
 
-        challenges = await self._reminder_targets(user_id)
+        challenges = await self._reminder_targets(user_id, now)
         if not challenges:
             return None
         if await self.repo.count_since(user_id, NotificationType.CHALLENGE_REMINDER, today_start) > 0:
@@ -368,10 +371,12 @@ class NotificationService:
             user_id, NotificationType.CHALLENGE_REMINDER, template, now, today_start + timedelta(days=1)
         )
 
-    async def _reminder_targets(self, user_id: int) -> list[UserChallenge]:
+    async def _reminder_targets(self, user_id: int, now: datetime) -> list[UserChallenge]:
         """독려 대상 챌린지: 진행 중(ACTIVE·MAINTENANCE)만, SAFETY_HOLD·PAUSED 제외 (SR-035, REQ-NOTI-002).
 
         혈압 안전 제한이면 신체활동(is_physical) 챌린지를 빼고, 응급 의심이면 모두 뺀다.
+        제한이 해제(REMEASURE_NORMAL·CLINICIAN_CONFIRMED)된 날은 아직 제한 중인 것처럼 보고,
+        다음 날(KST 0시)부터 독려를 다시 시작한다 (REQ-NOTI-002).
         """
         challenges = await self.read_repo.ongoing_challenges(user_id)
         if not challenges:
@@ -379,7 +384,13 @@ class NotificationService:
         hold = await _bp_hold(user_id)
         if hold.get("reason") == "EMERGENCY" or await self.read_repo.has_open_emergency(user_id):
             return []
-        if hold.get("held"):
+        today_start = self._day_start(now.date(), now)
+        released_today = await self.read_repo.hold_alerts_cleared_between(
+            user_id, today_start, today_start + timedelta(days=1)
+        )
+        if any(a.alert_type == AlertType.EMERGENCY_119 for a in released_today):
+            return []
+        if hold.get("held") or released_today:
             return [uc for uc in challenges if not uc.challenge.is_physical]
         return challenges
 
@@ -401,8 +412,12 @@ class NotificationService:
     async def _maybe_health_record(self, user_id: int, now: datetime, setting: dict[str, Any]) -> Notification | None:
         """허리둘레 주 1회 기록 안내 (요구사항 4.9 알림 유형표, 설계서 5.6.1).
 
-        user_categories(WAIST) 모델이 아직 없어, 체중·허리둘레를 한 번이라도 기록한 사용자를 카테고리 수락으로 본다.
+        정책상 허리둘레 카테고리를 수락한 사용자에게만 보낸다. 수락 여부를 담을 user_categories 모델이
+        아직 없어 WAIST_NOTIFICATION_ENABLED=False 로 생성을 끈다.
+        TODO(user_categories): 모델이 생기면 아래 '기록 이력' 대신 WAIST 카테고리 수락 여부로 판정하고 켠다.
         """
+        if not WAIST_NOTIFICATION_ENABLED:
+            return None
         if not self._today_flag_on(setting, now.date()):
             return None
         week_start = week_start_of(now.date())

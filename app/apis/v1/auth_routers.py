@@ -6,8 +6,11 @@ from fastapi.responses import JSONResponse as Response
 from app.core import config
 from app.core.config import Env
 from app.dtos.auth import LoginRequest, LoginResponse, SignUpRequest, TokenRefreshResponse
+from app.models.users import UserStatus
+from app.repositories.user_repository import UserRepository
 from app.services.auth import AuthService
 from app.services.jwt import JwtService
+from app.services.user_withdrawal import account_not_found
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -50,7 +53,12 @@ async def token_refresh(
 ) -> Response:
     if not refresh_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token is missing.")
-    access_token = jwt_service.refresh_jwt(refresh_token)
+    verified = jwt_service.verify_jwt(token=refresh_token, token_type="refresh")
+    # 탈퇴 계정의 남은 refresh 토큰으로는 재발급하지 않는다 (API 7, REQ-AUTH-005)
+    user = await UserRepository().get_user(verified.payload["user_id"])
+    if user is None or user.status == UserStatus.WITHDRAWN:
+        raise account_not_found()
+    access_token = verified.access_token
     return Response(
         content=TokenRefreshResponse(access_token=str(access_token)).model_dump(), status_code=status.HTTP_200_OK
     )

@@ -85,7 +85,7 @@ class ReportService:
 
     async def get_report(self, user: User, report_id: int) -> ReportDetailResponse:
         report = await self._get_own(user, report_id)
-        await ensure_health_access(user)
+        await ensure_health_access(user, allow_restricted=True)  # 본인 열람 권리 (SR-037)
         sections = self._normalize_sections(report.include_sections)
         summary, recorded = await self._compute(user.id, report.period_start, report.period_end, sections)
         return self._detail(report, sections, summary, recorded)

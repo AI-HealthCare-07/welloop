@@ -140,7 +140,7 @@ class HealthLogService:
         return HealthLogListResponse(items=[_health_log_response(i) for i in items], total=total, page=page, size=size)
 
     async def update(self, user: User, health_log_id: int, data: HealthLogUpdateRequest) -> HealthLogResponse:
-        await ensure_health_data_consent(user)
+        await ensure_health_data_consent(user, allow_restricted=True)  # 정정 권리 (SR-037)
         log = await self.repo.get_own(user.id, health_log_id)
         if log is None:
             _not_found("체중·허리둘레 기록을 찾을 수 없어요.")
@@ -387,7 +387,7 @@ class BloodPressureLogService:
     async def update(
         self, user: User, bp_log_id: int, data: BloodPressureLogUpdateRequest
     ) -> BloodPressureLogSavedResponse:
-        await ensure_health_data_consent(user)
+        await ensure_health_data_consent(user, allow_restricted=True)  # 정정 권리 (SR-037)
         log = await self.repo.get_own(user.id, bp_log_id)
         if log is None:
             _not_found("혈압 기록을 찾을 수 없어요.")

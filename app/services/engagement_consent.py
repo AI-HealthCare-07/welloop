@@ -53,9 +53,13 @@ def ensure_not_restricted(user: User) -> None:
         )
 
 
-async def ensure_health_access(user: User) -> None:
-    """건강정보 기반 기능 진입 조건: 제한 계정 아님 + 건강정보 동의 (REQ-AUTH-003·004)."""
-    ensure_not_restricted(user)
+async def ensure_health_access(user: User, allow_restricted: bool = False) -> None:
+    """건강정보 기반 기능 진입 조건: 제한 계정 아님 + 건강정보 동의 (REQ-AUTH-003·004).
+
+    allow_restricted=True: 이미 만든 본인 리포트 열람(GET)은 정보주체 권리라 제한 계정도 허용 (SR-037).
+    """
+    if not allow_restricted:
+        ensure_not_restricted(user)
     if not await has_health_consent(user.id):
         raise EngagementError(
             status.HTTP_403_FORBIDDEN,

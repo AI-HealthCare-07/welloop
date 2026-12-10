@@ -138,6 +138,12 @@ class EngagementReadRepository:
             user_id=user_id, alert_type=AlertType.EMERGENCY_119, cleared_at__isnull=True
         ).exists()
 
+    async def hold_alerts_cleared_between(self, user_id: int, start: datetime, end: datetime) -> list[SafetyAlert]:
+        """기간 안에 해제된 챌린지 제한 경보 (해제 당일 독려 재개 보류용, REQ-NOTI-002)."""
+        return await SafetyAlert.filter(
+            user_id=user_id, restricts_challenge=True, cleared_at__gte=start, cleared_at__lt=end
+        ).all()
+
     # ── 챌린지·운동 ──
     async def ongoing_challenges(self, user_id: int) -> list[UserChallenge]:
         return (

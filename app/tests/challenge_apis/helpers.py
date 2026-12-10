@@ -113,6 +113,8 @@ EXERCISE_TYPES: list[dict[str, Any]] = [
         is_seated=True,
         sort_order=18,
     ),
+    # 마이그레이션 3_20261209230000_exercise_other 와 같은 "기타(직접 입력)" 행
+    dict(id=19, name="기타", exercise_class="AEROBIC", default_intensity="LIGHT", is_seated=False, sort_order=19),
 ]
 
 

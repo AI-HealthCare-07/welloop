@@ -18,6 +18,7 @@ from app.models.challenges import (
     WeeklyResult,
     WeeklySummary,
 )
+from app.models.health_logs import AlertSource, AlertType, HealthLog, SafetyAlert, SafetyClearReason
 from app.models.notifications import Notification, NotificationType
 from app.services import notification_service as ns
 from app.services.engagement_consent import today_kst, week_start_of
@@ -191,6 +192,56 @@ class TestNotificationGeneration(TestCase):
         with patch.object(ns, "_get_bp_hold", held):
             await ns.NotificationService().generate_daily_notifications(user.id, kst(today_kst(), 10))
         assert await self._reminders(user) == []
+
+    async def _cleared_alert(self, user: Any, alert_type: AlertType, cleared_at: datetime) -> None:
+        emergency = alert_type == AlertType.EMERGENCY_119
+        await SafetyAlert.create(
+            user=user,
+            alert_type=alert_type,
+            reason_code="EMERGENCY_SYMPTOM" if emergency else "BP_HIGH_180_120",
+            source=AlertSource.BP_LOG,
+            restricts_challenge=True,
+            cleared_at=cleared_at,
+            cleared_reason=SafetyClearReason.CLINICIAN_CONFIRMED if emergency else SafetyClearReason.REMEASURE_NORMAL,
+        )
+
+    async def test_reminder_resumes_next_day_after_hold_release(self):
+        """REQ-NOTI-002: 제한 해제 당일엔 독려하지 않고 다음 날부터 다시 시작."""
+        user = await self._user_with_challenge("gen_rel1@example.com")
+        today = today_kst()
+        await self._cleared_alert(user, AlertType.REMEASURE, kst(today, 8))
+        service = ns.NotificationService()
+        await service.generate_daily_notifications(user.id, kst(today, 10))
+        assert await self._reminders(user) == []  # 해제 당일
+        await service.generate_daily_notifications(user.id, kst(today + timedelta(days=1), 10))
+        assert len(await self._reminders(user)) == 1  # 다음 날 재개
+
+    async def test_release_day_keeps_non_physical_reminder(self):
+        user = await self._user_with_challenge("gen_rel2@example.com")
+        diet = await make_challenge("DIET-01", False, "채소 먼저 먹기")
+        await start_challenge(user, diet, today_kst() - timedelta(days=3))
+        await self._cleared_alert(user, AlertType.REMEASURE, kst(today_kst(), 8))
+        await ns.NotificationService().generate_daily_notifications(user.id, kst(today_kst(), 10))
+        assert len(await self._reminders(user)) == 1  # 신체활동이 아닌 챌린지는 해제와 무관
+
+    async def test_emergency_release_day_suppresses_all(self):
+        user = await self._user_with_challenge("gen_rel3@example.com")
+        diet = await make_challenge("DIET-01", False, "채소 먼저 먹기")
+        await start_challenge(user, diet, today_kst() - timedelta(days=3))
+        await self._cleared_alert(user, AlertType.EMERGENCY_119, kst(today_kst(), 8))
+        service = ns.NotificationService()
+        await service.generate_daily_notifications(user.id, kst(today_kst(), 10))
+        assert await self._reminders(user) == []
+        await service.generate_daily_notifications(user.id, kst(today_kst() + timedelta(days=1), 10))
+        assert len(await self._reminders(user)) == 1
+
+    async def test_waist_weekly_notification_disabled(self):
+        """MSG-065: 카테고리 수락(user_categories) 판정 전까지 생성하지 않음."""
+        user = await self._user_with_challenge("gen_waist@example.com")
+        await HealthLog.create(user=user, log_date=today_kst() - timedelta(days=14), waist_size=Decimal("84.0"))
+        await ns.NotificationService().generate_daily_notifications(user.id, kst(today_kst(), 10))
+        assert ns.WAIST_NOTIFICATION_ENABLED is False
+        assert await Notification.filter(user_id=user.id, ntf_type=NotificationType.HEALTH_RECORD).count() == 0
 
     async def test_reminder_stops_after_28_days_and_restart_once(self):
         user = await self._user_with_challenge("gen4@example.com", started_days_ago=40)

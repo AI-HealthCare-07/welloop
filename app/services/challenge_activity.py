@@ -61,6 +61,24 @@ HOME_MANY_MINUTES_NOTICE = "오늘 많이 움직였어요. 쉬어 가도 좋아�
 QUIT_SUPPORT_NOTICE = "괜찮아요, 내일 다시 출석해요. 금연 상담을 받아 볼까요?"
 SMOKED_NOTICE = "괜찮아요, 내일 다시 출석해요"
 
+# "기타(직접 입력)" 종목 — 마이그레이션 3_20261209230000_exercise_other 에서 넣는다. id 대신 이름으로 찾는다
+# (테스트 DB는 모델로 만들어 초기 데이터가 없다).
+OTHER_EXERCISE_NAME = "기타"
+
+
+def is_other_exercise(et: ExerciseType) -> bool:
+    return et.name == OTHER_EXERCISE_NAME
+
+
+def checked_custom_name(et: ExerciseType, custom_name: str | None) -> str | None:
+    """'기타'면 직접 입력 종목명 필수(앞뒤 공백 제거), 목록 종목이면 저장하지 않는다(None) (설계서 5.2.1, IN-062)."""
+    if not is_other_exercise(et):
+        return None
+    name = (custom_name or "").strip()
+    if not name:
+        raise validation_error("목록에 없는 운동은 종목 이름을 직접 입력해 주세요.")
+    return name
+
 
 class ActivityLogService:
     def __init__(self) -> None:
@@ -207,6 +225,8 @@ class ActivityLogService:
         et = await self.repo.get_exercise_type(data.exercise_type_id)
         if et is None:
             raise validation_error("운동 종목을 찾을 수 없어요.")
+        # "기타(직접 입력)": 종목명 필수, 체감 강도는 위에서 필수 검사. 카메라 게임(TIMER)은 집 운동 3종만 허용
+        data.custom_name = checked_custom_name(et, data.custom_name)
         if data.source == ExerciseLogSource.TIMER:
             await self._validate_timer(user, data, et)
         else:
@@ -332,7 +352,7 @@ class ActivityLogService:
     async def update(
         self, user: User, log_id: int, log_type: str, data: ActivityLogUpdateRequest
     ) -> ActivityLogResponse:
-        await require_health_consent(user)
+        await require_health_consent(user, allow_restricted=True)  # 정정 권리 (SR-037)
         today = today_kst()
         sent = data.model_dump(exclude_unset=True)
         if not sent:
@@ -344,6 +364,9 @@ class ActivityLogService:
             raise not_found()
         if not rules.is_editable_date(log.log_date, today):
             raise validation_error("기록은 오늘과 어제만 수정할 수 있어요.")
+        if "custom_name" in sent:  # 목록 종목이면 None 이 되어 아래에서 무시된다
+            await log.fetch_related("exercise_type")
+            sent["custom_name"] = checked_custom_name(log.exercise_type, sent["custom_name"])
         changed = []
         for key in self._editable_fields(log, sent):
             if key in sent and sent[key] is not None and getattr(log, key) != sent[key]:

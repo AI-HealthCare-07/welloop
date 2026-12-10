@@ -130,7 +130,7 @@ class DietService:
         return log
 
     async def update(self, user: User, diet_analysis_id: int, data: DietUpdateRequest) -> DietResponse:
-        await require_health_consent(user)
+        await require_health_consent(user, allow_restricted=True)  # 정정 권리 (SR-037)
         log = await self._own(user, diet_analysis_id)
         sent = data.model_dump(exclude_unset=True)
         changed: list[str] = []

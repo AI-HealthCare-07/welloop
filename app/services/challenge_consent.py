@@ -31,9 +31,12 @@ async def has_active_consent(user_id: int, consent_type: ConsentType) -> bool:
     return bool(latest and latest.agreed)
 
 
-async def require_health_consent(user: User) -> None:
-    """건강정보 입력·추천 기능은 건강정보 처리 동의가 있어야 쓸 수 있다 (REQ-AUTH-003)."""
-    if user.status == UserStatus.RESTRICTED:
+async def require_health_consent(user: User, allow_restricted: bool = False) -> None:
+    """건강정보 입력·추천 기능은 건강정보 처리 동의가 있어야 쓸 수 있다 (REQ-AUTH-003).
+
+    allow_restricted=True: 본인 기록 정정(PATCH)은 정보주체 권리라 미성년 제한 계정도 허용 (REQ-AUTH-004, SR-037).
+    """
+    if user.status == UserStatus.RESTRICTED and not allow_restricted:
         raise api_error(status.HTTP_403_FORBIDDEN, "USER_RESTRICTED", "현재 계정은 이 기능을 이용할 수 없어요.")
     if not await has_active_consent(user.id, ConsentType.HEALTH_DATA):
         raise api_error(

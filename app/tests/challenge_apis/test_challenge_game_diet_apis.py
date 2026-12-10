@@ -160,6 +160,48 @@ class TestExerciseTypes(TestCase):
             "is_seated": False,
         }
         assert any(i["is_seated"] for i in items)
+        assert any(i["name"] == "기타" for i in items)
+
+    async def test_other_exercise_requires_custom_name(self) -> None:
+        """'기타(직접 입력)': 종목명·체감 강도 필수, 목록 종목에는 직접 입력 이름을 저장하지 않음."""
+        await seed_master()
+        async with _client() as client:
+            headers, user = await signup(client, "types_other@example.com")
+            await give_consent(user)
+            with fixed_today():
+                base = {"log_date": str(TODAY), "source": "MANUAL", "exercise_type_id": 19, "minutes": 20}
+                for extra in ({"intensity": "MODERATE"}, {"intensity": "MODERATE", "custom_name": "  "}):
+                    res = await client.post("/api/v1/activity-logs", json={**base, **extra}, headers=headers)
+                    assert res.status_code == status.HTTP_400_BAD_REQUEST
+                    assert res.json()["code"] == "VALIDATION_ERROR"
+                res = await client.post(
+                    "/api/v1/activity-logs", json={**base, "custom_name": " 파크골프 "}, headers=headers
+                )
+                assert res.status_code == status.HTTP_400_BAD_REQUEST  # 체감 강도 누락
+                res = await client.post(
+                    "/api/v1/activity-logs",
+                    json={**base, "custom_name": " 파크골프 ", "intensity": "MODERATE"},
+                    headers=headers,
+                )
+                assert res.status_code == status.HTTP_201_CREATED, res.text
+                body = res.json()
+                assert body["custom_name"] == "파크골프"
+                assert body["intensity"] == "MODERATE"
+                log_id = body["log_id"]
+                res = await client.patch(f"/api/v1/activity-logs/{log_id}", json={"custom_name": ""}, headers=headers)
+                assert res.status_code == status.HTTP_400_BAD_REQUEST
+                res = await client.patch(
+                    f"/api/v1/activity-logs/{log_id}", json={"custom_name": "줄넘기"}, headers=headers
+                )
+                assert res.json()["custom_name"] == "줄넘기"
+                # 목록 종목: custom_name 은 무시
+                res = await client.post(
+                    "/api/v1/activity-logs",
+                    json={**base, "exercise_type_id": 1, "custom_name": "아무거나", "intensity": "LIGHT"},
+                    headers=headers,
+                )
+                assert res.status_code == status.HTTP_201_CREATED
+                assert res.json()["custom_name"] is None
 
 
 class TestDietAnalyses(TestCase):
