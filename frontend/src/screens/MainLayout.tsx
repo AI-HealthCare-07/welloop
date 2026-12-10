@@ -30,7 +30,8 @@ export default function MainLayout() {
           </>
         }
       />
-      <div className="content with-nav">
+      {/* 뉴트로 테마는 챌린지 탭 화면에만 (설계서 v0.3 5.8, retro.css) */}
+      <div className={`content with-nav${pathname.startsWith("/challenges") ? " retro" : ""}`}>
         {bannerTabs.includes(pathname) && !restricted && <NotiBanner />}
         <Outlet />
       </div>

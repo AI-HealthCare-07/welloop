@@ -8,6 +8,8 @@ import { useActiveItem } from "../state/views";
 import { closeChecklist, getChecklist, putChecklistItems } from "../api/challenges";
 import type { Checklist } from "../api/types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import flagImg from "../assets/retro/d_flag.png";
+import { BackBar, BackToClass, BoardTitle, ChallengeStatus } from "./Challenges";
 
 const FISH = "DIT-05"; // 등푸른 생선: 주간 횟수만, 하루 달성률 제외 (서버 challenge_rules.DIET_FISH_CODE)
 
@@ -59,7 +61,7 @@ export default function DietCheck() {
   if (live && !uc) {
     return (
       <>
-        <h1>식단 사진 기록</h1>
+        <div className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code="DIT-10" /></h1></div>
         <div className="notice"><span>ⓘ</span><span>식단 확인(DIT-10) 챌린지를 아직 시작하지 않았어요. 챌린지 고르기에서 먼저 골라 주세요.</span></div>
         <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges/pick")}>챌린지 고르기</button>
       </>
@@ -67,9 +69,13 @@ export default function DietCheck() {
   }
 
   return (
-    <>
-      <h1>식단 사진 기록</h1>
-      <p className="sub">오늘 먹은 것을 떠올리며 확인 항목을 체크해요. 지킨 개수와 관계없이 확인을 마치면 구슬을 받아요.</p>
+    <div className="rpage">
+      {/* 갱지 가정통신문 (데모 디자인). 문구는 프로토타입 그대로 */}
+      <div className="dhead">
+        <span className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code="DIT-10" /></h1></span>
+        <span className="dlogo"><img src={flagImg} alt="" />WELLOOP</span>
+      </div>
+      <p className="dnote">오늘 먹은 것을 떠올리며 확인 항목을 체크해요. 지킨 개수와 관계없이 확인을 마치면 구슬을 받아요.</p>
 
       <div className="card">
         <h2>사진으로 음식 찾기 <span className="chip">P1</span></h2>
@@ -95,7 +101,7 @@ export default function DietCheck() {
       <MealInput />
 
       <div className="card lunchbox">
-        <h2>오늘의 확인 항목</h2>
+        <h2 className="dbox">오늘의 확인 항목</h2>
         {dietItems.map((it) => (
           <div key={it.code} className="diet-row">
             <div style={{ minWidth: 0 }}>
@@ -135,7 +141,8 @@ export default function DietCheck() {
           오늘 확인 마치기
         </button>
       )}
-      <button className="link" style={{ width: "100%", marginTop: 10 }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
-    </>
+      <ChallengeStatus code="DIT-10" />
+      <BackToClass />
+    </div>
   );
 }

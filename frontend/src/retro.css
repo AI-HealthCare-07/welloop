@@ -1,0 +1,129 @@
+/* 챌린지 탭 뉴트로 테마 (챌린지 설계서 v0.3 5.8). 디자인은 은지 데모(wf_demo_v03)를 옮겼고, 문구·동작은 프로토타입 그대로다.
+   MainLayout이 /challenges 아래 화면에만 .retro를 붙인다. 다른 탭은 styles.css 토큰을 그대로 쓴다. */
+@import url("https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&family=Noto+Serif+KR:wght@700;900&display=swap");
+
+.retro {
+  --card: #fffaf0;
+  --line: #dccdab;
+  --ink: #3b2f22;
+  --muted: #6b5d48;
+  --accent: #2e4a3c;
+  --accent-soft: #e3ead9;
+  --board: #2e4a3c;
+  --board-frame: #8a6a43;
+  --paper: #f6efdc;
+  --chalk: #f3efe2;
+  --stamp: #b83a2e;
+  --serif: "Gowun Batang", "Noto Serif KR", serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+.retro h1, .retro h2, .retro h3 { font-family: var(--serif); }
+.retro .card { box-shadow: 2px 3px 0 #e2d6b8; border-radius: 6px; }
+.retro .notice { background: #f3ead2; }
+.retro .primary { background: var(--board); color: var(--chalk); font-family: var(--serif); font-size: 15px; }
+.retro .ghost { background: #fbf6e9; border-color: #b9a77f; border-radius: 999px; }
+.retro .chip.solid { background: var(--board); color: var(--chalk); }
+
+/* 접속 배너 쪽지 (모양은 styles.css .noti-slip): 챌린지 탭에서는 갱지 쪽지처럼 */
+.retro .noti-slip { background: #fffdf6; border-color: #cdbf9c; box-shadow: 2px 2px 0 #e2d6b8; transform: rotate(-.4deg); font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; }
+.retro .noti-slip-more { color: var(--stamp); border-color: var(--stamp); }
+
+/* ── 우리 반 교실: 칠판 그림 + 분필 글씨 ── */
+.classroom { display: flex; flex-direction: column; margin: -6px -16px 12px; background: #efe6cf; }
+.classroom .ctop, .classroom .ctray { display: block; width: 100%; height: auto; border-left: 10px solid #a8763f; position: relative; z-index: 1; }
+.classroom .ctop { -webkit-mask: linear-gradient(#000 72%, transparent); mask: linear-gradient(#000 72%, transparent); }
+.classroom .ctray { margin-top: -40px; -webkit-mask: linear-gradient(transparent, #000 32%); mask: linear-gradient(transparent, #000 32%); }
+.cboard {
+  position: relative; margin-top: -34px; padding: 34px 12% 40px 20px; border-left: 10px solid #a8763f; color: var(--chalk, #f3efe2);
+  background: url("./assets/retro/rstrip.jpg") right top / 11.2% auto repeat-y, url("./assets/retro/tex.jpg") center / cover #2c4a3a;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.cboard > * { position: relative; z-index: 2; }
+.ctitle { font-family: "Jua", "Gowun Dodum", sans-serif; font-weight: 400; font-size: 1.9rem; margin: -4px 0 0; color: #f7f4ea; }
+.clead, .crow, .csub { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; }
+.clead { color: rgba(243, 239, 226, .85); font-size: .95rem; margin: 0; }
+.chead { font-family: "Jua", "Gowun Dodum", sans-serif; font-size: 1.2rem; margin-top: 10px; padding-bottom: 6px; background: linear-gradient(#e9c95a, #e9c95a) left bottom / 96% 2px no-repeat; }
+.crows { display: flex; flex-direction: column; }
+.crow { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; color: #f3efe2; text-align: left; padding: 10px 0; cursor: pointer; }
+.crow .grow { flex: 1; min-width: 0; }
+.crow.paused { opacity: .75; cursor: default; }
+.cname { display: block; font-family: "Jua", "Gowun Dodum", sans-serif; font-size: 1.05rem; }
+.cnamesub { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: .78rem; opacity: .8; margin-left: 4px; }
+/* 챌린지 화면 아래 오늘 상태 · 이번 주 진행 상자 */
+.retro .cstatus { background: #fffaf0; border: 1.5px dashed #cdbf9c; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; color: var(--ink); }
+.retro .cstatus-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.retro .cstatus-today { background: var(--board); color: #f3efe2; border-radius: 999px; padding: 4px 12px; font-size: .9rem; }
+.retro .cstatus-week { font-size: .95rem; display: flex; align-items: baseline; gap: 8px; }
+.retro .cstatus-bar { display: flex; align-items: center; gap: 10px; }
+.retro .cstatus-meter { flex: 1; height: 8px; border-radius: 4px; background: #ece3cc; overflow: hidden; }
+.retro .cstatus-meter span { display: block; height: 100%; background: #4a9cc0; border-radius: 4px; }
+.retro .cstatus-bar b { color: #2f7aa0; font-size: .95rem; min-width: 2.8em; text-align: right; font-variant-numeric: tabular-nums; }
+.csub { display: block; font-size: .84rem; color: rgba(243, 239, 226, .8); padding-left: 12px; }
+.cchip { font-family: "Jua", sans-serif; font-size: .92rem; border: 2px solid #e2c15a; color: #f2d777; border-radius: 4px; padding: 3px 9px; white-space: nowrap; background: rgba(0, 0, 0, .12); }
+.cmeterrow { display: flex; align-items: center; gap: 8px; width: 75%; margin: 5px 0 0 12px; }
+.cpct { font-size: .78rem; color: #9fd4ea; min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
+.cmeter { display: block; flex: 1; height: 4px; border-radius: 2px; background: rgba(243, 239, 226, .2); overflow: hidden; }
+.cmeter span { display: block; height: 100%; background: #9fd4ea; }
+.cboard .link { color: #f2d777 !important; font-size: .8rem; margin-left: 4px; }
+
+/* 액자 속 종이 (구슬 주머니) */
+.cframe { background: linear-gradient(#b8854f, #8f6237); padding: 10px; margin-top: -8px; position: relative; }
+.cpaper { background: #f8f2e2; border-radius: 2px; padding: 14px; display: flex; flex-direction: column; gap: 10px; color: #3b2f22; box-shadow: inset 0 0 0 1px #e3d6b6; }
+.cpaper h2 { margin: 0; font-size: 1.1rem; }
+.pouches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.pouchbox { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: .74rem; }
+.pouchbox b { font-family: var(--serif); font-size: 1.3rem; line-height: 1.1; }
+.pouchbox .how { color: var(--muted); font-size: .68rem; }
+.pframe { width: 100%; max-width: 112px; aspect-ratio: 244 / 262; margin: 0 auto 4px; display: grid; place-items: center; border: 7px solid #a8763f; border-image: linear-gradient(135deg, #c8955c, #8a5c34) 1; background: radial-gradient(ellipse at 40% 30%, #365a46, #24392d); box-shadow: inset 0 0 8px rgba(0, 0, 0, .5), 0 2px 4px rgba(0, 0, 0, .25); }
+.pouchimg { height: 72%; max-width: 80%; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .35)); }
+
+/* ── 갱지 쪽 (식단·금연): 가정통신문·출석부 ── */
+.rpage { margin: -6px -16px 0; padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 14px; font-family: var(--serif);
+  background: radial-gradient(ellipse at 50% 0%, #fbf5e6, transparent 60%), radial-gradient(ellipse at 50% 100%, rgba(160, 120, 70, .18), transparent 70%),
+    linear-gradient(90deg, rgba(150, 110, 60, .14), transparent 5%, transparent 95%, rgba(150, 110, 60, .14)), #f1e7d1; }
+.rpage .card { margin: 0; background: linear-gradient(#faf4e4, #f3e9d2); border: 1px solid #d2c09a; box-shadow: 0 3px 6px rgba(80, 60, 30, .18); }
+.rpage .sub { color: #5a4a36; }
+.rpage > .primary, .rpage > .link { margin: 0; }
+.dhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.dkick { font-size: .85rem; color: #5a4a36; }
+.dtitle { font-family: "Noto Serif KR", "Gowun Batang", serif; font-size: 1.9rem; font-weight: 900; margin: 2px 0 0; }
+.dlogo { display: flex; flex-direction: column; align-items: center; gap: 1px; font: 700 .62rem "Noto Sans KR", sans-serif; letter-spacing: .05em; color: #4a3b2b; margin-top: 4px; }
+.dlogo img { width: 22px; height: auto; }
+.dnote { position: relative; background: #faf3e1; padding: 12px 14px; font-size: .9rem; line-height: 1.55; box-shadow: 0 2px 3px rgba(80, 60, 30, .18);
+  clip-path: polygon(0 4%, 3% 0, 20% 3%, 40% 0, 60% 4%, 80% 0, 97% 3%, 100% 0, 99% 50%, 100% 100%, 80% 96%, 60% 100%, 40% 96%, 20% 100%, 3% 97%, 0 100%, 1% 50%); }
+.dbox { text-align: center; font-size: 1.1rem; font-weight: 700; letter-spacing: .18em; padding: 4px 0 8px; margin-bottom: 10px; border-bottom: 1px solid #b9a77f; }
+
+/* 출석 현황 숫자 + 호박색 구슬 주머니 */
+.scount { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+.scount b { display: block; font-family: "Noto Serif KR", serif; font-size: 1.9rem; font-weight: 900; line-height: 1.1; }
+.scount small { font-size: .85rem; margin-left: 2px; }
+.samber { display: flex; flex-direction: column; align-items: center; font-size: .78rem; }
+.samber img { height: 54px; width: auto; filter: drop-shadow(0 2px 2px rgba(60, 40, 20, .3)); }
+
+/* 출석부 표 (빈칸은 표시 없음) */
+.sgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; border: 1px solid #9b917a; background: #fffdf6; }
+.sgrid .sh { padding: 5px 0; font-weight: 700; border-bottom: 1px solid #9b917a; background: #efe6cf; font-size: .82rem; }
+.sgrid .sc { height: 40px; display: grid; place-items: center; border-top: 1px solid #ece2c9; }
+.sgrid > div { border-left: 1px solid #d3c7a8; }
+.sgrid > div:nth-child(7n + 1) { border-left: 0; }
+.sgrid .today { background: #f8eed4; }
+.chul { color: var(--stamp); border: 2px solid var(--stamp); border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; font-weight: 700; transform: rotate(-8deg); font-size: .8rem; }
+
+/* 챌린지 화면 맨 위 "<" 뒤로가기 */
+.retro .titleback { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.retro .titleback h1 { margin: 0; }
+.retro div.titleback { margin-bottom: 8px; }
+.rpage div.titleback { margin-bottom: 0; }
+.retro .backbtn { flex: none; display: flex; background: none; border: 0; padding: 2px; margin-left: -2px; color: var(--ink); cursor: pointer; }
+.retro .titlesub { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: max(.5em, .82rem); font-weight: 400; color: var(--muted); margin-left: 4px; }
+/* 운동 화면 짧은 안내 줄 (아이콘 + 한 줄) */
+.retro .steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: .95rem; }
+.retro .steps li { display: flex; align-items: center; gap: 10px; }
+.retro .steps li > span { width: 1.4em; text-align: center; flex: none; }
+.retro .dnote .steps { margin: 0; }
+/* 운동 화면 맨 위 메모: 빨간 큰 글씨 한 줄 + 공책 줄 친 두 줄 (아이콘 없음) */
+.retro .memo { display: flex; flex-direction: column; padding: 14px 18px 12px; }
+.retro .memolead { font-family: "Jua", "Gowun Dodum", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--stamp); letter-spacing: .02em; margin-bottom: 4px; }
+.retro .memoline { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: 1rem; padding: 5px 0 4px; border-bottom: 1px dashed #c9b88f; }
+.retro .memoline:last-child { border-bottom: 0; }
