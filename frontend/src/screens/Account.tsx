@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { TopBar } from "../components/ui";
+import { PasswordInput, TopBar } from "../components/ui";
 import { notiIcon } from "../logic/notiRules";
 import { useNotifications } from "./notiBanner";
 import { useApp, type NotificationSettings } from "../state/AppState";
@@ -47,7 +47,7 @@ export function Login() {
         {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (email && pw) done(email, "EMAIL"); }}>
           <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="field" style={{ marginTop: 10 }}>비밀번호<input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+          <label className="field" style={{ marginTop: 10 }}>비밀번호<PasswordInput autoComplete="current-password" value={pw} onChange={setPw} /></label>
           <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!email || !pw || req.busy}>로그인</button>
           <ApiNotice error={req.error} />
           {/* 탈퇴한 계정은 서버가 401 ACCOUNT_NOT_FOUND("탈퇴했거나 찾을 수 없는 계정이에요.")를 준다 */}

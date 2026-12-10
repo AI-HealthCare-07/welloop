@@ -5,7 +5,7 @@
 // - 검사 결과는 §3.6 검증과 확인 화면을 거친 뒤에만 저장한다 (REQ-ASMT-004·009).
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Choices, Pills, Progress, Segmented, TopBar } from "../components/ui";
+import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../components/ui";
 import { CheckupConfirm, CheckupFields, CheckupGuide, DraftChecks, toDraft, validateDraft, type CheckupDraft } from "./Checkup";
 import { ageOn } from "../logic/dates";
 import { checkBody, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
@@ -37,7 +37,6 @@ export default function Onboarding() {
   const needAccount = !auth.email;
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
-  const [showPw, setShowPw] = useState(false);
   // 와이어프레임 02: 필수 동의 2개를 따로 받는다 (IN-003 일반 개인정보, IN-004 건강정보)
   const [agreePrivacy, setAgreePrivacy] = useState(false);
   const [agreeHealth, setAgreeHealth] = useState(false); // 미리 체크해 두지 않는다
@@ -158,16 +157,7 @@ export default function Onboarding() {
               <h2>계정 만들기</h2>
               <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               <label className="field" style={{ marginTop: 10 }}>비밀번호 (8자 이상)
-                <span className="pw-wrap">
-                  <input type={showPw ? "text" : "password"} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-                  <button type="button" className="pw-eye" aria-label={showPw ? "비밀번호 숨기기" : "비밀번호 보기"} aria-pressed={showPw} onClick={() => setShowPw(!showPw)}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-                      <circle cx="12" cy="12" r="3" />
-                      {showPw && <line x1="3" y1="3" x2="21" y2="21" />}
-                    </svg>
-                  </button>
-                </span>
+                <PasswordInput autoComplete="new-password" value={pw} onChange={setPw} />
               </label>
               <p className="sub" style={{ margin: "8px 0 0" }}>{live ? "대문자·소문자·숫자·특수문자를 하나씩 넣어 주세요." : "지금은 프로토타입이라 실제 계정은 만들어지지 않아요."}</p>
             </div>
