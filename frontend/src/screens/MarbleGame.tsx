@@ -22,7 +22,7 @@ const SHOT = {
 const COM = { r: 16, c: ["#868e96", "#343a40"] }, COM_SPEED = 3;
 type ShotKind = keyof typeof SHOT;
 
-type Rec = { day: string; freeUsed: number; todayOut: number; week: string; weekOut: number; month: string; monthOut: number; allOut: number; spent: Record<Kind, number> };
+type Rec = { day: string; freeUsed: number; todayOut: number; week: string; weekOut: number; month: string; monthOut: number; weekFree: number; monthFree: number; allOut: number; spent: Record<Kind, number> };
 type Ball = { x: number; y: number; vx: number; vy: number; r: number; c?: string[]; alive?: boolean; shooter?: boolean };
 
 /** 한국 시간 기준 날짜·주(월요일)·월 키 */
@@ -32,7 +32,7 @@ function kst() {
   const mon = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 864e5);
   return { day: ymd(d), week: ymd(mon), month: ymd(d).slice(0, 7) };
 }
-const fresh = (): Rec => ({ day: "", freeUsed: 0, todayOut: 0, week: "", weekOut: 0, month: "", monthOut: 0, allOut: 0, spent: { glass: 0, cider: 0, amber: 0 } });
+const fresh = (): Rec => ({ day: "", freeUsed: 0, todayOut: 0, week: "", weekOut: 0, month: "", monthOut: 0, weekFree: 0, monthFree: 0, allOut: 0, spent: { glass: 0, cider: 0, amber: 0 } });
 // 같은 브라우저에서 다른 계정으로 로그인해도 기록이 섞이지 않게 계정별 키를 쓴다
 const keyOf = (email: string | null) => `${KEY}:${email ?? "guest"}`;
 function load(key: string): Rec {
@@ -45,8 +45,8 @@ function load(key: string): Rec {
 function roll(r: Rec): Rec {
   const k = kst();
   if (r.day !== k.day) Object.assign(r, { day: k.day, freeUsed: 0, todayOut: 0 });
-  if (r.week !== k.week) Object.assign(r, { week: k.week, weekOut: 0 });
-  if (r.month !== k.month) Object.assign(r, { month: k.month, monthOut: 0 });
+  if (r.week !== k.week) Object.assign(r, { week: k.week, weekOut: 0, weekFree: 0 });
+  if (r.month !== k.month) Object.assign(r, { month: k.month, monthOut: 0, monthFree: 0 });
   return r;
 }
 
@@ -92,6 +92,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
     let myPos = { x: shooter.x, y: shooter.y };
     let comPlan: { dx: number; dy: number } | null = null;
     let comTimer = 0;
+    let lastFree = false; // 방금 쏜 게 무료 던지기였는지. 순위용 기록은 무료 던지기만 센다 (REQ-GAME-006, #160)
     let aim: { x: number; y: number } | null = null;
     let raf = 0;
     let ac: AudioContext | undefined;
@@ -138,6 +139,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       const r = roll({ ...recRef.current, spent: { ...recRef.current.spent } });
       const k = shotKind(r);
       if (k === null) return;
+      lastFree = k === "white";
       if (k === "white") r.freeUsed++;
       else r.spent[k]++;
       // 다음 구슬 모양(dress)은 굴러가기가 끝나 다시 놓일 때 loop에서 바꾼다
@@ -179,6 +181,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       setScore((sc) => ({ ...sc, me: sc.me + got }));
       const r = roll({ ...recRef.current });
       r.todayOut += got; r.weekOut += got; r.monthOut += got; r.allOut += got;
+      if (lastFree) { r.weekFree += got; r.monthFree += got; }
       commit(r);
       let t = got ? `${got}개를 밖으로 보냈어요!` : "아깝다! 다시 노려 봐요";
       if (!marbles.some((m) => m.alive)) { fill(); t += " 동그라미를 새로 채웠어요"; }
