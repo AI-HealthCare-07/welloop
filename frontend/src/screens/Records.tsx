@@ -157,13 +157,22 @@ function nextHold(cur: BpHold | null | undefined, band: BpBandKind | null, timin
   return { hold, released };
 }
 
-type BpResultState = { band: BpBandKind | null; timing: BpTiming; released: boolean; emergencyHold: boolean; recheck: boolean };
+type BpResultState = {
+  band: BpBandKind | null; timing: BpTiming; released: boolean; emergencyHold: boolean;
+  /** 다시 잰 값인지 (일시 제한 중이거나, 오늘 앞서 "방금" 잰 값이 일반 범위 밖이었을 때) */
+  recheck: boolean;
+  /** 다시 잰 값이 매우 높은 혈압·저혈압일 때 증상 답. 답하지 않고 저장하면 null */
+  symptom: "YES" | "NO" | null;
+};
 
 // 가정혈압 입력 + 측정 시점 + 현재 증상 확인 (§3.5, SR-035 세부, IN-064).
 // - 오타 확인(NFR-103)과 응급 안내(SR-035)는 서로 독립이다. 증상 답과 관계없이 기록은 저장할 수 있다.
 // - "방금" 잰 극심한 값(수축기 ≥220, <80)은 증상을 묻지 않고 바로 119를 먼저 보여 준다(오타 확인보다 먼저).
-// - 증상은 매우 높은 혈압·저혈압으로 제한 중에 "방금" 다시 잰 값도 같은 구간일 때만 묻는다. 하나라도 있으면 119.
-//   추가 문진(새로 생겼나요 등)은 두지 않는다.
+// - "방금" 잰 매우 높은 혈압·저혈압은 저장을 기다리지 않고 값을 넣는 즉시 일시 제한을 건다(#158 리뷰 1).
+// - 다시 잰 값: 일시 제한 중이거나 오늘 앞서 "방금" 잰 값이 일반 범위 밖이면, 이번 "방금" 값은 구간이 바뀌어도 다시 잰 값이다.
+//   바뀐 구간의 "다시 잰 뒤" 대응을 적용하고 또 재라고 하지 않는다(#152, #158 리뷰 2).
+// - 증상은 다시 잰 값이 매우 높은 혈압·저혈압일 때만 묻는다. 하나라도 있으면 119. 추가 문진은 두지 않는다.
+//   답하지 않고 저장하면 "없어요"와 다르게 안내한다(#158 리뷰 3).
 function HomeBpCard() {
   const nav = useNavigate();
   const { logs, setLogs, live, sv } = useApp();
@@ -179,7 +188,17 @@ function HomeBpCard() {
   const [oldDate, setOldDate] = useState(addDays(t, -3));
   const [q1, setQ1] = useState<"YES" | "NO" | null>(null); // 고혈압 관련 증상
   const [q2, setQ2] = useState<"YES" | "NO" | null>(null); // 저혈압 관련 증상
-  const [holdBefore, setHoldBefore] = useState(logs.bpHold?.reason ?? null); // 이번 입력을 시작할 때의 제한 사유
+  // 다시 잰 값인지 판단할 기준. 화면을 열 때와 저장한 뒤에만 정한다.
+  // (이 카드가 값을 넣는 즉시 건 제한·증상 답으로 건 응급 제한 때문에 "다시 잰 값"으로 바뀌지 않게)
+  const [before, setBefore] = useState(() => {
+    const prev = logs.homeBp?.[t];
+    const prevNow = prev && (logs.bpTiming?.[t] ?? "NOW") === "NOW" ? bpBand(prev.sbp, prev.dbp) : null;
+    return { hold: logs.bpHold?.reason ?? null, prevNowOut: prevNow != null && prevNow !== "NORMAL" };
+  });
+  // 저장한 뒤의 기준은 다음 값을 넣기 시작할 때 적용한다 (저장한 값 그대로 질문이 바로 뜨지 않게)
+  const [nextBefore, setNextBefore] = useState<typeof before | null>(null);
+  // 다른 곳(의료진 재개 확인 등)에서 제한이 풀리면 기준에서도 뺀다
+  useEffect(() => { if (!logs.bpHold) setBefore((b) => (b.hold ? { ...b, hold: null } : b)); }, [logs.bpHold]);
   const [result, setResult] = useState<BpResultState | null>(null);
 
   const sr = rangeCheck(sbp, [70, 250], [50, 300], false);
@@ -196,27 +215,35 @@ function HomeBpCard() {
   const rawS = /^\d+$/.test(sbp) ? s : null, rawD = /^\d+$/.test(dbp) ? d : null;
   // 갑작스러운 흉통·마비 같은 공통 응급 증상은 혈압과 무관하므로 오늘 화면의 상시 119 안내로 분리했다.
   const bothRaw = rawS != null && rawD != null;
-  const band = bothRaw ? bpBand(rawS, rawD) : null;
-  // 극심한 값: 측정 시점을 고르기 전에도 119 안내를 먼저 보여 주고, "방금"이면 응급 제한을 건다. 지난 값이면 보여 주지 않는다.
+  // 수축기가 이완기보다 클 때만 안전 판단에 쓴다. 한 칸을 고치는 중(예: 145를 치다 "14")에 119가 잘못 뜨지 않게 한다.
+  const band = bothRaw && rawS! > rawD! ? bpBand(rawS, rawD) : null;
+  // 극심한 값: 측정 시점을 고르기 전에도 119 안내를 먼저(조건부 문구로) 보여 주고, "방금"이면 응급 제한을 건다. 지난 값이면 보여 주지 않는다.
   const extremeShown = bpBandExtreme(band) && (timing == null || timing === "NOW");
   const extremeNow = bpBandExtreme(band) && timing === "NOW";
-  // 다시 잰 값도 같은 구간인지: 그 구간으로 이미 일시 제한 중일 때 "방금" 잰 값.
-  // 증상 답으로 응급 제한이 걸려도 질문이 사라지지 않게, 값을 넣기 시작할 때의 제한 상태와 비교한다.
-  const recheckHigh = timing === "NOW" && band === "VERY_HIGH" && holdBefore === "HIGH";
-  const recheckLow = timing === "NOW" && band === "LOW" && holdBefore === "LOW";
-  const symptomYes = (recheckHigh && q1 === "YES") || (recheckLow && q2 === "YES");
+  // 다시 잰 값 (구간과 관계없이). 응급 제한 중에는 증상을 다시 묻지 않는다.
+  const recheck = timing === "NOW" && band != null && !bpBandExtreme(band) && (before.hold === "HIGH" || before.hold === "LOW" || before.prevNowOut);
+  const askHigh = recheck && band === "VERY_HIGH";
+  const askLow = recheck && band === "LOW";
+  const symptomYes = (askHigh && q1 === "YES") || (askLow && q2 === "YES");
   const emergency = extremeNow || symptomYes;
+  // 매우 높은 혈압·저혈압 "방금" 값 (입력 범위 안의 두 값). 극심한 값은 위 응급 제한.
+  const restrictNow = timing === "NOW" && bothNumbers && !swapped && !bpBandExtreme(band) ? bpBandSide(band) : null;
 
   // 묻는 구간이 바뀌면 이전 답은 지운다 (다른 구간 답이 판정에 섞이지 않게)
-  useEffect(() => { if (!recheckHigh) setQ1(null); }, [recheckHigh]);
-  useEffect(() => { if (!recheckLow) setQ2(null); }, [recheckLow]);
+  useEffect(() => { if (!askHigh) setQ1(null); }, [askHigh]);
+  useEffect(() => { if (!askLow) setQ2(null); }, [askLow]);
 
   // 응급 의심이면 관련 챌린지·독려를 멈춘다 (SR-035). 저장 여부와 관계없다.
   useEffect(() => {
     if (emergency && logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
   }, [emergency]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 매우 높은 혈압·저혈압은 저장과 관계없이 값을 넣는 즉시 일시 제한 (SR-035 "최초 측정부터", #158 리뷰 1).
+  // 이미 걸린 제한(응급 포함)은 덮어쓰지 않는다.
+  useEffect(() => {
+    if (restrictNow) setLogs((l) => (l.bpHold ? l : { ...l, bpHold: { reason: restrictNow, since: todayKey() } }));
+  }, [restrictNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const changed = () => { setResult(null); setSaved(null); setTypoOk(false); setHoldBefore(logs.bpHold?.reason ?? null); };
+  const changed = () => { setResult(null); setSaved(null); setTypoOk(false); if (nextBefore) { setBefore(nextBefore); setNextBefore(null); } };
 
   const save = (confirm = typoOk) => {
     if (!timing) return;
@@ -238,9 +265,9 @@ function HomeBpCard() {
           // 극심한 수치는 서버가 수치로 판정한다. 여기서는 사용자가 답한 증상만 보낸다.
           // 추가 문진(acute)은 SR-035 개정으로 없앴다. 서버 bp_safety.py 개정 전까지 null로 보낸다.
           has_emergency_symptom: symptomYes,
-          high_bp_symptom: !recheckHigh || q1 == null ? null : q1 === "YES",
+          high_bp_symptom: !askHigh || q1 == null ? null : q1 === "YES",
           high_bp_symptom_acute: null,
-          low_bp_symptom: !recheckLow || q2 == null ? null : q2 === "YES",
+          low_bp_symptom: !askLow || q2 == null ? null : q2 === "YES",
           low_bp_symptom_acute: null,
         }).catch((e: unknown) => {
           if (e instanceof ApiError && e.safetyAlert) setRejectAlert(e.safetyAlert);
@@ -261,7 +288,9 @@ function HomeBpCard() {
       bpTiming: { ...(l.bpTiming ?? {}), [day]: timing },
       bpHold: hold,
     }));
-    setResult({ band: b, timing, released, emergencyHold: hold?.reason === "EMERGENCY", recheck: recheckHigh || recheckLow });
+    setResult({ band: b, timing, released, emergencyHold: hold?.reason === "EMERGENCY", recheck, symptom: askHigh ? q1 : askLow ? q2 : null });
+    // 다음 "방금" 값이 다시 잰 값인지 정할 기준을 이번 저장 결과로 바꾼다
+    setNextBefore({ hold: hold?.reason ?? null, prevNowOut: timing === "NOW" ? b != null && b !== "NORMAL" : before.prevNowOut });
   };
 
   const yn = (v: "YES" | "NO" | null, set: (v: "YES" | "NO") => void, labels = ["있어요", "없어요"]) => (
@@ -275,8 +304,13 @@ function HomeBpCard() {
         <div className="notice warn" style={{ marginBottom: 10 }}>
           <span>⚠</span>
           <span>
-            <b>응급상황이 의심돼요. 즉시 119에 연락하세요.</b>{" "}
-            {extremeShown ? "119에 먼저 연락하고, 기다리는 동안 다시 재 봐도 돼요." : "다시 재거나 기다리지 않아도 돼요."} 몸을 움직이는 챌린지와 실천 독려는 잠시 멈춰요.
+            {extremeShown && timing == null ? (
+              // 측정 시점을 고르기 전: 지난 기록일 수도 있어 조건부로 안내한다 (#158 리뷰 4)
+              <><b>지금 잰 혈압이라면 응급상황일 수 있어요. 바로 119에 연락하세요.</b> 지난 기록이면 아래에서 측정 시점을 골라 주세요.</>
+            ) : (
+              <><b>응급상황이 의심돼요. 즉시 119에 연락하세요.</b>{" "}
+              {extremeShown ? "119에 먼저 연락하고, 기다리는 동안 다시 재 봐도 돼요." : "다시 재거나 기다리지 않아도 돼요."} 몸을 움직이는 챌린지와 실천 독려는 잠시 멈춰요.</>
+            )}
             <button className="ghost danger" style={{ width: "100%", marginTop: 8 }} onClick={() => nav("/emergency")}>119 안내 보기</button>
           </span>
         </div>
@@ -317,22 +351,22 @@ function HomeBpCard() {
         </label>
       )}
       {(timing === "TODAY" || timing === "DAYS_1_2") && <p className="sub" style={{ margin: "6px 0 0" }}>기록은 남기고, 지금 상태는 다시 재서 '방금'으로 넣어 주세요.</p>}
-      {timing === "DAYS_3_PLUS" && <p className="sub" style={{ margin: "6px 0 0" }}>지난 수치로는 지금 상태를 판단하지 않아요. 기록만 남겨요.</p>}
+      {timing === "DAYS_3_PLUS" && <p className="sub" style={{ margin: "6px 0 0" }}>지난 수치로는 지금 상태를 판단하지 않아요. 기록은 남기고, 지금 혈압을 다시 재 보세요. 걱정되면 의료진과 상담해 보세요.</p>}
 
-      {recheckHigh && (<>
-      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>다시 재도 혈압이 매우 높아요. 지금 이런 증상이 있나요?</p>
+      {askHigh && (<>
+      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>다시 잰 혈압이 매우 높아요. 지금 이런 증상이 있나요?</p>
       <SymptomChips items={HIGH_BP_SYMPTOMS} label="고혈압 관련 증상" />
       {yn(q1, setQ1)}
       </>)}
 
-      {recheckLow && (<>
-      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>다시 재도 혈압이 낮아요. 지금 이런 증상이 있나요?</p>
+      {askLow && (<>
+      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>다시 잰 혈압이 낮아요. 지금 이런 증상이 있나요?</p>
       <SymptomChips items={LOW_BP_SYMPTOMS} label="저혈압 관련 증상" />
       {yn(q2, setQ2)}
       </>)}
 
       <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave || req.busy} onClick={() => save()}>저장하기</button>
-      {(recheckHigh || recheckLow) && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
+      {(askHigh || askLow) && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
 
       {result && <BpResult r={result} />}
       <SafetyAlertNotice alert={rejectAlert} onEmergency={() => nav("/emergency")} />
@@ -394,21 +428,28 @@ function BpResult({ r }: { r: BpResultState }) {
   if (r.emergencyHold) {
     return warn("기록했어요. 응급 의심으로 몸을 움직이는 챌린지와 실천 독려를 멈췄어요. 의료진에게 다시 해도 된다고 안내받은 뒤 다시 시작해요.");
   }
+  // 다시 잰 값이 매우 높은 혈압·저혈압: 증상 "없어요"와 답하지 않음을 나눠 안내한다 (#158 리뷰 3). 제한은 그대로다.
+  const stillOut = (what: string) => r.symptom === "NO"
+    ? warn(`다시 재도 혈압이 ${what}. 오늘 의료진 상담이나 진료를 받아 보세요. 몸을 움직이는 챌린지는 계속 쉬어요.`)
+    : warn(`다시 재도 혈압이 ${what}. 위 증상이 하나라도 있으면 바로 119에 연락하세요. 없으면 오늘 의료진 상담이나 진료를 받아 보세요. 몸을 움직이는 챌린지는 계속 쉬어요.`);
   if (r.band === "VERY_HIGH") {
-    return r.recheck
-      ? warn("다시 재도 혈압이 매우 높아요. 오늘 의료진 상담이나 진료를 받아 보세요. 몸을 움직이는 챌린지는 계속 쉬어요.")
+    return r.recheck ? stillOut("매우 높아요")
       : warn("혈압이 매우 높아요. 1~2분 쉬고 다시 재 보세요. 다시 잴 때까지 몸을 움직이는 챌린지는 쉬어요.", true);
   }
   if (r.band === "LOW") {
-    return r.recheck
-      ? warn("다시 재도 혈압이 낮아요. 오늘 의료진 상담이나 진료를 받아 보세요. 몸을 움직이는 챌린지는 계속 쉬어요.")
+    return r.recheck ? stillOut("낮아요")
       : warn("혈압이 낮아요. 1~2분 쉬고 다시 재 보세요. 다시 잴 때까지 몸을 움직이는 챌린지는 쉬어요.", true);
   }
+  // 높은 혈압·일반 고혈압: 다시 잰 값이면 또 재라고 하지 않고 그 구간의 "다시 잰 뒤" 안내만 (#152, #158 리뷰 2)
   if (r.band === "HIGH") {
-    return warn("혈압이 높게 나왔어요. 1~2분 쉬고 다시 재 보세요. 다시 재도 높으면 가까운 시일 안에 진료를 받아 보시고, 무리한 활동은 피하세요." + released, true);
+    return r.recheck
+      ? warn("다시 잰 혈압이 높아요. 가까운 시일 안에 진료를 받아 보시고, 무리한 활동은 피하세요." + released)
+      : warn("혈압이 높게 나왔어요. 1~2분 쉬고 다시 재 보세요. 다시 재도 높으면 가까운 시일 안에 진료를 받아 보시고, 무리한 활동은 피하세요." + released, true);
   }
   if (r.band === "ELEVATED") {
-    return warn("혈압이 조금 높게 나왔어요. 1~2분 쉬고 다시 재 보세요. 다시 재도 같으면 무리한 활동은 피하세요." + released, true);
+    return r.recheck
+      ? warn("다시 잰 혈압이 조금 높아요. 무리한 활동은 피하세요." + released)
+      : warn("혈압이 조금 높게 나왔어요. 1~2분 쉬고 다시 재 보세요. 다시 재도 같으면 무리한 활동은 피하세요." + released, true);
   }
   return (
     <div className="notice" style={{ marginTop: 10 }}>
