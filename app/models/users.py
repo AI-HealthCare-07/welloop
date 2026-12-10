@@ -27,6 +27,7 @@ class User(models.Model):
     hashed_password = fields.CharField(max_length=128, source_field="password")
     birth_date = fields.DateField()
     sex = fields.CharEnumField(enum_type=Sex)
+    nickname = fields.CharField(max_length=12, unique=True, null=True)  # 커뮤니티 표시 이름 (REQ-COMM-001)
     role = fields.CharEnumField(enum_type=Role, default=Role.USER)
     status = fields.CharEnumField(enum_type=UserStatus, default=UserStatus.ACTIVE)
     failed_login_count = fields.IntField(default=0)

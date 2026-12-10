@@ -22,6 +22,7 @@ from app.models.consents import Consent
 from app.models.notifications import NotificationSetting
 from app.models.users import User, UserStatus
 from app.repositories.assessment_repository import HealthDataPurgeRepository
+from app.services.community import purge_user_community
 
 WITHDRAWN_EMAIL_DOMAIN = "withdrawn.invalid"
 
@@ -59,12 +60,14 @@ class UserWithdrawalService:
             await self.purge_repo.purge(user.id)  # 건강정보·판정·챌린지·기록·알림·리포트·변경 이력
             await NotificationSetting.filter(user_id=user.id).delete()
             await Consent.filter(user_id=user.id).delete()
+            await purge_user_community(user.id)  # 글·댓글·공감·신고·차단 (REQ-COMM-005)
             user.status = UserStatus.WITHDRAWN
             user.withdrawn_at = now
             user.email = anonymized_email(user.id)
             user.hashed_password = hash_password(secrets.token_urlsafe(32))
             user.failed_login_count = 0
             user.locked_until = None
+            user.nickname = None  # type: ignore[assignment]
             await user.save(
                 update_fields=[
                     "status",
@@ -73,6 +76,7 @@ class UserWithdrawalService:
                     "hashed_password",
                     "failed_login_count",
                     "locked_until",
+                    "nickname",
                     "updated_at",
                 ]
             )

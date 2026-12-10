@@ -190,6 +190,16 @@
 // 2. Tg_status.UNKNOWN 메모를 위 기준으로 갱신. 재판정 계기는 기존 CHECKUP_UPDATE(TG 상태 입력·수정·삭제)로 충분
 // 3. API #119(800673b)에 반영 완료: API 03 Reason_code 13종에 TG_UNKNOWN, API 02 tg_confirm_recommended·C 판정 연결, API 55 집계
 //
+// ===== 커뮤니티 게시판(요구사항 4.13 REQ-COMM-001~005, P2 제안, 백엔드 PR #146) 반영 (2026-12-10) =====
+// 1. users.nickname 추가: 커뮤니티 표시 이름(2~12자, 고유). 커뮤니티 첫 글·댓글 전에 정하고, 탈퇴 시 비움
+// 2. community_posts·community_comments·community_likes·community_reports·user_blocks 추가, Community_topic·Report_reason enum 추가.
+//    텍스트만 저장(사진·파일 첨부 없음), 건강 기록·검사값·구슬 수를 자동으로 올리지 않음(REQ-COMM-002)
+// 3. 탈퇴(REQ-COMM-005): users 행을 지우지 않으므로 FK CASCADE가 아니라 탈퇴 처리에서 직접 정리 — 댓글·공감·신고·차단 삭제,
+//    다른 사람 댓글이 달린 글은 본문을 비우고 is_deleted로 남기고, 나머지 글은 삭제
+// 4. 미처리 신고 3건 누적 시 임시 숨김(is_hidden), 처리(resolved_at)는 관리자 기능(4.12). 숨김 기준·금칙어 목록은 도입 전 확정(REQ-COMM-003·004), 지금은 코드 상수
+// 5. 운영(ENV=prod)에서는 SR-042 출시 조건 충족 전까지 커뮤니티 API를 닫음(REQ-COMM-002, #146 리뷰) — 테이블은 만들어 두되 실제 사용자 글은 받지 않음
+// 6. API 명세서에는 아직 없음(P2) — 명세서 반영 시 이 구조에 맞춤. 친구 수락·댓글/공감 알림은 미구현이라 테이블 없음
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -511,6 +521,23 @@ enum Keyword_severity {
   MEDIUM [note: '중간']
 }
 
+// --- 커뮤니티 ---
+
+enum Community_topic {
+  SYMPTOM [note: '폐경 증상 이야기 — 119 고정 안내 표시 (SR-035)']
+  CHALLENGE_REVIEW [note: '챌린지 후기']
+  TIP [note: '생활 팁']
+  FREE [note: '자유']
+}
+
+enum Report_reason {
+  MEDICAL_MISINFO [note: '의료 오인 (약 복용 시작·중단 권유, 효과 주장)']
+  AD [note: '광고·판매']
+  PRIVACY [note: '개인정보 노출']
+  ABUSE [note: '욕설·혐오']
+  ETC [note: '기타']
+}
+
 // --- 관리자 ---
 
 enum Admin_action_type {
@@ -544,6 +571,7 @@ Table users {
   password varchar [not null, note: '비밀번호 해시 (IN-002, SR-008)']
   birth_date date [not null, note: '생년월일 (IN-007) — 만 19세 이상만 가입, 나이는 LDL-C 검사일 기준 산출, LDL-C·검사일이 없거나 유효기간 경과 시 현재 만 나이로 A 분기 잠정 판정 (IN-011). 정정 시 재판정 (REQ-AUTH-004)']
   sex Sex [not null, note: '성별 (IN-021) — 가입 시 여성/남성 필수 선택, 초기 평가에서 재사용·중복 수집 안 함 (REQ-AUTH-001, REQ-ASMT-001). 남성은 모델 적용 C(일반 건강관리는 이용 가능)']
+  nickname varchar(12) [unique, note: '커뮤니티 표시 이름 (REQ-COMM-001) — 2~12자 한글·영문·숫자·밑줄, 커뮤니티 글·댓글 작성 전에 설정. 다른 화면에는 쓰지 않음, 탈퇴 시 null']
   role Role [not null, default: 'USER', note: '역할 (REQ-ADMIN-001)']
   status User_status [not null, default: 'ACTIVE', note: '이용 상태']
   failed_login_count integer [not null, default: 0, note: '로그인 연속 실패 횟수']
@@ -1196,6 +1224,82 @@ Table notifications {
   Note: 'REQ-NOTI-001. 검사 수치·예측 결과를 저장하지 않음. 서비스 공지 외 하루 최대 2건 (REQ-NOTI-006). 탈퇴 시 즉시 삭제'
 }
 
+// ===== 커뮤니티 =====
+
+Table community_posts {
+  post_id bigint [not null, note: 'community_posts TBL id']
+  user_id bigint [not null, note: '작성자 id — 화면에는 users.nickname만 표시']
+  topic Community_topic [not null, note: '주제']
+  content text [not null, note: '본문 (1~2000자, 텍스트만). 금칙어가 있으면 재확인 후 등록 (REQ-COMM-004)']
+  is_hidden bool [not null, default: false, note: '신고 누적 임시 숨김 (관리자 확인 전). 작성자 본인에게만 보이고 수정·삭제 가능, 수정해도 숨김 유지 (REQ-COMM-001)']
+  is_deleted bool [not null, default: false, note: '다른 사람 댓글이 달린 글을 지우면 본문을 비우고 "삭제된 글"로 남김']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (post_id) [pk]
+    (topic, created_at)
+  }
+  Note: 'REQ-COMM-001~002. 로그인한 성인 전체 공개 게시판. 이용 제한(User_status.RESTRICTED) 사용자는 이용 불가. 커뮤니티 활동에는 구슬·배지·순위를 주지 않음 (REQ-GAME-003·005)'
+}
+
+Table community_comments {
+  comment_id bigint [not null, note: 'community_comments TBL id']
+  post_id bigint [not null, note: '글 id']
+  user_id bigint [not null, note: '작성자 id']
+  content varchar(500) [not null, note: '댓글 (1~500자)']
+  is_hidden bool [not null, default: false, note: '신고 누적 임시 숨김']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (comment_id) [pk]
+  }
+}
+
+Table community_likes {
+  id bigint [not null, note: 'community_likes TBL id']
+  post_id bigint [not null, note: '글 id']
+  user_id bigint [not null, note: '공감한 사용자 id']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (post_id, user_id) [unique]
+  }
+  Note: '공감 1인 1회. 복합 PK 대신 id + UNIQUE (#137 후속 방식)'
+}
+
+Table community_reports {
+  report_id bigint [not null, note: 'community_reports TBL id']
+  reporter_id bigint [not null, note: '신고한 사용자 id']
+  post_id bigint [note: '신고 대상 글 id — 글·댓글 중 하나만 채움']
+  comment_id bigint [note: '신고 대상 댓글 id']
+  reason Report_reason [not null, note: '신고 사유']
+  created_at timestamp [not null]
+  resolved_at timestamp [note: '관리자 처리 일시 (숨김 유지·복구·이용 제한은 관리자 기능 4.12, 미구현)']
+
+  indexes {
+    (report_id) [pk]
+    (reporter_id, post_id) [unique]
+    (reporter_id, comment_id) [unique]
+  }
+  Note: 'REQ-COMM-004. 같은 대상은 한 번만 신고, 내 글은 신고 불가. 미처리 신고 3건이면 대상 is_hidden = true (기준 도입 전 확정)'
+}
+
+Table user_blocks {
+  block_id bigint [not null, note: 'user_blocks TBL id']
+  blocker_id bigint [not null, note: '차단한 사용자 id']
+  blocked_id bigint [not null, note: '차단된 사용자 id']
+  created_at timestamp [not null]
+
+  indexes {
+    (block_id) [pk]
+    (blocker_id, blocked_id) [unique]
+  }
+  Note: 'REQ-COMM-004. 차단하면 서로의 글·댓글이 양방향으로 보이지 않음. 차단 목록·해제는 차단한 사람만'
+}
+
 // ===== 관리자 =====
 
 Table wording_rules {
@@ -1330,6 +1434,17 @@ Ref: users.user_id < safety_alerts.user_id
 Ref: users.user_id < notifications.user_id
 Ref: message_templates.template_code < notifications.template_code
 Ref: users.user_id < message_templates.updated_by
+
+Ref: users.user_id < community_posts.user_id
+Ref: community_posts.post_id < community_comments.post_id
+Ref: users.user_id < community_comments.user_id
+Ref: community_posts.post_id < community_likes.post_id
+Ref: users.user_id < community_likes.user_id
+Ref: users.user_id < community_reports.reporter_id
+Ref: community_posts.post_id < community_reports.post_id
+Ref: community_comments.comment_id < community_reports.comment_id
+Ref: users.user_id < user_blocks.blocker_id
+Ref: users.user_id < user_blocks.blocked_id
 
 Ref: users.user_id < wording_rules.updated_by
 Ref: users.user_id < admin_logs.admin_user_id
