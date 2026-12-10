@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { TopBar } from "../components/ui";
+import { PasswordInput, TopBar } from "../components/ui";
 import { notiIcon } from "../logic/notiRules";
 import { useNotifications } from "./notiBanner";
 import { useApp, type NotificationSettings } from "../state/AppState";
@@ -47,7 +47,7 @@ export function Login() {
         {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (email && pw) done(email, "EMAIL"); }}>
           <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="field" style={{ marginTop: 10 }}>비밀번호<input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+          <label className="field" style={{ marginTop: 10 }}>비밀번호<PasswordInput autoComplete="current-password" value={pw} onChange={setPw} /></label>
           <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!email || !pw || req.busy}>로그인</button>
           <ApiNotice error={req.error} />
           {/* 탈퇴한 계정은 서버가 401 ACCOUNT_NOT_FOUND("탈퇴했거나 찾을 수 없는 계정이에요.")를 준다 */}
@@ -279,7 +279,7 @@ export function Settings() {
             <b>회원 탈퇴할까요?</b>
             <span>탈퇴하면 계정과 검진·혈압·허리둘레·실천 기록 등 건강정보가 바로 지워지고 되돌릴 수 없어요. 필요하면 탈퇴 전에 리포트로 기록을 따로 보관해 두세요.</span>
             <label className="field" style={{ marginTop: 6 }}>비밀번호 확인
-              <input type="password" autoComplete="current-password" value={withdrawPw} onChange={(e) => setWithdrawPw(e.target.value)} />
+              <PasswordInput autoComplete="current-password" value={withdrawPw} onChange={setWithdrawPw} />
             </label>
             <ApiNotice error={wreq.error} />
             <div className="grid2" style={{ marginTop: 6 }}>
