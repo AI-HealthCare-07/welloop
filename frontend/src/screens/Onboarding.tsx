@@ -5,6 +5,7 @@
 // - 검사 결과는 §3.6 검증과 확인 화면을 거친 뒤에만 저장한다 (REQ-ASMT-004·009).
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ConfounderExamples } from "../components/confounderExamples";
 import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../components/ui";
 import { CheckupConfirm, CheckupFields, CheckupGuide, DraftChecks, toDraft, validateDraft, type CheckupDraft } from "./Checkup";
 import { ageOn } from "../logic/dates";
@@ -29,7 +30,6 @@ export default function Onboarding() {
   // CONFIRM_REQUIRED(오타 재확인 구간)이면 사용자가 확인한 뒤 confirm 플래그를 켜고 같은 요청을 다시 보낸다
   const [retry, setRetry] = useState<(() => void) | null>(null);
   const [step, setStep] = useState(0);
-  const [showExample, setShowExample] = useState(false);
   // 처음 가입이면 성별·생년월일을 미리 채우지 않는다 (직접 선택)
   const [sex, setSex] = useState<Sex | "">(onboarded ? profile.sex : "");
   const [birth, setBirth] = useState(onboarded ? profile.birth_date : "");
@@ -187,6 +187,11 @@ export default function Onboarding() {
         <>
           <h1>개인정보·건강정보 동의</h1>
           <div className="card">
+            {/* 전체 동의: 두 항목을 한 번에 켜고 끈다. 항목별 동의는 그대로 따로 보이고 따로 고를 수 있다(미리 체크하지 않음). */}
+            <label className="toggle-row consent-all">
+              <span><b>전체 동의하기</b><br /><span className="sub">아래 필수 동의 2개에 한 번에 동의해요.</span></span>
+              <input type="checkbox" checked={agreePrivacy && agreeHealth} onChange={(e) => { setAgreePrivacy(e.target.checked); setAgreeHealth(e.target.checked); }} />
+            </label>
             <label className="toggle-row">
               <span><b>[필수]</b> 개인정보 수집·이용 동의<br /><span className="sub">이메일·생년월일·성별. 계정을 만들고 로그인하는 데 써요.</span></span>
               <input type="checkbox" checked={agreePrivacy} onChange={(e) => setAgreePrivacy(e.target.checked)} />
@@ -207,18 +212,8 @@ export default function Onboarding() {
       body0 = (
         <div className="card">
           <h2>월경 주기에 영향을 줄 수 있는 다음 상황 중 하나라도 해당하나요?</h2>
-          <button className="link" onClick={() => setShowExample(!showExample)}>{showExample ? "▼" : "▶"} 예시 보기</button>
-          {showExample && (
-            <ul className="plain" style={{ marginTop: 6, fontSize: 13 }}>
-              <li>임신·수유</li>
-              <li>자궁적출·난소절제</li>
-              <li>현재 또는 최근 3개월 이내 호르몬 피임제·호르몬 요법·호르몬 자궁내장치 사용</li>
-              <li>최근 6개월 이내 호르몬 피임 주사제 투여</li>
-              <li>항암·방사선 치료에 따른 월경 변화</li>
-              <li>기존 질환에 따른 월경불순</li>
-              <li className="sub">자세한 사유는 묻지 않아요.</li>
-            </ul>
-          )}
+          {/* 예시를 접지 않고 그림 타일로 바로 보여 준다 (2026-12-10 인터페이스 개선). 자세한 사유는 묻지 않는다. */}
+          <ConfounderExamples />
           <div style={{ height: 8 }} />
           <Choices
             options={[{ value: "NONE", label: "해당 없음" }, { value: "YES", label: "해당 있음" }, { value: "UNKNOWN", label: "잘 모르겠어요" }]}
