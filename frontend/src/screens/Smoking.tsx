@@ -1,3 +1,4 @@
+import { NextMarble } from "../components/viz3";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { smokingStreak } from "../logic/challenges";
@@ -132,6 +133,7 @@ export default function Smoking() {
           </span>
         </div>
       )}
+      <NextMarble streak={streak} total={total} />
       <p className="sub">개근 5일마다, 정근 100일마다 호박색 구슬을 받아요. 다시 피워도 받은 구슬은 그대로예요.</p>
     </>
   );

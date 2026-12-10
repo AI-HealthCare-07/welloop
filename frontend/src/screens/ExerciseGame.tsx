@@ -1,3 +1,4 @@
+import { TenMinBar } from "../components/viz3";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { challenges } from "../mocks/data";
@@ -194,6 +195,7 @@ export default function ExerciseGame() {
           <label className="field">운동한 시간 (분)
             <input inputMode="numeric" value={manualMin} onChange={(e) => setManualMin(e.target.value.replace(/\D/g, ""))} placeholder="예: 20" />
           </label>
+          <TenMinBar minutes={Number(manualMin || 0)} />
           <button
             className="primary" style={{ width: "100%", marginTop: 10 }} disabled={!manualMin}
             onClick={() => {
