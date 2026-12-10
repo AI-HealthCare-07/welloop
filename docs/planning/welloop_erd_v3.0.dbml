@@ -209,6 +209,7 @@
 // 3. 고·저혈압 동시 충족(SBP≥135 및 DBP<60, SBP<90 및 DBP≥85)은 오타 확인·재측정 후에도 지속되면 저장하지 않음(NFR-103) — 저장 칸 없음
 // 4. safety_alerts.reason_code 예시에 새 구간 코드 후보 추가. 이름은 백엔드 bp_safety.py 후속 구현 PR에서 확정(현재 코드는 옛 기준 BP_HIGH_180_120·BP_LOW_90_60)
 // 5. Safety_clear_reason.REMEASURE_NORMAL: 재측정 후 일반 범위 회복 때만 해제(증상 없음만으로는 해제 아님), SAFETY_HOLD: 해제 다음 날부터 독려 재개 (#149 리뷰)
+// 6. Notification_type.HEALTH_RECORD 메모에서 "허리둘레 주 1회" 삭제 — 허리둘레 측정 독려 알림 제외(#141), 챌린지 설계서 #152와 맞춤
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -496,7 +497,7 @@ enum Alert_source {
 
 enum Notification_type {
   CHALLENGE_REMINDER [note: '챌린지 실천 독려 (하루 1건으로 묶음)']
-  HEALTH_RECORD [note: '건강 기록 (허리둘레 주 1회 등)']
+  HEALTH_RECORD [note: '건강 기록 (가정혈압·체중 등, 사용자가 켠 경우만). 허리둘레 측정 독려 알림은 두지 않음 (#141)']
   WEEKLY_SUMMARY [note: '주간 요약 (월요일)']
   CHECKUP [note: '검진 시기 안내']
   ACHIEVEMENT [note: '성취 (연속 기록·배지)']
