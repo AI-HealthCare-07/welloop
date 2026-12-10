@@ -52,6 +52,7 @@ export function checkupToDto(c: Checkup) {
     tg_status: TG_TO_DTO[c.tg_status],
     waist_size: c.waist_cm,
     pressure_systolic: c.sbp,
+    pressure_diastolic: c.dbp,
   };
 }
 
@@ -74,7 +75,7 @@ export function questionnaireFromAssessment(a: Assessment, confirm: boolean): Qu
 
 // ── 매퍼: 서버 → 화면 ──
 export function checkupFromDto(r: CheckupItem): Checkup {
-  return { ldl: r.ldl_cholesterol, exam_date: r.checkup_date, tg_status: TG_FROM_DTO[r.tg_status], waist_cm: r.waist_size, sbp: r.pressure_systolic };
+  return { ldl: r.ldl_cholesterol, exam_date: r.checkup_date, tg_status: TG_FROM_DTO[r.tg_status], waist_cm: r.waist_size, sbp: r.pressure_systolic, dbp: r.pressure_diastolic ?? null };
 }
 
 /** 최신 검사(검사일 → 등록 순) 하나와 나머지 이력 */
