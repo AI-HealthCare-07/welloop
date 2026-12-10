@@ -220,19 +220,20 @@ function HomeBpCard() {
   // 극심한 값: 측정 시점을 고르기 전에도 119 안내를 먼저(조건부 문구로) 보여 주고, "방금"이면 응급 제한을 건다. 지난 값이면 보여 주지 않는다.
   const extremeShown = bpBandExtreme(band) && (timing == null || timing === "NOW");
   const extremeNow = bpBandExtreme(band) && timing === "NOW";
-  // 같은 카드에서 저장하지 않고 다시 잰 값 (#158 리뷰): 일반 범위 밖 "방금" 값을 처음 넣은 뒤 1분 넘게 지나 다른 값을 넣으면 다시 잰 값으로 본다.
+  // 같은 카드에서 저장하지 않고 다시 잰 값 (#158 리뷰): 일반 범위 밖 "방금" 값(극심한 값 포함)을 처음 넣은 뒤 1분 넘게 지나
+  // 다른 값을 넣으면, 그 값이 정상이어도 다시 잰 값으로 본다. 그래야 처음 값으로 건 제한(응급 포함)이 되돌려지지 않는다.
   // 1분 안에 고친 값은 오타 수정으로 본다. 1분은 "1–2분 뒤 다시 재기" 안내에 맞춘 서비스 기준이다.
   const lastOut = useRef<{ s: number; d: number; at: number } | null>(null);
   const [inCardRecheck, setInCardRecheck] = useState(false);
-  const outNow = timing === "NOW" && bothNumbers && !swapped && band != null && band !== "NORMAL" && !bpBandExtreme(band);
+  const measuredNow = timing === "NOW" && band != null; // 수축기 > 이완기인 두 숫자 (응급 판정과 같은 기준)
   useEffect(() => {
-    if (!outNow || inCardRecheck) return;
+    if (!measuredNow || inCardRecheck) return;
     const now = Date.now(), lo = lastOut.current;
-    if (!lo) { lastOut.current = { s, d, at: now }; return; }
+    if (!lo) { if (band !== "NORMAL") lastOut.current = { s, d, at: now }; return; }
     if (lo.s === s && lo.d === d) return;
     if (now - lo.at >= 60_000) setInCardRecheck(true);
     else lastOut.current = { s, d, at: lo.at };
-  }, [outNow, s, d]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [measuredNow, s, d]); // eslint-disable-line react-hooks/exhaustive-deps
   // 다시 잰 값 (구간과 관계없이). 응급 제한 중에는 증상을 다시 묻지 않는다.
   const recheck = timing === "NOW" && band != null && !bpBandExtreme(band) && (before.hold === "HIGH" || before.hold === "LOW" || before.prevNowOut || inCardRecheck);
   const askHigh = recheck && band === "VERY_HIGH";
@@ -258,8 +259,11 @@ function HomeBpCard() {
   useEffect(() => {
     const cur = logs.bpHold ?? null;
     if (auto.current && cur !== auto.current.hold) auto.current = null; // 저장했거나 다른 곳에서 바뀌었으면 더는 이 카드가 건 제한이 아니다
-    // 다시 잰 값이면 처음 값으로 건 제한은 진짜 제한이다. 풀지는 저장할 때 정한다. 극심한 값의 응급 제한은 그대로 건다
-    if (inCardRecheck && autoWant !== "EMERGENCY") { auto.current = null; return; }
+    // 다시 잰 값이면 처음 값으로 건 제한은 진짜 제한이다. 풀지는 저장할 때 정한다. 극심한 값의 응급 제한은 그대로 건다.
+    // inCardRecheck 상태는 다음 렌더에야 바뀌므로, 같은 렌더에서도 판단하도록 처음 값의 시각을 직접 본다.
+    const lo = lastOut.current;
+    const late = !!lo && Date.now() - lo.at >= 60_000 && (lo.s !== s || lo.d !== d);
+    if ((inCardRecheck || late) && autoWant !== "EMERGENCY") { auto.current = null; return; }
     const mine = auto.current;
     let next: BpHold | null | undefined; // undefined면 그대로 둔다
     if (autoWant) {
@@ -269,7 +273,7 @@ function HomeBpCard() {
     if (next === undefined) return;
     auto.current = autoWant && next ? { hold: next, base: mine ? mine.base : cur } : null;
     setLogs((l) => ({ ...l, bpHold: next }));
-  }, [autoWant, inCardRecheck, logs.bpHold]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [autoWant, inCardRecheck, logs.bpHold, s, d]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changed = () => { setResult(null); setSaved(null); setTypoOk(false); if (nextBefore) { setBefore(nextBefore); setNextBefore(null); } };
 
