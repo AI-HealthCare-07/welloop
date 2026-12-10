@@ -37,6 +37,7 @@ export default function Onboarding() {
   const needAccount = !auth.email;
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
+  const [showPw, setShowPw] = useState(false);
   // 와이어프레임 02: 필수 동의 2개를 따로 받는다 (IN-003 일반 개인정보, IN-004 건강정보)
   const [agreePrivacy, setAgreePrivacy] = useState(false);
   const [agreeHealth, setAgreeHealth] = useState(false); // 미리 체크해 두지 않는다
@@ -61,6 +62,12 @@ export default function Onboarding() {
   const body = summarize([checkRange("height", h), checkRange("weight", w), checkBody(h, w)]);
   const ck = validateDraft(draft, a.checkup?.exam_date ?? null, h);
   const skipQ = a.menstrual_confounder !== "NONE"; // Q0 해당·모름 → Q1·Q2 생략
+  // 남성은 Q0~Q2를 묻지 않고 '해당 없음·월경 경험 없음'으로 채운다 (예측은 서버가 MALE로 제외)
+  const isMale = sex === "MALE";
+  const afterConsent = () => {
+    if (isMale) { update("menstrual_confounder", "NONE"); update("last_period", "NONE_OR_UNKNOWN"); update("cycle_change", "UNKNOWN"); }
+    setStep(isMale ? 4 : 2);
+  };
 
   const finish = (to = "/today") => { finishOnboarding(); nav(to); };
   /**
@@ -100,9 +107,9 @@ export default function Onboarding() {
         setProfile({ sex: sex as Sex, birth_date: birth });
         return setStep(1);
       case 1:
-        if (live) { req.run(async () => { await sv.saveConsents(agreePrivacy, true); setStep(2); }); return; } // POST /consents
+        if (live) { req.run(async () => { await sv.saveConsents(agreePrivacy, true); afterConsent(); }); return; } // POST /consents
         update("consent_health_data", true);
-        return setStep(2);
+        return afterConsent();
       case 2:
         return setStep(skipQ ? 4 : 3);
       case 5:
@@ -124,7 +131,7 @@ export default function Onboarding() {
   };
   const prev = () => {
     if (reviewing) return setReviewing(false);
-    setStep(step === 4 && skipQ ? 2 : Math.max(0, step - 1));
+    setStep(step === 4 && isMale ? 1 : step === 4 && skipQ ? 2 : Math.max(0, step - 1));
   };
   const saveCheckup = () => {
     if (live) return submitLive("/today", ck.value, bodyAck, ckAck);
@@ -150,7 +157,10 @@ export default function Onboarding() {
             <div className="card">
               <h2>계정 만들기</h2>
               <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-              <label className="field" style={{ marginTop: 10 }}>비밀번호 (8자 이상)<input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+              <label className="field" style={{ marginTop: 10 }}>비밀번호 (8자 이상)<input type={showPw ? "text" : "password"} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+              <label className="sub" style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
+                <input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />비밀번호 보기
+              </label>
               <p className="sub" style={{ margin: "8px 0 0" }}>{live ? "대문자·소문자·숫자·특수문자를 하나씩 넣어 주세요." : "지금은 프로토타입이라 실제 계정은 만들어지지 않아요."}</p>
             </div>
           )}
