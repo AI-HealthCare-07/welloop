@@ -120,7 +120,7 @@ TPL_REMINDER = "MSG-060"
 TPL_RESTART = "MSG-061"
 TPL_CHECKUP = "MSG-062"
 TPL_WEEKLY = "MSG-063"
-TPL_WAIST = "MSG-065"
+# 허리둘레 측정 독려(MSG-065)는 12/10 정책으로 기능 자체를 제외했다 — 허리둘레는 자율 기록만 지원한다.
 TEMPLATES: dict[str, str] = {
     TPL_REMINDER: "오늘 기록할 챌린지가 있어요. 1분이면 돼요.",
     TPL_RESTART: "다시 가볍게 시작해 볼까요?",
@@ -128,7 +128,6 @@ TEMPLATES: dict[str, str] = {
         "마지막 LDL 검사일로부터 12개월이 지나 지질검사를 받을 시기예요. "
         "결과가 나오면 등록해 주세요. 의료진 권고가 있으면 그에 따르세요."
     ),
-    TPL_WAIST: "이번 주 허리둘레를 기록해 볼까요?",
 }
 WEEKLY_NO_RECORD_TEXT = "지난주 생활통지표가 나왔어요. 이번 주 기록이 없어요. 다음 주는 가볍게 다시 시작해요."
 FALLBACK_TEXT = "새 알림이 있어요."
@@ -148,8 +147,6 @@ QUIET_STOP_DAYS = 28  # 28일 이상 미기록 → 실천 독려 중지 + 복귀
 CHECKUP_INTERVAL_MONTHS = 12
 CHECKUP_MAX_SENDS = 4  # 시기 도래 1회 + 월 1회 이하 재안내 최대 3회 (REQ-NOTI-003)
 CHECKUP_RESEND_DAYS = 30
-# 허리둘레 주간 안내(MSG-065)는 카테고리 수락이 조건인데 user_categories 모델이 아직 없어 꺼 둔다 (TODO 참고)
-WAIST_NOTIFICATION_ENABLED = False
 
 
 def _as_time(value: time | timedelta | None) -> time | None:
@@ -252,7 +249,6 @@ class NotificationService:
             (NotificationType.CHECKUP, self._maybe_checkup),
             (NotificationType.WEEKLY_SUMMARY, self._maybe_weekly_summary),
             (NotificationType.CHALLENGE_REMINDER, self._maybe_challenge_reminder),
-            (NotificationType.HEALTH_RECORD, self._maybe_health_record),
         ):
             setting = settings[ntf_type]
             if not setting["ntf_enabled"]:
@@ -408,26 +404,6 @@ class NotificationService:
             if last is not None and now - to_kst(last.created_at) < timedelta(days=7):
                 return None  # 7일 이상 미기록이면 주 1회로 줄임
         return TPL_REMINDER
-
-    async def _maybe_health_record(self, user_id: int, now: datetime, setting: dict[str, Any]) -> Notification | None:
-        """허리둘레 주 1회 기록 안내 (요구사항 4.9 알림 유형표, 설계서 5.6.1).
-
-        정책상 허리둘레 카테고리를 수락한 사용자에게만 보낸다. 수락 여부를 담을 user_categories 모델이
-        아직 없어 WAIST_NOTIFICATION_ENABLED=False 로 생성을 끈다.
-        TODO(user_categories): 모델이 생기면 아래 '기록 이력' 대신 WAIST 카테고리 수락 여부로 판정하고 켠다.
-        """
-        if not WAIST_NOTIFICATION_ENABLED:
-            return None
-        if not self._today_flag_on(setting, now.date()):
-            return None
-        week_start = week_start_of(now.date())
-        if not await self.read_repo.has_health_log_since(user_id, date.min):
-            return None
-        if await self.read_repo.has_health_log_since(user_id, week_start):
-            return None
-        if await self._created_this_week(user_id, NotificationType.HEALTH_RECORD, now):
-            return None
-        return await self._create(user_id, NotificationType.HEALTH_RECORD, TPL_WAIST, now)
 
     # ── 문구 ──
 

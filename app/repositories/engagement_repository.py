@@ -125,9 +125,6 @@ class EngagementReadRepository:
             .all()
         )
 
-    async def has_health_log_since(self, user_id: int, start: date) -> bool:
-        return await HealthLog.filter(user_id=user_id, log_date__gte=start).exists()
-
     async def high_bp_alert_count(self, user_id: int, start: datetime, end: datetime) -> int:
         return await SafetyAlert.filter(
             user_id=user_id, reason_code__startswith="BP_HIGH", created_at__gte=start, created_at__lt=end
