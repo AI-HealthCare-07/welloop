@@ -12,6 +12,7 @@ import { WeekStreak } from "./notiStreak";
 import { judgmentFromServer } from "../api/assessment";
 import { EmergencyInfoCard } from "../components/emergencyCard";
 import { CheckupSteps } from "../components/viz3";
+import { CalcChecklist } from "../components/todayViz";
 
 const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" } as const;
 
@@ -64,7 +65,7 @@ export default function Today() {
             <button className="primary" style={{ width: "100%" }} onClick={() => nav("/checkup")}>검진 결과 넣기</button>
           </div>
         )}
-        {j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} />}
+        {j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
         <GuidanceCard items={guidance} />
         <EmergencyInfoCard />
         <button className="primary" style={{ width: "100%" }} onClick={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}>
@@ -117,7 +118,7 @@ const NEW_REASON_TEXT: Partial<Record<string, string>> = {
   SEX_NOT_FEMALE: "이 계산은 여성 자료로만 만들어서 이번엔 보여 드리지 않아요.",
 };
 
-function ResearchSection({ j, onCheckup, onReport }: { j: UserJudgment; onCheckup: () => void; onReport: () => void }) {
+function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgment; onCheckup: () => void; onReport: () => void; onSettings: () => void }) {
   // 처리 실패를 분기보다 먼저 본다: 서버 FAILED는 branch가 없어 C로 읽힐 수 있다 (REQ-PRED-012, #138 리뷰)
   if (j.failed) {
     return <div className="card"><div className="notice warn"><span>!</span><span>{j.serverNotices?.[0] ?? "교육용 연구 계산을 지금은 하지 못했어요. 입력한 정보와 다른 기능은 그대로예요."}</span></div></div>;
@@ -133,11 +134,17 @@ function ResearchSection({ j, onCheckup, onReport }: { j: UserJudgment; onChecku
   return (
     <div className="card">
       <h2 style={{ marginBottom: 6 }}>교육용 AI 연구 계산 (3년)</h2>
-      {j.reasons.map((r, i) => (
-        <p key={`${r}-${i}`} className="sub" style={{ margin: "0 0 6px" }}>· {NEW_REASON_TEXT[r] ?? j.reasonTexts?.[i] ?? REASON_TEXT[r] ?? r}</p>
-      ))}
-      <p className="sub" style={{ margin: "4px 0 0" }}>검사 결과 기록, 챌린지, 건강 기록은 모두 그대로 쓸 수 있어요.</p>
-      {j.reasons.includes("TG_UNKNOWN") && <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={onCheckup}>중성지방 상태 고치기</button>}
+      {/* 2026-12-10: 사유 글머리표 → 계산 조건 목록. 사유 문구는 그대로, 바꿀 수 있는 답은 바로 고치러 가기 */}
+      <p className="sub" style={{ margin: "0 0 6px" }}>아래 조건이 모두 맞을 때만 계산해요.</p>
+      <CalcChecklist
+        reasons={j.reasons}
+        text={(code) => { const i = j.reasons.indexOf(code as never); return NEW_REASON_TEXT[code] ?? j.reasonTexts?.[i] ?? REASON_TEXT[code as keyof typeof REASON_TEXT] ?? code; }}
+        action={(code) =>
+          code === "TG_UNKNOWN" ? <button className="link" style={{ padding: 0, justifySelf: "start", color: "var(--accent)" }} onClick={onCheckup}>중성지방 상태 고치기 ›</button>
+          : code === "DX_OR_MED_UNKNOWN" ? <button className="link" style={{ padding: 0, justifySelf: "start", color: "var(--accent)" }} onClick={onSettings}>설정에서 답 바꾸기 ›</button>
+          : null}
+      />
+      <p className="sub" style={{ margin: "10px 0 0" }}>검사 결과 기록, 챌린지, 건강 기록은 모두 그대로 쓸 수 있어요.</p>
     </div>
   );
 }
