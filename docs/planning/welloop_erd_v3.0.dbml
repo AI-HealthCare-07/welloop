@@ -208,6 +208,7 @@
 //    매우 높은 혈압·저혈압은 최초 측정부터 restricts_challenge = true(일시 제한), 높은 혈압·일반 고혈압은 제한 없이 재측정 후 CONSULT
 // 3. 고·저혈압 동시 충족(SBP≥135 및 DBP<60, SBP<90 및 DBP≥85)은 오타 확인·재측정 후에도 지속되면 저장하지 않음(NFR-103) — 저장 칸 없음
 // 4. safety_alerts.reason_code 예시에 새 구간 코드 후보 추가. 이름은 백엔드 bp_safety.py 후속 구현 PR에서 확정(현재 코드는 옛 기준 BP_HIGH_180_120·BP_LOW_90_60)
+// 5. Safety_clear_reason.REMEASURE_NORMAL: 재측정 후 일반 범위 회복 때만 해제(증상 없음만으로는 해제 아님), SAFETY_HOLD: 해제 다음 날부터 독려 재개 (#149 리뷰)
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -394,7 +395,7 @@ enum User_challenge_status {
   ACTIVE [note: '진행 중']
   MAINTENANCE [note: '유지 모드 (주 1회 확인, 챌린지 설계서 7장)']
   PAUSED [note: '잠시 쉬기 (사용자 선택)']
-  SAFETY_HOLD [note: '안전 제한 (SR-035). 실천 독려 알림 대상에서 제외. 해제 근거는 safety_alerts.cleared_reason, 챌린지별 세부 기준 TBD-015']
+  SAFETY_HOLD [note: '안전 제한 (SR-035). 실천 독려 알림 대상에서 제외, 해제 다음 날부터 독려 재개(REQ-NOTI-002). 해제 근거는 safety_alerts.cleared_reason, 챌린지별 세부 기준 TBD-015']
   ENDED [note: '종료·변경 — 사유는 user_challenges.end_reason']
 }
 
@@ -479,7 +480,7 @@ enum Bp_measure_timing {
 }
 
 enum Safety_clear_reason {
-  REMEASURE_NORMAL [note: '비응급 이상 혈압 후 재측정·증상 확인으로 해제']
+  REMEASURE_NORMAL [note: '비응급 이상 혈압 후 재측정해 일반 범위로 회복하면 해제. 증상이 없다는 것만으로는 해제하지 않음, 미재측정도 해제 아님 (SR-035, #148)']
   CLINICIAN_CONFIRMED [note: '사용자가 의료진에게 활동 재개 가능을 확인했다고 표시 (의학적 판정·면책 근거 아님, SR-035)']
 }
 
