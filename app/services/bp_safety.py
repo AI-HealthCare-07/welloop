@@ -65,12 +65,32 @@ class BpSymptoms:
         return bool(self.has_emergency_symptom or self.high_bp_symptom or self.low_bp_symptom)
 
 
+def relevant_symptoms(sbp: int | None, dbp: int | None, s: BpSymptoms) -> BpSymptoms:
+    """혈압 구간에 맞는 증상 답만 남긴다 (12/10 증상 확인 구조 변경).
+
+    - SBP>180 또는 DBP>120 → 고혈압 관련 증상만
+    - SBP<90 또는 DBP<60 → 저혈압 관련 증상만
+    - 그 외 → 구간별 문진 생략 (has_emergency_symptom 공통 응급 플래그는 항상 유지)
+    """
+    high = (sbp is not None and sbp > 180) or (dbp is not None and dbp > 120)
+    low = not high and ((sbp is not None and sbp < 90) or (dbp is not None and dbp < 60))
+    return BpSymptoms(
+        has_emergency_symptom=s.has_emergency_symptom,
+        high_bp_symptom=s.high_bp_symptom if high else None,
+        high_bp_symptom_acute=s.high_bp_symptom_acute if high else None,
+        low_bp_symptom=s.low_bp_symptom if low else None,
+        low_bp_symptom_acute=s.low_bp_symptom_acute if low else None,
+    )
+
+
 def is_emergency(sbp: int | None, dbp: int | None, timing: BpMeasureTiming | None, s: BpSymptoms) -> bool:
     """응급 의심 판정. 입력 범위 밖 수치도 쓴다 — 검증 통과가 응급 안내의 선행 조건이 아니다 (§3.5, NFR-103).
 
-    - 고혈압 관련 증상 + (방금 잰 SBP>180 또는 DBP>120, 또는 증상이 새로 생김/갑자기 심해짐) → 119
+    구간에 맞지 않는 증상 답은 무시한다 (relevant_symptoms).
+    - 고혈압 관련 증상 + (방금 잰 값이거나 증상이 새로 생김/갑자기 심해짐) → 119
     - 저혈압 관련 증상 + 기절·의식 흐려짐·악화 → 119
     """
+    s = relevant_symptoms(sbp, dbp, s)
     if s.has_emergency_symptom:
         return True
     current_high = timing == BpMeasureTiming.JUST_NOW and (
@@ -113,6 +133,7 @@ def evaluate_bp_safety(
     """혈압 1건에 대한 안전 안내 결정 (순수 함수, 저장 여부와 무관)."""
     d = BpSafetyDecision()
     level = bp_level(sbp, dbp)
+    symptoms = relevant_symptoms(sbp, dbp, symptoms)  # 구간 밖 증상 답은 판정·해제에 쓰지 않는다
 
     # 1) 현재 응급 의심 증상은 측정 시점·수치와 무관하게 최우선 (SR-035)
     if is_emergency(sbp, dbp, timing, symptoms):
@@ -305,5 +326,6 @@ __all__ = [
     "evaluate_bp_safety",
     "get_bp_hold",
     "is_emergency",
+    "relevant_symptoms",
     "record_emergency_from_rejected_input",
 ]

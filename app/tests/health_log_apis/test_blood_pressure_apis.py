@@ -114,9 +114,26 @@ class TestBloodPressureApis(TestCase):
             assert hold["held"] is True and hold["reason"] == "LOW"
             visit = await client.post(URL, json=bp(85, 55, is_remeasure=True, low_bp_symptom=True), headers=h)
             assert visit.json()["safety_alert"]["alert_type"] == "CLINIC_VISIT"
-            # 정상이어도 증상이 있으면 풀지 않는다
-            still = await client.post(URL, json=bp(120, 80, low_bp_symptom=True), headers=h)
-            assert still.json()["safety_hold"]["held"] is True
+            # 정상 구간은 구간별 증상 문진을 생략한다 — 보낸 저혈압 증상 답은 무시하고 해제 (12/10 구조 변경)
+            released = await client.post(URL, json=bp(120, 80, low_bp_symptom=True), headers=h)
+            assert released.json()["safety_hold"]["held"] is False
+
+    async def test_symptoms_only_count_in_matching_bp_range(self):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
+            h = await signup_login(client, "bp_range@example.com")
+            # 정상 혈압 + 고혈압 증상(갑자기 심해짐) → 문진 대상 아님, 119 아님
+            ok = await client.post(URL, json=bp(130, 85, high_bp_symptom=True, high_bp_symptom_acute=True), headers=h)
+            assert ok.json()["safety_alert"] is None
+            # 고혈압 구간 + 저혈압 증상 → 무시, 재측정 안내만
+            high = await client.post(URL, json=bp(185, 100, low_bp_symptom=True, low_bp_symptom_acute=True), headers=h)
+            assert high.json()["safety_alert"]["alert_type"] == "REMEASURE"
+            # 저혈압 구간 + 저혈압 급성 증상 → 119
+            low = await client.post(URL, json=bp(85, 55, low_bp_symptom=True, low_bp_symptom_acute=True), headers=h)
+            assert low.json()["safety_alert"]["alert_type"] == "EMERGENCY_119"
+            # 공통 응급 플래그는 구간과 무관하게 119
+            await client.post("/api/v1/safety/hold/resume-confirm", json={"confirmed": True}, headers=h)
+            flag = await client.post(URL, json=bp(125, 80, has_emergency_symptom=True), headers=h)
+            assert flag.json()["safety_alert"]["alert_type"] == "EMERGENCY_119"
 
     async def test_emergency_saves_and_only_clinician_confirm_clears(self):
         async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
@@ -147,9 +164,7 @@ class TestBloodPressureApis(TestCase):
             await client.post("/api/v1/safety/hold/resume-confirm", json={"confirmed": True}, headers=h)
 
             # 입력 거부돼도 119 안내는 막지 않는다 (NFR-103)
-            rejected = await client.post(
-                URL, json=bp(320, 130, low_bp_symptom=True, low_bp_symptom_acute=True), headers=h
-            )
+            rejected = await client.post(URL, json=bp(320, 130, high_bp_symptom=True), headers=h)
             assert rejected.status_code == status.HTTP_400_BAD_REQUEST
             assert rejected.json()["safety_alert"]["alert_type"] == "EMERGENCY_119"
         assert (await get_bp_hold(user.id))["reason"] == "EMERGENCY"
