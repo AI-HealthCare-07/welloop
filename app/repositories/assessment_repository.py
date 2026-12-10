@@ -5,12 +5,13 @@ from app.models.assessments import CheckupRecord, Questionnaire, RecordChangeLog
 from app.models.challenges import (
     ExerciseLog,
     MealLog,
+    UserCategory,
     UserChallenge,
     UserStreak,
     WeeklySummary,
 )
 from app.models.consents import Consent, ConsentType
-from app.models.health_logs import AlertSource, AlertType, BloodPressureLog, HealthLog, SafetyAlert
+from app.models.health_logs import AlertSource, AlertType, BloodPressureLog, HealthLog, MrsLog, SafetyAlert, SleepLog
 from app.models.notifications import Notification
 from app.models.predictions import (
     DeterminationReason,
@@ -205,6 +206,9 @@ class HealthDataPurgeRepository:
         await SafetyAlert.filter(user_id=user_id).delete()
         await BloodPressureLog.filter(user_id=user_id).delete()
         await HealthLog.filter(user_id=user_id).delete()
+        await SleepLog.filter(user_id=user_id).delete()
+        await MrsLog.filter(user_id=user_id).delete()
+        await UserCategory.filter(user_id=user_id).delete()
         await CheckupRecord.filter(user_id=user_id).delete()
         await Questionnaire.filter(user_id=user_id).delete()
         await RecordChangeLog.filter(user_id=user_id).delete()
