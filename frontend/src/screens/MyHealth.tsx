@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { GuidanceCard } from "../components/ui";
+import { useReveal } from "../components/motion";
 import { weeklyRatesFromDashboard } from "../api/engagement";
 import { buildGuidance } from "../logic/guidance";
 import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
@@ -20,8 +21,11 @@ export default function MyHealth() {
   const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : w0;
 
   const t = todayKey();
-  const bp = Array.from({ length: 14 }, (_, i) => {
-    const k = addDays(t, i - 13);
+  // 기간 버튼: 2주·1달·3달 (2026-12-10 인터페이스 개선 1단계)
+  const [days, setDays] = useState<14 | 30 | 90>(14);
+  const weekOn = useReveal([weekly.length]);
+  const bp = Array.from({ length: days }, (_, i) => {
+    const k = addDays(t, i - (days - 1));
     const v = logs.homeBp?.[k];
     return { date: shortLabel(k), sbp: v?.sbp ?? null, dbp: v?.dbp ?? null };
   });
@@ -47,14 +51,14 @@ export default function MyHealth() {
         {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}
         {live && !err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>기록 없음 · 챌린지를 시작하면 주마다 쌓여요.</p>}
         <div className="bars">
-          {weekly.map((w) => (
-            <div key={w.week} className="bar">
+          {weekly.map((w, i) => (
+            <div key={w.week} className={`bar${i === weekly.length - 1 ? " now" : ""}`}>
               {w.rate == null ? (
                 <div className="b empty">-</div>
               ) : (
                 <>
                   <span className="n">{w.rate}</span>
-                  <div className="b" style={{ height: `${Math.max(8, w.rate * 0.8)}px` }} />
+                  <div className="b" style={{ height: weekOn ? `${Math.max(8, w.rate * 0.8)}px` : 0 }} />
                 </>
               )}
               <span>{w.week}</span>
@@ -63,7 +67,14 @@ export default function MyHealth() {
         </div>
       </div>
       <div className="card">
-        <h2>혈압 · 2주</h2>
+        <h2>혈압</h2>
+        <div className="seg-mini" role="group" aria-label="기간">
+          {([14, 30, 90] as const).map((d) => (
+            <button key={d} type="button" className={days === d ? "on" : ""} aria-pressed={days === d} onClick={() => setDays(d)}>
+              {d === 14 ? "2주" : d === 30 ? "1달" : "3달"}
+            </button>
+          ))}
+        </div>
         {hasBp ? (
           <>
             <BpChart data={bp} />
@@ -93,10 +104,15 @@ export default function MyHealth() {
 }
 
 // 기록 없는 날은 선을 끊는다 (임의로 이어 그리지 않음, REQ-DASH-005)
+// 기간이 바뀌면 선을 왼쪽부터 다시 그린다. 점(30일 이하)을 누르면 그날 값을 보여 준다.
 function BpChart({ data }: { data: { date: string; sbp: number | null; dbp: number | null }[] }) {
   const W = 300, H = 110, min = 60, max = 170;
-  const x = (i: number) => 16 + (i * (W - 32)) / (data.length - 1);
+  const [pick, setPick] = useState<number | null>(null);
+  const on = useReveal([data.length]);
+  useEffect(() => setPick(null), [data.length]);
+  const x = (i: number) => 16 + (i * (W - 32)) / Math.max(1, data.length - 1);
   const y = (v: number) => H - 14 - ((v - min) / (max - min)) * (H - 28);
+  const dots = data.length <= 30;
   const segs = (key: "sbp" | "dbp") => {
     const out: string[] = [];
     let cur = "";
@@ -108,25 +124,33 @@ function BpChart({ data }: { data: { date: string; sbp: number | null; dbp: numb
     if (cur) out.push(cur);
     return out;
   };
+  const picked = pick != null ? data[pick] : null;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="최근 2주 혈압">
-      {[80, 120, 160].map((g) => (
-        <g key={g}>
-          <line x1="16" x2={W - 8} y1={y(g)} y2={y(g)} stroke="var(--line)" />
-          <text x="0" y={y(g) + 3} fontSize="8" fill="var(--muted)">{g}</text>
-        </g>
-      ))}
-      {segs("sbp").map((d, i) => <path key={`s${i}`} d={d} fill="none" stroke="var(--accent)" strokeWidth="2" />)}
-      {segs("dbp").map((d, i) => <path key={`d${i}`} d={d} fill="none" stroke="var(--sage)" strokeWidth="2" />)}
-      {data.map((d, i) => (
-        <g key={i}>
-          {d.sbp != null && <circle cx={x(i)} cy={y(d.sbp)} r="2.5" fill="var(--accent)" />}
-          {d.dbp != null && <circle cx={x(i)} cy={y(d.dbp)} r="2.5" fill="var(--sage)" />}
-        </g>
-      ))}
-      {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
-        <text key={i} x={x(i)} y={H - 2} fontSize="8" fill="var(--muted)" textAnchor="middle">{data[i].date}</text>
-      ))}
-    </svg>
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`최근 ${data.length}일 혈압`}>
+        {[80, 120, 160].map((g) => (
+          <g key={g}>
+            <line x1="16" x2={W - 8} y1={y(g)} y2={y(g)} stroke="var(--line)" />
+            <text x="0" y={y(g) + 3} fontSize="8" fill="var(--muted)">{g}</text>
+          </g>
+        ))}
+        {pick != null && <line x1={x(pick)} x2={x(pick)} y1="8" y2={H - 14} stroke="var(--muted)" strokeDasharray="2 2" />}
+        {segs("sbp").map((d, i) => <path key={`s${data.length}-${i}`} d={d} pathLength={1} className={`bp-line${on ? " on" : ""}`} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
+        {segs("dbp").map((d, i) => <path key={`d${data.length}-${i}`} d={d} pathLength={1} className={`bp-line${on ? " on" : ""}`} fill="none" stroke="var(--sage)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
+        {dots && data.map((d, i) => d.sbp == null ? null : (
+          <g key={i} onClick={() => setPick(pick === i ? null : i)} style={{ cursor: "pointer" }}>
+            <rect x={x(i) - 6} y="0" width="12" height={H - 14} fill="transparent" />
+            <circle cx={x(i)} cy={y(d.sbp)} r={pick === i ? 4 : 2.5} fill="var(--accent)" />
+            {d.dbp != null && <circle cx={x(i)} cy={y(d.dbp)} r={pick === i ? 4 : 2.5} fill="var(--sage)" />}
+          </g>
+        ))}
+        {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
+          <text key={i} x={x(i)} y={H - 2} fontSize="8" fill="var(--muted)" textAnchor="middle">{data[i].date}</text>
+        ))}
+      </svg>
+      <p className="sub" style={{ margin: "4px 0 0", minHeight: 18 }} aria-live="polite">
+        {picked?.sbp != null ? <><b>{picked.date}</b> · {picked.sbp}/{picked.dbp} mmHg</> : dots ? "점을 누르면 그날 값을 볼 수 있어요." : ""}
+      </p>
+    </>
   );
 }
