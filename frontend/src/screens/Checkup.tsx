@@ -8,6 +8,7 @@ import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import { GuideStepper, ResultSheetHint, TgPath } from "../components/checkupViz";
+import type { IconKey } from "../components/vizIcons";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
 import type { ReportDetail } from "../api/types";
@@ -110,11 +111,13 @@ export function CheckupConfirm({ value, onSave, onEdit }: { value: Checkup; onSa
   );
 }
 
-export type CheckupGuideItem = { title: string; note: string; steps: string[] };
+/** icons: 단계마다 보여 줄 그림(components/vizIcons). 단계 문구를 바꾸면 그림도 같이 맞춘다. */
+export type CheckupGuideItem = { title: string; note: string; icons: IconKey[]; steps: string[] };
 const GUIDES: CheckupGuideItem[] = [
   {
     title: "국민건강보험공단 누리집",
     note: "검진 결과 조회 · PDF 받기 가능",
+    icons: ["login", "menu", "pdf", "upload"],
     steps: [
       "컴퓨터나 휴대폰 브라우저로 국민건강보험공단 누리집에 들어가 본인 인증으로 로그인해요.",
       "건강검진 결과 조회 메뉴에서 등록할 검진 회차를 골라요.",
@@ -125,6 +128,7 @@ const GUIDES: CheckupGuideItem[] = [
   {
     title: "건강보험25시 앱 (국민건강보험공단)",
     note: "검진 결과 조회 · PDF 받기 가능",
+    icons: ["login", "menu", "pdf", "upload"],
     steps: [
       "건강보험25시 앱을 열고 간편인증 등으로 로그인해요.",
       "건강검진 결과 조회 메뉴에서 등록할 검진 회차를 골라요.",
@@ -135,6 +139,7 @@ const GUIDES: CheckupGuideItem[] = [
   {
     title: "나의건강기록 앱 (보건복지부)",
     note: "검진 결과 조회만 · PDF 받기 안 돼요",
+    icons: ["login", "menu", "look", "type"],
     steps: [
       "나의건강기록 앱을 열고 로그인해요.",
       "건강검진 이력에서 등록할 검진을 골라요.",

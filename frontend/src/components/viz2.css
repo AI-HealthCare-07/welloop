@@ -23,8 +23,11 @@
 .remeasure { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
 .rm-ring { transition: stroke-dashoffset 1s linear; }
 
-.em-peek { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; color: var(--accent); opacity: .8; }
-.em-peek svg { width: 15px; height: 15px; }
+/* 접힌 상태: 제목 아래 한 줄에 아이콘 미리보기. 펼치면 타일이 대신하므로 숨긴다 */
+.em-summary { cursor: pointer; font-weight: 700; }
+.em-peek { display: flex; flex-wrap: nowrap; gap: 6px; margin: 6px 0 0 18px; color: var(--accent); opacity: .8; overflow: hidden; }
+.em-peek svg { width: 16px; height: 16px; flex: 0 0 auto; }
+details[open] > .em-summary .em-peek { display: none; }
 .em-grid { list-style: none; margin: 10px 0 10px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .em-grid li { display: flex; align-items: center; gap: 8px; padding: 7px; border-radius: 10px; background: var(--phone); border: 1px solid var(--line); font-size: 12.5px; line-height: 1.35; min-width: 0; }
 .em-grid li.wide { grid-column: 1 / -1; }

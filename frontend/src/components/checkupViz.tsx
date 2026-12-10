@@ -5,18 +5,12 @@
 import { useState } from "react";
 import type { TgStatus } from "../types";
 import type { CheckupGuideItem } from "../screens/Checkup";
-import { ICONS, type IconKey } from "./vizIcons";
+import { ICONS } from "./vizIcons";
 import "./viz2.css";
-
-function stepIcons(g: CheckupGuideItem): IconKey[] {
-  // PDF를 받을 수 없는 서비스는 "확인 → 직접 입력"으로 끝난다
-  return g.note.includes("PDF 받기 가능") ? ["login", "menu", "pdf", "upload"] : ["login", "menu", "look", "type"];
-}
 
 export function GuideStepper({ guides }: { guides: CheckupGuideItem[] }) {
   const [i, setI] = useState(0);
   const g = guides[i];
-  const icons = stepIcons(g);
   return (
     <div>
       <div className="pills" role="tablist" aria-label="결과지 조회 서비스" style={{ marginBottom: 6 }}>
@@ -28,7 +22,7 @@ export function GuideStepper({ guides }: { guides: CheckupGuideItem[] }) {
       <ol className="g-steps" key={g.title}>
         {g.steps.map((t, k) => (
           <li key={t} style={{ animationDelay: `${k * 90}ms` }}>
-            <span className="g-dot">{ICONS[icons[k] ?? "menu"]}<i>{k + 1}</i></span>
+            <span className="g-dot">{ICONS[g.icons[k] ?? "menu"]}<i>{k + 1}</i></span>
             <span className="g-text">{t}</span>
           </li>
         ))}

@@ -20,8 +20,8 @@ const EMERGENCY_ICON: IconKey[] = ["chest", "breath", "face", "speech", "eye", "
 export function EmergencyInfoCard() {
   return (
     <details className="card">
-      <summary style={{ cursor: "pointer", fontWeight: 700 }}>
-        🚑 이런 증상이 있으면 바로 119에 연락하세요
+      <summary className="em-summary">
+        <span>🚑 이런 증상이 있으면 바로 119에 연락하세요</span>
         <span className="em-peek" aria-hidden="true">{EMERGENCY_ICON.map((k) => <span key={k}>{ICONS[k]}</span>)}</span>
       </summary>
       <ul className="em-grid" aria-label="응급 의심 증상">
