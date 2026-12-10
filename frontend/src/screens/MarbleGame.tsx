@@ -1,0 +1,359 @@
+import { useEffect, useRef, useState } from "react";
+import { useApp } from "../state/AppState";
+
+// 구슬치기 (REQ-GAME-006, P2). 흙바닥 동그라미 안 유리구슬을 흰 구슬로 쳐서 밖으로 보낸다.
+// - 하루 3번 무료, 그다음은 챌린지 구슬 1개로 한 번. 써도 "모은 구슬"(누적) 수는 줄지 않는다.
+// shortcut: 던지기 횟수·기록은 이 브라우저 localStorage에 계정별(이메일)로 둔다. 서버 API(던지기·기록)가 생기면 그쪽으로 옮긴다.
+const KEY = "welloop.marbleThrow";
+// SR은 쏘는 구슬 자리 잡기·끌기 판정에 쓰는 여유 반지름(실제 구슬 반지름 16보다 넉넉하게)
+const W = 600, CX = 300, CY = 290, R = 170, MR = 13, SR = 25, FR = 0.982, MAXP = 19, FREE = 3, N = 9;
+const COLS = [["#ff6b6b", "#b3261e"], ["#4dabf7", "#1864ab"], ["#69db7c", "#2b8a3e"], ["#ffd43b", "#c08a00"], ["#da77f2", "#862e9c"], ["#ff922b", "#c2410c"], ["#3bc9db", "#0b7285"], ["#f783ac", "#a61e4d"]];
+
+export type Kind = "glass" | "cider" | "amber";
+const KINDS: Kind[] = ["glass", "cider", "amber"];
+// 구슬 종류는 색만 다르고 크기·무게는 같다. 구슬을 많이 모은 사람이 유리하지 않게 (REQ-GAME-004·006, #154 리뷰)
+const SHOT = {
+  white: { r: 16, c: ["#e8eef3", "#8a9aa6"], name: "흰 구슬" },
+  glass: { r: 16, c: ["#4dabf7", "#1c4fa8"], name: "유리구슬" },
+  cider: { r: 16, c: ["#b2f2bb", "#2f9e44"], name: "사이다 구슬" },
+  amber: { r: 16, c: ["#ffc078", "#b35309"], name: "호박색 구슬" },
+};
+// 컴퓨터는 늘 이 구슬로 쏘고, 화면에서 빨리 굴러가도록 한 프레임에 물리를 여러 번 돌린다
+const COM = { r: 16, c: ["#868e96", "#343a40"] }, COM_SPEED = 3;
+type ShotKind = keyof typeof SHOT;
+
+type Rec = { day: string; freeUsed: number; todayOut: number; week: string; weekOut: number; month: string; monthOut: number; weekFree: number; monthFree: number; allOut: number; spent: Record<Kind, number> };
+type Ball = { x: number; y: number; vx: number; vy: number; r: number; c?: string[]; alive?: boolean; shooter?: boolean };
+
+/** 한국 시간 기준 날짜·주(월요일)·월 키 */
+function kst() {
+  const d = new Date(Date.now() + 9 * 3600e3);
+  const ymd = (t: Date) => t.toISOString().slice(0, 10);
+  const mon = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 864e5);
+  return { day: ymd(d), week: ymd(mon), month: ymd(d).slice(0, 7) };
+}
+const fresh = (): Rec => ({ day: "", freeUsed: 0, todayOut: 0, week: "", weekOut: 0, month: "", monthOut: 0, weekFree: 0, monthFree: 0, allOut: 0, spent: { glass: 0, cider: 0, amber: 0 } });
+// 같은 브라우저에서 다른 계정으로 로그인해도 기록이 섞이지 않게 계정별 키를 쓴다
+const keyOf = (email: string | null) => `${KEY}:${email ?? "guest"}`;
+function load(key: string): Rec {
+  const r = fresh();
+  try { Object.assign(r, JSON.parse(localStorage.getItem(key) || "null")); } catch { /* 저장소를 못 쓰면 새로 시작 */ }
+  // 예전 저장본은 종류 없이 쓴 개수만 있었다 → 유리구슬로 친다
+  if (typeof r.spent === "number") r.spent = { glass: r.spent, cider: 0, amber: 0 };
+  return roll(r);
+}
+function roll(r: Rec): Rec {
+  const k = kst();
+  if (r.day !== k.day) Object.assign(r, { day: k.day, freeUsed: 0, todayOut: 0 });
+  if (r.week !== k.week) Object.assign(r, { week: k.week, weekOut: 0, weekFree: 0 });
+  if (r.month !== k.month) Object.assign(r, { month: k.month, monthOut: 0, monthFree: 0 });
+  return r;
+}
+
+export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
+  const { live, auth } = useApp();
+  const key = keyOf(auth.email);
+  const cvRef = useRef<HTMLCanvasElement>(null);
+  const [rec, setRec] = useState<Rec>(() => load(key));
+  const [msg, setMsg] = useState("흰 구슬을 뒤로 끌었다 놓아 쏘세요");
+  const [idle, setIdle] = useState(true);
+  const [pick, setPick] = useState<Kind>("glass");
+  const [score, setScore] = useState({ me: 0, com: 0 });
+  const recRef = useRef(rec);
+  const countsRef = useRef(counts);
+  countsRef.current = counts;
+  const resetBoard = useRef(() => {});
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+
+  const left = (r: Rec, k: Kind) => Math.max(0, countsRef.current[k] - r.spent[k]);
+  const own = (r: Rec) => KINDS.reduce((s, k) => s + left(r, k), 0);
+  const freeLeft = (r: Rec) => FREE - r.freeUsed;
+  const canThrow = (r: Rec) => freeLeft(r) > 0 || own(r) > 0;
+  /** 이번에 쏠 구슬: 무료가 남으면 흰 구슬, 아니면 고른 구슬(다 썼으면 남은 것 중 앞 순서) */
+  const shotKind = (r: Rec): ShotKind | null =>
+    freeLeft(r) > 0 ? "white" : left(r, pickRef.current) > 0 ? pickRef.current : KINDS.find((k) => left(r, k) > 0) ?? null;
+  const commit = (r: Rec) => {
+    recRef.current = { ...roll(r) };
+    try { localStorage.setItem(key, JSON.stringify(recRef.current)); } catch { /* 저장 못 해도 게임은 계속 */ }
+    setRec(recRef.current);
+  };
+
+  useEffect(() => {
+    const cv = cvRef.current!;
+    const x = cv.getContext("2d")!;
+    let marbles: Ball[] = [];
+    let shooter: Ball = { x: CX, y: CY + R + 55, vx: 0, vy: 0, r: SHOT.white.r, c: SHOT.white.c, shooter: true };
+    /** 놓여 있는 쏘는 구슬의 크기·색을 지금 쏠 종류에 맞춘다 */
+    const dress = () => { const s = SHOT[shotKind(recRef.current) ?? "white"]; shooter.r = s.r; shooter.c = s.c; };
+    let state: "place" | "moving" = "place";
+    // 나 한 번 → 컴퓨터 한 번. 컴퓨터 차례에는 내 구슬 자리를 맡아 두었다가 돌려놓는다
+    let turn: "me" | "com" = "me";
+    let myPos = { x: shooter.x, y: shooter.y };
+    let comPlan: { dx: number; dy: number } | null = null;
+    let comTimer = 0;
+    let lastFree = false; // 방금 쏜 게 무료 던지기였는지. 순위용 기록은 무료 던지기만 센다 (REQ-GAME-006, #160)
+    let aim: { x: number; y: number } | null = null;
+    let raf = 0;
+    let ac: AudioContext | undefined;
+
+    const ground = document.createElement("canvas");
+    ground.width = ground.height = W;
+    {
+      const g = ground.getContext("2d")!;
+      const gr = g.createRadialGradient(CX, CY, 50, CX, CY, 460);
+      gr.addColorStop(0, "#d9b27c"); gr.addColorStop(1, "#a8784a");
+      g.fillStyle = gr; g.fillRect(0, 0, W, W);
+      let s = 7; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+      for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? "80,45,20" : "255,235,200"},${0.08 + rnd() * 0.15})`; g.beginPath(); g.arc(rnd() * W, rnd() * W, 0.6 + rnd() * 2.2, 0, 7); g.fill(); }
+      for (let i = 0; i < 40; i++) { g.fillStyle = "rgba(120,90,60,.5)"; g.beginPath(); g.ellipse(rnd() * W, rnd() * W, 2 + rnd() * 4, 1.5 + rnd() * 3, rnd() * 3, 0, 7); g.fill(); }
+    }
+
+    function fill() {
+      marbles = [];
+      for (let i = 0; i < N; i++) {
+        let p: { x: number; y: number };
+        do { const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * (R - 50); p = { x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d }; }
+        while (!marbles.every((m) => Math.hypot(m.x - p.x, m.y - p.y) > MR * 2.6));
+        marbles.push({ ...p, vx: 0, vy: 0, r: MR, c: COLS[i % COLS.length], alive: true });
+      }
+    }
+    function placeShooter(px: number, py: number) {
+      const a = Math.atan2(py - CY, px - CX), d = Math.max(Math.hypot(px - CX, py - CY), R + SR + 8);
+      const sx = Math.min(W - SR - 4, Math.max(SR + 4, CX + Math.cos(a) * d));
+      const sy = Math.min(W - SR - 4, Math.max(SR + 4, CY + Math.sin(a) * d));
+      if (Math.hypot(sx - CX, sy - CY) < R + SR + 6) return false;
+      shooter = { ...shooter, x: sx, y: sy, vx: 0, vy: 0 };
+      return true;
+    }
+    function click(v: number) {
+      try {
+        ac = ac || new AudioContext();
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = "triangle"; o.frequency.value = 1800 + Math.random() * 900;
+        g.gain.setValueAtTime(0.18 * v, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.07);
+        o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.08);
+      } catch { /* 소리는 없어도 된다 */ }
+    }
+    function shoot(dx: number, dy: number) {
+      const r = roll({ ...recRef.current, spent: { ...recRef.current.spent } });
+      const k = shotKind(r);
+      if (k === null) return;
+      lastFree = k === "white";
+      if (k === "white") r.freeUsed++;
+      else r.spent[k]++;
+      // 다음 구슬 모양(dress)은 굴러가기가 끝나 다시 놓일 때 loop에서 바꾼다
+      commit(r);
+      shooter.vx = dx; shooter.vy = dy; state = "moving"; aim = null;
+      setIdle(false); setMsg("데굴데굴…");
+    }
+    function step() {
+      const all = [shooter, ...marbles.filter((m) => m.alive)];
+      for (let sub = 0; sub < 4; sub++) {
+        for (const b of all) {
+          b.x += b.vx / 4; b.y += b.vy / 4;
+          if (b.x < b.r) { b.x = b.r; b.vx = -b.vx * 0.6; } if (b.x > W - b.r) { b.x = W - b.r; b.vx = -b.vx * 0.6; }
+          if (b.y < b.r) { b.y = b.r; b.vy = -b.vy * 0.6; } if (b.y > W - b.r) { b.y = W - b.r; b.vy = -b.vy * 0.6; }
+        }
+        for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+          const a = all[i], b = all[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = a.r + b.r;
+          if (d > 0 && d < min) {
+            const nx = dx / d, ny = dy / d, ma = a.r * a.r, mb = b.r * b.r, ov = min - d;
+            a.x -= nx * ov * mb / (ma + mb); a.y -= ny * ov * mb / (ma + mb); b.x += nx * ov * ma / (ma + mb); b.y += ny * ov * ma / (ma + mb);
+            const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+            if (rv < 0) {
+              const imp = -1.9 * rv / (1 / ma + 1 / mb);
+              a.vx -= imp * nx / ma; a.vy -= imp * ny / ma; b.vx += imp * nx / mb; b.vy += imp * ny / mb;
+              if (-rv > 1.5) click(Math.min(1, -rv / 12));
+            }
+          }
+        }
+      }
+      let moving = false;
+      for (const b of all) { b.vx *= FR; b.vy *= FR; if (Math.hypot(b.vx, b.vy) < 0.06) b.vx = b.vy = 0; else moving = true; }
+      if (!moving) endShot();
+    }
+    function endShot() {
+      let got = 0;
+      for (const m of marbles) if (m.alive && Math.hypot(m.x - CX, m.y - CY) > R) { m.alive = false; got++; }
+      state = "place";
+      if (turn === "com") return endComShot(got);
+      setScore((sc) => ({ ...sc, me: sc.me + got }));
+      const r = roll({ ...recRef.current });
+      r.todayOut += got; r.weekOut += got; r.monthOut += got; r.allOut += got;
+      if (lastFree) { r.weekFree += got; r.monthFree += got; }
+      commit(r);
+      let t = got ? `${got}개를 밖으로 보냈어요!` : "아깝다! 다시 노려 봐요";
+      if (!marbles.some((m) => m.alive)) { fill(); t += " 동그라미를 새로 채웠어요"; }
+      // 내 구슬은 멈춘 자리에 그대로 둔다. 동그라미 안(선 위 포함)에 멈췄으면 같은 방향 바로 바깥으로만 옮긴다
+      placeShooter(shooter.x, shooter.y);
+      myPos = { x: shooter.x, y: shooter.y };
+      turn = "com"; // 기다리는 동안 내가 다시 쏘지 못하게 바로 넘긴다
+      setMsg(t + " · 이제 컴퓨터 차례");
+      comTimer = window.setTimeout(comTurn, 500);
+    }
+    /** 컴퓨터: 남은 구슬 하나를 골라 동그라미 반대편에서 중심을 지나 바깥으로 밀어내게 겨눈다 (약간 빗나감) */
+    function comTurn() {
+      turn = "com";
+      const alive = marbles.filter((m) => m.alive);
+      const t = alive[Math.floor(Math.random() * alive.length)];
+      const a = Math.atan2(t.y - CY, t.x - CX) + Math.PI + (Math.random() - 0.5) * 0.6;
+      shooter = { ...shooter, r: COM.r, c: COM.c };
+      placeShooter(CX + Math.cos(a) * (R + 40), CY + Math.sin(a) * (R + 40));
+      const aimA = Math.atan2(t.y - shooter.y, t.x - shooter.x) + (Math.random() - 0.5) * 0.12;
+      const p = MAXP * (0.6 + Math.random() * 0.4);
+      comPlan = { dx: Math.cos(aimA) * p, dy: Math.sin(aimA) * p };
+      setMsg("컴퓨터가 겨누는 중…");
+      comTimer = window.setTimeout(() => {
+        if (!comPlan) return;
+        shooter.vx = comPlan.dx; shooter.vy = comPlan.dy; comPlan = null; state = "moving";
+      }, 350);
+    }
+    function endComShot(got: number) {
+      setScore((sc) => ({ ...sc, com: sc.com + got }));
+      let t = got ? `컴퓨터가 ${got}개를 보냈어요` : "컴퓨터가 놓쳤어요";
+      if (!marbles.some((m) => m.alive)) { fill(); t += " · 동그라미를 새로 채웠어요"; }
+      turn = "me";
+      shooter = { ...shooter, x: myPos.x, y: myPos.y, vx: 0, vy: 0 }; // 컴퓨터 차례 전 멈춘 자리 그대로 (늘 동그라미 밖이라 새 구슬과 안 겹친다)
+      t += canThrow(recRef.current) ? " · 내 차례예요" : " · 오늘 던지기를 다 썼어요";
+      setIdle(true); setMsg(t);
+    }
+
+    const pos = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * W / r.height }; };
+    const down = (e: PointerEvent) => {
+      if (state !== "place" || turn !== "me" || !canThrow(roll({ ...recRef.current }))) return;
+      const p = pos(e);
+      try { ac = ac || new AudioContext(); void ac.resume(); } catch { /* 무시 */ }
+      // 내 구슬 위치는 바꿀 수 없다: 구슬 근처를 눌렀을 때만 겨누기 시작
+      if (Math.hypot(p.x - shooter.x, p.y - shooter.y) < SR * 2.6) { aim = p; cv.setPointerCapture(e.pointerId); }
+    };
+    const move = (e: PointerEvent) => { if (aim) aim = pos(e); };
+    const up = () => {
+      if (!aim) return;
+      const dx = shooter.x - aim.x, dy = shooter.y - aim.y, d = Math.hypot(dx, dy);
+      if (d < 10) { aim = null; return; }
+      const p = Math.min(d / 7, MAXP);
+      shoot(dx / d * p, dy / d * p);
+    };
+    cv.addEventListener("pointerdown", down);
+    cv.addEventListener("pointermove", move);
+    cv.addEventListener("pointerup", up);
+
+    function drawMarble(m: Ball) {
+      x.fillStyle = "rgba(60,30,10,.35)"; x.beginPath(); x.ellipse(m.x + 3, m.y + 4, m.r, m.r * 0.8, 0, 0, 7); x.fill();
+      const g = x.createRadialGradient(m.x - m.r * 0.35, m.y - m.r * 0.4, 1, m.x, m.y, m.r);
+      if (m.shooter) { g.addColorStop(0, "#fff"); g.addColorStop(0.6, m.c![0]); g.addColorStop(1, m.c![1]); }
+      else { g.addColorStop(0, "#fff"); g.addColorStop(0.25, m.c![0]); g.addColorStop(1, m.c![1]); }
+      x.fillStyle = g; x.beginPath(); x.arc(m.x, m.y, m.r, 0, 7); x.fill();
+      if (!m.shooter) { x.strokeStyle = "rgba(255,255,255,.55)"; x.lineWidth = 2.5; x.beginPath(); x.arc(m.x, m.y, m.r * 0.55, 0.4, 2.4); x.stroke(); }
+      x.fillStyle = "rgba(255,255,255,.85)"; x.beginPath(); x.arc(m.x - m.r * 0.38, m.y - m.r * 0.42, m.r * 0.22, 0, 7); x.fill();
+    }
+    function draw() {
+      x.drawImage(ground, 0, 0);
+      x.strokeStyle = "rgba(255,252,240,.85)"; x.lineWidth = 5; x.setLineDash([26, 5, 40, 4]); x.beginPath(); x.arc(CX, CY, R, 0, 7); x.stroke(); x.setLineDash([]);
+      x.strokeStyle = "rgba(255,252,240,.25)"; x.lineWidth = 11; x.beginPath(); x.arc(CX, CY, R, 0, 7); x.stroke();
+      for (const m of marbles) if (m.alive) drawMarble(m);
+      if (aim) {
+        const dx = shooter.x - aim.x, dy = shooter.y - aim.y, d = Math.hypot(dx, dy) || 1, p = Math.min(d / 7, MAXP) / MAXP;
+        x.strokeStyle = "rgba(255,255,255,.7)"; x.lineWidth = 3; x.setLineDash([6, 8]); x.beginPath();
+        x.moveTo(shooter.x, shooter.y); x.lineTo(shooter.x + dx / d * (60 + p * 200), shooter.y + dy / d * (60 + p * 200)); x.stroke(); x.setLineDash([]);
+        x.strokeStyle = `hsl(${120 - p * 120},80%,45%)`; x.lineWidth = 5; x.beginPath(); x.moveTo(shooter.x, shooter.y); x.lineTo(aim.x, aim.y); x.stroke();
+      }
+      if (comPlan) {
+        x.strokeStyle = "rgba(255,255,255,.7)"; x.lineWidth = 3; x.setLineDash([6, 8]); x.beginPath();
+        x.moveTo(shooter.x, shooter.y); x.lineTo(shooter.x + comPlan.dx * 12, shooter.y + comPlan.dy * 12); x.stroke(); x.setLineDash([]);
+      }
+      if (state === "place" && turn === "me" && !aim && canThrow(recRef.current)) {
+        x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = 2; x.beginPath(); x.arc(shooter.x, shooter.y, SR + 6 + Math.sin(Date.now() / 250) * 3, 0, 7); x.stroke();
+      }
+      drawMarble(shooter);
+    }
+    resetBoard.current = () => {
+      clearTimeout(comTimer); comPlan = null; turn = "me";
+      fill(); state = "place"; aim = null; shooter.vx = shooter.vy = 0; placeShooter(CX, CY + R + 55);
+    };
+    const loop = () => {
+      if (state === "moving") for (let i = 0; i < (turn === "com" ? COM_SPEED : 1) && state === "moving"; i++) step();
+      else if (turn === "me") dress();
+      draw(); raf = requestAnimationFrame(loop);
+    };
+    fill(); loop();
+    // 자정(한국 시간)이 지나면 무료 던지기를 다시 채운다
+    const tick = setInterval(() => { if (state === "place") commit(recRef.current); }, 30000);
+
+    return () => {
+      cancelAnimationFrame(raf); clearInterval(tick); clearTimeout(comTimer);
+      cv.removeEventListener("pointerdown", down); cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up);
+      void ac?.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const free = freeLeft(rec), ownLeft = own(rec), out = idle && !canThrow(rec);
+  const now = shotKind(rec);
+  const collected = KINDS.reduce((s, k) => s + counts[k], 0);
+  const cell = (label: string, value: string | number, on = false) => (
+    <div style={{ background: "var(--card, #fff8ec)", borderRadius: 12, padding: "6px 10px", boxShadow: on ? "inset 0 0 0 3px #2a7de1" : undefined }}>
+      <span className="sub" style={{ display: "block", fontSize: 12 }}>{label}</span>
+      <b style={{ fontSize: 20 }}>{value}</b>
+    </div>
+  );
+  const grid = { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 } as const;
+
+  return (
+    <div className="card">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h2>구슬치기</h2>
+        <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          {/* TODO(데모 체크용, 나중에 지움): 던지기 횟수·쓴 구슬·기록·판을 처음으로 되돌린다. 가짜 데이터 모드에서만 보인다 */}
+          {!live && <button className="ghost" onClick={() => {
+            commit(fresh()); resetBoard.current(); setScore({ me: 0, com: 0 }); setIdle(true); setMsg("처음부터 다시 시작해요");
+          }}>게임 리셋</button>}
+          <span className="chip">P2</span>
+        </span>
+      </div>
+      <div style={{ ...grid, marginBottom: 8 }}>
+        {cell("오늘 무료 던지기", `${free} / ${FREE}`, free > 0)}
+        {cell("챌린지 구슬", ownLeft, free <= 0 && ownLeft > 0)}
+        {cell("오늘 밖으로 보낸 구슬", rec.todayOut)}
+      </div>
+      <div className="pills" style={{ marginBottom: 8 }} role="group" aria-label="무료 던지기를 다 쓴 뒤 쏠 구슬">
+        {KINDS.map((k) => (
+          <button key={k} className={`pill ${free <= 0 && now === k ? "on" : ""}`} disabled={left(rec, k) <= 0}
+            aria-pressed={pick === k} onClick={() => setPick(k)}>
+            <span aria-hidden style={{ display: "inline-block", width: SHOT[k].r * 0.8, height: SHOT[k].r * 0.8, borderRadius: "50%", verticalAlign: "middle", marginRight: 4,
+              background: `radial-gradient(circle at 35% 30%, #fff, ${SHOT[k].c[0]} 40%, ${SHOT[k].c[1]})` }} />
+            {SHOT[k].name} {left(rec, k)}
+          </button>
+        ))}
+      </div>
+      <p style={{ textAlign: "center", margin: "0 0 4px", fontSize: 18 }}>
+        <b>나 {score.me}</b> : <b>컴퓨터 {score.com}</b>
+      </p>
+      <p style={{ textAlign: "center", margin: "0 0 8px", minHeight: 24 }} aria-live="polite">
+        {msg}{idle && now && <span className="sub"> · 이번엔 {SHOT[now].name}</span>}
+      </p>
+      <div style={{ position: "relative", aspectRatio: "1", borderRadius: 18, overflow: "hidden", touchAction: "none" }}>
+        <canvas ref={cvRef} width={W} height={W} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
+          aria-label="구슬치기 판. 흰 구슬을 뒤로 끌었다 놓아 쏴요. 구슬은 멈춘 자리에서 다시 쏘고, 동그라미 안에 멈추면 가장 가까운 바깥으로 옮겨져요." />
+        {out && (
+          <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "rgba(30,18,8,.6)", color: "#fff", textAlign: "center", padding: 20 }}>
+            <div>
+              <h2 style={{ margin: "0 0 8px" }}>오늘 던지기를 다 썼어요</h2>
+              <p style={{ margin: 0 }}>챌린지로 구슬을 모으면 더 던질 수 있어요.<br />무료 던지기는 내일 0시(한국 시간)에 다시 3번 생겨요.</p>
+            </div>
+          </div>
+        )}
+      </div>
+      <div style={{ ...grid, marginTop: 8 }}>
+        {cell("이번 주 보낸 구슬", rec.weekOut)}
+        {cell("이번 달 보낸 구슬", rec.monthOut)}
+        {cell("누적 보낸 구슬", rec.allOut)}
+      </div>
+      <p className="sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
+        하루 3번은 흰 구슬로 무료로 던지고, 그다음부터는 모은 유리·사이다·호박색 구슬 중 하나를 골라 1개씩 던져요. 구슬 종류는 색만 달라요. 챌린지 구슬을 써도 모은 구슬 수(누적 {collected}개)는 줄지 않아요.
+        동그라미 안 구슬을 다 보내면 새로 채워져요. 주간 기록은 월요일 0시, 월간 기록은 매월 1일 0시(한국 시간)에 초기화돼요. 기록은 이 기기에만 저장돼요.
+      </p>
+    </div>
+  );
+}
