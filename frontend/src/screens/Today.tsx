@@ -1,5 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import { GuidanceCard } from "../components/ui";
+import { LdlResultCard } from "../components/ldlResultCard";
+import { ResearchCalcCard } from "../components/researchCalcCard";
+import { ageOn, fromKey } from "../logic/dates";
 import { PredShap } from "../components/predShap";
 import { buildGuidance } from "../logic/guidance";
 import { STAGE_KO } from "../logic/demoPredict";
@@ -10,6 +13,13 @@ import { judgmentFromServer } from "../api/assessment";
 import { EmergencyInfoCard } from "../components/emergencyCard";
 
 const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" } as const;
+
+/**
+ * 오늘 화면 배치 (2026-12-10 사용자 이해도 개선).
+ * "new": 내 검사 결과(검사일·값·기존 상담 안내·같은 나이 백분위)와 교육용 연구 계산(중립 막대·고정 안내 한 상자·쉬운 SHAP)을 영역을 나눠 모두 보여 준다.
+ * "old": 이전 배치(연구용 계산 카드 먼저 + 고정 안내 4개 + SHAP). 팀 결정에 따라 되돌릴 수 있게 남겨 둔다.
+ */
+const RESULT_LAYOUT: "new" | "old" = "new";
 
 // 평가 결과·오늘 화면 (§2 분기표, REQ-PRED-001~010).
 // A: 검사 등록 안내 · B: 연구용 3년 예측 확률 + 고정 안내 + SHAP · C: 사유별 안내. 모든 분기에 공통 건강관리 안내.
@@ -22,6 +32,45 @@ export default function Today() {
   const j = !assessment.consent_health_data ? null
     : live ? (server.determination ? judgmentFromServer(server.determination, profile, server.questionnaire, c) : null)
     : judgeUser(profile, assessment);
+
+  if (RESULT_LAYOUT === "new") {
+    const hasLdl = assessment.consent_health_data && c?.ldl != null;
+    const examDate = c?.exam_date ?? null;
+    const ageAtExam = profile.birth_date ? ageOn(profile.birth_date, examDate ? fromKey(examDate) : new Date()) : null;
+    // 검사 결과 카드가 같은 내용(검사 기록·만료·160·190·TG 400 상담)을 보여 주므로 공통 안내에서는 뺀다
+    const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result"));
+    return (
+      <>
+        <h1>오늘의 건강</h1>
+        {assessment.consent_health_data && <WeekStreak compact />}
+        {hasLdl && (
+          <LdlResultCard
+            ldl={c!.ldl!}
+            examDate={examDate}
+            ageAtExam={ageAtExam}
+            female={profile.sex === "FEMALE"}
+            tgOver400={c!.tg_status === "GE_400"}
+            expired={!!j?.expired}
+            onReport={() => nav("/report")}
+            onEdit={() => nav("/checkup")}
+          />
+        )}
+        {assessment.consent_health_data && !hasLdl && (
+          <div className="card">
+            <h2>검사 결과를 넣어 보세요</h2>
+            <p className="sub" style={{ margin: "0 0 10px" }}>건강검진 LDL 콜레스테롤 값과 검사일을 넣으면 내 검사 결과로 모아 볼 수 있어요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
+            <button className="primary" style={{ width: "100%" }} onClick={() => nav("/checkup")}>검진 결과 넣기</button>
+          </div>
+        )}
+        {j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} />}
+        <GuidanceCard items={guidance} />
+        <EmergencyInfoCard />
+        <button className="primary" style={{ width: "100%" }} onClick={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}>
+          {selectedChallenges.length > 1 ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
+        </button>
+      </>
+    );
+  }
 
   return (
     <>
@@ -57,6 +106,37 @@ export default function Today() {
         {selectedChallenges.length > 1 ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
       </button>
     </>
+  );
+}
+
+// 연구 계산 영역 (new 배치): B는 접힌 카드, C는 "이번엔 보여 드리지 않아요" 한 줄 + 사유, A는 숨김(검사 넣기 카드가 대신).
+const NEW_REASON_TEXT: Partial<Record<string, string>> = {
+  AGE_OUT_OF_RANGE: "이 계산은 만 42~56세 여성 자료로만 만들어서 이번엔 보여 드리지 않아요.",
+  SEX_NOT_FEMALE: "이 계산은 여성 자료로만 만들어서 이번엔 보여 드리지 않아요.",
+};
+
+function ResearchSection({ j, onCheckup, onReport }: { j: UserJudgment; onCheckup: () => void; onReport: () => void }) {
+  // 처리 실패를 분기보다 먼저 본다: 서버 FAILED는 branch가 없어 C로 읽힐 수 있다 (REQ-PRED-012, #138 리뷰)
+  if (j.failed) {
+    return <div className="card"><div className="notice warn"><span>!</span><span>{j.serverNotices?.[0] ?? "교육용 연구 계산을 지금은 하지 못했어요. 입력한 정보와 다른 기능은 그대로예요."}</span></div></div>;
+  }
+  if (j.branch === "A") return null;
+  if (j.branch === "B") {
+    if (!PREDICTION_ENABLED || j.predictionDisabled) return null;
+    if (j.failed || !j.result || j.result.probability == null) {
+      return <div className="card"><div className="notice warn"><span>!</span><span>{j.serverNotices?.[0] ?? "교육용 연구 계산을 지금은 하지 못했어요. 입력한 정보와 다른 기능은 그대로예요."}</span></div></div>;
+    }
+    return <ResearchCalcCard r={j.result} stage={j.stage} examDate={j.examDate} age={j.age} onReport={onReport} />;
+  }
+  return (
+    <div className="card">
+      <h2 style={{ marginBottom: 6 }}>교육용 AI 연구 계산 (3년)</h2>
+      {j.reasons.map((r, i) => (
+        <p key={`${r}-${i}`} className="sub" style={{ margin: "0 0 6px" }}>· {NEW_REASON_TEXT[r] ?? j.reasonTexts?.[i] ?? REASON_TEXT[r] ?? r}</p>
+      ))}
+      <p className="sub" style={{ margin: "4px 0 0" }}>검사 결과 기록, 챌린지, 건강 기록은 모두 그대로 쓸 수 있어요.</p>
+      {j.reasons.includes("TG_UNKNOWN") && <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={onCheckup}>중성지방 상태 고치기</button>}
+    </div>
   );
 }
 

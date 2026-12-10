@@ -28,6 +28,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .topbar { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
 .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
 .brand { font-weight: 800; letter-spacing: .08em; font-size: 13px; flex: 1; }
+.home-link { display: flex; align-items: center; gap: 8px; flex: 1; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .icon-btn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; }
 .progress { display: grid; gap: 4px; padding: 6px 16px 10px; }
 .progress span { height: 3px; border-radius: 2px; background: var(--line); }

@@ -40,6 +40,8 @@ export interface Checkup {
 export interface GuidanceItem {
   icon: "check" | "info" | "diet" | "warn";
   text: string;
+  /** 오늘 화면 '내 검사 결과' 카드가 같은 내용을 보여 줄 때 공통 안내에서 거르기 위한 표시 */
+  kind?: "ldl_result";
 }
 
 // 챌린지 설계서 v0.3 5장 (MVP 5개)

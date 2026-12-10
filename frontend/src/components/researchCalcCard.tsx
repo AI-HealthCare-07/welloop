@@ -1,0 +1,99 @@
+// 교육용 연구 계산 카드 — 오늘 화면에서 '내 검사 결과'와 다른 영역으로, 펼친 상태로 보여 준다(#142 리뷰).
+// - 확률은 0~100% 중립 막대로만 시각화한다. 기준선·색 구간·등급·점수로 바꾸지 않는다(SR-012).
+// - MSG-018 고정 안내 4개(연구용·진단 아님·예방 효과 아님 / CHARLS 기준 미달·한국인 검증 아님 / 높게 잡힐 수 있음 /
+//   검사일부터 3년)를 한 상자에 담는다. CHARLS 점검은 v0.1 기준이고 현행 v0.2는 독립 외부 검증을 하지 않았음을 밝힌다.
+// - 결과 정의는 정확한 표현 그대로: "LDL-C 160 mg/dL 이상 또는 지질강하제 시작".
+// - SHAP은 방향만 쉬운 문장으로(SR-027: 원인·예방 효과 아님).
+import type { DemoResult, Stage } from "../logic/demoPredict";
+import { STAGE_KO } from "../logic/demoPredict";
+
+// 모델 입력 3개 그대로 (z = LDL-C 나이별 백분위, 검사 당시 나이, 현재 폐경 단계)
+const SHAP_TEXT: Record<number, { name: string; fixed: boolean }> = {
+  0: { name: "LDL-C 백분위가", fixed: false },
+  1: { name: "검사 당시 나이가", fixed: true },
+  2: { name: "현재 폐경 단계가", fixed: true },
+};
+// 소수 넷째 자리에서 0이면 '영향 없음'으로 보여 준다(0을 '올림'으로 표시하지 않음, #142 리뷰)
+const isZero = (v: number) => Math.abs(v) < 0.00005;
+
+export function ResearchCalcCard({ r, stage, examDate, age, onReport }: {
+  r: DemoResult; stage: Stage; examDate: string | null; age: number | null; onReport: () => void;
+}) {
+  const p = r.probability! * 100;
+  const items = r.contributions?.items ?? [];
+  const max = Math.max(...items.map((x) => Math.abs(x.value)), 1e-6);
+  const unstable = stage === "late" || stage === "post";
+  return (
+    <div className="card">
+      <h2 style={{ marginBottom: 4 }}>교육용 AI 연구 계산 ({r.horizonYears}년)</h2>
+      <p className="sub" style={{ margin: "0 0 6px" }}>
+        검사일 {examDate ?? "-"}부터 3년 안에 <b>LDL-C 160 mg/dL 이상 또는 지질강하제 시작</b>이 나타날 가능성을
+        미국 SWAN 자료로 만든 연구 모델이 계산한 값이에요. 모델에 넣은 값은 세 가지예요.
+      </p>
+      <ul className="sub" style={{ margin: "0 0 10px", paddingLeft: 18, lineHeight: 1.6 }}>
+        <li><b>LDL-C 백분위</b>: 검사 당시 같은 나이 한국 여성 중 내 LDL-C의 위치 (국민건강영양조사 표)</li>
+        <li><b>검사 당시 나이</b>: 만 {age ?? "-"}세</li>
+        <li><b>현재 폐경 단계</b>: 문진으로 본 {STAGE_KO[stage]} (진단 아님)</li>
+      </ul>
+
+      {/* 중립 막대: 0~100%, 구간·색 구분 없음 */}
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
+        <span className="sub" style={{ margin: 0 }}>연구 모델 계산값</span>
+        <span className="big-num" style={{ fontSize: 28 }}>{p.toFixed(1)}<span className="sub"> %</span></span>
+      </div>
+      <div style={{ height: 10, borderRadius: 5, background: "var(--accent-soft)", overflow: "hidden", marginTop: 6 }} aria-label={`연구 모델 계산값 ${p.toFixed(1)}%`}>
+        <div style={{ width: `${Math.min(Math.max(p, 0), 100)}%`, height: "100%", background: "var(--ink)", opacity: 0.55 }} />
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, opacity: 0.6, marginTop: 2 }}>
+        <span>0%</span><span>50%</span><span>100%</span>
+      </div>
+      {unstable && <p className="sub" style={{ margin: "6px 0 0" }}>⚠ 이 단계는 값이 크게 달라질 수 있어요.</p>}
+
+      <div className="notice" style={{ marginTop: 10 }}>
+        <span>ⓘ</span>
+        <span>
+          검증되지 않은 연구용 모델이 계산한 값 · 진단 아님 · 예방 효과 아님.
+          외부 자료(중국 CHARLS) 점검에서 기준 미달(이전 버전 v0.1 기준이며, 현행 v0.2는 독립 외부 검증을 하지 않았어요) · 한국인 검증 아님.
+          확률이 실제보다 높게 잡혀 있을 수 있어요.
+          <br /><b>LDL-C 검사일부터 3년 기준</b>(이용일부터 아님) · 모델 {r.modelVersion}
+        </span>
+      </div>
+
+      {items.length > 0 && (
+        <>
+          <h2 style={{ margin: "14px 0 4px", fontSize: 15 }}>무엇이 계산값을 움직였나요?</h2>
+          {items.map((it, i) => {
+            const zero = isZero(it.value);
+            const up = it.value > 0;
+            const meta = SHAP_TEXT[i] ?? { name: it.feature, fixed: true };
+            const w = zero ? 0 : Math.max(4, Math.round((Math.abs(it.value) / max) * 100));
+            return (
+              <div key={it.feature} style={{ margin: "8px 0" }}>
+                <div style={{ fontSize: 13 }}>
+                  <b>{meta.name}</b> {zero ? <>계산값에 <b>영향을 주지 않았어요</b></> : <>계산값을 <b>{up ? "올렸어요 ▲" : "내렸어요 ▼"}</b></>}
+                  {meta.fixed && <span className="sub" style={{ margin: 0 }}> · 생활습관으로 바뀌는 부분은 아니에요</span>}
+                </div>
+                <div style={{ height: 6, marginTop: 4, background: "var(--accent-soft)", borderRadius: 4 }}>
+                  <div style={{ width: `${w}%`, height: "100%", borderRadius: 4, background: "var(--ink)", opacity: 0.45 }} />
+                </div>
+              </div>
+            );
+          })}
+          <p className="sub" style={{ margin: "6px 0 0" }}>
+            계산에 어떻게 쓰였는지만 보여 줘요. 원인이나 예방 효과가 아니에요. LDL 관리는{" "}
+            <button className="link" style={{ padding: 0, color: "var(--accent)" }} onClick={onReport}>상담 리포트</button>를 들고 의료진과 정해요.
+          </p>
+        </>
+      )}
+
+      <details style={{ marginTop: 10 }}>
+        <summary className="sub" style={{ cursor: "pointer" }}>왜 이런 안내가 붙나요? ›</summary>
+        <p className="sub" style={{ lineHeight: 1.6 }}>
+          이 모델은 미국 SWAN 자료로 만들었어요. 이전 버전(v0.1)을 중국 CHARLS 자료로 점검했을 때 맞히는 힘(AUROC)이 미리 정한 기준 0.75에 못 미쳤고,
+          LDL 수치 하나만 본 것과 비슷했으며, 계산값이 높은 쪽은 실제보다 약 3배 높게 나왔어요. 현행 v0.2는 백분위 표만 바꾼 버전이고 따로 외부 검증을 하지 않았어요.
+          그래서 교육용으로만 보여 드리고, 실제 서비스에서는 이 계산을 빼요.
+        </p>
+      </details>
+    </div>
+  );
+}
