@@ -7,7 +7,12 @@ import { bpHoldInfo } from "./challenges";
 import { addDays, shortLabel, todayKey, weekKeys } from "./dates";
 import { hasAnyRecord, lastWeek, recordedDays, weekRate, weekStage, weekStreak } from "./notiStreak";
 
-export interface AppNotification { id: number; kind: NotiKind; text: string; at: string; to: string }
+/** 배너에서 글 대신 그림으로 보여 줄 값 (2026-12-10 인터페이스 개선). 없으면 text만 보여 준다(서버 모드 등). */
+export type NotiViz =
+  | { type: "checkup"; exam: string; due: string; today: string; stages?: never }
+  | { type: "week"; days: boolean[]; count: number; summary: string };
+
+export interface AppNotification { id: number; kind: NotiKind; text: string; at: string; to: string; viz?: NotiViz }
 
 // REQ-NOTI-006 우선순위: 검진 > 주간 요약 > 실천 독려 > 건강 기록 > 성취 > 커뮤니티
 const priority: Record<NotiKind, number> = { CHECKUP: 0, WEEKLY: 1, CHALLENGE: 2, RECORD: 3, ACHIEVEMENT: 4, COMMUNITY: 5 };
@@ -48,6 +53,7 @@ export function buildNotifications({ assessment, logs, selected, settings }: Ctx
     if (on[tpl.kind] === false) continue;
     let text = tpl.text;
     let at = tpl.at;
+    let viz: NotiViz | undefined;
 
     if (tpl.kind === "CHALLENGE") {
       // 실천 독려: 챌린지를 묶어 하루 1건. 안전 제한 중인 운동 챌린지는 빼고, 남는 게 없으면 만들지 않는다.
@@ -70,6 +76,7 @@ export function buildNotifications({ assessment, logs, selected, settings }: Ctx
         ? "마지막 LDL 검사일로부터 12개월이 지나 지질검사를 받을 시기예요. 결과가 나오면 등록해 주세요. 의료진 권고가 있으면 그에 따르세요."
         : `다음 지질검사 시기는 ${y}년 ${Number(m)}월쯤이에요(마지막 LDL 검사일로부터 12개월). 의료진 권고가 있으면 그에 따르세요.`;
       at = due <= t ? shortLabel(due) : "검진 안내";
+      viz = { type: "checkup", exam: assessment.checkup!.exam_date!, due, today: t };
     }
 
     if (tpl.kind === "WEEKLY") {
@@ -84,11 +91,12 @@ export function buildNotifications({ assessment, logs, selected, settings }: Ctx
         const { current } = weekStreak(judged, logs, addDays(w[0], 6));
         const streak = current > 0 ? `${current}주째 이어가는 중` : "다시 시작해요";
         text = `지난주 생활통지표가 나왔어요. ${stages} · ${streak} · 기록한 날 ${days}일`;
+        viz = { type: "week", days: w.map((d) => hasAnyRecord(logs, d)), count: days, summary: `${stages} · ${streak}` };
       }
       at = `${shortLabel(weekKeys(t)[0])} (월)`;
     }
 
-    out.push({ id: tpl.id, kind: tpl.kind, text, at, to: routeOf[tpl.kind] });
+    out.push({ id: tpl.id, kind: tpl.kind, text, at, to: routeOf[tpl.kind], ...(viz ? { viz } : {}) });
   }
   return out;
 }

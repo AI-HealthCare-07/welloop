@@ -10,6 +10,7 @@ import { ApiError, type SafetyAlertLike } from "../api/client";
 import { ApiNotice, SafetyAlertNotice, useAsync } from "../components/apiNotice";
 import { TIMING_TO_DTO, measuredAt } from "../api/healthLogs";
 import type { BpLogSaved } from "../api/types";
+import { BpBand, HIGH_BP_SYMPTOMS, LOW_BP_SYMPTOMS, RemeasureTimer, SymptomChips } from "../components/bpViz";
 
 // 기록 탭: 혈압·허리둘레·체중·증상(MRS)·LDL, 복약, 수면. 수면은 챌린지가 아닌 건강 기록이다.
 // 기록이 없는 지표는 목업 값 대신 "기록 없음"으로 보여 준다 (REQ-LOG-006, REQ-DASH-005).
@@ -281,6 +282,7 @@ function HomeBpCard() {
           </span>
         </div>
       )}
+      {bothNumbers && !swapped && <BpBand sbp={s} dbp={d} />}
       {lowPulse && <div className="notice"><span>ⓘ</span><span>위·아래 차이가 10 미만이에요. 한 번 더 확인해 주세요. 맞으면 그대로 저장할 수 있어요.</span></div>}
 
       <p style={{ margin: "10px 0 6px", fontWeight: 700 }}>언제 잰 혈압인가요?</p>
@@ -300,7 +302,7 @@ function HomeBpCard() {
 
       {rangeHigh && (<>
       <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>혈압이 높아요. 지금 이런 증상이 있나요?</p>
-      <p className="sub" style={{ margin: "0 0 6px" }}>가슴 통증 · 숨이 참 · 등 통증 · 저린 느낌(감각이 둔해짐) · 갑자기 팔·다리에 힘이 빠짐 · 앞이 다르게 보임 · 갑자기 말이 어눌해지거나 상황에 맞지 않는 말을 함</p>
+      <SymptomChips items={HIGH_BP_SYMPTOMS} label="고혈압 관련 증상" />
       {yn(q1, (v) => { setQ1(v); setQ1Acute(null); })}
       {q1 === "YES" && !currentHigh && (
         <>
@@ -315,7 +317,7 @@ function HomeBpCard() {
 
       {rangeLow && (<>
       <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>혈압이 낮아요. 지금 이런 증상이 있나요?</p>
-      <p className="sub" style={{ margin: "0 0 6px" }}>정신이 혼란스러움 · 어지러움 · 메스꺼움 · 기절 · 피로 · 목이나 허리 통증 · 두통 · 흐릿하게 보임 · 가슴 두근거림</p>
+      <SymptomChips items={LOW_BP_SYMPTOMS} label="저혈압 관련 증상" />
       {yn(q2, (v) => { setQ2(v); setQ2Acute(null); })}
       {q2 === "YES" && (
         <>
@@ -345,6 +347,7 @@ function LiveBpResult({ r, onEmergency }: { r: BpLogSaved; onEmergency: () => vo
   return (
     <>
       <SafetyAlertNotice alert={a} onEmergency={onEmergency} />
+      {a?.alert_type === "REMEASURE" && <RemeasureTimer />}
       <div className="notice" style={{ marginTop: 10 }}>
         <span>✓</span>
         <span>
@@ -380,20 +383,22 @@ function BpResult({ r }: { r: BpResultState }) {
     );
   }
   if (r.level === "HIGH") {
-    return (
+    return (<>
       <div className="notice warn" style={{ marginTop: 10 }}>
         <span>⚠</span>
         <span>혈압이 매우 높아요. 1~2분 쉬고 다시 재 보세요. 다시 재도 높으면 가능한 한 빨리 의료진에게 연락하세요. 혈압이 안정될 때까지 몸을 움직이는 챌린지는 쉬어요.</span>
       </div>
-    );
+      <RemeasureTimer />
+    </>);
   }
   if (r.level === "LOW") {
-    return (
+    return (<>
       <div className="notice warn" style={{ marginTop: 10 }}>
         <span>⚠</span>
         <span>혈압이 낮아요. 1~2분 쉬고 다시 재 보고, 어지러움 같은 증상과 변화를 살펴보세요. 증상이 계속되면 진료를 받아 보세요. 혈압이 안정될 때까지 몸을 움직이는 챌린지는 쉬어요.</span>
       </div>
-    );
+      <RemeasureTimer />
+    </>);
   }
   return (
     <div className="notice" style={{ marginTop: 10 }}>

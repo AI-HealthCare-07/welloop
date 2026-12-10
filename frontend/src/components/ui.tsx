@@ -1,15 +1,22 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+import { useApp } from "../state/AppState";
 import type { GuidanceItem } from "../types";
 
 export function TopBar({ right, onBack }: { right?: ReactNode; onBack?: () => void }) {
+  const nav = useNavigate();
+  const { auth } = useApp();
+  // 왼쪽 위 로고: 로그인했으면 오늘(홈) 화면, 아니면 처음(로그인) 화면으로 간다
+  const goHome = () => nav(auth.email ? "/today" : "/");
   return (
     <div className="topbar">
       {onBack && (
         <button className="icon-btn" onClick={onBack} aria-label="뒤로">‹</button>
       )}
-      <div className="logo">W</div>
-      <div className="brand">WELLOOP</div>
+      <button type="button" className="home-link" onClick={goHome} aria-label="홈으로">
+        <span className="logo">W</span>
+        <span className="brand">WELLOOP</span>
+      </button>
       {right}
     </div>
   );
