@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Segmented } from "../components/ui";
 import { BpHoldCard } from "./ChallengePicker";
@@ -220,8 +220,21 @@ function HomeBpCard() {
   // 극심한 값: 측정 시점을 고르기 전에도 119 안내를 먼저(조건부 문구로) 보여 주고, "방금"이면 응급 제한을 건다. 지난 값이면 보여 주지 않는다.
   const extremeShown = bpBandExtreme(band) && (timing == null || timing === "NOW");
   const extremeNow = bpBandExtreme(band) && timing === "NOW";
+  // 같은 카드에서 저장하지 않고 다시 잰 값 (#158 리뷰): 일반 범위 밖 "방금" 값을 처음 넣은 뒤 1분 넘게 지나 다른 값을 넣으면 다시 잰 값으로 본다.
+  // 1분 안에 고친 값은 오타 수정으로 본다. 1분은 "1–2분 뒤 다시 재기" 안내에 맞춘 서비스 기준이다.
+  const lastOut = useRef<{ s: number; d: number; at: number } | null>(null);
+  const [inCardRecheck, setInCardRecheck] = useState(false);
+  const outNow = timing === "NOW" && bothNumbers && !swapped && band != null && band !== "NORMAL" && !bpBandExtreme(band);
+  useEffect(() => {
+    if (!outNow || inCardRecheck) return;
+    const now = Date.now(), lo = lastOut.current;
+    if (!lo) { lastOut.current = { s, d, at: now }; return; }
+    if (lo.s === s && lo.d === d) return;
+    if (now - lo.at >= 60_000) setInCardRecheck(true);
+    else lastOut.current = { s, d, at: lo.at };
+  }, [outNow, s, d]); // eslint-disable-line react-hooks/exhaustive-deps
   // 다시 잰 값 (구간과 관계없이). 응급 제한 중에는 증상을 다시 묻지 않는다.
-  const recheck = timing === "NOW" && band != null && !bpBandExtreme(band) && (before.hold === "HIGH" || before.hold === "LOW" || before.prevNowOut);
+  const recheck = timing === "NOW" && band != null && !bpBandExtreme(band) && (before.hold === "HIGH" || before.hold === "LOW" || before.prevNowOut || inCardRecheck);
   const askHigh = recheck && band === "VERY_HIGH";
   const askLow = recheck && band === "LOW";
   const symptomYes = (askHigh && q1 === "YES") || (askLow && q2 === "YES");
@@ -233,20 +246,39 @@ function HomeBpCard() {
   useEffect(() => { if (!askHigh) setQ1(null); }, [askHigh]);
   useEffect(() => { if (!askLow) setQ2(null); }, [askLow]);
 
-  // 응급 의심이면 관련 챌린지·독려를 멈춘다 (SR-035). 저장 여부와 관계없다.
+  // 응급 의심 증상에 "있어요"라고 답하면 관련 챌린지·독려를 멈춘다 (SR-035). 저장 여부와 관계없고, 답을 바꿔도 풀지 않는다.
   useEffect(() => {
-    if (emergency && logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
-  }, [emergency]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 매우 높은 혈압·저혈압은 저장과 관계없이 값을 넣는 즉시 일시 제한 (SR-035 "최초 측정부터", #158 리뷰 1).
-  // 이미 걸린 제한(응급 포함)은 덮어쓰지 않는다.
+    if (symptomYes && logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
+  }, [symptomYes]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 수치로 거는 제한: 극심한 값은 응급 제한, 매우 높은 혈압·저혈압은 일시 제한. 저장과 관계없이 값을 넣는 즉시 건다 (SR-035 "최초 측정부터", #158 리뷰 1).
+  // 이 카드가 건 제한은 기억해 두고, 저장 전에 값이 바뀌어 더 이상 그 구간이 아니면 걸기 전 상태(base)로 되돌린다.
+  // 칸을 고치는 중의 중간 값(185 → 85/80, 165 → 65/50)으로 걸린 제한이 남지 않게 한다 (#158 리뷰). 다른 곳에서 건 제한은 건드리지 않는다.
+  const auto = useRef<{ hold: BpHold; base: BpHold | null } | null>(null);
+  const autoWant: BpHold["reason"] | null = extremeNow ? "EMERGENCY" : restrictNow;
   useEffect(() => {
-    if (restrictNow) setLogs((l) => (l.bpHold ? l : { ...l, bpHold: { reason: restrictNow, since: todayKey() } }));
-  }, [restrictNow]); // eslint-disable-line react-hooks/exhaustive-deps
+    const cur = logs.bpHold ?? null;
+    if (auto.current && cur !== auto.current.hold) auto.current = null; // 저장했거나 다른 곳에서 바뀌었으면 더는 이 카드가 건 제한이 아니다
+    // 다시 잰 값이면 처음 값으로 건 제한은 진짜 제한이다. 풀지는 저장할 때 정한다. 극심한 값의 응급 제한은 그대로 건다
+    if (inCardRecheck && autoWant !== "EMERGENCY") { auto.current = null; return; }
+    const mine = auto.current;
+    let next: BpHold | null | undefined; // undefined면 그대로 둔다
+    if (autoWant) {
+      if (mine) { if (mine.hold.reason !== autoWant) next = { reason: autoWant, since: todayKey() }; }
+      else if (!cur || (autoWant === "EMERGENCY" && cur.reason !== "EMERGENCY")) next = { reason: autoWant, since: todayKey() };
+    } else if (mine) next = mine.base;
+    if (next === undefined) return;
+    auto.current = autoWant && next ? { hold: next, base: mine ? mine.base : cur } : null;
+    setLogs((l) => ({ ...l, bpHold: next }));
+  }, [autoWant, inCardRecheck, logs.bpHold]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changed = () => { setResult(null); setSaved(null); setTypoOk(false); if (nextBefore) { setBefore(nextBefore); setNextBefore(null); } };
 
   const save = (confirm = typoOk) => {
     if (!timing) return;
+    // 저장하면 이 카드가 건 제한은 확정된 제한이 되고, 다음 값의 재측정 여부는 저장 결과(nextBefore)로 정한다
+    auto.current = null;
+    lastOut.current = null;
+    setInCardRecheck(false);
     const day = timing === "NOW" || timing === "TODAY" ? t : timing === "DAYS_1_2" ? addDays(t, -Number(pastDay)) : oldDate;
     if (live) {
       // POST /blood-pressure-logs. 증상 답은 판정에만 쓰고 저장하지 않는다. 안전 안내는 서버 safety_alert를 먼저 보여 준다.
