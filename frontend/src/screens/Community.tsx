@@ -15,9 +15,9 @@ const topics = ["폐경 증상 이야기", "챌린지 후기", "생활 팁", "�
 type Topic = (typeof topics)[number];
 
 export default function Community() {
-  const { live, auth } = useApp();
-  // TODO(데모 체크용, 나중에 지움): 이 계정에만 구슬 종류별 2개씩 더해 보여준다. 서버 기록은 그대로다.
-  const bonus = auth.email === "test1234@naver.com" ? 2 : 0;
+  const { live } = useApp();
+  // TODO(데모 체크용, 나중에 지움): 모든 계정에 구슬 종류별 2개씩 더해 보여준다. 서버 기록은 그대로다.
+  const bonus = 2;
   const raw = useMarbles();
   const m = { ...raw, glass: raw.glass + bonus, cider: raw.cider + bonus, amber: raw.amber + bonus, total: raw.total + bonus * 3 };
   const [topic, setTopic] = useState<Topic>("폐경 증상 이야기");
