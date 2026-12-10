@@ -349,6 +349,36 @@ class TestDeterminationApis(TestCase):
         assert body["branch"] == "A" and body["reason_codes"] == ["LDL_EXPIRED"]
         assert body["previous_branch"] == "A" and body["branch_changed"] is False
 
+    async def test_expired_checkup_ignores_tg_over_400(self) -> None:
+        """만료 검사는 TG 400 이상이어도 LDL-C 미보유와 같게 A (2026-12-10 기획 결정, #137 리뷰).
+
+        판정 응답의 safety_alert는 판정 사유에서 나오므로 없다. 검진 저장 때의 이상 소견 상담 안내(SR-014,
+        assessment_checkups.consult_reason)는 모델 적용과 별개라 만료와 관계없이 유지한다.
+        """
+        async with client() as c:
+            headers = await ready_user(c, "asmt_d_exp_tg@example.com", birth=date(TODAY.year - 50, 1, 1))
+            user = await User.get(email="asmt_d_exp_tg@example.com")
+            await CheckupRecord.create(
+                user_id=user.id,
+                checkup_date=TODAY - timedelta(days=365 * 3),
+                ldl_cholesterol=138,
+                tg_status=TgStatus.OVER_400,
+                input_source=CheckupInputSource.DIRECT,
+                confirmed_at=datetime.now(),
+            )
+            resp = await c.post("/api/v1/determinations/recheck", json={}, headers=headers)
+        body = resp.json()
+        assert body["branch"] == "A" and body["reason_codes"] == ["LDL_EXPIRED"]
+        assert body["safety_alert"] is None
+
+    async def test_valid_checkup_tg_over_400_goes_c(self) -> None:
+        """유효한 검사의 TG 400 이상은 그대로 C + 상담 안내."""
+        async with client() as c:
+            headers = await ready_user(c, "asmt_d_tg400@example.com")
+            resp = await c.post("/api/v1/checkups", json=checkup_body(tg_status="OVER_400"), headers=headers)
+        det = resp.json()["determination"]
+        assert det["branch"] == "C" and "LDL_TG_OVER_400" in det["reason_codes"]
+
     async def test_medication_update_rechecks_to_c(self) -> None:
         async with client() as c:
             headers = await ready_user(c, "asmt_d_med@example.com")
