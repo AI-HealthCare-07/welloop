@@ -91,7 +91,10 @@ class CheckupRecord(models.Model):
     ldl_cholesterol = fields.IntField(null=True)  # mg/dL 정수, 허용 20~300 (§3.6)
     tg_status = fields.CharEnumField(enum_type=TgStatus, default=TgStatus.UNKNOWN)  # TG 수치는 저장하지 않음
     waist_size = fields.DecimalField(max_digits=4, decimal_places=1, null=True)  # cm 실측 (IN-012)
-    pressure_systolic = fields.IntField(null=True)  # 검진기관 수축기 mmHg (IN-017)
+    # 건강검진 혈압 mmHg (IN-064). 선택 입력이지만 넣으면 두 값 모두 필수(서비스에서 검증), 측정일 = checkup_date.
+    # 가정혈압(blood_pressure_logs)과 출처 구분, 혈압 추이에 쓰고 모델 입력·재판정에는 쓰지 않음. 이 값만으로 챌린지 제한은 하지 않음(SR-035)
+    pressure_systolic = fields.IntField(null=True)
+    pressure_diastolic = fields.IntField(null=True)
     input_source = fields.CharEnumField(enum_type=CheckupInputSource)
     confirmed_at = fields.DatetimeField()  # 사용자 확인 시각 (REQ-ASMT-009)
     created_at = fields.DatetimeField(auto_now_add=True)

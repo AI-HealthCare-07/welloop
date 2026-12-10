@@ -211,6 +211,14 @@
 // 5. Safety_clear_reason.REMEASURE_NORMAL: 재측정 후 일반 범위 회복 때만 해제(증상 없음만으로는 해제 아님), SAFETY_HOLD: 해제 다음 날부터 독려 재개 (#149 리뷰)
 // 6. Notification_type.HEALTH_RECORD 메모에서 "허리둘레 주 1회" 삭제 — 허리둘레 측정 독려 알림 제외(#141), 챌린지 설계서 #152와 맞춤
 //
+// ===== 검진 혈압 이완기 추가 (2026-12-10, 요구사항 PR #157 IN-064·SR-035 정합) =====
+// 1. checkup_records.pressure_diastolic 재추가. 검진 혈압은 선택 입력이지만 넣으면 수축기·이완기 둘 다 필수, 결과지 인식(OCR) 추출 항목에도 포함
+// 2. 검진일(checkup_date)을 혈압 측정일로 봄. 가정혈압(blood_pressure_logs)과 테이블로 출처 구분, 혈압 추이에는 함께 보여 주고 주간 평균은 가정혈압만
+// 3. 검진 혈압은 검진일 기준으로 측정 시점을 분류하되, 검진 혈압만으로 응급 판정·신규 챌린지 제한을 하지 않음(현재 재측정·필요시 의료진 상담 안내, restricts_challenge = false).
+//    3일 이상 전 값도 기록만 하고 끝내지 않고 현재 재측정·필요시 상담을 안내(Bp_measure_timing.THREE_PLUS_DAYS_AGO 메모, #155 리뷰).
+//    제한·해제는 현재 재측정(가정혈압) 결과로 정함. 공통 응급 증상 대응·기존 제한 유지는 그대로. 통합 모델 입력·재판정에는 쓰지 않음(DR-030)
+// 4. 마이그레이션 6_checkup_bp_diastolic (nullable 컬럼 추가만, 기존 행 영향 없음). API·OCR·화면은 각 담당 후속
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -477,7 +485,7 @@ enum Bp_measure_timing {
   JUST_NOW [note: '방금 — 그 측정값으로 안전 프로토콜 적용']
   TODAY [note: '오늘 — 현재 재측정 권고 후 새 값으로 적용']
   ONE_TWO_DAYS_AGO [note: '1~2일 전 — 현재 재측정 권고 후 새 값으로 적용']
-  THREE_PLUS_DAYS_AGO [note: '3일 이상 전/그 외 — 기록만, 현재 응급 판정에 쓰지 않음']
+  THREE_PLUS_DAYS_AGO [note: '3일 이상 전/그 외 — 기록은 저장하되 이 과거 수치로 현재 급성 대응을 판정하지 않음. 현재 재측정·필요시 의료진 상담 안내는 함 (SR-035). 현재 응급 의심 증상은 시점과 무관하게 안내']
 }
 
 enum Safety_clear_reason {
@@ -487,7 +495,7 @@ enum Safety_clear_reason {
 
 enum Alert_source {
   BP_LOG [note: '가정혈압 기록']
-  CHECKUP [note: '검사 결과 입력']
+  CHECKUP [note: '검사 결과 입력 — 검진 혈압은 checkup_date 기준으로 시점을 분류해 현재 재측정·필요시 의료진 상담을 안내함. 검진 혈압만으로 응급 판정·신규 챌린지 제한 없음(restricts_challenge = false), 제한은 현재 재측정 결과로 (SR-035, #157)']
   EXERCISE_LOG [note: '운동 기록']
   QUESTIONNAIRE [note: '초기 건강 평가 중 응급 의심 증상 확인 (API 14 has_emergency_symptom, SR-035). 증상 내용은 저장하지 않음']
   MRS_LOG [note: '폐경 증상 기록(MRS) — 심장 불편감 추가 안내 (REQ-LOG-007). v3.0 SYMPTOM_LOG 대체']
@@ -673,7 +681,7 @@ Table questionnaires {
   menstrual_confounder Yes_no_unknown [note: 'Q0 월경 기반 분류 제한 조건 통합 문항 (IN-024, IN-025 통합). 개별 사유(수술·호르몬제·임신 등) 저장 안 함 (REQ-ASMT-005, SR-043). API 14의 수술·호르몬 개별 필드는 요구사항과 충돌 — API 리뷰 요청']
   high_ldl_diagnosed Yes_no_unknown [note: '고LDL콜레스테롤혈증 진단 여부 (IN-026)']
   lipid_lowering_med Yes_no_unknown [note: '지질강하제 현재 복용 여부 (IN-027). 바뀌면 이 값을 갱신하고 별도 변경 이력은 두지 않음 (REQ-LOG-008)']
-  // ③ 모델 입력 중 문진 항목 (IN-016). 홍조·야간발한 빈도(IN-014·015)는 #104에서 폐기. 허리둘레·수축기 혈압·LDL-C는 checkup_records·health_logs에서 가져옴
+  // ③ 모델 입력 중 문진 항목 (IN-016). 홍조·야간발한 빈도(IN-014·015)는 #104에서 폐기. LDL-C는 checkup_records에서 가져옴(허리둘레·혈압은 통합 모델 입력 아님, DR-030)
   smoking_status Smoking_status [note: '흡연 상태 (IN-016, 현재 기준)']
   // ④ 생활습관·챌린지 추천 (IN-041~052)
   height decimal(4,1) [note: '키 cm (IN-041, BMI 산출)']
@@ -705,7 +713,8 @@ Table checkup_records {
   ldl_cholesterol integer [note: 'LDL-C mg/dL 실제 검사값, 정수 (IN-018, IN-031). 입력 허용 20~300, 오타 재확인 1~19·301~1000, 거부 0 이하·1000 초과 (§3.6, TBD-021). 통합 모델 적용 범위 25 이상 160 미만은 별개 (REQ-PRED-001, DR-030)']
   tg_status Tg_status [not null, default: 'UNKNOWN', note: 'LDL-C와 같은 검사의 TG 상태 (IN-032). TG 수치는 저장하지 않음']
   waist_size decimal(4,1) [note: '검진 당시 허리둘레 cm 실측 (IN-012). 허용 범위는 §3.6 신체계측 기준']
-  pressure_systolic integer [note: '검진 당시 수축기 혈압 mmHg (IN-017, 출처 = 검진기관). 허용 범위는 §3.5·NFR-103']
+  pressure_systolic integer [note: '검진 혈압 수축기 mmHg (IN-064, 출처 = 건강검진, 측정일 = checkup_date). 선택 입력이지만 넣으면 pressure_diastolic과 둘 다 필수. 허용 범위는 §3.5·NFR-103. 통합 모델 입력·재판정에는 쓰지 않음 (DR-030)']
+  pressure_diastolic integer [note: '검진 혈압 이완기 mmHg (12/10 재추가). pressure_systolic과 둘 다 있거나 둘 다 없음(서비스에서 검증). 결과지 인식(OCR) 추출 항목 포함']
   input_source Checkup_input_source [not null, note: '입력 경로 — 사진·PDF 원본·전체 인식 텍스트와 암호화 PDF 비밀번호는 저장하지 않음 (SR-039, REQ-ASMT-008)']
   confirmed_at timestamp [not null, note: '사용자 확인 시각 — 확인 전 값은 저장하지 않음 (REQ-ASMT-009)']
   created_at timestamp [not null]
@@ -715,7 +724,7 @@ Table checkup_records {
     (id) [pk]
     (user_id, checkup_date)
   }
-  Note: 'v3.0 삭제: total_cholesterol, hdl_cholesterol, triglycerides(수치), pressure_diastolic, fasting_glucose·hba1c (REQ-ASMT-004, DR-021, IN-017). 단위는 mg/dL 고정(IN-034)'
+  Note: 'v3.0 삭제: total_cholesterol, hdl_cholesterol, triglycerides(수치), fasting_glucose·hba1c (REQ-ASMT-004, DR-021). pressure_diastolic은 12/10 재추가(검진 혈압 두 값 모두 저장). 단위는 mg/dL 고정(IN-034). 검진 혈압은 혈압 추이에 출처 "검진"으로 함께 보이고, 측정 시점은 checkup_date 기준으로 분류하되 검진 혈압만으로 응급 판정·신규 챌린지 제한은 하지 않음(SR-035, #157)'
 }
 
 enum Record_change_type {
@@ -771,7 +780,7 @@ Table blood_pressure_logs {
     (id) [pk]
     (user_id, measured_at)
   }
-  Note: '가정혈압 (출처 = 가정). 모든 값 보존, 주간 평균은 첫날 제외 5일 이상일 때 계산(135/85 기준선). 모델 입력 혈압(검진기관)과 출처 구분 (DR-014)'
+  Note: '가정혈압 (출처 = 가정). 모든 값 보존, 주간 평균은 첫날 제외 5일 이상일 때 계산(135/85 기준선). 검진 혈압(checkup_records, 출처 = 검진기관)과 출처 구분 — 혈압 추이에는 두 출처를 함께 보여 주되 주간 평균은 가정혈압만 (DR-014)'
 }
 
 Table sleep_logs {
