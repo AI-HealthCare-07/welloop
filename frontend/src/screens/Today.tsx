@@ -6,6 +6,8 @@ import { STAGE_KO } from "../logic/demoPredict";
 import { FIXED_NOTICES, PREDICTION_ENABLED, REASON_TEXT, judgeUser, type UserJudgment } from "../logic/judgeUser";
 import { useApp } from "../state/AppState";
 import { WeekStreak } from "./notiStreak";
+import { judgmentFromServer } from "../api/assessment";
+import { EmergencyInfoCard } from "../components/emergencyCard";
 
 const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" } as const;
 
@@ -14,9 +16,12 @@ const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확�
 // 확률은 등급·점수로 바꾸지 않는다(SR-012). 실제 출시 때는 PREDICTION_ENABLED=false로 B도 안내만 보여 준다(SR-040).
 export default function Today() {
   const nav = useNavigate();
-  const { profile, assessment, selectedChallenges } = useApp();
+  const { profile, assessment, selectedChallenges, live, server } = useApp();
   const c = assessment.checkup;
-  const j = assessment.consent_health_data ? judgeUser(profile, assessment) : null;
+  // 서버 모드: GET /determinations/latest (분기·확률·SHAP·사유 문구·안내). 판정이 아직 없으면(평가 전) 결과 카드를 숨긴다.
+  const j = !assessment.consent_health_data ? null
+    : live ? (server.determination ? judgmentFromServer(server.determination, profile, server.questionnaire, c) : null)
+    : judgeUser(profile, assessment);
 
   return (
     <>
@@ -24,6 +29,7 @@ export default function Today() {
       {assessment.consent_health_data && <WeekStreak compact />}
       {j && <ResultCard j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} />}
       <GuidanceCard items={buildGuidance(assessment)} />
+      <EmergencyInfoCard />
       {assessment.consent_health_data && c?.ldl != null && (
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -67,7 +73,7 @@ function ResultCard({ j, onCheckup, onReport }: { j: UserJudgment; onCheckup: ()
         <h2>연구용 계산 결과</h2>
         {stageLine}
         <p style={{ margin: "0 0 6px", fontWeight: 700 }}>{j.expired ? "검사일로부터 2년이 지난 검사예요" : "아직 계산할 검사 결과가 없어요"}</p>
-        {j.reasons.map((r) => <p key={r} className="sub" style={{ margin: "0 0 8px" }}>{REASON_TEXT[r]}</p>)}
+        {j.reasons.map((r, i) => <p key={r} className="sub" style={{ margin: "0 0 8px" }}>{j.reasonTexts?.[i] ?? REASON_TEXT[r]}</p>)}
         <button className="ghost" style={{ width: "100%" }} onClick={onCheckup}>검사 결과 등록하기</button>
       </div>
     );
@@ -79,9 +85,9 @@ function ResultCard({ j, onCheckup, onReport }: { j: UserJudgment; onCheckup: ()
         <h2>연구용 계산 결과</h2>
         {stageLine}
         <p style={{ margin: "0 0 6px", fontWeight: 700 }}>이번에는 계산하지 않아요</p>
-        {j.reasons.map((r) => (
-          <div key={r} className={`notice ${r === "LDL_TG_OVER_400" || r === "LDL_GE_160" ? "warn" : ""}`}>
-            <span>ⓘ</span><span>{REASON_TEXT[r]}</span>
+        {j.reasons.map((r, i) => (
+          <div key={`${r}-${i}`} className={`notice ${r === "LDL_TG_OVER_400" || r === "LDL_GE_160" ? "warn" : ""}`}>
+            <span>ⓘ</span><span>{j.reasonTexts?.[i] ?? REASON_TEXT[r] ?? r}</span>
           </div>
         ))}
         {j.reasons.includes("TG_UNKNOWN") && <button className="ghost" style={{ width: "100%" }} onClick={onCheckup}>중성지방 상태 고치기</button>}
@@ -90,15 +96,15 @@ function ResultCard({ j, onCheckup, onReport }: { j: UserJudgment; onCheckup: ()
   }
 
   // B
-  if (!PREDICTION_ENABLED) {
-    // 실제 출시 모드: 내부 추론을 하지 않고 공통 건강관리 안내만 (SR-040)
+  if (!PREDICTION_ENABLED || j.predictionDisabled) {
+    // 실제 출시 모드: 내부 추론을 하지 않고 공통 건강관리 안내만 (SR-040). 서버도 같은 스위치로 예측을 막는다.
     return null;
   }
   if (j.failed || !j.result || j.result.probability == null) {
     return (
       <div className="card">
         <h2>연구용 계산 결과</h2>
-        <div className="notice warn"><span>!</span><span>지금은 계산하지 못했어요. 입력한 정보는 그대로 있고 다시 넣을 필요가 없어요. 챌린지와 기록은 계속 쓸 수 있어요.</span></div>
+        <div className="notice warn"><span>!</span><span>{j.serverNotices?.[0] ?? "지금은 계산하지 못했어요. 입력한 정보는 그대로 있고 다시 넣을 필요가 없어요. 챌린지와 기록은 계속 쓸 수 있어요."}</span></div>
       </div>
     );
   }

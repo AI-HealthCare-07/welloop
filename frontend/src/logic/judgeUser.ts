@@ -45,6 +45,12 @@ export interface UserJudgment {
   result: DemoResult | null;
   /** 추론 처리 오류 (REQ-PRED-012). 분기는 바꾸지 않는다 */
   failed: boolean;
+  /** 서버 판정(VITE_USE_MOCK=false)일 때: reasons와 같은 순서의 서버 사유 문구 */
+  reasonTexts?: string[];
+  /** 서버 판정: B인데 서버가 예측을 제공하지 않음 (출시 모드, SR-040) */
+  predictionDisabled?: boolean;
+  /** 서버 판정: 처리 실패·예측 미제공 안내 문구 */
+  serverNotices?: string[];
 }
 
 /** Q0~Q2 → 현재 폐경 단계 (§3.2 폐경 단계 확인 문항, REQ-ASMT-002·005). Q2는 Q1=3개월 미만일 때만 쓴다. */

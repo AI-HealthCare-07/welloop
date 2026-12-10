@@ -5,8 +5,10 @@ import { useApp } from "../state/AppState";
 // 멈추면 "끊겼어요" 대신 "다시 시작해요", 최고 기록은 남긴다 (설계서 6.4).
 // 연속 기록일·배지는 P2라 넣지 않았다.
 export function WeekStreak({ compact = false }: { compact?: boolean }) {
-  const { logs, selectedChallenges } = useApp();
-  const { current, best } = weekStreak(selectedChallenges, logs);
+  const { logs, selectedChallenges, live, server } = useApp();
+  // 서버 모드: GET /gamification/summary 의 연속 주
+  const g = server.gamification?.challenge_streak;
+  const { current, best } = live ? { current: g?.current_weeks ?? 0, best: g?.best_weeks ?? 0 } : weekStreak(selectedChallenges, logs);
   const text = current > 0 ? `${current}주째 이어가는 중` : "이번 주 다시 시작해요";
   const bestText = best > current ? ` · 최고 ${best}주` : "";
   if (compact) return <span className="chip">🔥 {text}{bestText}</span>;

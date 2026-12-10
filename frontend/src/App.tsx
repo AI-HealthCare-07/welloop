@@ -16,10 +16,13 @@ import MyHealth from "./screens/MyHealth";
 import DemoMode from "./screens/DemoMode";
 import { Login, Notifications, Settings } from "./screens/Account";
 import { CheckupInput, Report } from "./screens/Checkup";
+import { RequireActive, RestrictedRecords } from "./screens/Restricted";
 
 // 로그인한 사용자만 개인 기능에 들어간다 (REQ-AUTH-002). 백엔드 연결 전에는 가짜 로그인 상태로 확인한다.
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { auth } = useApp();
+  const { auth, server } = useApp();
+  // 서버 모드: 저장된 토큰으로 내 정보를 불러오는 동안은 로그인 화면으로 보내지 않는다
+  if (server.booting) return <div className="phone"><div className="content"><p className="sub">불러오는 중…</p></div></div>;
   return auth.email ? <>{children}</> : <Navigate to="/" replace />;
 }
 
@@ -44,27 +47,34 @@ function RequireHealthConsent({ children, name }: { children: ReactNode; name: s
   );
 }
 
+// 기록 탭: 제한 계정은 입력 폼 없이 본인 기록 열람·삭제만 (SR-037)
+function RecordsRoute() {
+  const { restricted } = useApp();
+  return restricted ? <RestrictedRecords /> : <Records />;
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Login />} />
       <Route path="/signup" element={<Onboarding />} />
       <Route element={<RequireAuth><MainLayout /></RequireAuth>}>
-        <Route path="/today" element={<Today />} />
-        <Route path="/challenges" element={<RequireHealthConsent name="챌린지"><Challenges /></RequireHealthConsent>} />
-        <Route path="/challenges/pick" element={<RequireHealthConsent name="맞춤 챌린지"><ChallengePicker /></RequireHealthConsent>} />
-        <Route path="/challenges/play/:code" element={<RequireHealthConsent name="챌린지"><ExerciseGame /></RequireHealthConsent>} />
-        <Route path="/challenges/diet" element={<DietCheck />} />
-        <Route path="/challenges/smoking" element={<RequireHealthConsent name="챌린지"><Smoking /></RequireHealthConsent>} />
+        {/* 제한 계정(REQ-AUTH-004)은 개인 기능 대신 안내를 본다. 기록 탭은 열람·삭제 전용, 설정·응급 안내는 그대로 */}
+        <Route path="/today" element={<RequireActive name="오늘"><Today /></RequireActive>} />
+        <Route path="/challenges" element={<RequireActive name="챌린지"><RequireHealthConsent name="챌린지"><Challenges /></RequireHealthConsent></RequireActive>} />
+        <Route path="/challenges/pick" element={<RequireActive name="맞춤 챌린지"><RequireHealthConsent name="맞춤 챌린지"><ChallengePicker /></RequireHealthConsent></RequireActive>} />
+        <Route path="/challenges/play/:code" element={<RequireActive name="챌린지"><RequireHealthConsent name="챌린지"><ExerciseGame /></RequireHealthConsent></RequireActive>} />
+        <Route path="/challenges/diet" element={<RequireActive name="식단 챌린지"><DietCheck /></RequireActive>} />
+        <Route path="/challenges/smoking" element={<RequireActive name="챌린지"><RequireHealthConsent name="챌린지"><Smoking /></RequireHealthConsent></RequireActive>} />
         <Route path="/challenges/smoking-help" element={<SmokingHelp />} />
-        <Route path="/challenges/report-card" element={<ReportCard />} />
+        <Route path="/challenges/report-card" element={<RequireActive name="생활통지표"><ReportCard /></RequireActive>} />
         <Route path="/challenges/guide" element={<ChallengeGuide />} />
-        <Route path="/records" element={<Records />} />
-        <Route path="/checkup" element={<CheckupInput />} />
+        <Route path="/records" element={<RecordsRoute />} />
+        <Route path="/checkup" element={<RequireActive name="검진 결과 넣기"><CheckupInput /></RequireActive>} />
         <Route path="/community" element={<Community />} />
-        <Route path="/my-health" element={<RequireHealthConsent name="내 건강"><MyHealth /></RequireHealthConsent>} />
-        <Route path="/report" element={<RequireHealthConsent name="건강관리 리포트"><Report /></RequireHealthConsent>} />
-        <Route path="/notifications" element={<Notifications />} />
+        <Route path="/my-health" element={<RequireActive name="내 건강"><RequireHealthConsent name="내 건강"><MyHealth /></RequireHealthConsent></RequireActive>} />
+        <Route path="/report" element={<RequireActive name="건강관리 리포트"><RequireHealthConsent name="건강관리 리포트"><Report /></RequireHealthConsent></RequireActive>} />
+        <Route path="/notifications" element={<RequireActive name="알림"><Notifications /></RequireActive>} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/emergency" element={<Emergency />} />
       </Route>

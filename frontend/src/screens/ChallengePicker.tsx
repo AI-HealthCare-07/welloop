@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { bpHoldInfo, recommend, type ChallengeView, type Code } from "../logic/challenges";
+import { type ChallengeView, type Code } from "../logic/challenges";
 import { shortLabel, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
+import { useBpHold, useChallengeViews } from "../state/views";
+import { ApiNotice, useAsync } from "../components/apiNotice";
 
 export const challengeIcon = { DIET: "🍱", ACTIVITY: "🏃", SMOKING: "🚭" } as const;
 
@@ -31,9 +33,10 @@ export function pausedText(v: ChallengeView): string {
  * 다음 날이 되어도 저절로 풀리지 않는다. 확인 버튼은 의료진 판단이나 면책 근거가 아니다.
  */
 export function BpHoldCard() {
-  const { assessment, logs, setLogs } = useApp();
+  const { setLogs, live, sv } = useApp();
+  const req = useAsync();
   const [asking, setAsking] = useState(false);
-  const hold = bpHoldInfo(assessment, logs);
+  const hold = useBpHold(); // 서버 모드: GET /safety/hold
   if (!hold) return null;
   const why = {
     HIGH: "매우 높은 혈압을 기록해서",
@@ -42,7 +45,10 @@ export function BpHoldCard() {
     CHECKUP: "검진 혈압이 기준 밖이라",
   }[hold.reason];
   const since = hold.since ? ` (${shortLabel(hold.since)}부터)` : "";
-  const resume = () => { setLogs((l) => ({ ...l, bpHold: null, bpResumeConfirmedOn: todayKey() })); setAsking(false); };
+  const resume = () => {
+    if (live) { req.run(async () => { await sv.resumeHold(); setAsking(false); }); return; } // POST /safety/hold/resume-confirm
+    setLogs((l) => ({ ...l, bpHold: null, bpResumeConfirmedOn: todayKey() })); setAsking(false);
+  };
 
   return (
     <div className="card">
@@ -66,6 +72,7 @@ export function BpHoldCard() {
       ) : (
         <button className="ghost" style={{ width: "100%" }} onClick={() => setAsking(true)}>의료진에게 재개 확인했어요</button>
       )}
+      <ApiNotice error={req.error} />
       <p className="sub" style={{ margin: "8px 0 0" }}>이 버튼은 사용자가 확인했다는 표시일 뿐, 의료진의 판단을 대신하거나 책임을 면제하는 확인이 아니에요.</p>
     </div>
   );
@@ -75,8 +82,15 @@ export function BpHoldCard() {
 // 동시에 하는 챌린지 수는 제한하지 않는다 (v0.3, TBD-012 제안).
 export default function ChallengePicker() {
   const nav = useNavigate();
-  const { assessment, profile, selectedChallenges, toggleChallenge, setSelected, logs, challengeNoticeSeen, markChallengeNotice } = useApp();
-  const list = recommend(assessment, profile, logs);
+  const { selectedChallenges, toggleChallenge, setSelected, challengeNoticeSeen, markChallengeNotice, live, sv } = useApp();
+  const list = useChallengeViews(); // 서버 모드: GET /challenges/recommendations (잠금 사유·근거 포함)
+  const req = useAsync();
+  // 서버 모드: 고른 대로 배정(POST /challenges/active)·뺀 것은 중단(PATCH STOP). SMK-10은 금연 출석부 시작 화면에서 배정한다.
+  const start = () => {
+    markChallengeNotice();
+    if (!live) { nav("/challenges"); return; }
+    req.run(async () => { await sv.commitChallenges(selectedChallenges); nav("/challenges"); });
+  };
 
   // 잠긴 챌린지는 조용히 빼지 않는다. 선택은 남겨 두고 "지금은 쉬어요"로 안내한다 (REQ-CHAL-008).
   // 잠긴 동안은 달성률·독려에서 빠지고, 제한이 풀리면 다시 이어 간다.
@@ -136,8 +150,9 @@ export default function ChallengePicker() {
         {allRecommended.some((c) => !selectedChallenges.includes(c)) && (
           <button className="ghost" onClick={() => setSelected([...new Set([...selectedChallenges, ...allRecommended])])}>추천 모두 함께 하기</button>
         )}
-        <button className="primary" disabled={!active.length} onClick={() => { markChallengeNotice(); nav("/challenges"); }}>이대로 시작할게요</button>
+        <button className="primary" disabled={!active.length || req.busy} onClick={start}>이대로 시작할게요</button>
       </div>
+      <ApiNotice error={req.error} />
     </>
   );
 }

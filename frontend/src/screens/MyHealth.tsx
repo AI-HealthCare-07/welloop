@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { GuidanceCard } from "../components/ui";
-import { api } from "../api/client";
+import { weeklyRatesFromDashboard } from "../api/engagement";
 import { buildGuidance } from "../logic/guidance";
 import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
 import { weeklyRates as w0 } from "../mocks/data";
@@ -11,11 +11,13 @@ import { useApp } from "../state/AppState";
 // 혈압·허리둘레·LDL은 사용자가 남긴 기록에서만 보여 주고, 없으면 "기록 없음"으로 둔다 (목업 값 미사용, REQ-DASH-005).
 export default function MyHealth() {
   const nav = useNavigate();
-  const { assessment, logs } = useApp();
-  const [weekly, setWeekly] = useState(w0);
+  const { assessment, logs, live, server, sv } = useApp();
+  // 서버 모드: GET /dashboard 의 challenge_achievement_trends. 목업 모드: 시드 주간 달성률
+  const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    api.weeklyChallengeRates().then(setWeekly);
-  }, []);
+    if (live) sv.loadDashboard().catch((e) => setErr(e?.detail ?? "대시보드를 불러오지 못했어요."));
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : w0;
 
   const t = todayKey();
   const bp = Array.from({ length: 14 }, (_, i) => {
@@ -42,6 +44,8 @@ export default function MyHealth() {
       <GuidanceCard items={buildGuidance(assessment)} />
       <div className="card">
         <h2>주간 달성률</h2>
+        {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}
+        {live && !err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>기록 없음 · 챌린지를 시작하면 주마다 쌓여요.</p>}
         <div className="bars">
           {weekly.map((w) => (
             <div key={w.week} className="bar">

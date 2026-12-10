@@ -2,17 +2,26 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { challengeIcon } from "./ChallengePicker";
 import { challenges, weeklyRates } from "../mocks/data";
-import { marbleCounts, recommend, weeklyProgress } from "../logic/challenges";
 import { todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
+import { useChallengeViews, useMarbles, useProgress } from "../state/views";
+import { weeklyRatesFromDashboard } from "../api/engagement";
+import { ApiNotice, useAsync } from "../components/apiNotice";
 
 // 생활통지표 (설계서 v0.3 5.8, 6.6). 내 기록만 보여주고 다른 사람과 비교하지 않는다 (REQ-GAME-003).
 export function ReportCard() {
   const nav = useNavigate();
-  const { assessment, profile, selectedChallenges, logs } = useApp();
-  const views = recommend(assessment, profile, logs).filter((v) => selectedChallenges.includes(v.code));
-  const m = marbleCounts(logs);
-  const recorded = weeklyRates.filter((w) => w.rate != null).length;
+  const { selectedChallenges, live, server, sv } = useApp();
+  const views = useChallengeViews().filter((v) => selectedChallenges.includes(v.code));
+  const m = useMarbles();
+  const weeklyProgress = useProgress();
+  const levelOf = (code: string) => server.active?.items.find((i) => i.code === code && i.status !== "ENDED")?.week_level ?? 1;
+  const req = useAsync();
+  // 서버 모드: 주간 달성률 이력은 대시보드(challenge_achievement_trends)에서, 단계 조정 제안은 GET /challenges/weekly-transition
+  useEffect(() => { if (live && !server.dashboard) sv.loadDashboard().catch(() => { /* 없으면 빈칸 */ }); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rates = live ? weeklyRatesFromDashboard(server.dashboard) : weeklyRates;
+  const recorded = rates.filter((w) => w.rate != null).length;
+  const suggestions = (server.transition?.items ?? []).filter((i) => i.suggestion_type && i.suggestion_type !== "MAINTAIN");
 
   return (
     <>
@@ -25,24 +34,42 @@ export function ReportCard() {
           <thead><tr><th>챌린지</th><th>이번 주</th><th>단계</th></tr></thead>
           <tbody>
             {views.map((v) => {
-              const p = weeklyProgress(v.code, logs);
+              const p = weeklyProgress(v.code);
               // 안전 조건으로 쉬는 챌린지는 미달성이 아니라 "쉬는 중" (REQ-CHAL-008)
               const cell = v.locked ? "쉬는 중" : p.rate == null ? (v.code === "SMK-10" ? p.label : "기록 없음") : `${Math.round(p.rate * 100)}%`;
               return (
                 <tr key={v.code}>
                   <td>{challengeIcon[v.category]} {v.title}</td>
                   <td>{cell}</td>
-                  <td>{v.levels ? "1단계" : "-"}</td>
+                  <td>{v.levels ? `${live ? levelOf(v.code) : 1}단계` : "-"}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <p className="paper-line">지난 5주 중 {recorded}주를 기록했어요. 기록하지 않은 주는 0점이 아니라 빈칸으로 남겨요.</p>
+        <p className="paper-line">지난 {live ? rates.length : 5}주 중 {recorded}주를 기록했어요. 기록하지 않은 주는 0점이 아니라 빈칸으로 남겨요.</p>
         <p className="paper-line">지금까지 모은 구슬 <b>{m.total}개</b> (유리 {m.glass} · 사이다 {m.cider} · 호박색 {m.amber})</p>
         <p className="paper-line">담임 한마디: {views.length ? "이번 주도 자기 속도로 잘 이어 가고 있어요." : "하고 싶은 챌린지를 골라 보세요."}</p>
       </div>
-      <p className="sub">단계 조정(3단계 100% 4주 → 유지 모드 등)은 주간 판정 로직이 연결되면 여기에 보여요.</p>
+      {!live ? (
+        <p className="sub">단계 조정(3단계 100% 4주 → 유지 모드 등)은 주간 판정 로직이 연결되면 여기에 보여요.</p>
+      ) : suggestions.length === 0 ? (
+        <p className="sub">이번 주 단계 조정 제안은 없어요. 새 단계는 제안을 받아들이면 다음 주 월요일부터 적용돼요.</p>
+      ) : (
+        <div className="card">
+          <h2>단계 조정 제안</h2>
+          {suggestions.map((s) => (
+            <div key={s.user_challenge_id} className="diet-row">
+              <div style={{ minWidth: 0 }}><div className="t">{s.title}</div><div className="d">{s.message}</div></div>
+              <div className="seg mini">
+                <button disabled={req.busy} onClick={() => req.run(() => sv.decideTransition(s.user_challenge_id, true))}>좋아요</button>
+                <button disabled={req.busy} onClick={() => req.run(() => sv.decideTransition(s.user_challenge_id, false))}>그대로</button>
+              </div>
+            </div>
+          ))}
+          <ApiNotice error={req.error} />
+        </div>
+      )}
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
     </>
   );

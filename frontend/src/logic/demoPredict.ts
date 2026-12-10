@@ -34,7 +34,8 @@ export interface DemoResult {
   horizonYears: number;
   outcome: string;
   probability: number | null;
-  contributions: { baselineProbability: number; items: { feature: string; value: number }[] } | null;
+  // 기준 확률(baseline)은 화면에 보여 주지 않으므로(SR-012) 결과에 담지 않는다
+  contributions: { items: { feature: string; value: number }[] } | null;
   ldlPercentile: Percentile | null;
   notes: string[];
 }
@@ -164,7 +165,6 @@ export function predictDemo(inp: DemoInput): DemoResult {
   const by = Object.fromEntries(model.features.map((f, i) => [f, phi[i]]));
   result.probability = round4(sigmoid(model.intercept + phi.reduce((s, v) => s + v, 0)));
   result.contributions = {
-    baselineProbability: round4(sigmoid(model.intercept)),
     items: [
       { feature: "LDL-C 백분위", value: round4(by.z) },
       { feature: "나이", value: round4(by.age) },

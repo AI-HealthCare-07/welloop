@@ -11,6 +11,8 @@ import { ageOn } from "../logic/dates";
 import { checkBody, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
 import { useApp } from "../state/AppState";
 import type { Sex } from "../types";
+import { ApiError } from "../api/client";
+import { ApiNotice, useAsync } from "../components/apiNotice";
 
 const yn = [
   { value: "YES" as const, label: "예" },
@@ -22,7 +24,10 @@ const STEPS = 8;
 
 export default function Onboarding() {
   const nav = useNavigate();
-  const { profile, setProfile, assessment: a, update, setAssessment, finishOnboarding, onboarded, auth, login } = useApp();
+  const { profile, setProfile, assessment: a, update, setAssessment, finishOnboarding, onboarded, auth, login, live, sv } = useApp();
+  const req = useAsync();
+  // CONFIRM_REQUIRED(오타 재확인 구간)이면 사용자가 확인한 뒤 confirm 플래그를 켜고 같은 요청을 다시 보낸다
+  const [retry, setRetry] = useState<(() => void) | null>(null);
   const [step, setStep] = useState(0);
   const [showExample, setShowExample] = useState(false);
   // 처음 가입이면 성별·생년월일을 미리 채우지 않는다 (직접 선택)
@@ -58,14 +63,44 @@ export default function Onboarding() {
   const skipQ = a.menstrual_confounder !== "NONE"; // Q0 해당·모름 → Q1·Q2 생략
 
   const finish = (to = "/today") => { finishOnboarding(); nav(to); };
+  /**
+   * 서버 모드: 초기 평가(POST /questionnaires)를 보내고, 검사 결과가 있으면 이어서 저장(POST/PATCH /checkups)한 뒤 이동한다.
+   * 키·체중·검사값의 '맞아요' 확인은 confirm_extreme_value로 보낸다.
+   */
+  const submitLive = (to: string, checkup: typeof ck.value | null, confirmBody: boolean, confirmCk: boolean) => {
+    setRetry(null);
+    req.run(async () => {
+      try {
+        await sv.submitAssessment({ ...a, height_cm: h, weight_kg: w }, confirmBody);
+      } catch (e) {
+        if (e instanceof ApiError && e.needsConfirm) setRetry(() => () => submitLive(to, checkup, true, confirmCk));
+        throw e;
+      }
+      if (checkup) {
+        try {
+          await sv.saveCheckup(checkup, confirmCk);
+        } catch (e) {
+          if (e instanceof ApiError && e.needsConfirm) setRetry(() => () => req.run(async () => { await sv.saveCheckup(checkup, true); finish(to); }));
+          throw e;
+        }
+      }
+      finish(to);
+    });
+  };
   const next = () => {
     switch (step) {
       case 0:
         if (!step0Ok) return;
+        if (live) {
+          if (needAccount) req.run(async () => { await sv.signUp(email, pw, { sex: sex as Sex, birth_date: birth }); setStep(1); }); // POST /auth/signup → /auth/login
+          else setStep(1);
+          return;
+        }
         if (needAccount) login(email, "EMAIL");
         setProfile({ sex: sex as Sex, birth_date: birth });
         return setStep(1);
       case 1:
+        if (live) { req.run(async () => { await sv.saveConsents(agreePrivacy, true); setStep(2); }); return; } // POST /consents
         update("consent_health_data", true);
         return setStep(2);
       case 2:
@@ -76,7 +111,10 @@ export default function Onboarding() {
         setAssessment({ ...a, height_cm: h, weight_kg: w });
         return setStep(6);
       case 7:
-        if (!hasCheckup) { update("checkup", null); return finish(); }
+        if (!hasCheckup) {
+          if (live) return submitLive("/today", null, bodyAck, false);
+          update("checkup", null); return finish();
+        }
         setCkTried(true);
         if (ck.reject.length || (ck.confirm.length && !ckAck)) return;
         return setReviewing(true);
@@ -89,6 +127,7 @@ export default function Onboarding() {
     setStep(step === 4 && skipQ ? 2 : Math.max(0, step - 1));
   };
   const saveCheckup = () => {
+    if (live) return submitLive("/today", ck.value, bodyAck, ckAck);
     setAssessment({ ...a, checkup: ck.value, checkup_history: withHistory(a.checkup, a.checkup_history, ck.value) });
     finish();
   };
@@ -112,7 +151,7 @@ export default function Onboarding() {
               <h2>계정 만들기</h2>
               <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               <label className="field" style={{ marginTop: 10 }}>비밀번호 (8자 이상)<input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
-              <p className="sub" style={{ margin: "8px 0 0" }}>지금은 프로토타입이라 실제 계정은 만들어지지 않아요.</p>
+              <p className="sub" style={{ margin: "8px 0 0" }}>{live ? "대문자·소문자·숫자·특수문자를 하나씩 넣어 주세요." : "지금은 프로토타입이라 실제 계정은 만들어지지 않아요."}</p>
             </div>
           )}
           <div className="card">
@@ -292,7 +331,7 @@ export default function Onboarding() {
           </div>
           {hasCheckup && (
             <div className="card">
-              <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => finish("/checkup")}>결과지 사진·PDF로 넣기 (REQ-ASMT-008) ›</button>
+              <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => (live ? submitLive("/checkup", null, bodyAck, false) : finish("/checkup"))}>결과지 사진·PDF로 넣기 (REQ-ASMT-008) ›</button>
               <CheckupFields draft={draft} setDraft={setDraft} />
               {ckTried && <DraftChecks reject={ck.reject} confirm={ck.confirm} ack={ckAck} onAck={setCkAck} />}
             </div>
@@ -306,10 +345,13 @@ export default function Onboarding() {
     <div className="phone">
       <TopBar right={<button className="icon-btn" onClick={() => nav("/demo")} aria-label="교육용 시연">▷</button>} />
       <Progress total={STEPS} current={step} />
-      <div className="content">{body0}</div>
+      <div className="content">
+        {body0}
+        <ApiNotice error={req.error} onConfirm={retry ?? undefined} />
+      </div>
       <div className="footer">
         {primary && (
-          <button className="primary" disabled={disabled} onClick={next}>
+          <button className="primary" disabled={disabled || req.busy} onClick={next}>
             {primary}
           </button>
         )}
@@ -318,7 +360,10 @@ export default function Onboarding() {
             <button className="link" onClick={() => nav("/")}>이미 계정이 있어요 · 로그인 ›</button>
           </div>
         ) : step === 1 ? (
-          <button className="link" disabled={!agreePrivacy} onClick={() => { update("consent_health_data", false); finish(); }}>
+          <button className="link" disabled={!agreePrivacy || req.busy} onClick={() => {
+            if (live) { req.run(async () => { await sv.saveConsents(true, false); finish(); }); return; } // HEALTH_DATA 미동의로 저장
+            update("consent_health_data", false); finish();
+          }}>
             건강정보 동의 없이 시작하기 (건강 기능 제한)
           </button>
         ) : (

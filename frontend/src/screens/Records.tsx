@@ -6,12 +6,17 @@ import { bpLevel, latestHomeBp } from "../logic/challenges";
 import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { BpHold, BpTiming, PracticeLogs, YesNoUnknown } from "../types";
+import { ApiError, type SafetyAlertLike } from "../api/client";
+import { ApiNotice, SafetyAlertNotice, useAsync } from "../components/apiNotice";
+import { TIMING_TO_DTO, measuredAt } from "../api/healthLogs";
+import type { BpLogSaved } from "../api/types";
 
 // 기록 탭: 혈압·허리둘레·체중·증상(MRS)·LDL, 복약, 수면. 수면은 챌린지가 아닌 건강 기록이다.
 // 기록이 없는 지표는 목업 값 대신 "기록 없음"으로 보여 준다 (REQ-LOG-006, REQ-DASH-005).
 export default function Records() {
   const nav = useNavigate();
-  const { assessment, logs, update } = useApp();
+  const { assessment, logs, update, live, sv } = useApp();
+  const med = useAsync();
   const t = todayKey();
   const bp = latestHomeBp(logs);
   const waist = latestOf(logs.waistLog);
@@ -70,8 +75,9 @@ export default function Records() {
         <Segmented<YesNoUnknown>
           options={[{ value: "YES", label: "먹어요" }, { value: "NO", label: "안 먹어요" }, { value: "UNKNOWN", label: "모름" }]}
           value={assessment.lipid_med}
-          onChange={(v) => update("lipid_med", v)}
+          onChange={(v) => (live ? med.run(() => sv.setMedication(v)) : update("lipid_med", v))} // 서버: PATCH /medication-status
         />
+        <ApiNotice error={med.error} />
         <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>지금 먹는지만 남겨요. 약을 바꾸거나 끊는 건 의료진과 상의해요.</p>
       </div>
       <div className="card">
@@ -146,7 +152,10 @@ type BpResultState = { level: ReturnType<typeof bpLevel>; timing: BpTiming; rele
 // - 고혈압 관련 증상 + 방금 잰 SBP>180 또는 DBP>120이면 즉시 119. 저혈압 일반 증상은 재측정·진료 안내.
 function HomeBpCard() {
   const nav = useNavigate();
-  const { logs, setLogs } = useApp();
+  const { logs, setLogs, live, sv } = useApp();
+  const req = useAsync();
+  const [saved, setSaved] = useState<BpLogSaved | null>(null);
+  const [rejectAlert, setRejectAlert] = useState<SafetyAlertLike | null>(null); // 400 본문의 safety_alert
   const t = todayKey();
   const [sbp, setSbp] = useState("");
   const [dbp, setDbp] = useState("");
@@ -172,19 +181,58 @@ function HomeBpCard() {
 
   // 응급 판단에는 입력 범위 밖 수치도 쓴다 (검증 통과가 응급 안내의 선행 조건이 아님, §3.5)
   const rawS = /^\d+$/.test(sbp) ? s : null, rawD = /^\d+$/.test(dbp) ? d : null;
-  const currentHigh = timing === "NOW" && ((rawS != null && rawS > 180) || (rawD != null && rawD > 120));
-  const emergency = (q1 === "YES" && (currentHigh || q1Acute === "YES")) || (q2 === "YES" && q2Acute === "YES");
+  // 혈압 구간별 증상 문진 (12/10 구조 변경): 두 값을 다 넣은 뒤 고혈압 구간이면 ①만, 저혈압 구간이면 ②만, 그 외는 생략.
+  // 갑작스러운 흉통·마비 같은 공통 응급 증상은 혈압과 무관하므로 오늘 화면의 상시 119 안내로 분리했다.
+  const bothRaw = rawS != null && rawD != null;
+  const rangeHigh = bothRaw && (rawS! > 180 || rawD! > 120);
+  const rangeLow = bothRaw && !rangeHigh && (rawS! < 90 || rawD! < 60);
+  const currentHigh = timing === "NOW" && rangeHigh;
+  const emergency = (rangeHigh && q1 === "YES" && (currentHigh || q1Acute === "YES")) || (rangeLow && q2 === "YES" && q2Acute === "YES");
+
+  // 구간이 바뀌면 이전 구간의 증상 답은 지운다 (다른 구간 답이 판정에 섞이지 않게)
+  const range = rangeHigh ? "HIGH" : rangeLow ? "LOW" : "OK";
+  useEffect(() => {
+    if (range !== "HIGH") { setQ1(null); setQ1Acute(null); }
+    if (range !== "LOW") { setQ2(null); setQ2Acute(null); }
+  }, [range]);
 
   // 응급 의심이면 관련 챌린지·독려를 멈춘다 (SR-035). 저장 여부와 관계없다.
   useEffect(() => {
     if (emergency && logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
   }, [emergency]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const changed = () => { setResult(null); setTypoOk(false); };
+  const changed = () => { setResult(null); setSaved(null); setTypoOk(false); };
 
-  const save = () => {
+  const save = (confirm = typoOk) => {
     if (!timing) return;
     const day = timing === "NOW" || timing === "TODAY" ? t : timing === "DAYS_1_2" ? addDays(t, -Number(pastDay)) : oldDate;
+    if (live) {
+      // POST /blood-pressure-logs. 증상 답은 판정에만 쓰고 저장하지 않는다. 안전 안내는 서버 safety_alert를 먼저 보여 준다.
+      // 응답이 오면 다른 API(다시 불러오기)를 기다리지 않고 바로 안내를 띄운다 (sv.addBp가 응답을 먼저 돌려준다).
+      // 입력이 거부된 400이어도 본문에 safety_alert가 있으면 응급 안내를 먼저 보여 준다.
+      setResult(null);
+      setSaved(null);
+      setRejectAlert(null);
+      req.run(async () => {
+        const r = await sv.addBp({
+          measured_at: measuredAt(day, timing),
+          pressure_systolic: s,
+          pressure_diastolic: d,
+          measure_timing: TIMING_TO_DTO[timing],
+          confirm_extreme_value: confirm,
+          has_emergency_symptom: emergency,
+          high_bp_symptom: !rangeHigh || q1 == null ? null : q1 === "YES",
+          high_bp_symptom_acute: !rangeHigh || q1Acute == null ? null : q1Acute === "YES",
+          low_bp_symptom: !rangeLow || q2 == null ? null : q2 === "YES",
+          low_bp_symptom_acute: !rangeLow || q2Acute == null ? null : q2Acute === "YES",
+        }).catch((e: unknown) => {
+          if (e instanceof ApiError && e.safetyAlert) setRejectAlert(e.safetyAlert);
+          throw e;
+        });
+        setSaved(r);
+      });
+      return;
+    }
     const at = timing === "NOW" ? new Date().toTimeString().slice(0, 5) : "";
     const level = bpLevel(s, d);
     const { released, hold } = nextHold(logs.bpHold, level, timing, day);
@@ -250,7 +298,8 @@ function HomeBpCard() {
       {(timing === "TODAY" || timing === "DAYS_1_2") && <p className="sub" style={{ margin: "6px 0 0" }}>기록은 남기고, 지금 상태는 다시 재서 '방금'으로 넣어 주세요.</p>}
       {timing === "DAYS_3_PLUS" && <p className="sub" style={{ margin: "6px 0 0" }}>지난 수치로는 지금 상태를 판단하지 않아요. 기록만 남겨요.</p>}
 
-      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>지금 이런 증상이 있나요? ①</p>
+      {rangeHigh && (<>
+      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>혈압이 높아요. 지금 이런 증상이 있나요?</p>
       <p className="sub" style={{ margin: "0 0 6px" }}>가슴 통증 · 숨이 참 · 등 통증 · 저린 느낌(감각이 둔해짐) · 갑자기 팔·다리에 힘이 빠짐 · 앞이 다르게 보임 · 갑자기 말이 어눌해지거나 상황에 맞지 않는 말을 함</p>
       {yn(q1, (v) => { setQ1(v); setQ1Acute(null); })}
       {q1 === "YES" && !currentHigh && (
@@ -262,8 +311,10 @@ function HomeBpCard() {
           )}
         </>
       )}
+      </>)}
 
-      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>지금 이런 증상이 있나요? ②</p>
+      {rangeLow && (<>
+      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>혈압이 낮아요. 지금 이런 증상이 있나요?</p>
       <p className="sub" style={{ margin: "0 0 6px" }}>정신이 혼란스러움 · 어지러움 · 메스꺼움 · 기절 · 피로 · 목이나 허리 통증 · 두통 · 흐릿하게 보임 · 가슴 두근거림</p>
       {yn(q2, (v) => { setQ2(v); setQ2Acute(null); })}
       {q2 === "YES" && (
@@ -275,12 +326,35 @@ function HomeBpCard() {
           )}
         </>
       )}
+      </>)}
 
-      <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave} onClick={save}>저장하기</button>
-      <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>
+      <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave || req.busy} onClick={() => save()}>저장하기</button>
+      {(rangeHigh || rangeLow) && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
 
       {result && <BpResult r={result} />}
+      <SafetyAlertNotice alert={rejectAlert} onEmergency={() => nav("/emergency")} />
+      <ApiNotice error={req.error} onConfirm={() => save(true)} />
+      {saved && <LiveBpResult r={saved} onEmergency={() => nav("/emergency")} />}
     </div>
+  );
+}
+
+/** 서버 모드 저장 결과: safety_alert(119·재측정·연락 안내)를 맨 먼저, 그다음 안내·경고·제한 해제 여부 */
+function LiveBpResult({ r, onEmergency }: { r: BpLogSaved; onEmergency: () => void }) {
+  const a = r.safety_alert;
+  return (
+    <>
+      <SafetyAlertNotice alert={a} onEmergency={onEmergency} />
+      <div className="notice" style={{ marginTop: 10 }}>
+        <span>✓</span>
+        <span>
+          {r.notice ?? "혈압을 기록했어요."}
+          {r.warnings.includes("LOW_PULSE_PRESSURE") && " 위·아래 차이가 10 미만이에요."}
+          {r.hold_released && " 다시 잰 혈압이 기준 안이라 몸을 움직이는 챌린지를 다시 할 수 있어요."}
+          {r.safety_hold.held && !a && " 혈압 안전 제한은 아직 유지 중이에요."}
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -336,7 +410,8 @@ function BpResult({ r }: { r: BpResultState }) {
 // 허리둘레(실측)·체중 일상 기록 (REQ-LOG-002, IN-063, §3.6).
 // 키(IN-041)가 있으면 BMI 13 미만·50 초과, 허리둘레가 키의 80% 초과일 때 재확인한다. 키가 없으면 교차검증은 생략한다.
 function BodyCard({ weight }: { weight: { date: string; v: number } | null }) {
-  const { setLogs, assessment } = useApp();
+  const { setLogs, assessment, live, sv } = useApp();
+  const req = useAsync();
   const t = todayKey();
   const [day, setDay] = useState(t);
   const [waist, setWaist] = useState("");
@@ -355,7 +430,25 @@ function BodyCard({ weight }: { weight: { date: string; v: number } | null }) {
   const dateOk = day >= addDays(t, -365) && day <= t;
   const canSave = any && !bad && (!needTypo || typoOk) && dateOk;
 
-  const save = () => {
+  const save = (confirm = typoOk) => {
+    if (live) {
+      // POST /health-logs (실측 허리둘레·체중). 오타 재확인·키 교차검증은 서버 CONFIRM_REQUIRED로도 온다.
+      req.run(async () => {
+        try {
+          await sv.addHealthLog({
+            log_date: day,
+            waist_size: wr !== "EMPTY" ? Number(waist) : null,
+            weight: kr !== "EMPTY" ? Number(kg) : null,
+            confirm_extreme_value: confirm,
+          });
+        } catch (e) {
+          if (e instanceof ApiError && e.needsConfirm) setTypoOk(false);
+          throw e;
+        }
+        setSaved(true); setWaist(""); setKg(""); setTypoOk(false);
+      });
+      return;
+    }
     setLogs((l) => ({
       ...l,
       ...(wr !== "EMPTY" ? { waistLog: { ...(l.waistLog ?? {}), [day]: Number(waist) } } : {}),
@@ -388,7 +481,8 @@ function BodyCard({ weight }: { weight: { date: string; v: number } | null }) {
           </span>
         </div>
       )}
-      <button className="primary" style={{ width: "100%", marginTop: 6 }} disabled={!canSave} onClick={save}>저장하기</button>
+      <button className="primary" style={{ width: "100%", marginTop: 6 }} disabled={!canSave || req.busy} onClick={() => save()}>저장하기</button>
+      <ApiNotice error={req.error} onConfirm={() => save(true)} />
       {saved && <div className="notice" style={{ marginTop: 10 }}><span>✓</span><span>기록했어요.</span></div>}
     </div>
   );

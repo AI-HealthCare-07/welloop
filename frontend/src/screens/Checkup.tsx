@@ -1,11 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
 import { checkBody, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
-import { todayKey } from "../logic/dates";
+import { addDays, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
+import { ApiNotice, useAsync } from "../components/apiNotice";
+import { tgFromDto } from "../api/assessment";
+import { createReport } from "../api/engagement";
+import type { ReportDetail } from "../api/types";
 
 // TG 상태 표시는 입력·확인·리포트 모두 '미확인'으로 맞춘다 (IN-032)
 export const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
@@ -173,7 +177,9 @@ export function CheckupGuide() {
 // - PDF 비밀번호는 요청 본문으로만 보낸다 (쿼리스트링 금지).
 export function CheckupInput() {
   const nav = useNavigate();
-  const { assessment, update, setAssessment } = useApp();
+  const { assessment, update, setAssessment, live, sv, server } = useApp();
+  const req = useAsync();
+  const [saved, setSaved] = useState<string | null>(null);
   const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
   const [pdfPw, setPdfPw] = useState("");
@@ -193,7 +199,16 @@ export function CheckupInput() {
     if (v.reject.length || (v.confirm.length && !ack)) return;
     setStep("confirm");
   };
-  const save = () => {
+  const save = (confirm = ack) => {
+    if (live) {
+      // POST /checkups(새 검사일) 또는 PATCH /checkups/{id}(같은 검사일). 서버 검증 문구·재확인을 그대로 보여 준다.
+      req.run(async () => {
+        const r = await sv.saveCheckup(v.value, confirm);
+        if (r.safety_alert?.message) setSaved(r.safety_alert.message); // 의료기관 상담 안내(SR-014)를 먼저 보여 준다
+        else nav("/today");
+      });
+      return;
+    }
     setAssessment({
       ...assessment,
       checkup: v.value,
@@ -234,7 +249,21 @@ export function CheckupInput() {
             <button className="choice" onClick={() => setStep("form")}>⌨ 직접 입력하기</button>
           </div>
           <CheckupGuide />
-          {(assessment.checkup_history?.length ?? 0) > 0 && (
+          {live ? (
+            server.checkupItems.length > 0 && (
+              // 서버 모드: 등록한 검사 전부 (최신 포함). 잘못 넣은 기록은 지울 수 있다 (DELETE /checkups/{id}, 변경 이력은 서버가 남김)
+              <div className="card">
+                <h2>등록한 검사 기록</h2>
+                {server.checkupItems.map((r) => (
+                  <div key={r.record_id} className="diet-row">
+                    <div className="t">{r.checkup_date} · LDL {r.ldl_cholesterol ?? "-"} mg/dL · 중성지방 {TG_LABEL[tgFromDto(r.tg_status)]}</div>
+                    <button className="link" disabled={req.busy} onClick={() => req.run(() => sv.deleteCheckup(r.record_id))}>지우기</button>
+                  </div>
+                ))}
+                <ApiNotice error={req.error} />
+              </div>
+            )
+          ) : (assessment.checkup_history?.length ?? 0) > 0 && (
             <div className="card">
               <h2>이전 검사 기록</h2>
               <ul className="plain" style={{ margin: 0 }}>
@@ -257,7 +286,10 @@ export function CheckupInput() {
           </ul>
           <p className="sub" style={{ margin: "0 0 10px" }}>동의하지 않아도 직접 입력은 쓸 수 있어요. 설정 › 동의 관리에서 철회할 수 있어요.</p>
           <div className="grid2">
-            <button className="primary" onClick={() => { update("consent_image_processing", true); setStep("pick"); }}>동의하고 올리기</button>
+            <button className="primary" onClick={() => {
+              if (live) { req.run(async () => { await sv.setConsent("IMAGE_PROCESSING", true); setStep("pick"); }); return; }
+              update("consent_image_processing", true); setStep("pick");
+            }}>동의하고 올리기</button>
             <button className="ghost" onClick={() => setStep("form")}>직접 입력할게요</button>
           </div>
         </div>
@@ -284,14 +316,21 @@ export function CheckupInput() {
         </div>
       )}
 
-      {step === "confirm" && <CheckupConfirm value={v.value} onSave={save} onEdit={() => setStep("form")} />}
+      {step === "confirm" && !saved && <CheckupConfirm value={v.value} onSave={() => save()} onEdit={() => setStep("form")} />}
+      {step === "confirm" && <ApiNotice error={req.error} onConfirm={() => save(true)} />}
+      {saved && (
+        <div className="card">
+          <div className="notice warn"><span>ⓘ</span><span>{saved}</span></div>
+          <button className="primary" style={{ width: "100%" }} onClick={() => nav("/today")}>저장했어요 · 오늘 화면으로</button>
+        </div>
+      )}
     </>
   );
 }
 
 // 건강관리 리포트 (REQ-RPT-001·002). AI 예측 결과는 넣지 않는다. 미입력은 0·정상으로 쓰지 않는다.
 export function Report() {
-  const { assessment } = useApp();
+  const { assessment, live } = useApp();
   const [period, setPeriod] = useState<"1M" | "3M" | "6M" | "1Y">("1Y");
   const c = assessment.checkup;
   const bp = bpSeries.filter((d) => d.sbp != null);
@@ -303,7 +342,7 @@ export function Report() {
       <h1>건강관리 리포트</h1>
       <Segmented options={[{ value: "1M", label: "1개월" }, { value: "3M", label: "3개월" }, { value: "6M", label: "6개월" }, { value: "1Y", label: "1년" }]} value={period} onChange={setPeriod} />
       <div className="notice" style={{ marginTop: 10 }}><span>ⓘ</span><span>내가 기록한 내용을 모은 의료진 상담용 참고 자료예요. 진단이나 평가가 아니에요.</span></div>
-      <div className="card">
+      {live ? <LiveReport period={period} /> : <div className="card">
         <table className="ledger plain-table">
           <tbody>
             <tr><td>LDL 콜레스테롤</td><td>{c?.ldl != null ? `${c.ldl} mg/dL (${c.exam_date ?? "검사일 미입력"})` : "미입력"}</td></tr>
@@ -315,8 +354,43 @@ export function Report() {
             <tr><td>챌린지 (기록한 주)</td><td>{rated.length}주 · 평균 {avg(rated.map((w) => w.rate!))}%</td></tr>
           </tbody>
         </table>
-      </div>
+      </div>}
       <button className="ghost" style={{ width: "100%" }} disabled title="REQ-RPT-003 P2 · TBD-024">PDF로 받기 (P2, 준비 중)</button>
     </>
+  );
+}
+
+const PERIOD_DAYS = { "1M": 30, "3M": 91, "6M": 182, "1Y": 365 } as const;
+
+/** 서버 모드 리포트: POST /reports (기간) → 요약. 미입력 항목은 서버 unrecorded_label("미입력")로 보여 준다 (REQ-RPT-002). */
+function LiveReport({ period }: { period: keyof typeof PERIOD_DAYS }) {
+  const { live } = useApp();
+  const req = useAsync();
+  const [r, setR] = useState<ReportDetail | null>(null);
+  useEffect(() => {
+    if (!live) return;
+    const t = todayKey();
+    req.run(async () => setR(await createReport(addDays(t, -PERIOD_DAYS[period]), t)));
+  }, [period]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!r) return <><ApiNotice error={req.error} />{req.busy && <p className="sub">리포트를 만드는 중…</p>}</>;
+  const none = r.unrecorded_label;
+  const s = r.summary;
+  const lip = s.lipid_summary, bp = s.home_bp_summary, body = s.body_composition_summary, life = s.lifestyle_summary;
+  const med = s.medication_summary?.lipid_lowering_med;
+  return (
+    <div className="card">
+      <table className="ledger plain-table">
+        <tbody>
+          <tr><td>LDL 콜레스테롤</td><td>{lip?.ldl_cholesterol != null ? `${lip.ldl_cholesterol} mg/dL (${lip.latest_checkup_date})` : none}</td></tr>
+          <tr><td>중성지방</td><td>{lip ? TG_LABEL[tgFromDto(lip.tg_status)] : none}</td></tr>
+          <tr><td>혈압 (기록 {bp?.measured_days ?? 0}일)</td><td>{bp?.avg_systolic != null ? `평균 ${Math.round(bp.avg_systolic)}/${Math.round(bp.avg_diastolic ?? 0)} mmHg` : none}</td></tr>
+          <tr><td>허리둘레</td><td>{body?.latest_waist_cm != null ? `${body.latest_waist_cm} cm${body.waist_change_cm != null ? ` (${body.waist_change_cm > 0 ? "+" : ""}${body.waist_change_cm} cm)` : ""}` : none}</td></tr>
+          <tr><td>폐경 증상 (MRS)</td><td>{none} (준비 중)</td></tr>
+          <tr><td>콜레스테롤 약</td><td>{med ? { YES: "복용 중", NO: "복용 안 함", UNKNOWN: "모름" }[med] : none}</td></tr>
+          <tr><td>챌린지 (기록한 주)</td><td>{life?.avg_weekly_challenge_rate != null ? `${life.rated_weeks}주 · 평균 ${Math.round(life.avg_weekly_challenge_rate)}%` : none}</td></tr>
+        </tbody>
+      </table>
+      <p className="sub" style={{ margin: "8px 0 0" }}>{r.disclaimer}</p>
+    </div>
   );
 }
