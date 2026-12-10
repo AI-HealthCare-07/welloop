@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Segmented } from "../components/ui";
+import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
 import { checkBody, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
 import { addDays, todayKey } from "../logic/dates";
@@ -299,7 +299,7 @@ export function CheckupInput() {
         <div className="card">
           <h2>PDF에 비밀번호가 있나요?</h2>
           <p className="sub" style={{ margin: "0 0 8px" }}>공단에서 받은 PDF는 보통 생년월일 6자리예요. 비밀번호는 파일을 여는 데만 쓰고 저장하지 않아요.</p>
-          <input type="password" inputMode="numeric" value={pdfPw} onChange={(e) => setPdfPw(e.target.value)} aria-label="PDF 비밀번호" />
+          <PasswordInput inputMode="numeric" value={pdfPw} onChange={setPdfPw} aria-label="PDF 비밀번호" />
           <div className="grid2" style={{ marginTop: 10 }}>
             <button className="primary" onClick={() => { setPdfPw(""); recognize("pdf"); }}>읽기</button>
             <button className="ghost" onClick={() => { setPdfPw(""); recognize("pdf"); }}>비밀번호 없음</button>
