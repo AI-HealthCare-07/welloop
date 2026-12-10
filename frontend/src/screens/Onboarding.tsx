@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { ConfounderExamples } from "../components/confounderExamples";
 import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../components/ui";
 import { CheckupConfirm, CheckupFields, CheckupGuide, DraftChecks, toDraft, validateDraft, type CheckupDraft } from "./Checkup";
-import { ageOn } from "../logic/dates";
+import { BIRTH_MIN, ageOn, isValidBirth, todayKey } from "../logic/dates";
 import { checkBody, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
 import { useApp } from "../state/AppState";
 import type { Sex } from "../types";
@@ -52,9 +52,10 @@ export default function Onboarding() {
   const [reviewing, setReviewing] = useState(false);
   const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setCkAck(false); };
 
-  const age = birth ? ageOn(birth) : null;
+  // 연도 5자리·미래 날짜 등 잘못된 값이면 "확인해 주세요" 하나만 보여 주고, 나이 판정은 올바른 값일 때만
+  const futureBirth = !!birth && !isValidBirth(birth);
+  const age = birth && !futureBirth ? ageOn(birth) : null;
   const tooYoung = age != null && age < 19; // 만 19세 미만 가입 불가 (REQ-AUTH-001)
-  const futureBirth = !!birth && new Date(birth) > new Date();
   const accountOk = !needAccount || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && pw.length >= 8);
   const step0Ok = accountOk && sex !== "" && !!birth && !tooYoung && !futureBirth;
 
@@ -173,10 +174,10 @@ export default function Onboarding() {
             />
             <label className="field" style={{ marginTop: 12 }}>
               생년월일 (필수)
-              <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} />
+              <input type="date" min={BIRTH_MIN} max={todayKey()} value={birth} onChange={(e) => setBirth(e.target.value)} />
             </label>
             {tooYoung && <div className="notice warn" style={{ marginTop: 10 }}>만 19세 이상만 가입할 수 있어요.</div>}
-            {futureBirth && <div className="notice warn" style={{ marginTop: 10 }}>생년월일을 확인해 주세요.</div>}
+            {futureBirth && <div className="notice warn" style={{ marginTop: 10 }}>생년월일을 확인해 주세요. 연도는 4자리(예: 1975)로 넣어요.</div>}
             {!step0Ok && !tooYoung && !futureBirth && <p className="sub" style={{ margin: "10px 0 0" }}>{needAccount ? "이메일·비밀번호, " : ""}성별, 생년월일을 넣어야 시작할 수 있어요.</p>}
           </div>
         </>
