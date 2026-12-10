@@ -214,7 +214,7 @@
 // ===== 검진 혈압 이완기 추가 (2026-12-10, 요구사항 PR #157 IN-064·SR-035 정합) =====
 // 1. checkup_records.pressure_diastolic 재추가. 검진 혈압은 선택 입력이지만 넣으면 수축기·이완기 둘 다 필수, 결과지 인식(OCR) 추출 항목에도 포함
 // 2. 검진일(checkup_date)을 혈압 측정일로 봄. 가정혈압(blood_pressure_logs)과 테이블로 출처 구분, 혈압 추이에는 함께 보여 주고 주간 평균은 가정혈압만
-// 3. 검진 혈압은 검진일 기준으로 측정 시점을 분류하되, 검진 혈압만으로 응급 판정·신규 챌린지 제한을 하지 않음(재측정 안내만, restricts_challenge = false).
+// 3. 검진 혈압은 검진일 기준으로 측정 시점을 분류하되, 검진 혈압만으로 응급 판정·신규 챌린지 제한을 하지 않음(현재 재측정·필요시 의료진 상담 안내, restricts_challenge = false).
 //    3일 이상 전 값도 기록만 하고 끝내지 않고 현재 재측정·필요시 상담을 안내(Bp_measure_timing.THREE_PLUS_DAYS_AGO 메모, #155 리뷰).
 //    제한·해제는 현재 재측정(가정혈압) 결과로 정함. 공통 응급 증상 대응·기존 제한 유지는 그대로. 통합 모델 입력·재판정에는 쓰지 않음(DR-030)
 // 4. 마이그레이션 6_checkup_bp_diastolic (nullable 컬럼 추가만, 기존 행 영향 없음). API·OCR·화면은 각 담당 후속
@@ -495,7 +495,7 @@ enum Safety_clear_reason {
 
 enum Alert_source {
   BP_LOG [note: '가정혈압 기록']
-  CHECKUP [note: '검사 결과 입력 — 검진 혈압은 checkup_date 기준으로 시점을 분류해 재측정 안내만 함. 검진 혈압만으로 응급 판정·신규 챌린지 제한 없음(restricts_challenge = false), 제한은 현재 재측정 결과로 (SR-035, #157)']
+  CHECKUP [note: '검사 결과 입력 — 검진 혈압은 checkup_date 기준으로 시점을 분류해 현재 재측정·필요시 의료진 상담을 안내함. 검진 혈압만으로 응급 판정·신규 챌린지 제한 없음(restricts_challenge = false), 제한은 현재 재측정 결과로 (SR-035, #157)']
   EXERCISE_LOG [note: '운동 기록']
   QUESTIONNAIRE [note: '초기 건강 평가 중 응급 의심 증상 확인 (API 14 has_emergency_symptom, SR-035). 증상 내용은 저장하지 않음']
   MRS_LOG [note: '폐경 증상 기록(MRS) — 심장 불편감 추가 안내 (REQ-LOG-007). v3.0 SYMPTOM_LOG 대체']
