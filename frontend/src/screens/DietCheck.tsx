@@ -8,6 +8,12 @@ import { useActiveItem } from "../state/views";
 import { closeChecklist, getChecklist, putChecklistItems } from "../api/challenges";
 import type { Checklist } from "../api/types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import flagImg from "../assets/retro/d_flag.png";
+import { BackBar, BackToClass, BoardTitle, ChallengeStatus } from "./Challenges";
+
+// 이모지는 색을 바꿀 수 없어 SVG로 그린다. 색은 WELLOOP 로고와 같은 주황(.ox svg, retro.css)
+const OMark = () => <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="2.8" /></svg>;
+const XMark = () => <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" /></svg>;
 
 const FISH = "DIT-05"; // 등푸른 생선: 주간 횟수만, 하루 달성률 제외 (서버 challenge_rules.DIET_FISH_CODE)
 
@@ -59,7 +65,7 @@ export default function DietCheck() {
   if (live && !uc) {
     return (
       <>
-        <h1>식단 사진 기록</h1>
+        <div className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code="DIT-10" /></h1></div>
         <div className="notice"><span>ⓘ</span><span>식단 확인(DIT-10) 챌린지를 아직 시작하지 않았어요. 챌린지 고르기에서 먼저 골라 주세요.</span></div>
         <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges/pick")}>챌린지 고르기</button>
       </>
@@ -67,9 +73,13 @@ export default function DietCheck() {
   }
 
   return (
-    <>
-      <h1>식단 사진 기록</h1>
-      <p className="sub">오늘 먹은 것을 떠올리며 확인 항목을 체크해요. 지킨 개수와 관계없이 확인을 마치면 구슬을 받아요.</p>
+    <div className="rpage readable">
+      {/* 갱지 가정통신문 (데모 디자인). 문구는 프로토타입 그대로 */}
+      <div className="dhead">
+        <span className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code="DIT-10" /></h1></span>
+        <span className="dlogo"><img src={flagImg} alt="" />WELLOOP</span>
+      </div>
+      <p className="dnote">오늘 먹은 것을 떠올리며 확인 항목을 체크해요. 지킨 개수와 관계없이 확인을 마치면 구슬을 받아요.</p>
 
       <div className="card">
         <h2>사진으로 음식 찾기 <span className="chip">P1</span></h2>
@@ -95,29 +105,30 @@ export default function DietCheck() {
       <MealInput />
 
       <div className="card lunchbox">
-        <h2>오늘의 확인 항목</h2>
+        <h2 className="dbox">오늘의 확인 항목</h2>
         {dietItems.map((it) => (
           <div key={it.code} className="diet-row">
             <div style={{ minWidth: 0 }}>
               <div className="t">{it.label}</div>
               <div className="d">{it.rule}</div>
             </div>
-            <div className="seg mini">
-              <button className={day.items[it.code] === true ? "on" : ""} disabled={day.done || req.busy} onClick={() => setItem(it.code, true)}>지켰어요</button>
-              <button className={day.items[it.code] === false ? "on off" : ""} disabled={day.done || req.busy} onClick={() => setItem(it.code, false)}>못 지켰어요</button>
+            <div className="seg mini ox">
+              {/* 글 대신 ○/✕ (로고 주황색). 화면 읽기에는 "지켰어요/못 지켰어요"로 읽힌다 */}
+              <button className={day.items[it.code] === true ? "on" : ""} aria-label="지켰어요" aria-pressed={day.items[it.code] === true} disabled={day.done || req.busy} onClick={() => setItem(it.code, true)}><OMark /></button>
+              <button className={day.items[it.code] === false ? "on off" : ""} aria-label="못 지켰어요" aria-pressed={day.items[it.code] === false} disabled={day.done || req.busy} onClick={() => setItem(it.code, false)}><XMark /></button>
             </div>
           </div>
         ))}
         <div className="diet-row">
-          <div><div className="t">등푸른 생선</div><div className="d">이번 주 {fishWeek}회 / 주 2회 (하루 달성률에는 넣지 않아요)</div></div>
+          <div><div className="t">등푸른 생선</div><div className="d">이번 주 {fishWeek}회 / 주 2회<br />(하루 달성률에는 넣지 않아요)</div></div>
           {live ? (
             // 서버는 하루 1회까지 센다(오늘 DIT-05 지킴 여부)
-            <button className={`pill ${keptCodes.includes(FISH) ? "on" : ""}`} disabled={day.done || req.busy}
+            <button className={`pill fishbtn ${keptCodes.includes(FISH) ? "on" : ""}`} disabled={day.done || req.busy}
               onClick={() => putKept(keptCodes.includes(FISH) ? keptCodes.filter((c) => c !== FISH) : [...keptCodes, FISH])}>
               {keptCodes.includes(FISH) ? "오늘 먹었어요 ✓" : "오늘 먹었어요"}
             </button>
           ) : (
-            <button className="pill" onClick={() => setLogs((l) => ({ ...l, fish: { ...l.fish, [t]: (l.fish[t] ?? 0) + 1 } }))}>+1회</button>
+            <button className="pill fishbtn" onClick={() => setLogs((l) => ({ ...l, fish: { ...l.fish, [t]: (l.fish[t] ?? 0) + 1 } }))}>+1회</button>
           )}
         </div>
       </div>
@@ -135,7 +146,8 @@ export default function DietCheck() {
           오늘 확인 마치기
         </button>
       )}
-      <button className="link" style={{ width: "100%", marginTop: 10 }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
-    </>
+      <ChallengeStatus code="DIT-10" />
+      <BackToClass />
+    </div>
   );
 }

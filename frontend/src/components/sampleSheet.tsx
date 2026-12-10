@@ -5,12 +5,13 @@ import type { CheckupDraft } from "../screens/Checkup";
 import { useReveal } from "./motion";
 import "./viz2.css";
 
-export const SAMPLE_SHEET: Pick<CheckupDraft, "ldl" | "exam_date" | "tg_status" | "waist" | "sbp"> = {
+export const SAMPLE_SHEET: Pick<CheckupDraft, "ldl" | "exam_date" | "tg_status" | "waist" | "sbp" | "dbp"> = {
   ldl: "148",
   exam_date: "2026-09-15",
   tg_status: "LT_400",
   waist: "82",
   sbp: "128",
+  dbp: "82",
 };
 
 const ROWS: { label: string; value: string; read: boolean }[] = [

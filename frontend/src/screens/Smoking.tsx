@@ -4,8 +4,11 @@ import { smokingStreak } from "../logic/challenges";
 import { addDays, todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { Segmented } from "../components/ui";
-import { useActiveItem } from "../state/views";
+import { useActiveItem, useMarbles } from "../state/views";
+import amberImg from "../assets/retro/c_amber.png";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import { NextMarble } from "../components/viz3";
+import { BackBar, BackToClass, BoardTitle, ChallengeStatus } from "./Challenges";
 
 // 금연 출석부 SMK-10 (챌린지 설계서 v0.3 5.3).
 // - 흡연한 날·기록 없는 날은 표시 없는 빈칸. "결석·실패" 같은 표현을 쓰지 않는다 (SR-034).
@@ -22,7 +25,8 @@ export default function Smoking() {
   const req = useAsync();
   const local = smokingStreak(logs);
   const { streak, total } = live ? { streak: uc?.streak_days ?? 0, total: uc?.total_days ?? 0 } : local;
-  const weeks = [-21, -14, -7, 0].map((off) => weekKeys(addDays(t, off)));
+  const week = weekKeys(t); // 출석부는 이번 주(월~일) 한 줄만 보여 준다
+  const marbles = useMarbles();
   const [intent, setIntent] = useState<"Y" | "N" | null>(null);
   const [startOn, setStartOn] = useState(t);
 
@@ -42,7 +46,7 @@ export default function Smoking() {
   if (live ? !uc : assessment.quit_intent == null) {
     return (
       <>
-        <h1>금연 출석부 시작하기</h1>
+        <div className="titleback"><BackBar /><h1 className="dtitle">금연 출석부 시작하기</h1></div>
         <div className="card">
           <h2>지금 금연할 생각이 있으세요?</h2>
           <Segmented<"Y" | "N" | ""> options={[{ value: "Y", label: "있어요" }, { value: "N", label: "아직 없어요" }]} value={intent ?? ""} onChange={(v) => setIntent(v || null)} />
@@ -78,23 +82,30 @@ export default function Smoking() {
   const smokedRun = (live && !!uc?.show_quit_support) || [0, 1, 2].every((n) => logs.smoking[addDays(t, -n)] === "SMOKED") || [1, 2, 3].every((n) => logs.smoking[addDays(t, -n)] === "SMOKED");
 
   return (
-    <>
-      <div className="board">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h1>금연 출석부</h1>
-          <button className="chip" onClick={() => nav("/challenges/smoking-help")}>금연 도움말</button>
-        </div>
+    <div className="rpage">
+      {/* 갱지 출석부 (데모 디자인). 문구는 프로토타입 그대로 */}
+      <div className="dhead">
+        <span className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code="SMK-10" /></h1></span>
+        <button className="chip" onClick={() => nav("/challenges/smoking-help")}>금연 도움말</button>
+      </div>
+
+      <div className="card">
         {/* 연속이 멈추면 "다시 시작해요"로 통일. 정근(누적)은 그대로 (REQ-CHAL-006) */}
-        <p style={{ margin: "6px 0 10px", fontWeight: 700 }}>{streak === 0 && total > 0 ? `개근 다시 시작해요 · 정근 ${total}일` : `개근 ${streak}일째 · 정근 ${total}일`}</p>
-        {logs.smokingStartedOn && logs.smokingStartedOn > t && <p className="sub" style={{ margin: "0 0 8px" }}>{logs.smokingStartedOn}부터 시작해요.</p>}
-        <div className="attend">
-          {"월화수목금토일".split("").map((d) => <span key={d} className="h">{d}</span>)}
-          {weeks.flat().map((k) => (
-            <span key={k} className={`cell ${k === t ? "today" : ""}`} title={k}>
-              {logs.smoking[k] === "NO_SMOKE" ? "출" : ""}
-            </span>
-          ))}
+        <div className="scount">
+          <div><span className="dkick">개근</span><b>{streak === 0 && total > 0 ? <small>다시 시작해요</small> : <>{streak}<small>일째</small></>}</b></div>
+          <div><span className="dkick">정근</span><b>{total}<small>일</small></b></div>
+          <div className="samber"><img src={amberImg} alt="" /><span>호박색 구슬 {marbles.amber}개</span></div>
         </div>
+        {logs.smokingStartedOn && logs.smokingStartedOn > t && <p className="sub" style={{ margin: "8px 0 0" }}>{logs.smokingStartedOn}부터 시작해요.</p>}
+      </div>
+
+      <div className="sgrid" aria-label="이번 주 금연 출석부">
+        {"월화수목금토일".split("").map((d) => <div key={d} className="sh">{d}</div>)}
+        {week.map((k) => (
+          <div key={k} className={`sc ${k === t ? "today" : ""}`} title={k}>
+            {logs.smoking[k] === "NO_SMOKE" ? <span className="chul">출</span> : ""}
+          </div>
+        ))}
       </div>
 
       <div className="card">
@@ -123,6 +134,7 @@ export default function Smoking() {
           </p>
         )}
       </div>
+      <ChallengeStatus code="SMK-10" />
       {smokedRun && (
         <div className="notice">
           <span>☎</span>
@@ -132,8 +144,11 @@ export default function Smoking() {
           </span>
         </div>
       )}
-      <p className="sub">개근 5일마다, 정근 100일마다 호박색 구슬을 받아요. 다시 피워도 받은 구슬은 그대로예요.</p>
-    </>
+      {/* 다음 호박색 구슬까지 남은 날 (#151) */}
+      <NextMarble streak={streak} total={total} />
+      <p className="sub" style={{ margin: 0 }}>다시 피워도 받은 구슬은 그대로예요.</p>
+      <BackToClass />
+    </div>
   );
 }
 

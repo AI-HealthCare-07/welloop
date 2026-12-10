@@ -35,6 +35,8 @@ export interface Checkup {
   tg_status: TgStatus;
   waist_cm: number | null;
   sbp: number | null;
+  /** 검진 혈압 이완기 (IN-064, 요구사항 #157·ERD #155). 수축기와 둘 다 있거나 둘 다 없음 */
+  dbp: number | null;
 }
 
 export interface GuidanceItem {

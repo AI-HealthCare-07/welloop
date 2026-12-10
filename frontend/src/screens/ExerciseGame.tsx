@@ -10,12 +10,25 @@ import { useActiveItem, useChallengeViews } from "../state/views";
 import { HOME_EXERCISE } from "../api/challenges";
 import { ApiError, errorText, type SafetyAlertLike } from "../api/client";
 import { SafetyAlertNotice } from "../components/apiNotice";
+import { TenMinBar } from "../components/viz3";
+import { BackBar, BackToClass, BoardTitle, ChallengeStatus } from "./Challenges";
 
 // 집 운동 카메라 게임 (챌린지 설계서 v0.3 5.2.2·5.2.3).
 // - 달성은 1분 타이머로만 판정한다. 카메라 횟수·점수는 달성률·구슬에 쓰지 않는다 (REQ-CHAL-005, REQ-GAME-004).
 // - 영상은 기기 안에서만 보여 주고 저장·전송하지 않는다. 자세 인식(MediaPipe Pose 등)은 TODO.
 // - 시간 압박·점프 동작 없음. "통증·불편함이 있어요" 버튼은 항상 보인다.
 // - 불편을 고르면 "운동을 멈추고 쉬어요"로 보낸다. 끝낸 판이 없으면 "기록했어요"라고 하지 않는다 (와이어프레임 39, 설계서 4.3).
+/** 화면 맨 위 쪽지: 손글씨 메모처럼 큰 한 줄 + 밑줄 친 두 줄 (내용은 mocks/data how와 같다) */
+const howMemo: Record<string, [string, string]> = {
+  "ACT-11": ["팔 흔들며 제자리 걷기", "의자 등받이를 잡아도 돼요"],
+  "ACT-12": ["내 속도로 앉았다 일어나기", "무릎이 발끝을 넘지 않게 얕게"],
+  "ACT-13": ["의자에 앉아 팔 올렸다 내리기", "팔 움직임이 불편해도 할 수 있어요"],
+};
+
+function Lines({ items }: { items: [string, string][] }) {
+  return <ul className="steps">{items.map(([i, t]) => <li key={t}><span aria-hidden>{i}</span>{t}</li>)}</ul>;
+}
+
 type Phase = "notice" | "camera" | "nocamera" | "countdown" | "playing" | "between" | "pain" | "rest" | "done";
 
 export default function ExerciseGame() {
@@ -110,14 +123,14 @@ export default function ExerciseGame() {
   if (!c || !c.game) return <p>챌린지를 찾을 수 없어요.</p>;
   if (view?.locked) {
     return (
-      <>
-        <h1>{c.title}</h1>
+      <div className="rpage">
+        <div className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code={c.code} /></h1></div>
         {/* 응급 안내 뒤 다시 불러오기로 SAFETY_HOLD가 되어도 받은 안내는 계속 보인다 */}
         <SafetyAlertNotice alert={safetyAlert} onEmergency={() => { stopCamera(); nav("/emergency"); }} />
         <div className="notice warn"><span>🔒</span><span>{view.locked}. {pausedText(view)}</span></div>
         {view.lockKind === "BP" && <BpHoldCard />}
         <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
-      </>
+      </div>
     );
   }
 
@@ -132,9 +145,15 @@ export default function ExerciseGame() {
   );
 
   return (
-    <>
-      <h1>{c.title} · {c.game.name}</h1>
-      <p className="sub">{c.how}</p>
+    // 양은 도시락·금연 출석부와 같은 갱지 바탕
+    <div className="rpage">
+      <div className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code={c.code} /></h1></div>
+      {howMemo[c.code] ? (
+        <div className="dnote memo">
+          <b className="memolead">1분 = 한 판</b>
+          {howMemo[c.code].map((t) => <span key={t} className="memoline">{t}</span>)}
+        </div>
+      ) : <p className="dnote">{c.how}</p>}
       {/* 오늘 잰 혈압이 높은 혈압·일반 고혈압이면 막지 않고 한 줄만 (SR-035 세부, 설계서 v0.3 4.3 제안 4) */}
       {mildHigh && phase !== "playing" && (
         <div className="notice"><span>ⓘ</span><span>오늘은 무리하지 말고 천천히 해요.</span></div>
@@ -143,11 +162,10 @@ export default function ExerciseGame() {
 
       {phase === "notice" && (
         <div className="card">
-          <h2>카메라를 켜고 게임을 해요</h2>
-          <div className="notice"><span>📷</span><span>영상은 기기 안에서 횟수를 세는 데만 쓰고 저장하거나 보내지 않아요.</span></div>
-          <p className="sub" style={{ margin: "8px 0" }}>달성은 1분 타이머로만 정해요. 자기 속도로 하고, 힘들면 언제든 멈춰도 돼요.</p>
-          <button className="primary" style={{ width: "100%" }} onClick={() => { markCameraNotice(); setPhase("camera"); }}>알겠어요, 카메라 켜기</button>
-          <button className="link" style={{ width: "100%", marginTop: 8 }} onClick={() => { markCameraNotice(); setPhase("nocamera"); }}>카메라 없이 운동 기록으로 남길게요</button>
+          <h2>📷 카메라 켜고 한 판</h2>
+          <Lines items={[["🔒", "영상은 저장·전송하지 않아요"], ["⏱", "1분을 채우면 한 판 인정"], ["✋", "힘들면 언제든 멈춰요"]]} />
+          <button className="primary" style={{ width: "100%", marginTop: 10 }} onClick={() => { markCameraNotice(); setPhase("camera"); }}>카메라 켜기</button>
+          <button className="link" style={{ width: "100%", marginTop: 8 }} onClick={() => { markCameraNotice(); setPhase("nocamera"); }}>카메라 없이 직접 기록하기</button>
         </div>
       )}
 
@@ -194,11 +212,12 @@ export default function ExerciseGame() {
 
       {phase === "nocamera" && (
         <div className="card">
-          <h2>운동 기록으로 남기기</h2>
-          <p className="sub" style={{ margin: "0 0 10px" }}>카메라를 쓸 수 없으면 게임 대신 직접 입력으로 같은 챌린지를 채워요. 10분 이상 한 운동만 챌린지에 들어가요. 직접 입력에는 구슬이 없어요.</p>
-          <label className="field">운동한 시간 (분)
+          <h2>✍️ 직접 기록하기</h2>
+          <Lines items={[["⏱", "운동한 시간을 적어요"], ["✅", "10분 이상만 챌린지에 들어가요"], ["⚪", "직접 기록은 구슬이 없어요"]]} />
+          <label className="field" style={{ marginTop: 10 }}>운동한 시간 (분)
             <input inputMode="numeric" value={manualMin} onChange={(e) => setManualMin(e.target.value.replace(/\D/g, ""))} placeholder="예: 20" />
           </label>
+          {code === "ACT-11" && <TenMinBar minutes={Number(manualMin || 0)} />}
           <button
             className="primary" style={{ width: "100%", marginTop: 10 }} disabled={!manualMin}
             onClick={() => {
@@ -211,7 +230,7 @@ export default function ExerciseGame() {
             }}
           >기록하기</button>
           {apiErr && <div className="notice warn" style={{ marginTop: 8 }}><span>!</span><span>{apiErr}</span></div>}
-          <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>카카오톡 안에서 열었다면 기본 브라우저로 열어야 카메라를 쓸 수 있어요.</p>
+          <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>💬 카카오톡에서 열면 카메라가 안 켜져요 → 기본 브라우저로 열어 주세요</p>
           <button className="link" style={{ padding: 0, marginTop: 6 }} onClick={() => { setCount(3); setPhase("countdown"); }}>개발용: 카메라 없이 게임 화면 확인하기</button>
         </div>
       )}
@@ -247,6 +266,9 @@ export default function ExerciseGame() {
           <button className="primary" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
         </div>
       )}
-    </>
+      <ChallengeStatus code={c.code} />
+      {/* 쉬기·끝 화면에는 이미 큰 「교실로 돌아가기」가 있다 */}
+      {phase !== "rest" && phase !== "done" && <BackToClass />}
+    </div>
   );
 }

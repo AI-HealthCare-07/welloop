@@ -1,41 +1,66 @@
-import { useEffect, useRef, useState } from "react";
-import { MarbleGuide } from "../components/marbleGuide";
+import { useState, type ReactNode } from "react";
 import { glassDailyCap } from "../logic/challenges";
 import { useMarbles } from "../state/views";
 import { useApp } from "../state/AppState";
 import { CommunityBoard } from "./communityBoard";
+import { MarbleGame } from "./MarbleGame";
 
-// 커뮤니티 탭 (요구사항 4.13 REQ-COMM-001~005, P2 제안).
-// - 서버 모드: 게시판(글·댓글·공감·닉네임·신고·차단)은 communityBoard.tsx. 가짜 데이터 모드는 미리보기만 둔다.
+// 커뮤니티 탭 (요구사항 4.13 REQ-COMM-001~005, P2 제안). 위쪽 탭으로 게시판 | 구슬치기를 나눈다.
+// - 서버 모드: 게시판(글·댓글·공감·닉네임·신고·차단)은 communityBoard.tsx(#146). 가짜 데이터 모드는 미리보기만 둔다.
 // - 친구 수락·관리자 신고 처리·댓글/공감 알림은 아직 없다.
 // - 구슬: MVP는 누적 획득 구슬(줄지 않음)만 보여준다 (REQ-GAME-005, 12/8 팀 논의).
 //   항아리 옮기기·삼각형 따먹기·딴 개수 구슬 왕은 12/8 기준에 맞지 않아 뺐다.
-// - 구슬치기(REQ-GAME-006, P2)는 커뮤니티 안의 놀이다. 컴퓨터와 대결하는 연습 데모만 있고 기록·구슬에 반영하지 않는다.
+// - 구슬치기(REQ-GAME-006, P2)는 MarbleGame.tsx(#154). 하루 3번 무료, 이후 챌린지 구슬 1개씩. 누적 구슬은 줄지 않는다.
 const topics = ["폐경 증상 이야기", "챌린지 후기", "생활 팁", "자유"] as const;
 type Topic = (typeof topics)[number];
 
-export default function Community() {
-  const m = useMarbles();
-  const { live } = useApp();
-  const [topic, setTopic] = useState<Topic>("폐경 증상 이야기");
+type Tab = "board" | "marble";
 
+/** ⓘ 버튼을 누르면 설명이 펼쳐진다. 화면 글을 줄이고 필요한 사람만 읽게 한다. */
+function InfoToggle({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="infobtn" aria-expanded={open} onClick={() => setOpen(!open)}>ⓘ {label}</button>
+      {open && <div className="infobox">{children}</div>}
+    </>
+  );
+}
+
+export default function Community() {
+  const [tab, setTab] = useState<Tab>("board");
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1>커뮤니티</h1>
-        <span className="chip">P2 제안</span>
+        <span className="chip">P2 제안 · 준비 중</span>
       </div>
-
-      {/* REQ-COMM-003 상단 고정 안내 */}
-      <div className="notice warn">
-        <span>!</span>
-        <span>이곳은 이용자 간 경험 나눔이며 의료 상담이 아니에요. 진단·약은 의료진과 상의하세요.</span>
+      <div className="seg ctabs" role="tablist">
+        <button role="tab" aria-selected={tab === "board"} className={tab === "board" ? "on" : ""} onClick={() => setTab("board")}>게시판</button>
+        <button role="tab" aria-selected={tab === "marble"} className={tab === "marble" ? "on" : ""} onClick={() => setTab("marble")}>구슬치기</button>
       </div>
+      {tab === "board" ? <Board /> : <MarbleTab />}
+    </>
+  );
+}
 
-      {/* REQ-COMM-002 처음 이용 시 공개 범위 안내 */}
-      <div className="notice">
-        <span>ⓘ</span>
-        <span>쓴 글은 로그인한 모든 이용자가 볼 수 있어요. 닉네임으로만 표시되고, 내 글은 언제든 고치거나 지울 수 있어요. 건강 기록·구슬 수는 자동으로 올라가지 않아요.</span>
+function Board() {
+  const { live } = useApp();
+  const [topic, setTopic] = useState<Topic>("폐경 증상 이야기");
+  return (
+    <>
+      {/* REQ-COMM-003 상단 고정 안내: 접지 않고 항상 한 줄로 보인다 */}
+      <p className="commfixed" role="note">
+        <span aria-hidden>!</span>이곳은 이용자 간 경험 나눔이며 의료 상담이 아니에요. 진단·약은 의료진과 상의하세요.
+      </p>
+      {/* REQ-COMM-002 공개 범위 안내: ⓘ로 접어 둔다 */}
+      <div>
+        <InfoToggle label="이용 상 주의사항">
+          <div className="notice">
+            <span>ⓘ</span>
+            <span>쓴 글은 로그인한 모든 이용자가 볼 수 있어요. 닉네임으로만 표시되고, 내 글은 언제든 고치거나 지울 수 있어요. 건강 기록·구슬 수는 자동으로 올라가지 않아요.</span>
+          </div>
+        </InfoToggle>
       </div>
 
       {live ? <CommunityBoard /> : <div className="card">
@@ -53,80 +78,108 @@ export default function Community() {
         <textarea disabled rows={2} style={{ width: "100%", boxSizing: "border-box" }} placeholder="글쓰기는 준비 중이에요" aria-label="글쓰기 (준비 중)" />
         <p className="sub" style={{ margin: "4px 0 0", fontSize: 12 }}>검사 수치·약 이름·진단·연락처를 쓰면 다른 사람이 볼 수 있어요.</p>
       </div>}
-
-      <div className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <h2>모은 구슬</h2>
-          <span style={{ fontSize: 22, fontFamily: "Georgia, serif" }}>{m.total}개</span>
-        </div>
-        <p className="sub" style={{ margin: 0 }}>
-          유리구슬 {m.glass} · 사이다 구슬 {m.cider} · 호박색 구슬 {m.amber}. 지금까지 받은 구슬이라 쉬어 간 날에도 줄지 않아요. 돈이나 경품으로 바꾸지 않아요.
-        </p>
-        <p className="sub" style={{ margin: "4px 0 0", fontSize: 12 }}>
-          게임 한 판마다 유리구슬 1개(하루 {glassDailyCap()}개까지) · 식단 확인을 마친 날 사이다 구슬 1개 · 금연 개근 5일·정근 100일마다 호박색 구슬 1개
-        </p>
-      </div>
-
-      <MarbleGamePreview />
     </>
   );
 }
 
-/** 구슬치기 P2 미리보기 (REQ-GAME-006, 12/8 기준). 결과는 저장하지 않고 구슬도 늘거나 줄지 않는다. */
-function MarbleGamePreview() {
-  const [power, setPower] = useState(0);
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<{ me: number; com: number } | null>(null);
-  const dir = useRef(1);
+const MK = ["glass", "cider", "amber"] as const;
+type MarbleKind = (typeof MK)[number];
+const MCOL: Record<MarbleKind, [string, string, string]> = {
+  glass: ["#e6f6ff", "#5aa4d8", "#2c6aa6"], cider: ["#ecffe9", "#5cc06a", "#2f8a40"], amber: ["#fff1d0", "#f0a030", "#c06a10"],
+};
+const MNAME: Record<MarbleKind, string> = { glass: "유리구슬", cider: "사이다 구슬", amber: "호박색 구슬" };
+const JAR = "M34 28h52c0 8 10 14 12 30 2 18-4 34-16 40H38C26 92 20 76 22 58c2-16 12-22 12-30z";
 
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => {
-      setPower((p) => {
-        const n = p + dir.current * 4;
-        if (n >= 100 || n <= 0) dir.current *= -1;
-        return Math.max(0, Math.min(100, n));
-      });
-    }, 30);
-    return () => clearInterval(id);
-  }, [running]);
+/** 항아리 그림 (예전 데모 디자인). 구슬은 색 비율대로 최대 36개까지 그린다. */
+function JarSvg({ counts }: { counts: Record<MarbleKind, number> }) {
+  const tot = counts.glass + counts.cider + counts.amber;
+  const show = Math.min(tot, 36);
+  const seq: MarbleKind[] = [];
+  MK.forEach((k) => { const n = tot ? Math.round((show * counts[k]) / tot) : 0; for (let i = 0; i < n && seq.length < show; i++) seq.push(k); });
+  let seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const balls = seq.map((k, i) => { const row = Math.floor(i / 6), col = i % 6; return { x: 37 + col * 9.4 + (row % 2) * 4.2 + rnd() * 1.5, y: 91 - row * 8.2, k }; });
+  return (
+    <svg className="jar" viewBox="0 0 120 120" role="img" aria-label={`모은 구슬 ${tot}개`}>
+      <defs>
+        <clipPath id="jarc"><path d={JAR} /></clipPath>
+        {MK.map((k) => (
+          <radialGradient key={k} id={`jg${k}`} cx=".35" cy=".3" r=".75">
+            <stop offset="0" stopColor={MCOL[k][0]} /><stop offset=".55" stopColor={MCOL[k][1]} /><stop offset="1" stopColor={MCOL[k][2]} />
+          </radialGradient>
+        ))}
+      </defs>
+      <ellipse cx="60" cy="112" rx="40" ry="5" fill="#000" opacity=".12" />
+      <path d={JAR} fill="#5c3620" />
+      <g clipPath="url(#jarc)">
+        {balls.map((b, i) => (
+          <g key={i}>
+            <circle cx={b.x} cy={b.y} r="4.6" fill={`url(#jg${b.k})`} />
+            <circle cx={b.x - 1.4} cy={b.y - 1.4} r="1.3" fill="#fff" opacity=".7" />
+          </g>
+        ))}
+      </g>
+      <path d={JAR} fill="none" stroke="#4a2a18" strokeWidth="2.5" />
+      <path d="M30 40q30 6 60 0" stroke="#e9d3a8" strokeWidth="2" fill="none" opacity=".35" />
+      <rect x="30" y="20" width="60" height="10" rx="4" fill="#8a5a3a" stroke="#4a2a18" strokeWidth="2" />
+    </svg>
+  );
+}
 
-  const tap = () => {
-    if (!running) { setResult(null); setPower(0); dir.current = 1; setRunning(true); return; }
-    setRunning(false);
-    // 세기 70 근처가 가장 멀리 굴러가는 것으로 두고, 약간의 무작위를 섞는다.
-    const score = (p: number) => Math.max(0, Math.round(100 - Math.abs(p - 70) * 1.5 + (Math.random() * 16 - 8)));
-    setResult({ me: score(power), com: score(40 + Math.random() * 60) });
-  };
+/**
+ * 구슬 왕 (예전 데모 디자인). 순위는 서로 수락한 친구 안에서 순위판 판 최고 점수로 정한다.
+ * 친구·순위 기능이 아직 없어 "아직 없어요"만 보여 준다.
+ */
+function MarbleKing() {
+  return (
+    <div className="card king">
+      <svg className="crown" viewBox="0 0 48 32" aria-hidden>
+        <path d="M4 28L2 8l11 9 11-15 11 15 11-9-2 20z" fill="#e9b93a" stroke="#8a5a14" strokeWidth="1.6" />
+        <circle cx="24" cy="18" r="3" fill="#c0392b" />
+      </svg>
+      <div>
+        <div className="kkick">이번 주 구슬 왕</div>
+        <div className="kname">아직 없어요</div>
+        <div className="kprize"><span>주간 1등 👑 구슬 왕</span><span>월간 1등 🏅 왕구슬·상장</span></div>
+      </div>
+    </div>
+  );
+}
 
+/** 모은 구슬 (REQ-GAME-005): 누적 획득 구슬만 보여 주고 줄지 않는다. */
+function MarbleJar({ m }: { m: Record<MarbleKind, number> & { total: number } }) {
+  const MHOW: Record<MarbleKind, string> = { glass: `운동 게임 한 판 (하루 ${glassDailyCap()}개)`, cider: "식단 확인한 날", amber: "금연 개근 5일 · 정근 100일" };
   return (
     <div className="card">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2>구슬치기</h2>
-        <span className="chip">P2 미리보기 · 준비 중</span>
+      <div className="cardhead">
+        <h2>모은 구슬</h2>
       </div>
-      <MarbleGuide />
-      <details style={{ margin: "0 0 8px" }}>
-        <summary className="sub" style={{ cursor: "pointer" }}>규칙 전체 글로 보기 ›</summary>
-      <ul className="sub" style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-        <li>컴퓨터와 대결해요. 탭 타이밍으로 세기를 정하고 결과에 약간의 운이 섞여요. 친구 구슬을 걸거나 따먹지 않아요.</li>
-        <li>순위판 판은 하루 3판(주 21판)까지 누구나 무료예요.</li>
-        <li>더 하고 싶으면 구슬 1개로 한 판 더 할 수 있고, 이 판은 순위에 넣지 않아요.</li>
-        <li>순위는 순위판 판 중 한 판 최고 점수로, 서로 수락한 친구 안에서만 보여요. 공개 여부는 직접 골라요.</li>
-        <li>주간 1등은 "이번 주 구슬 왕" 타이틀, 월간 1등은 왕구슬·상장을 받아요. 앱 안에서만 쓰고 실물 경품은 없어요.</li>
-      </ul>
-      </details>
-      <div style={{ background: "var(--board)", border: "4px solid var(--board-frame)", borderRadius: 6, height: 18, position: "relative", marginBottom: 8 }} aria-hidden>
-        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${power}%`, background: "#5b8db8" }} />
+      <div className="jarrow">
+        <JarSvg counts={m} />
+        <div>
+          <div className="jarbig">{m.total}<span>개</span></div>
+          <ul className="jarlegend">
+            {MK.map((k) => <li key={k} aria-label={`${MNAME[k]} ${m[k]}개, ${MHOW[k]}`}><i className={`mb ${k}`} /><b>{m[k]}</b>{MHOW[k]}</li>)}
+          </ul>
+        </div>
       </div>
-      <button className="ghost" style={{ width: "100%" }} onClick={tap}>
-        {running ? "지금 탭해서 세기 정하기" : "컴퓨터와 연습 한 판 (데모)"}
-      </button>
-      {result && (
-        <p className="sub" style={{ margin: "8px 0 0" }}>
-          내 점수 {result.me} · 컴퓨터 {result.com}. {result.me >= result.com ? "이번 판은 내가 이겼어요" : "이번 판은 컴퓨터가 이겼어요"}. 연습 판이라 기록·구슬에는 반영하지 않아요.
-        </p>
-      )}
+      <p className="rulesnote">모은 구슬은 줄지 않고, 돈·경품으로 바꾸지 않아요.</p>
     </div>
+  );
+}
+
+/** 구슬치기 탭: 구슬 왕 · 모은 구슬 항아리 · 구슬치기 게임(#154). */
+function MarbleTab() {
+  const { live } = useApp();
+  // TODO(데모 체크용, 나중에 지움 — #154): 가짜 데이터 모드에서만 구슬 종류별 2개씩 더해 보여준다. 서버 모드(실제 계정)는 그대로다.
+  const bonus = live ? 0 : 2;
+  const raw = useMarbles();
+  const m = { ...raw, glass: raw.glass + bonus, cider: raw.cider + bonus, amber: raw.amber + bonus, total: raw.total + bonus * 3 };
+  return (
+    <>
+      <MarbleKing />
+      <MarbleJar m={m} />
+      <MarbleGame counts={{ glass: m.glass, cider: m.cider, amber: m.amber }} />
+    </>
   );
 }

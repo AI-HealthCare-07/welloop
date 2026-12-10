@@ -16,5 +16,5 @@ export const scenarios: { label: string; patch: (a: Assessment) => Assessment }[
   { label: "폐경 단계 판정 불가", patch: () => ({ ...base, cycle_change: "UNKNOWN" }) },
   { label: "콜레스테롤 약 복용", patch: () => ({ ...base, cycle_change: "CHANGED", lipid_med: "YES" }) },
   { label: "건강정보 미동의", patch: () => ({ ...base, consent_health_data: false }) },
-  { label: "혈압이 높게 나온 상황", patch: () => ({ ...base, cycle_change: "CHANGED", checkup: { ...base.checkup!, sbp: 186 } }) },
+  { label: "혈압이 높게 나온 상황", patch: () => ({ ...base, cycle_change: "CHANGED", checkup: { ...base.checkup!, sbp: 186, dbp: 96 } }) },
 ];

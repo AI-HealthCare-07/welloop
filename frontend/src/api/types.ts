@@ -44,6 +44,8 @@ export type TgStatusDto = "UNDER_400" | "OVER_400" | "UNKNOWN";
 export interface CheckupItem {
   record_id: number; input_source: "DIRECT" | "OCR_CONFIRMED"; checkup_date: string; ldl_cholesterol: number | null;
   lipid_unit: string; tg_status: TgStatusDto; waist_size: number | null; pressure_systolic: number | null;
+  /** ERD #155에서 재추가. API 응답에 들어오기 전에는 없을 수 있다 */
+  pressure_diastolic?: number | null;
   confirmed_at: string; created_at: string;
 }
 export interface CheckupSaveResponse extends CheckupItem {

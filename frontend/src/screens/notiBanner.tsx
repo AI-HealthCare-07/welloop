@@ -22,13 +22,30 @@ export function useNotifications() {
   return { list, read: app.readNotifications, open, banner };
 }
 
-/** 접속 배너 (REQ-NOTI-001·006): 안 읽은 알림 중 우선순위 높은 2건까지. 닫으면 이번 접속 동안 숨긴다. */
+/**
+ * 접속 배너 (REQ-NOTI-001·006): 안 읽은 알림 중 우선순위 높은 2건까지. 닫으면 이번 접속 동안 숨긴다.
+ * 화면을 가리지 않게 한 줄 쪽지로 접어 두고, 누르면 펼친다. 내용·건수는 펼친 배너와 같다.
+ */
 export function NotiBanner() {
   const nav = useNavigate();
   const { list, read, open, banner } = useNotifications();
   const [closed, setClosed] = useState(() => sessionStorage.getItem("welloop-banner-closed") === "1");
+  const [expanded, setExpanded] = useState(false);
   const items = banner ?? bannerNotifications(list, read); // 서버 모드는 show_banner(최대 2건)를 따른다
   if (closed || items.length === 0) return null;
+  const close = () => { setClosed(true); try { sessionStorage.setItem("welloop-banner-closed", "1"); } catch { /* 무시 */ } };
+  if (!expanded) {
+    return (
+      <div className="noti-slip" role="status">
+        <button className="noti-slip-main" aria-expanded={false} aria-label={`안 읽은 알림 ${items.length}건 펼치기`} onClick={() => setExpanded(true)}>
+          <span aria-hidden>{notiIcon(items[0].kind)}</span>
+          <span className="noti-slip-text">{items[0].text}</span>
+          {items.length > 1 && <span className="noti-slip-more">+{items.length - 1}</span>}
+        </button>
+        <button className="noti-slip-x" aria-label="배너 닫기" onClick={close}>✕</button>
+      </div>
+    );
+  }
   return (
     <div className="card" style={{ padding: "8px 12px", marginBottom: 10 }} role="status">
       {items.map((n) => (
@@ -37,9 +54,10 @@ export function NotiBanner() {
           <div className="t" style={{ fontSize: 13, minWidth: 0, flex: 1 }}>{n.viz ? <BannerViz v={n.viz} /> : n.text}</div>
         </button>
       ))}
-      <button className="link" style={{ fontSize: 12 }} onClick={() => { setClosed(true); try { sessionStorage.setItem("welloop-banner-closed", "1"); } catch { /* 무시 */ } }}>
+      <button className="link" style={{ fontSize: 12 }} onClick={close}>
         배너 닫기
       </button>
+      <button className="link" style={{ fontSize: 12 }} onClick={() => setExpanded(false)}>접기</button>
     </div>
   );
 }

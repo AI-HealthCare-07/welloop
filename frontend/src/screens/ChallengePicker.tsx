@@ -5,6 +5,8 @@ import { shortLabel, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { useBpHold, useChallengeViews } from "../state/views";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import { HoldFlow } from "../components/viz3";
+import { BackBar, BoardTitle } from "./Challenges";
 
 export const challengeIcon = { DIET: "🍱", ACTIVITY: "🏃", SMOKING: "🚭" } as const;
 
@@ -56,6 +58,7 @@ export function BpHoldCard() {
         <span>⏸</span>
         <span>{why} 몸을 움직이는 챌린지와 실천 독려를 쉬고 있어요{since}. 다음 날이 되어도 저절로 풀리지 않아요.</span>
       </div>
+      <HoldFlow emergency={hold.reason === "EMERGENCY"} />
       <p className="sub" style={{ margin: "0 0 8px" }}>
         {hold.reason === "EMERGENCY"
           ? "의료진이 활동을 다시 해도 된다고 안내했다면 아래 버튼을 눌러 주세요. 증상이 이어지면 119나 진료가 먼저예요."
@@ -96,11 +99,17 @@ export default function ChallengePicker() {
   // 잠긴 동안은 달성률·독려에서 빠지고, 제한이 풀리면 다시 이어 간다.
   const active = selectedChallenges.filter((c) => list.some((v) => v.code === c && !v.locked));
   const allRecommended = list.filter((v) => v.recommended && !v.locked).map((v) => v.code);
+  // 모두 선택: 지금 고를 수 있는(잠기지 않은) 챌린지 전부. 해제해도 잠긴 채 골라 둔 챌린지는 남긴다 (REQ-CHAL-008)
+  const selectable = list.filter((v) => !v.locked).map((v) => v.code);
+  const allOn = selectable.length > 0 && selectable.every((c) => selectedChallenges.includes(c));
+  const toggleAll = () => setSelected(allOn
+    ? selectedChallenges.filter((c) => !selectable.includes(c))
+    : [...new Set([...selectedChallenges, ...selectable])]);
 
   return (
-    <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1>맞춤 챌린지</h1>
+    <div className="rpage readable">
+      <div className="dhead">
+        <span className="titleback"><BackBar /><h1 className="dtitle">맞춤 챌린지</h1></span>
         <span className="chip">{active.length}개 선택</span>
       </div>
       {/* 챌린지 첫 시작 안내 (REQ-CHAL-009, 비의료 건강관리서비스 가이드라인 "반드시 안내") */}
@@ -114,14 +123,18 @@ export default function ChallengePicker() {
         </div>
       )}
       <BpHoldCard />
-      <p className="sub">원하면 모두 함께 할 수 있어요. 모든 챌린지는 1단계부터 시작해요.</p>
+      <p className="sub" style={{ margin: 0 }}>원하면 모두 함께 할 수 있어요. 모든 챌린지는 1단계부터 시작해요.</p>
+      <label className="selall">
+        <input type="checkbox" checked={allOn} disabled={!selectable.length} onChange={toggleAll} />
+        모두 선택
+      </label>
       {list.map((c) => {
         const on = selectedChallenges.includes(c.code);
         return (
           <div key={c.code} className={`card list-row ${c.locked ? "locked" : ""}`}>
             <div className="ico">{c.locked ? "🔒" : challengeIcon[c.category]}</div>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="t">{c.title}</div>
+              <div className="t"><BoardTitle code={c.code} /></div>
               <div className="d">
                 {c.levels ? `주 ${c.levels[0]}${c.unit}부터` : "매일 하루 한 번 기록"}
                 {c.game && ` · ${c.game.name} (1분 한 판)`}
@@ -153,6 +166,6 @@ export default function ChallengePicker() {
         <button className="primary" disabled={!active.length || req.busy} onClick={start}>이대로 시작할게요</button>
       </div>
       <ApiNotice error={req.error} />
-    </>
+    </div>
   );
 }

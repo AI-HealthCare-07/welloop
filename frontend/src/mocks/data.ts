@@ -15,7 +15,7 @@ export const defaultAssessment: Assessment = {
   smoking: true,
   quit_intent: true, // 가짜 사용자는 이미 SMK-10을 시작하며 답한 상태 (아래 출석 기록과 맞춤)
   exercise_restriction: "NONE",
-  checkup: { ldl: 142, exam_date: "2026-06-12", tg_status: "LT_400", waist_cm: 84, sbp: 128 },
+  checkup: { ldl: 142, exam_date: "2026-06-12", tg_status: "LT_400", waist_cm: 84, sbp: 128, dbp: 82 },
 };
 
 // 챌린지 설계서 v0.3 MVP 5개 (DIT-10, ACT-11·12·13, SMK-10). 목록 순서는 추천 순서와 별개다.
