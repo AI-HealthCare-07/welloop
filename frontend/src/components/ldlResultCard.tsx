@@ -5,6 +5,7 @@
 // - 같은 나이 비교는 국건영 표(모델 아님)가 있는 여성 40~59세만 보여 준다(서비스 핵심 대상 범위 유지, #142 리뷰).
 import { ldlPercentile, percentileDisplay, pctCitation } from "../logic/demoPredict";
 import { fromKey, todayKey } from "../logic/dates";
+import { ExamWindow, PercentileDots } from "./todayViz";
 
 const GUIDE_SRC = "한국지질·동맥경화학회 「이상지질혈증 진료지침」 제5판(2022)";
 const SCALE = { min: 50, max: 220 };
@@ -34,10 +35,12 @@ export function LdlResultCard(props: {
   female: boolean;
   tgOver400: boolean;
   expired: boolean;
+  /** 2년 막대를 보여 줄지. 연구 계산을 하는 사용자(B)나 2년이 지난 검사일 때만 (#166 리뷰) */
+  showWindow: boolean;
   onReport: () => void;
   onEdit: () => void;
 }) {
-  const { ldl, examDate, ageAtExam, female, tgOver400, expired } = props;
+  const { ldl, examDate, ageAtExam, female, tgOver400, expired, showWindow } = props;
   const consult = consultText(ldl);
   const pct = female && ageAtExam != null ? ldlPercentile(ldl, ageAtExam) : null;
   const pd = pct ? percentileDisplay(pct.pct, pct.table) : null;
@@ -50,6 +53,9 @@ export function LdlResultCard(props: {
           검사일 <b>{examDate}</b> ({elapsed(examDate)}) · 검사 당시 값이라 지금 상태와 다를 수 있어요
         </p>
       )}
+      {/* 2026-12-10: 검사일부터 2년(연구 계산용 검사 활용 기한, IN-033) 중 지금 어디쯤인지.
+          계산하지 않는 사용자(C)에게 "계산에 써요"로 오해되지 않게, 계산하는 사용자(B)나 2년이 지난 경우에만 (#166 리뷰) */}
+      {examDate && showWindow && <ExamWindow examDate={examDate} />}
       <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 8 }}>
         <span className="sub" style={{ margin: 0 }}>LDL 콜레스테롤</span>
         <span className="big-num" style={{ fontSize: 30, marginLeft: "auto" }}>{ldl}</span>
@@ -73,9 +79,13 @@ export function LdlResultCard(props: {
       {expired && <div className="notice"><span>ⓘ</span><span>등록한 검사가 검사일로부터 2년이 지났어요. 새 검사 결과가 있으면 등록해 주세요.</span></div>}
 
       {pd && (
+        <>
+        {/* 2026-12-10: 100명 문장을 점 100개로 (중립색, 판단 기준 아님은 아래 문장 그대로) */}
+        <PercentileDots rank={pd.rank} />
         <p className="sub" style={{ margin: "4px 0 8px" }}>
           {pd.label}이에요. 정상·비정상을 판단하는 기준이 아니에요. <span style={{ opacity: 0.75 }}>({pctCitation} · 모델 아님)</span>
         </p>
+        </>
       )}
 
       <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
