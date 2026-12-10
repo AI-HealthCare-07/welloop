@@ -16,8 +16,8 @@ type Topic = (typeof topics)[number];
 
 export default function Community() {
   const { live } = useApp();
-  // TODO(데모 체크용, 나중에 지움): 모든 계정에 구슬 종류별 2개씩 더해 보여준다. 서버 기록은 그대로다.
-  const bonus = 2;
+  // TODO(데모 체크용, 나중에 지움): 가짜 데이터 모드에서만 구슬 종류별 2개씩 더해 보여준다. 서버 모드(실제 계정)는 그대로다.
+  const bonus = live ? 0 : 2;
   const raw = useMarbles();
   const m = { ...raw, glass: raw.glass + bonus, cider: raw.cider + bonus, amber: raw.amber + bonus, total: raw.total + bonus * 3 };
   const [topic, setTopic] = useState<Topic>("폐경 증상 이야기");

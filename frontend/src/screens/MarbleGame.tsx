@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState } from "react";
+import { useApp } from "../state/AppState";
 
 // 구슬치기 (REQ-GAME-006, P2). 흙바닥 동그라미 안 유리구슬을 흰 구슬로 쳐서 밖으로 보낸다.
 // - 하루 3번 무료, 그다음은 챌린지 구슬 1개로 한 번. 써도 "모은 구슬"(누적) 수는 줄지 않는다.
-// shortcut: 던지기 횟수·기록은 이 브라우저 localStorage에만 둔다. 서버 API(던지기·기록)가 생기면 그쪽으로 옮긴다.
+// shortcut: 던지기 횟수·기록은 이 브라우저 localStorage에 계정별(이메일)로 둔다. 서버 API(던지기·기록)가 생기면 그쪽으로 옮긴다.
 const KEY = "welloop.marbleThrow";
-// SR은 흰 구슬 위치를 잡을 때 쓰는 가장 큰 쏘는 구슬 반지름
+// SR은 쏘는 구슬 자리 잡기·끌기 판정에 쓰는 여유 반지름(실제 구슬 반지름 16보다 넉넉하게)
 const W = 600, CX = 300, CY = 290, R = 170, MR = 13, SR = 25, FR = 0.982, MAXP = 19, FREE = 3, N = 9;
 const COLS = [["#ff6b6b", "#b3261e"], ["#4dabf7", "#1864ab"], ["#69db7c", "#2b8a3e"], ["#ffd43b", "#c08a00"], ["#da77f2", "#862e9c"], ["#ff922b", "#c2410c"], ["#3bc9db", "#0b7285"], ["#f783ac", "#a61e4d"]];
 
 export type Kind = "glass" | "cider" | "amber";
 const KINDS: Kind[] = ["glass", "cider", "amber"];
-// 클수록 무거워(질량 ∝ 반지름²) 부딪힌 구슬을 더 멀리 보낸다: 흰 < 유리 < 사이다 < 호박색
+// 구슬 종류는 색만 다르고 크기·무게는 같다. 구슬을 많이 모은 사람이 유리하지 않게 (REQ-GAME-004·006, #154 리뷰)
 const SHOT = {
   white: { r: 16, c: ["#e8eef3", "#8a9aa6"], name: "흰 구슬" },
-  glass: { r: 18, c: ["#4dabf7", "#1c4fa8"], name: "유리구슬" },
-  cider: { r: 21, c: ["#b2f2bb", "#2f9e44"], name: "사이다 구슬" },
-  amber: { r: 25, c: ["#ffc078", "#b35309"], name: "호박색 구슬" },
+  glass: { r: 16, c: ["#4dabf7", "#1c4fa8"], name: "유리구슬" },
+  cider: { r: 16, c: ["#b2f2bb", "#2f9e44"], name: "사이다 구슬" },
+  amber: { r: 16, c: ["#ffc078", "#b35309"], name: "호박색 구슬" },
 };
 // 컴퓨터는 늘 이 구슬로 쏘고, 화면에서 빨리 굴러가도록 한 프레임에 물리를 여러 번 돌린다
 const COM = { r: 16, c: ["#868e96", "#343a40"] }, COM_SPEED = 3;
@@ -32,9 +33,11 @@ function kst() {
   return { day: ymd(d), week: ymd(mon), month: ymd(d).slice(0, 7) };
 }
 const fresh = (): Rec => ({ day: "", freeUsed: 0, todayOut: 0, week: "", weekOut: 0, month: "", monthOut: 0, allOut: 0, spent: { glass: 0, cider: 0, amber: 0 } });
-function load(): Rec {
+// 같은 브라우저에서 다른 계정으로 로그인해도 기록이 섞이지 않게 계정별 키를 쓴다
+const keyOf = (email: string | null) => `${KEY}:${email ?? "guest"}`;
+function load(key: string): Rec {
   const r = fresh();
-  try { Object.assign(r, JSON.parse(localStorage.getItem(KEY) || "null")); } catch { /* 저장소를 못 쓰면 새로 시작 */ }
+  try { Object.assign(r, JSON.parse(localStorage.getItem(key) || "null")); } catch { /* 저장소를 못 쓰면 새로 시작 */ }
   // 예전 저장본은 종류 없이 쓴 개수만 있었다 → 유리구슬로 친다
   if (typeof r.spent === "number") r.spent = { glass: r.spent, cider: 0, amber: 0 };
   return roll(r);
@@ -48,8 +51,10 @@ function roll(r: Rec): Rec {
 }
 
 export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
+  const { live, auth } = useApp();
+  const key = keyOf(auth.email);
   const cvRef = useRef<HTMLCanvasElement>(null);
-  const [rec, setRec] = useState<Rec>(load);
+  const [rec, setRec] = useState<Rec>(() => load(key));
   const [msg, setMsg] = useState("흰 구슬을 뒤로 끌었다 놓아 쏘세요");
   const [idle, setIdle] = useState(true);
   const [pick, setPick] = useState<Kind>("glass");
@@ -70,7 +75,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
     freeLeft(r) > 0 ? "white" : left(r, pickRef.current) > 0 ? pickRef.current : KINDS.find((k) => left(r, k) > 0) ?? null;
   const commit = (r: Rec) => {
     recRef.current = { ...roll(r) };
-    try { localStorage.setItem(KEY, JSON.stringify(recRef.current)); } catch { /* 저장 못 해도 게임은 계속 */ }
+    try { localStorage.setItem(key, JSON.stringify(recRef.current)); } catch { /* 저장 못 해도 게임은 계속 */ }
     setRec(recRef.current);
   };
 
@@ -297,10 +302,10 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2>구슬치기</h2>
         <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          {/* TODO(데모 체크용, 나중에 지움): 던지기 횟수·쓴 구슬·기록·판을 처음으로 되돌린다 */}
-          <button className="ghost" onClick={() => {
+          {/* TODO(데모 체크용, 나중에 지움): 던지기 횟수·쓴 구슬·기록·판을 처음으로 되돌린다. 가짜 데이터 모드에서만 보인다 */}
+          {!live && <button className="ghost" onClick={() => {
             commit(fresh()); resetBoard.current(); setScore({ me: 0, com: 0 }); setIdle(true); setMsg("처음부터 다시 시작해요");
-          }}>게임 리셋</button>
+          }}>게임 리셋</button>}
           <span className="chip">P2</span>
         </span>
       </div>
@@ -343,7 +348,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
         {cell("누적 보낸 구슬", rec.allOut)}
       </div>
       <p className="sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
-        하루 3번은 흰 구슬로 무료로 던지고, 그다음부터는 모은 유리·사이다·호박색 구슬 중 하나를 골라 1개씩 던져요. 유리 → 사이다 → 호박색 순으로 크고 무거워서 더 많이 쳐낼 수 있어요. 챌린지 구슬을 써도 모은 구슬 수(누적 {collected}개)는 줄지 않아요.
+        하루 3번은 흰 구슬로 무료로 던지고, 그다음부터는 모은 유리·사이다·호박색 구슬 중 하나를 골라 1개씩 던져요. 구슬 종류는 색만 달라요. 챌린지 구슬을 써도 모은 구슬 수(누적 {collected}개)는 줄지 않아요.
         동그라미 안 구슬을 다 보내면 새로 채워져요. 주간 기록은 월요일 0시, 월간 기록은 매월 1일 0시(한국 시간)에 초기화돼요. 기록은 이 기기에만 저장돼요.
       </p>
     </div>
