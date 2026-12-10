@@ -37,7 +37,8 @@ export default function Onboarding() {
   const needAccount = !auth.email;
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
-  // 와이어프레임 02: 필수 동의 2개를 따로 받는다 (IN-003 일반 개인정보, IN-004 건강정보)
+  // 와이어프레임 02: 동의 2개를 따로 받는다 (IN-003 일반 개인정보 필수, IN-004 건강정보 선택).
+  // REQ-AUTH-003: 건강정보 동의 없이도 가입할 수 있고, 나중에 설정에서 동의할 수 있다.
   const [agreePrivacy, setAgreePrivacy] = useState(false);
   const [agreeHealth, setAgreeHealth] = useState(false); // 미리 체크해 두지 않는다
   const [height, setHeight] = useState(a.height_cm != null ? String(a.height_cm) : "");
@@ -106,9 +107,10 @@ export default function Onboarding() {
         setProfile({ sex: sex as Sex, birth_date: birth });
         return setStep(1);
       case 1:
-        if (live) { req.run(async () => { await sv.saveConsents(agreePrivacy, true); afterConsent(); }); return; } // POST /consents
-        update("consent_health_data", true);
-        return afterConsent();
+        // 건강정보에 동의하지 않으면 초기 평가(건강정보 수집)를 건너뛰고 바로 시작한다
+        if (live) { req.run(async () => { await sv.saveConsents(agreePrivacy, agreeHealth); if (agreeHealth) afterConsent(); else finish(); }); return; } // POST /consents
+        update("consent_health_data", agreeHealth);
+        return agreeHealth ? afterConsent() : finish();
       case 2:
         return setStep(skipQ ? 4 : 3);
       case 5:
@@ -181,15 +183,15 @@ export default function Onboarding() {
       );
       break;
     case 1:
-      primary = "동의하고 계속";
-      disabled = !(agreePrivacy && agreeHealth);
+      primary = agreeHealth ? "동의하고 계속" : "건강정보 없이 시작하기";
+      disabled = !agreePrivacy;
       body0 = (
         <>
           <h1>개인정보·건강정보 동의</h1>
           <div className="card">
             {/* 전체 동의: 두 항목을 한 번에 켜고 끈다. 항목별 동의는 그대로 따로 보이고 따로 고를 수 있다(미리 체크하지 않음). */}
             <label className="toggle-row consent-all">
-              <span><b>전체 동의하기</b><br /><span className="sub">아래 필수 동의 2개에 한 번에 동의해요.</span></span>
+              <span><b>전체 동의하기</b><br /><span className="sub">아래 동의 2개에 한 번에 동의해요.</span></span>
               <input type="checkbox" checked={agreePrivacy && agreeHealth} onChange={(e) => { setAgreePrivacy(e.target.checked); setAgreeHealth(e.target.checked); }} />
             </label>
             <label className="toggle-row">
@@ -197,10 +199,13 @@ export default function Onboarding() {
               <input type="checkbox" checked={agreePrivacy} onChange={(e) => setAgreePrivacy(e.target.checked)} />
             </label>
             <label className="toggle-row">
-              <span><b>[필수]</b> 건강정보(민감정보) 수집·이용 동의<br /><span className="sub">폐경 단계·키·체중·검사 결과·혈압·실천 기록. 챌린지 추천과 기록 관리에만 써요.</span></span>
+              <span><b>[선택]</b> 건강정보(민감정보) 수집·이용 동의<br /><span className="sub">폐경 단계·키·체중·검사 결과·혈압·실천 기록. 챌린지 추천과 기록 관리에만 써요.</span></span>
               <input type="checkbox" checked={agreeHealth} onChange={(e) => setAgreeHealth(e.target.checked)} />
             </label>
           </div>
+          {agreePrivacy && !agreeHealth && (
+            <p className="sub" style={{ margin: "0 0 8px" }}>건강정보에 동의하지 않아도 가입할 수 있어요. 이 경우 초기 평가를 건너뛰고, 나중에 설정에서 동의하면 그때 초기 평가를 해요.</p>
+          )}
           <div className="notice">
             <span>🛡</span>
             <span>건강정보는 보험 가입 심사나 보험료 산정에 쓰지 않아요. 건강정보에 동의하지 않으면 초기 평가·건강 기록·맞춤 챌린지 추천·내 건강을 쓸 수 없고, 설정에서 언제든 동의하거나 철회할 수 있어요.</span>
@@ -362,14 +367,7 @@ export default function Onboarding() {
           <div className="links">
             <button className="link" onClick={() => nav("/")}>이미 계정이 있어요 · 로그인 ›</button>
           </div>
-        ) : step === 1 ? (
-          <button className="link" disabled={!agreePrivacy || req.busy} onClick={() => {
-            if (live) { req.run(async () => { await sv.saveConsents(true, false); finish(); }); return; } // HEALTH_DATA 미동의로 저장
-            update("consent_health_data", false); finish();
-          }}>
-            건강정보 동의 없이 시작하기 (건강 기능 제한)
-          </button>
-        ) : (
+        ) : step === 1 ? null : ( // 건강정보 미동의 시작은 위 주 버튼("건강정보 없이 시작하기")으로 합쳤다
           <>
             {!reviewing && <button className="link" onClick={() => finish()}>평가 건너뛰기 ›</button>}
             <button className="link" onClick={prev}>이전</button>
