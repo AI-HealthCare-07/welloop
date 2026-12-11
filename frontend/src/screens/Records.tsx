@@ -150,6 +150,8 @@ function nextHold(cur: BpHold | null | undefined, band: BpBandKind | null, timin
     hold = { reason: "EMERGENCY", since: day };
   } else if (side) {
     if (hold?.reason !== "EMERGENCY") hold = { reason: side, since: day };
+  } else if (band === "MIXED") {
+    // 일반 동시 충족: 새로 제한하지도, 걸린 제한을 풀지도 않는다 (#179)
   } else if (hold && hold.reason !== "EMERGENCY") {
     hold = null;
     released = true;
@@ -236,7 +238,9 @@ function HomeBpCard() {
   }, [measuredNow, s, d]); // eslint-disable-line react-hooks/exhaustive-deps
   // 다시 잰 값 (구간과 관계없이). 응급 제한 중에는 증상을 다시 묻지 않는다.
   const recheck = timing === "NOW" && band != null && !bpBandExtreme(band) && (before.hold === "HIGH" || before.hold === "LOW" || before.prevNowOut || inCardRecheck);
-  const askHigh = recheck && band === "VERY_HIGH";
+  // 수축기 ≥220 동시 충족(이완기 <60)은 처음 잰 값부터 고혈압 증상을 먼저 묻는다 (#179, 바로 119 아님)
+  const mixedSevere = timing === "NOW" && band === "MIXED_EXTREME_HIGH";
+  const askHigh = (recheck && band === "VERY_HIGH") || mixedSevere;
   const askLow = recheck && band === "LOW";
   const symptomYes = (askHigh && q1 === "YES") || (askLow && q2 === "YES");
   const emergency = extremeNow || symptomYes;
@@ -390,7 +394,7 @@ function HomeBpCard() {
       {timing === "DAYS_3_PLUS" && <p className="sub" style={{ margin: "6px 0 0" }}>지난 수치로는 지금 상태를 판단하지 않아요. 기록은 남기고, 지금 혈압을 다시 재 보세요. 걱정되면 의료진과 상담해 보세요.</p>}
 
       {askHigh && (<>
-      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>다시 잰 혈압이 매우 높아요. 지금 이런 증상이 있나요?</p>
+      <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>{mixedSevere && !recheck ? "수축기 혈압이 220 이상이에요" : "다시 잰 혈압이 매우 높아요"}. 지금 이런 증상이 있나요?</p>
       <SymptomChips items={HIGH_BP_SYMPTOMS} label="고혈압 관련 증상" />
       {yn(q1, setQ1)}
       </>)}
@@ -468,6 +472,19 @@ function BpResult({ r }: { r: BpResultState }) {
   const stillOut = (what: string) => r.symptom === "NO"
     ? warn(`다시 재도 혈압이 ${what}. 오늘 의료진 상담이나 진료를 받아 보세요. 몸을 움직이는 챌린지는 계속 쉬어요.`)
     : warn(`다시 재도 혈압이 ${what}. 위 증상이 하나라도 있으면 바로 119에 연락하세요. 없으면 오늘 의료진 상담이나 진료를 받아 보세요. 몸을 움직이는 챌린지는 계속 쉬어요.`);
+  // 수축기 ≥220 동시 충족: 증상을 먼저 물었다. 증상이 없으면 다시 재기, 다시 재도 같으면 오늘 바로 의료진 평가 (#179)
+  if (r.band === "MIXED_EXTREME_HIGH") {
+    const ask = r.symptom === "NO" ? "" : " 위 증상이 하나라도 있으면 바로 119에 연락하세요.";
+    return r.recheck
+      ? warn(`다시 재도 수축기 혈압이 220 이상이에요.${ask} 오늘 바로 의료진 평가를 받아 보세요. 몸을 움직이는 챌린지는 계속 쉬어요.`)
+      : warn(`수축기 혈압이 220 이상이에요.${ask} 1~2분 쉬고 다시 재 보세요. 다시 잴 때까지 몸을 움직이는 챌린지는 쉬어요.`, true);
+  }
+  // 일반 동시 충족: 입력값 확인·다시 재기, 다시 재도 같으면 진료 권고. 이 값으로 챌린지를 새로 멈추지 않는다 (#179)
+  if (r.band === "MIXED") {
+    return r.recheck
+      ? warn("다시 재도 위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 의료진 상담이나 진료를 받아 보세요. 이 값으로 챌린지를 새로 멈추지는 않아요.")
+      : warn("위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 숫자를 잘못 넣지 않았는지 확인하고, 1~2분 쉬고 다시 재 보세요. 이 값으로 챌린지를 새로 멈추지는 않아요.", true);
+  }
   if (r.band === "VERY_HIGH") {
     return r.recheck ? stillOut("매우 높아요")
       : warn("혈압이 매우 높아요. 1~2분 쉬고 다시 재 보세요. 다시 잴 때까지 몸을 움직이는 챌린지는 쉬어요.", true);
