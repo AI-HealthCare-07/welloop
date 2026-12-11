@@ -3,8 +3,8 @@
 
 ## 06. 관리자 (통계 집계 · 모니터링 · 마스터 및 안전 기준 관리)
 
-* **관련 테이블**: `users`, `model_determinations`, `determination_reasons`, `model_versions`, `challenges`, `user_challenges`, `challenge_logs`, `weekly_challenge_results`, `user_streaks`, `llm_usage_logs`, `safety_alerts`, `system_error_logs`, `wording_rules`, `message_templates`, `operational_policies`, `admin_logs`
-* **관련 요구사항**: `REQ-ADMIN-001~007`, `REQ-AUTH-002`, `REQ-AUTH-005`, `REQ-CHAL-002`, `REQ-CHAL-004`, `REQ-CHAL-010`, `REQ-PRED-001`, `REQ-PRED-006`, `REQ-PRED-008`, `REQ-PRED-011~014`, `REQ-NOTI-007`, `NFR-101~102`, `NFR-105`, `NFR-107~108`, `DR-021`, `DR-030`, `SR-004`, `SR-008~009`, `SR-012`, `SR-014`, `SR-030`, `SR-033`, `SR-035`, `SR-038~041`
+* **관련 테이블**: `users`, `model_determinations`, `determination_reasons`, `model_versions`, `challenges`, `user_challenges`, `challenge_logs`, `weekly_challenge_results`, `user_streaks`, `llm_usage_logs`, `safety_alerts`, `system_error_logs`, `wording_rules`, `message_templates`, `operational_policies`, `admin_logs` *(향후 커뮤니티 신고 처리 확장 시 `community_reports`, `community_posts`, `community_comments` 연계 `#146`)*
+* **관련 요구사항**: `REQ-ADMIN-001~007`, `REQ-AUTH-002`, `REQ-AUTH-005`, `REQ-CHAL-002`, `REQ-CHAL-004`, `REQ-CHAL-008`, `REQ-CHAL-010`, `REQ-PRED-001~002`, `REQ-PRED-006~008`, `REQ-PRED-011~014`, `REQ-NOTI-007`, `REQ-COMM-004`, `NFR-101~102`, `NFR-105`, `NFR-107~108`, `DR-021`, `DR-030`, `SR-004`, `SR-008~009`, `SR-012`, `SR-014`, `SR-030`, `SR-033`, `SR-035`, `SR-038~041`
 * **공통 Enum 정의 (ERD v3.0 정합)**:
   * `Role`: `USER` / `ADMIN`
   * `User_status`: `ACTIVE` / `RESTRICTED` / `WITHDRAWN` (탈퇴 계정은 `401 ACCOUNT_NOT_FOUND` 차단)
@@ -15,6 +15,8 @@
   * `Alert_type`: `EMERGENCY_119` / `REMEASURE` / `CONTACT_CLINICIAN` / `CLINIC_VISIT` / `CONSULT`
   * `System_component`: `API_SERVER` / `ML_PREDICTION` / `LLM_COACH` / `OCR_IMAGE` / `DATABASE`
   * `Log_level`: `WARN` / `ERROR`
+
+> **구현 우선순위 안내 (`#137`)**: 관리자 기능(`54`~`68번`)은 요구사항 `8.1` 기준 P1(및 `TBD` / 안전 규칙 임의 변경 방지용 구현 보류) 범위로, MVP 핵심 서버 구현(`#137`)에는 포함하지 않고 P1 관리자 화면·권한 체계 도입 시 본 명세를 적용한다.
 
 ### 06 구역 API 목록 요약
 
@@ -33,8 +35,8 @@
 | 63 | `GET` | `/api/v1/admin/safety-keywords` | 의료·응급 안전 키워드(`wording_rules`) 목록 조회 (`template_code` 참조) | P1 | SR-030, SR-033, REQ-NOTI-007, NFR-107 |
 | 64 | `POST` | `/api/v1/admin/safety-keywords` | 의료·응급 안전 키워드 등록 (`template_code` 참조 · 감사 로그 기록) | P1 | SR-030, SR-033, REQ-NOTI-007, NFR-107 |
 | 65 | `PATCH` | `/api/v1/admin/safety-keywords/{keyword_id}` | 의료·응급 안전 키워드 수정·비활성화 (`is_active: false` 권장) | P1 | SR-030, SR-033, REQ-NOTI-007, NFR-107 |
-| 66 | `DELETE` | `/api/v1/admin/safety-keywords/{keyword_id}` | 의료·응급 안전 키워드 삭제 (`change_reason` Query 전달) | P1 | SR-030, SR-033, NFR-107 |
-| 67 | `GET` | `/api/v1/admin/operational-policies` | 주요 운영·안전 기준(`operational_policies`, `elig-v3.0`) 및 통합 모델(`DR-030`) 범위 조회 | TBD | NFR-107, REQ-PRED-001, REQ-PRED-006, DR-021, DR-030 |
+| 66 | `DELETE` | `/api/v1/admin/safety-keywords/{keyword_id}` | 의료·응급 안전 키워드 삭제 (`change_reason` 본문 전달) | P1 | SR-030, SR-033, NFR-107 |
+| 67 | `GET` | `/api/v1/admin/operational-policies` | 주요 운영·안전 기준(`operational_policies`, `elig-v3.0`, 7개 혈압 구간) 및 통합 모델(`DR-030`) 범위 조회 | TBD | NFR-107, REQ-PRED-001, REQ-PRED-006, DR-021, DR-030, SR-035 |
 | 68 | `PATCH` | `/api/v1/admin/operational-policies/{policy_id}` | 운영·안전 기준 변경 및 변경 전·후 값(`before_value`/`after_value`) 이력 저장 | TBD | NFR-107, SR-035, SR-040 |
 
 ### 54. 관리자 로그인 · P1
@@ -69,7 +71,7 @@
 ### 55. 사용자 증감 및 A/B/C 분기·적용 사유 코드별 집계 조회 · P1
 
 * **Method / Endpoint**: `GET /api/v1/admin/stats/users`
-* **Description**: 지정한 기간 동안의 사용자 증감 현황과 A/B/C 서비스 분기 분포, 모델별(`UNIFIED` 3년 통합 모델 중심, `MODEL_1`·`MODEL_2`는 연구 이력 보존용) 분포, **사용자 제공 승인 상태(`provision_status_counts`)** 및 **ERD v3.0 `Reason_code` 13종(`MALE`, `OUT_OF_AGE_RANGE`, `MENOPAUSE_UNKNOWN`, `MENSTRUAL_CONFOUNDER`, `EXISTING_HIGH_LDL`, `LDL_OVER_160`, `LDL_OVER_190`, `LDL_TG_OVER_400`, `TG_UNKNOWN`, `INPUT_OUT_OF_RANGE`, `REQUIRED_INPUT_MISSING`, `LDL_MISSING`, `LDL_EXPIRED`)별 집계 수**를 조회한다(`REQ-ADMIN-002`, `DR-030`). 교육 프로젝트에서는 B 분기에 통합 모델 예측·SHAP을 제공(실제 출시 시 제외 `SR-040`)하나, 관리자 집계 화면에는 개인 식별 정보, 개별 건강 수치, 개인 단위 AI 추론 결과(확률·등급·SHAP)를 일절 내보내지 않는다(`REQ-PRED-013`, `SR-009`).
+* **Description**: 지정한 기간 동안의 사용자 증감 현황과 A/B/C 서비스 분기 분포, 모델별(`UNIFIED` 3년 통합 모델 `unified-pct-v0.2-candidate` 중심, `MODEL_1`·`MODEL_2`는 연구 이력 보존용) 분포, **사용자 제공 승인 상태(`provision_status_counts`)** 및 **ERD v3.0 `Reason_code` 13종(`MALE`, `OUT_OF_AGE_RANGE`, `MENOPAUSE_UNKNOWN`, `MENSTRUAL_CONFOUNDER`, `EXISTING_HIGH_LDL`, `LDL_OVER_160`, `LDL_OVER_190`, `LDL_TG_OVER_400`, `TG_UNKNOWN`, `INPUT_OUT_OF_RANGE`, `REQUIRED_INPUT_MISSING`, `LDL_MISSING`, `LDL_EXPIRED`)별 집계 수**를 조회한다(`REQ-ADMIN-002`, `DR-030` — 유효기간 2년이 지난 만료 검사는 해당 검사의 TG 상태와 무관하게 다른 C 사유가 없으면 `LDL_EXPIRED` A 분기로 집계 `#143`). 교육 프로젝트에서는 B 분기에 통합 모델 예측·SHAP을 제공(실제 출시 시 제외 `SR-040`)하나, 관리자 집계 화면에는 개인 식별 정보, 개별 건강 수치, 개인 단위 AI 추론 결과(확률·등급·SHAP)를 일절 내보내지 않는다(`REQ-PRED-013`, `SR-009`).
   * **5명 미만 마스킹 및 역산 방지(보완 마스킹) 규칙 (`REQ-ADMIN-002`, `ADMIN_MIN_CELL_SIZE`)**:
     1. 모든 집계 셀은 `{ "value": number | null, "masked": "LT_5" | "COMPLEMENTARY" | null }` 객체 형식으로 반환한다.
     2. `0`건은 소수 정보주체가 존재하지 않으므로 `{ "value": 0, "masked": null }`로 표시하며, **`1~4`명(`1 <= count < 5`)인 셀은 `{ "value": null, "masked": "LT_5" }`("5명 미만")로 마스킹**한다.
@@ -149,7 +151,7 @@
 
 * **Method / Endpoint**: `GET /api/v1/admin/stats/challenges`
 * **Description**: 챌린지 설계 v0.3(§2, §5, §5.6.1) 기준 **MVP 3개 챌린지 영역(`DIET`, `ACTIVITY`, `SMOKING`) 및 개별 챌린지 5종(`DIT-10` 식단 사진 기록, `ACT-11` 제자리 걷기, `ACT-12` 스쿼트, `ACT-13` 앉아서 팔 들기, `SMK-10` 금연 연속 일수)**별 참여율·주간 평균 달성률(`0~100`)을 집계 조회한다(`REQ-ADMIN-003`). (`WAIST`는 건강 기록 영역으로 관리하며 `OUTDOOR`·`REST`는 v0.3에서 챌린지 제외됨; 외출·심호흡·온도계 관련 집계 없음)
-  * **달성률 계산 기준 (`REQ-CHAL-004`, 챌린지 설계 v0.3 §6.2)**: `ONCE`, `TOOL`, 기록이 3일 미만인 `STREAK`, 토·일 시작 적응 주 및 **기록이 없는 주(`NO_RECORD`)는 `0%`로 치지 않고 미집계(`null`)로 평균에서 제외**한다.
+  * **달성률 계산 기준 (`REQ-CHAL-004`, 챌린지 설계 v0.3 §6.2)**: `ONCE`, `TOOL`, 기록이 3일 미만인 `STREAK`, 토·일 시작 적응 주, `PAUSED`·`SAFETY_HOLD` 중인 주 및 **기록이 없는 주(`NO_RECORD`)는 `0%`로 치지 않고 미집계(`null`)로 평균에서 제외**한다.
   * **5명 미만 마스킹**: 참여 인원이 `1~4`명인 항목은 55번과 동일한 규칙(`"masked": "LT_5"` 및 역산 방지 `COMPLEMENTARY`)을 적용한다(`REQ-ADMIN-002~003`).
 * **인증**: 관리자 (`ADMIN`)
 * **Request Header**: `Authorization: Bearer {admin_access_token}`
@@ -527,7 +529,7 @@
 ### 67. 주요 운영·안전 기준 및 경계값 조회 · TBD
 
 * **Method / Endpoint**: `GET /api/v1/admin/operational-policies`
-* **Description**: ERD v3.0 `operational_policies` 테이블에 적용 중인 정책 버전(`policy_version`: `elig-v3.0`), **통합 모델(`UNIFIED`, `DR-030`: LDL-C 검사 당시 만 42~56세, LDL-C 25 이상 160 미만, 3년 예측, LDL-C 유효기간 1년)** 적용 범위, TG 3상태 정책(`DR-021`), LDL 160/190 및 **혈압 안전 경계값(`SBP > 180` 또는 `DBP > 120` 1~2분 재측정, 저혈압 `SBP < 90` 또는 `DBP < 60`, 응급 증상 시 119 최우선 `SR-035`)**, 관리자 최소 집계 인원(`ADMIN_MIN_CELL_SIZE = 5`)을 조회한다(`NFR-107`).
+* **Description**: ERD v3.0 `operational_policies` 테이블에 적용 중인 정책 버전(`policy_version`: `elig-v3.0`), **통합 모델(`UNIFIED` `unified-pct-v0.2-candidate`, `DR-030`: LDL-C 검사 당시 만 42~56세, LDL-C 25 이상 160 미만, 3년 예측, LDL-C 유효기간 2년)** 적용 범위, TG 3상태 정책(`DR-021`, 만료 검사는 판정 제외 `#143`), LDL 160/190 및 **7개 혈압 구간·고·저혈압 동시 충족 예외 안전 경계값(`#148`, `#149`, `#152`, `#158`, `#179`, `#180`: `SBP ≤ DBP` 입력 오류 우선 거부 및 수치 기반 안전 판정 제외, 단독 극심한 고혈압 `SBP ≥ 220`·극심한 저혈압 `SBP < 80` 즉시 119[단, 극심한 고혈압 동시 충족 `DBP < 60`은 일시 제한 + 즉시 증상 확인, 미응답 시 제한 유지·즉시 119 조건 및 신속 평가 권고], 매우 높은 혈압 `> 180`/`> 120`·저혈압 `< 90`/`< 60` 최초 `"방금"` 측정 즉시 일시 제한 및 재측정, 높은 혈압 `≥ 160`/`≥ 100`·일반 고혈압 `≥ 135`/`≥ 85`·일반 동시 충족 제한 없이 재측정·활동 자제·상담, 공통 응급 증상 시 수치·검증 무관 119 최우선 `SR-035`)**, 관리자 최소 집계 인원(`ADMIN_MIN_CELL_SIZE = 5`)을 조회한다(`NFR-107`).
 * **인증**: 관리자 (`ADMIN`)
 * **Request Header**: `Authorization: Bearer {admin_access_token}`
 * **Response Body (`200 OK`)**:
@@ -543,10 +545,10 @@
         "unit": "mg/dL",
         "caution_value": 160.0,
         "danger_value": 190.0,
-        "verification_ref": "요구사항 정의서 v3.0 REQ-PRED-001",
-        "description": "160 이상 상담 안내·신규 예측 보류, 190 이상 빠른 시일 내 진료 권유 강화",
+        "verification_ref": "요구사항 정의서 v3.0 REQ-PRED-001 · SR-014",
+        "description": "160 이상 상담 안내·신규 예측 보류, 190 이상 빠른 시일 내 진료 권유 강화 (검사 유효기간 경과와 무관하게 이상 소견 상담 안내 유지 #143)",
         "updated_by": 999,
-        "updated_at": "2026-12-08T09:00:00+09:00"
+        "updated_at": "2026-12-10T09:00:00+09:00"
       },
       {
         "policy_id": 2,
@@ -556,18 +558,30 @@
         "caution_value": 135.0,
         "danger_value": 180.0,
         "extra_config": {
-          "home_bp_diastolic_ref": 85,
-          "high_bp_systolic_gt": 180,
-          "high_bp_diastolic_gt": 120,
+          "extreme_high_systolic_ge": 220,
+          "very_high_systolic_gt": 180,
+          "very_high_diastolic_gt": 120,
+          "high_systolic_ge": 160,
+          "high_diastolic_ge": 100,
+          "elevated_systolic_ge": 135,
+          "elevated_diastolic_ge": 85,
+          "low_systolic_lt": 90,
+          "low_diastolic_lt": 60,
+          "extreme_low_systolic_lt": 80,
           "recheck_rest_minutes": [1, 2],
-          "low_bp_systolic_lt": 90,
-          "low_bp_diastolic_lt": 60,
+          "hold_on_just_now_only": true,
+          "checkup_bp_restricts_challenge": false,
+          "release_non_emergency_when_out_of_restrict_band": true,
+          "clinician_confirm_emergency_only": true,
+          "mixed_bp_exception_enabled": true,
+          "swapped_bp_skip_safety_eval": true,
+          "resume_reminder_next_day": true,
           "emergency_symptom_119_priority": true
         },
-        "verification_ref": "요구사항 정의서 v3.0 SR-035 · 챌린지 설계 v0.3 8장",
-        "description": "응급 증상 시 즉시 119 최우선 안내. 증상 없이 SBP > 180 또는 DBP > 120 시 1~2분 안정 후 재측정 및 지속 시 의료진 연락, 저혈압(SBP < 90 또는 DBP < 60) 안전 안내 적용",
+        "verification_ref": "요구사항 정의서 v3.0 SR-035·NFR-103 (#148, #157, #179) · 챌린지 설계 v0.3 4.3·8장 (#152, #159) · ERD (#149, #163, #180)",
+        "description": "7개 혈압 구간 및 고·저혈압 동시 충족 예외 대응(#179). SBP ≤ DBP는 입력 거부만 하고 안전 판정 미수행. 공통 응급 증상·극심한 저혈압(<80)·단독 극심한 고혈압(≥220)은 즉시 119 및 응급 제한(극심한 고혈압 동시 충족은 일시 제한 + 즉시 증상 확인). 비응급 제한은 입력 검증을 통과한 '방금' 재측정으로만 해제하고 의료진 재개 확인은 응급 제한 전용이며, 독려는 해제 다음 날 재개",
         "updated_by": 999,
-        "updated_at": "2026-12-08T09:00:00+09:00"
+        "updated_at": "2026-12-10T09:00:00+09:00"
       },
       {
         "policy_id": 3,
@@ -580,20 +594,21 @@
           "active_model": "UNIFIED",
           "unified": {
             "version": "unified-pct-v0.2-candidate",
+            "pct_table": "ldl_pct_by_age_v2.json:pooled",
             "horizon_years": 3,
             "ldl_valid_years": 2,
-            "ldl_valid_years_note": "2026-12-08 팀 결정 (TBD-005·DR-030)",
+            "ldl_valid_years_note": "2026-12-08 팀 결정 (TBD-005·DR-030). 만료 검사는 동일 검사 TG 상태와 무관하게 A 분기 처리 (#143)",
             "age_range": [42, 56],
             "ldl_range": [25, 160]
           },
-          "tg_policy": "THREE_STATE_NO_RAW_VALUE_C_BRANCH",
+          "tg_policy": "THREE_STATE_NO_RAW_VALUE_VALID_LDL_ONLY_C_BRANCH",
           "project_b_branch_prediction_enabled": true,
           "production_release_prediction_excluded": true
         },
-        "verification_ref": "요구사항 정의서 v3.0 DR-030, REQ-PRED-006 (PR #109, #113)",
-        "description": "통합 모델(DR-030) 적용 범위 관리. 교육 프로젝트에서는 B 분기 예측·SHAP을 제공하되 실제 출시 시 제외(SR-040). 모델 1·2는 연구 이력으로 보존",
+        "verification_ref": "요구사항 정의서 v3.0 DR-030, REQ-PRED-001~002·006~007 (PR #122, #137, #143)",
+        "description": "통합 모델(DR-030, 통합 국건영 백분위 표 v0.2) 적용 범위 관리. 교육 프로젝트에서는 B 분기 예측·SHAP을 제공하되 실제 출시 시 제외(SR-040). 모델 1·2는 연구 이력으로 보존",
         "updated_by": 999,
-        "updated_at": "2026-12-08T09:00:00+09:00"
+        "updated_at": "2026-12-10T09:00:00+09:00"
       },
       {
         "policy_id": 4,
@@ -615,7 +630,7 @@
   ```
 
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden`
-* **관련 테이블 · 요구사항**: `operational_policies`, `admin_logs` · `NFR-107`, `REQ-PRED-001`, `REQ-PRED-006`, `REQ-PRED-008`, `DR-021`, `DR-030`, `SR-012`, `SR-014`, `SR-035`, `SR-040`
+* **관련 테이블 · 요구사항**: `operational_policies`, `admin_logs` · `NFR-107`, `REQ-PRED-001~002`, `REQ-PRED-006~008`, `DR-021`, `DR-030`, `SR-012`, `SR-014`, `SR-035`, `SR-040`
 
 ### 68. 운영·안전 기준 변경 및 변경 이력 저장 · TBD
 
@@ -657,7 +672,8 @@
 
 | # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
 |---|---|---|---|
-| 1 | 관리자 감사 로그 보관 기간 및 오류 로그 마스킹 규칙 | `TBD-020`, `TBD-030`, `REQ-ADMIN-002~003`, `REQ-ADMIN-006`, `NFR-105`, `SR-038~039` | `1~4`명 `LT_5` 및 2차 보완 마스킹(`COMPLEMENTARY`), 13종 `Reason_code` 집계(`TG_UNKNOWN` 추가 반영), PII/수치/원본/PDF 비밀번호 로그 제외 반영 완료. 감사 로그(`59-1번`, 탈퇴 후 보존) 보관 기간(기준안 2년 이상) 및 오류 로그(`59번`) 마스킹 정규식 확인 필요 |
-| 2 | 운영 기준(`67~68번`) 및 챌린지 마스터(`60~62번`) MVP 범위 | `NFR-107`, `REQ-ADMIN-007`, `DR-030`, `TBD-011`, `TBD-026`, `TBD-028` | `REQ-ADMIN-007` 기준 관리자 변경은 기존 챌린지의 `description`·`is_active`로 한정되며 `61번` 신규 등록 및 목표 수치 변경은 범위 밖임. v0.3 5종 카탈로그 및 통합 모델(`UNIFIED`) 운영 기준 반영 완료 |
+| 1 | 관리자 감사 로그 보관 기간 및 오류 로그 마스킹 규칙 | `TBD-020`, `TBD-030`, `REQ-ADMIN-002~003`, `REQ-ADMIN-006`, `NFR-105`, `SR-038~039` | `1~4`명 `LT_5` 및 2차 보완 마스킹(`COMPLEMENTARY`), 13종 `Reason_code` 집계(`#143` 만료 검사 TG 제외 반영), PII/수치/원본/PDF 비밀번호 로그 제외 반영 완료. 감사 로그(`59-1번`, 탈퇴 후 보존) 보관 기간(기준안 2년 이상) 및 오류 로그(`59번`) 마스킹 정규식 확인 필요 |
+| 2 | 운영 기준(`67~68번`) 7개 혈압 구간·통합 모델 v0.2 반영 및 챌린지 마스터(`60~62번`) 범위 | `NFR-107`, `REQ-ADMIN-007`, `DR-030`, `SR-035`, `#148`, `#158` | `67번`에 7개 혈압 구간 경계값·`"방금"` 값 전용 제한·`unified-pct-v0.2-candidate`·LDL 유효기간 2년 반영 완료. 관리자 변경 허용 범위는 기존 챌린지의 `description`·`is_active`로 한정 |
 | 3 | 외부 AI(OCR·식단 인식) 사용량·비용 수집 기준 | `REQ-ADMIN-004`, `NFR-108`, `SR-041` | `llm_usage_logs` 기반 OCR·식단 인식 집계 및 `COACH` 구현 보류 반영 완료. 외부 서비스 위탁·국외 이전 검토 전 합성 데이터 운영 기준 확인 필요 |
+| 4 | 커뮤니티 신고 관리자 처리 API (향후 확장) | `REQ-COMM-004`, 요구사항 `4.12`, `#146` | `#146` 커뮤니티 게시판 도입에 따라 3건 누적 자동 숨김(`is_hidden = true`)된 글·댓글의 관리자 검토(숨김 유지·복구 `resolved_at`·위해 가능성 우선 처리·이용 제한) API는 관리자 기능(P1/P2) 설계 시 추가 |
 <!-- 06 END -->
