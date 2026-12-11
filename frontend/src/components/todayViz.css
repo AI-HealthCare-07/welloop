@@ -119,3 +119,9 @@
 @keyframes fu-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 .fu-people g { transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: reduce) { .fu-people g.on { animation: none; } }
+/* 앞으로 5년 카드가 있을 때 3년 확률 카드는 접어 둔다 (#176 리뷰) */
+.fu-fold > summary { list-style: none; cursor: pointer; font-size: 15px; font-weight: 700; color: var(--accent); }
+.fu-fold > summary::-webkit-details-marker { display: none; }
+.fu-fold > summary span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.fu-fold[open] > summary { margin-bottom: 10px; }
+.fu-fold > .card { margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }

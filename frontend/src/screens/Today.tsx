@@ -93,13 +93,25 @@ export default function Today() {
         <GuidanceCard items={guidance} />
         {/* 교육용 AI 연구 계산은 검사 결과·건강관리 안내 아래로 (사용자 의견). B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
         {showCalc
-          ? <ResultHero
-              probability={j!.result!.probability!}
-              examDate={j!.examDate}
-              modelVersion={j!.result!.modelVersion}
-              unstable={j!.stage === "late" || j!.stage === "post"}
-              details={<ResearchCalcCard embedded r={j!.result!} stage={j!.stage} examDate={j!.examDate} age={j!.age} onReport={() => nav("/report")} />}
-            />
+          ? (() => {
+              const hero = (
+                <ResultHero
+                  probability={j!.result!.probability!}
+                  examDate={j!.examDate}
+                  modelVersion={j!.result!.modelVersion}
+                  unstable={j!.stage === "late" || j!.stage === "post"}
+                  details={<ResearchCalcCard embedded r={j!.result!} stage={j!.stage} examDate={j!.examDate} age={j!.age} onReport={() => nav("/report")} />}
+                />
+              );
+              // 앞으로 5년 카드와 정의가 다른 "160" 숫자가 나란히 보이지 않게 3년 확률 카드는 접어 둔다 (#176 태은님 리뷰, 방법 가).
+              // 펼치면 확률과 고정 안내(MSG-018)가 함께 나온다.
+              return showFuture ? (
+                <details className="card fu-fold">
+                  <summary>교육용 AI 연구 계산 (3년) 보기 ›<span>위 5년 예측과 기간·정의가 달라요 (3년 · 약 시작 포함)</span></summary>
+                  {hero}
+                </details>
+              ) : hero;
+            })()
           : j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
         <EmergencyInfoCard />
         <button className="primary" style={{ width: "100%" }} onClick={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}>
