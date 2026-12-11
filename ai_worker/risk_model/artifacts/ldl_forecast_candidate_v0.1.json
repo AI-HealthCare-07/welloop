@@ -1,0 +1,100 @@
+{
+  "version": "ldl-forecast-v0.1-candidate",
+  "status": "탐색 후보 (팀 채택 전, 교차검증만, 독립 검증 없음 — DR-019·026). 서비스 모델 아님",
+  "outcome": "출발 검사 후 h년 뒤의 LDL-C 값 (mg/dL, 지질강하제 시작 전)",
+  "formula": "예측 LDL-C = intercept + Σ coef[i] × features[i]. 범위 = 예측 + band[h].lo ~ 예측 + band[h].hi",
+  "features": [
+    "ldl",
+    "age",
+    "h",
+    "early",
+    "late",
+    "post",
+    "ldl_x_h",
+    "age_x_h",
+    "early_x_h",
+    "late_x_h",
+    "post_x_h"
+  ],
+  "feature_notes": {
+    "ldl": "출발 LDL-C (mg/dL, 원값)",
+    "age": "LDL-C 검사 당시 만 나이",
+    "h": "경과 연수 (학습 1~8, 내보내는 범위 1~7)",
+    "early/late/post": "폐경 단계 (기준 = 폐경 전)",
+    "*_x_h": "각 입력 × 경과 연수"
+  },
+  "coef": [
+    0.836258,
+    0.66268,
+    0.388954,
+    2.606275,
+    1.304691,
+    3.942078,
+    -0.003397,
+    0.04807,
+    -0.378834,
+    -0.389372,
+    -1.590965
+  ],
+  "intercept": -15.088471,
+  "band_percentiles": [
+    10,
+    90
+  ],
+  "band_by_year": {
+    "1": {
+      "lo": -20.8,
+      "hi": 23.3,
+      "n": 4177
+    },
+    "2": {
+      "lo": -23.0,
+      "hi": 23.7,
+      "n": 3210
+    },
+    "3": {
+      "lo": -24.2,
+      "hi": 25.5,
+      "n": 3387
+    },
+    "4": {
+      "lo": -24.5,
+      "hi": 26.8,
+      "n": 2602
+    },
+    "5": {
+      "lo": -26.7,
+      "hi": 24.8,
+      "n": 1862
+    },
+    "6": {
+      "lo": -24.6,
+      "hi": 30.8,
+      "n": 1598
+    },
+    "7": {
+      "lo": -25.0,
+      "hi": 29.1,
+      "n": 895
+    }
+  },
+  "applicability": {
+    "start_age": [
+      42,
+      56
+    ],
+    "start_ldl": "25 이상 160 미만",
+    "end_age_max": 59,
+    "years": [
+      1,
+      7
+    ],
+    "excluded": "지질강하제·호르몬제 사용"
+  },
+  "train": {
+    "pairs": 17852,
+    "people": 1900,
+    "source": "SWAN V0~V7",
+    "excluded_holdout_ids": "모델 1·2 홀드아웃 합집합"
+  }
+}
