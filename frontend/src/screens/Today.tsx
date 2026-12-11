@@ -41,6 +41,8 @@ export default function Today() {
   if (RESULT_LAYOUT === "new") {
     const hasLdl = assessment.consent_health_data && c?.ldl != null;
     const examDate = c?.exam_date ?? null;
+    // 검사일부터 2년 지남 (DR-030). 머리 알약과 검사 결과 카드가 같은 값을 쓴다 (#177 명석님 리뷰)
+    const expired = !!j?.expired || (!!examDate && isExpired(examDate));
     const ageAtExam = profile.birth_date ? ageOn(profile.birth_date, examDate ? fromKey(examDate) : new Date()) : null;
     // 검사 결과 카드가 같은 내용(검사 기록·만료·160·190·TG 400 상담)을 보여 주므로 공통 안내에서는 뺀다
     const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result"));
@@ -54,7 +56,7 @@ export default function Today() {
     return (
       <>
         {/* 2026-12-11: 두 톤 제목 · 상태 알약 · 요일 띠 (참고 시안 기법, before·after 목업 승인) */}
-        <TodayHeader consent={assessment.consent_health_data} hasLdl={hasLdl} examDate={examDate} expired={!!j?.expired || (!!examDate && isExpired(examDate))} />
+        <TodayHeader consent={assessment.consent_health_data} hasLdl={hasLdl} examDate={examDate} expired={expired} />
         {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
         {/* 2026-12-10 사용자 의견: 내 검사 결과를 맨 위에 크게, 같은 나이 그래프를 이 카드 안에 */}
         {hasLdl && (

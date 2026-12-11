@@ -1,7 +1,7 @@
 // 오늘 화면 머리 (2026-12-11 참고 시안 기법 적용, before·after 목업 승인).
 // - 두 톤 제목: 진한 줄 + 회색 줄. 회색도 큰 글씨라 대비 3:1 이상(--muted).
 // - 상태 알약: 숫자보다 먼저 "언제 검사한 값인지"를 보이게 한다(검사값은 몇 년 전 값일 수 있음, #142 리뷰).
-// - 요일 띠: 이번 주 월~일, 오늘은 진하게, 챌린지·운동 기록이 있는 날은 점. 연속 주(REQ-GAME-001)는 알약 옆 칩으로 그대로.
+// - 요일 띠: 이번 주 월~일, 오늘은 진하게, 기록(챌린지·운동·식단·금연, hasAnyRecord)이 있는 날은 점. 연속 주(REQ-GAME-001)는 알약 옆 칩으로 그대로.
 import { useApp } from "../state/AppState";
 import { fromKey, todayKey, weekKeys } from "../logic/dates";
 import { hasAnyRecord } from "../logic/notiStreak";

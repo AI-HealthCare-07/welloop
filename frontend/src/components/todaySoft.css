@@ -1,11 +1,11 @@
 /* 오늘 화면 머리 (todayHeader.tsx — 2026-12-11 참고 시안 기법) */
 .th { margin: 4px 0 12px; }
-.th-date { margin: 0; font-size: 14px; color: var(--muted); }
+.th-date { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
 .th-title { margin: 2px 0 10px; font-size: 27px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; word-break: keep-all; }
 .th-title span { color: var(--muted); }
 .th-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .th-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; }
-.th-pill i { width: 7px; height: 7px; border-radius: 50%; background: #f0997b; flex: none; }
+.th-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-soft); flex: none; }
 .th-week { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 10px 0 0; padding: 0; }
 .th-week li { display: grid; justify-items: center; gap: 1px; padding: 6px 0 5px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
 .th-week b { font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -13,5 +13,5 @@
 .th-week li.done::after { background: var(--accent); }
 .th-week li.on { background: var(--ink); border-color: var(--ink); color: var(--accent-soft); }
 .th-week li.on b { color: #fff; }
-.th-week li.on.done::after { background: #f0997b; }
+.th-week li.on.done::after { background: var(--accent-soft); }
 
