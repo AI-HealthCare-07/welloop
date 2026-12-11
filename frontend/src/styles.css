@@ -275,3 +275,83 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .kprize span { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .commfixed { display: flex; gap: 8px; align-items: baseline; margin: 0 0 2px; padding: 7px 12px; border-radius: 10px; background: #fff4e0; color: #7a5a1e; font-size: 12.5px; line-height: 1.45; }
 .commfixed > span { font-weight: 700; }
+/* 커뮤니티 게시판: 옛날 그림일기장 (글 목록 위, 글쓰기 칸 아래 고정). 갱지 색·글꼴은 챌린지 뉴트로(retro.css)와 맞췄다 */
+.feedtabs { flex-wrap: nowrap; overflow-x: auto; margin: 6px -16px 10px; padding: 0 16px; scrollbar-width: none; }
+.feedtabs .pill { flex: none; white-space: nowrap; font-family: "Gowun Dodum", sans-serif; background: #fffaf0; border-color: #cdbf9c; border-radius: 4px 4px 0 0; border-bottom-width: 2px; }
+.feedtabs .pill.on { background: #6b5d48; border-color: #6b5d48; color: #fbf6e6; }
+/* 누렇게 바랜 공책 한 쪽: 두 줄 테두리 */
+.feed {
+  --ink-faint: #8a7a5a; --rule: 30px;
+  margin-bottom: 12px; padding: 4px; border: 1.5px solid #8a7a5a; outline: 1px solid #8a7a5a; outline-offset: -6px; border-radius: 3px;
+  background: radial-gradient(ellipse at 30% 20%, #fbf5e3, #efe4c6 120%); box-shadow: 2px 3px 0 #ddd0b0; color: #3b2f22; font-family: "Gowun Dodum", sans-serif;
+}
+.feed .sub, .feed .link { color: #6b5d48; }
+.feed-empty { margin: 0; padding: 28px 14px; text-align: center; font-family: "Nanum Pen Script", cursive; font-size: 20px; }
+/* 목차: 날짜 · 제목 · 좋아요/댓글 수 */
+.post-row { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 12px 12px; border: 0; border-bottom: 1px dashed #c9b991; background: none; text-align: left; color: inherit; }
+.post-row:last-child { border-bottom: 0; }
+.post-date { flex: none; min-width: 40px; font-family: "Nanum Pen Script", cursive; font-size: 20px; color: #b83a2e; }
+.post-title { flex: 1; min-width: 0; font-family: "Gowun Batang", serif; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.post-count { flex: none; font-size: 11.5px; color: #6b5d48; }
+/* 좋아요 1~5위: 빨간 도장 번호 + 연한 붉은 바탕 + 굵은 제목 */
+.post-row.top { align-items: center; background: #fbe9e2; }
+.post-row.top .post-title { font-weight: 700; }
+.post-row.top .post-count { color: #b83a2e; font-weight: 700; }
+.post-rank { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #b83a2e; border-radius: 50%; color: #b83a2e; font-family: "Gowun Batang", serif; font-weight: 700; font-size: 13px; transform: rotate(-8deg); }
+/* 펼친 일기 한 장 */
+.diary { position: relative; margin: 6px; padding: 10px 10px 12px; border: 1.5px solid var(--ink-faint); background: #fbf6e6; }
+.diary + .post-row, .post-row + .diary { margin-top: 6px; }
+.diary-close { position: absolute; top: -2px; right: 6px; font-size: 12px; padding: 6px; }
+.diary-date { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 14px 2px 6px; font-family: "Gowun Batang", serif; font-size: 12.5px; color: var(--ink-faint); border-bottom: 1.5px solid var(--ink-faint); }
+.diary u, .diary-time u { text-decoration: none; font-family: "Nanum Pen Script", cursive; font-size: 20px; color: #3b2f22; padding: 0 3px; }
+.diary-box { display: flex; align-items: stretch; border-bottom: 1.5px solid var(--ink-faint); }
+.diary-label { flex: none; display: grid; place-items: center; width: 62px; padding: 6px 2px; border-right: 1.5px solid var(--ink-faint); font-family: "Gowun Batang", serif; font-size: 11px; line-height: 1.3; text-align: center; color: var(--ink-faint); }
+.diary-title { flex: 1; min-width: 0; padding: 8px 10px; font-family: "Nanum Pen Script", cursive; font-weight: 400; font-size: 25px; line-height: 1.2; overflow-wrap: anywhere; }
+.diary-time { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 2px; font-family: "Gowun Batang", serif; font-size: 12px; color: var(--ink-faint); border-bottom: 1.5px solid var(--ink-faint); }
+/* 본문: 손글씨를 줄 위에 쓴 것처럼 (줄 간격 = 배경 줄 간격) */
+.post-body {
+  margin: 6px 0 10px; padding: 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: "Nanum Pen Script", cursive; font-size: 23px; line-height: var(--rule);
+  background: repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), #c9b991 calc(var(--rule) - 1px) var(--rule));
+}
+.post-actions { display: flex; gap: 6px; }
+.post-actions button { border: 1px solid #c9b991; background: #fffaf0; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; color: #6b5d48; }
+.post-actions button.on { color: #b83a2e; border-color: #b83a2e; background: #fbe9e2; }
+.post-actions .post-more { margin-left: auto; }
+.post-menu { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 6px; }
+/* 댓글: 아래쪽 '오늘의 반성' 칸처럼 왼쪽 이름표 + 내용 */
+.comments { display: grid; grid-template-columns: 62px 1fr; margin-top: 10px; border: 1.5px solid var(--ink-faint); }
+.comments > .diary-label { grid-row: 1 / span 99; }
+.comments > :not(.diary-label) { grid-column: 2; padding: 6px 8px; }
+.comment { border-bottom: 1px dashed #c9b991; }
+.comment p { font-family: "Nanum Pen Script", cursive; font-size: 20px; line-height: 1.25; }
+/* 하단 탭바(.bottom-nav, 약 59px) 바로 위에 붙인다 */
+.composer {
+  position: fixed; bottom: calc(59px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: 100%; max-width: 420px; z-index: 5;
+  background: #f6efdc; border-top: 2px solid #8a7a5a; padding: 8px 12px 6px; box-shadow: 0 -4px 12px rgba(59, 47, 34, .08);
+}
+.composer .notice { margin-bottom: 6px; }
+.composer-row { display: flex; align-items: flex-end; gap: 6px; }
+.composer-row + .composer-row { margin-top: 6px; }
+.composer-row select { flex: none; max-width: 92px; font-family: "Gowun Dodum", sans-serif; font-size: 12px; border: 1px solid #c9b991; border-radius: 4px; padding: 9px 6px; background: #fffaf0; color: #3b2f22; }
+.composer-row input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid #c9b991; border-radius: 4px; background: #fffdf6; font-family: "Nanum Pen Script", cursive; font-size: 21px; }
+.composer-row textarea {
+  flex: 1; min-width: 0; resize: none; border: 1px solid #c9b991; border-radius: 4px; padding: 4px 10px; color: #3b2f22;
+  font-family: "Nanum Pen Script", cursive; font-size: 21px; line-height: 28px; field-sizing: content; min-height: 38px; max-height: 120px;
+  background: repeating-linear-gradient(transparent 0 27px, #d9cfb4 27px 28px) 0 4px / 100% 28px local #fffdf6;
+}
+.sendbtn { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: #b83a2e; color: #fff; font-size: 18px; font-weight: 700; }
+.sendbtn:disabled { opacity: .4; cursor: default; }
+.composer-note { margin: 4px 4px 0; font-family: "Gowun Dodum", sans-serif; font-size: 11px; color: #6b5d48; }
+.composer-spacer { height: 170px; }
+.composer-spacer.short { height: 40px; }
+.composer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-family: "Gowun Batang", serif; font-size: 14px; }
+/* 닫혀 있을 때: 탭바 위 오른쪽에 뜨는 '일기 쓰기' 버튼 (420px 폰 틀 안쪽에 맞춤) */
+.writebtn {
+  position: fixed; z-index: 5; bottom: calc(71px + env(safe-area-inset-bottom, 0px)); right: max(16px, calc(50% - 210px + 16px));
+  border: 0; border-radius: 999px; padding: 12px 18px; background: #b83a2e; color: #fff; font-family: "Gowun Batang", serif; font-weight: 700; font-size: 15px;
+  box-shadow: 0 3px 10px rgba(59, 47, 34, .25);
+}
+.commentbtn { border: 1px dashed #8a7a5a; background: none; border-radius: 4px; padding: 5px 10px; font-size: 12.5px; color: #6b5d48; }
+.comment-write textarea { width: 100%; resize: vertical; border: 1px solid #c9b991; border-radius: 4px; padding: 6px 8px; background: #fffdf6; color: #3b2f22; font-family: "Nanum Pen Script", cursive; font-size: 20px; }
+.comment-write div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.comment-write .primary { padding: 8px 16px; }
