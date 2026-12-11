@@ -236,7 +236,7 @@
 // 7. 재측정 여부(blood_pressure_logs.is_remeasure)는 클라이언트가 명시적으로 보냄. 같은 날 이상 기록·입력 시각으로 추론하지 않고, 처음 값의 저장 여부·같은 값 여부와 무관하게 인정
 // 8. 비응급 제한 해제(REMEASURE_NORMAL)에 "재측정 값이 입력 검증 통과" 조건 추가
 // 9. CLINICIAN_CONFIRMED는 응급 제한 해제에만 씀(SR-035). 옛 REQ-NOTI-002의 "의료진 확인 표시로 모든 제한 해제" 문구가 #179에서 빠짐
-// 10. API 리뷰(ERD에 반영 안 함): SBP≤DBP는 저장 거부 + 안전 대응은 SR-035대로 따로 적용(#179). 입력한 값 그대로 판정하는지 #179 리뷰에 질문 — 답에 따라 백엔드 bp_safety 처리
+// 10. SBP≤DBP(칸 바뀜)는 입력 오류로만 처리: 입력·저장 거부 + 칸 바뀜 안내, 그 수치로 안전 판정하지 않음(safety_alerts 행 없음). 사용자가 고친 값으로 판정. 공통 응급 증상 대응·기존 제한 유지는 그대로 (#179 6b0480f)
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -790,7 +790,7 @@ Table blood_pressure_logs {
   user_id bigint [not null, note: '사용자 id']
   measured_at timestamp [not null, note: '측정 일시 (IN-064)']
   pressure_systolic integer [not null, note: '수축기 mmHg, 정수. 일반 70~250, 오타 재확인 50~69·251~300, 그 밖 거부 (NFR-103, TBD-021)']
-  pressure_diastolic integer [not null, note: '이완기 mmHg, 정수. 일반 30~170, 오타 재확인 20~29·171~200, 그 밖 거부. SBP ≤ DBP 거부, 맥압 10 미만 경고 후 허용 (NFR-103)']
+  pressure_diastolic integer [not null, note: '이완기 mmHg, 정수. 일반 30~170, 오타 재확인 20~29·171~200, 그 밖 거부. SBP ≤ DBP 거부(칸 바뀜 안내, 그 수치로 안전 판정 안 함 #179), 맥압 10 미만 경고 후 허용 (NFR-103)']
   measure_timing Bp_measure_timing [not null, note: '측정 시점 분류 (요구사항 정의서 §3.5, SR-035). 3일 이상 전 값은 현재 급성 대응 판정에 쓰지 않음']
   is_remeasure bool [not null, default: false, note: '일반 범위 밖 혈압(SBP≥135 또는 DBP≥85, SBP<90 또는 DBP<60) 후 1~2분 뒤 다시 잰 값 여부 (SR-035). 클라이언트가 재측정 안내에 따른 측정이라고 명시적으로 보냄 — 같은 날 이상 기록·입력 시각으로 추론하지 않음. 처음 값이 저장되지 않았거나 같은 값이어도 재측정으로 인정. 입력 중간값·오타 수정은 재측정 아님 (#179)']
   created_at timestamp [not null]
