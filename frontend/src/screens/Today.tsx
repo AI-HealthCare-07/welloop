@@ -45,6 +45,10 @@ export default function Today() {
     // 2026-12-10 멘토링: 맨 위에 큰 숫자 + 쉬운 말 + 내 LDL 흐름 그래프. 같은 나이 표가 있는 여성 40~59세만 (그 밖은 기존 배치)
     const female = profile.sex === "FEMALE";
     const heroOk = hasLdl && female && ageAtExam != null && ageAtExam >= 40 && ageAtExam <= 59;
+    // 입력 전 확률 예시는 계산 대상이 될 수 있는 사람에게만 (#170 리뷰): 여성, 지금 만 42~56세, 고LDL 진단·약 복용 아님, 출시 모드 아님(SR-040)
+    const nowAge = profile.birth_date ? ageOn(profile.birth_date, new Date()) : null;
+    const previewOk = female && PREDICTION_ENABLED && nowAge != null && nowAge >= 42 && nowAge <= 56
+      && assessment.high_ldl_dx !== "YES" && assessment.lipid_med !== "YES";
     const showCalc = !!j && j.branch === "B" && PREDICTION_ENABLED && !j.predictionDisabled && !j.failed && j.result?.probability != null;
     return (
       <>
@@ -58,7 +62,7 @@ export default function Today() {
             details={showCalc ? <ResearchCalcCard embedded r={j!.result!} stage={j!.stage} examDate={j!.examDate} age={j!.age} onReport={() => nav("/report")} /> : undefined}
           />
         )}
-        {assessment.consent_health_data && !hasLdl && female && <ResultPreview onCheckup={() => nav("/checkup")} />}
+        {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
         {assessment.consent_health_data && <WeekStreak compact />}
         {hasLdl && (
           <LdlResultCard
@@ -74,7 +78,7 @@ export default function Today() {
             onEdit={() => nav("/checkup")}
           />
         )}
-        {assessment.consent_health_data && !hasLdl && !female && (
+        {assessment.consent_health_data && !hasLdl && !previewOk && (
           <div className="card">
             <h2>검사 결과를 넣어 보세요</h2>
             <CheckupSteps />
