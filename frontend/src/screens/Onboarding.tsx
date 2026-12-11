@@ -8,7 +8,8 @@ import { useNavigate } from "react-router-dom";
 import { ConfounderExamples } from "../components/confounderExamples";
 import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../components/ui";
 import { CheckupConfirm, CheckupFields, CheckupGuide, DraftChecks, toDraft, validateDraft, type CheckupDraft } from "./Checkup";
-import { BIRTH_MIN, ageOn, isValidBirth, todayKey } from "../logic/dates";
+import { ageOn, isValidBirth } from "../logic/dates";
+import { DateDigitsInput } from "../components/dateDigitsInput";
 import { checkBody, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
 import { useApp } from "../state/AppState";
 import type { Sex } from "../types";
@@ -53,11 +54,12 @@ export default function Onboarding() {
   const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setCkAck(false); };
 
   // 연도 5자리·미래 날짜 등 잘못된 값이면 "확인해 주세요" 하나만 보여 주고, 나이 판정은 올바른 값일 때만
-  const futureBirth = !!birth && !isValidBirth(birth);
-  const age = birth && !futureBirth ? ageOn(birth) : null;
+  // 8자리를 다 넣었는데 달력에 없는 날짜·미래·1900년 전이면 확인 안내 (쓰는 중에는 안 띄움)
+  const invalidBirth = birth.length === 10 && !isValidBirth(birth);
+  const age = isValidBirth(birth) ? ageOn(birth) : null;
   const tooYoung = age != null && age < 19; // 만 19세 미만 가입 불가 (REQ-AUTH-001)
   const accountOk = !needAccount || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && pw.length >= 8);
-  const step0Ok = accountOk && sex !== "" && !!birth && !tooYoung && !futureBirth;
+  const step0Ok = accountOk && sex !== "" && isValidBirth(birth) && !tooYoung;
 
   const h = parseNum(height), w = parseNum(weight);
   const body = summarize([checkRange("height", h), checkRange("weight", w), checkBody(h, w)]);
@@ -174,11 +176,12 @@ export default function Onboarding() {
             />
             <label className="field" style={{ marginTop: 12 }}>
               생년월일 (필수)
-              <input type="date" min={BIRTH_MIN} max={todayKey()} value={birth} onChange={(e) => setBirth(e.target.value)} />
+              <DateDigitsInput value={birth} onChange={setBirth} />
+              <span className="sub" style={{ display: "block", fontSize: 12, marginTop: 4 }}>숫자 8자리만 넣으면 돼요 (예: 19750315)</span>
             </label>
             {tooYoung && <div className="notice warn" style={{ marginTop: 10 }}>만 19세 이상만 가입할 수 있어요.</div>}
-            {futureBirth && <div className="notice warn" style={{ marginTop: 10 }}>생년월일을 확인해 주세요. 연도는 4자리(예: 1975)로 넣어요.</div>}
-            {!step0Ok && !tooYoung && !futureBirth && <p className="sub" style={{ margin: "10px 0 0" }}>{needAccount ? "이메일·비밀번호, " : ""}성별, 생년월일을 넣어야 시작할 수 있어요.</p>}
+            {invalidBirth && <div className="notice warn" style={{ marginTop: 10 }}>생년월일을 확인해 주세요. 달력에 있는 날짜를 연도 4자리·월 2자리·일 2자리로 넣어요 (예: 1975-03-15).</div>}
+            {!step0Ok && !tooYoung && !invalidBirth && <p className="sub" style={{ margin: "10px 0 0" }}>{needAccount ? "이메일·비밀번호, " : ""}성별, 생년월일을 넣어야 시작할 수 있어요.</p>}
           </div>
         </>
       );

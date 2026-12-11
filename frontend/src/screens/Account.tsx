@@ -7,7 +7,8 @@ import { useApp, type NotificationSettings } from "../state/AppState";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import { ApiError } from "../api/client";
 import { LossKeep } from "../components/viz3";
-import { BIRTH_MIN, isValidBirth, todayKey } from "../logic/dates";
+import { isValidBirth } from "../logic/dates";
+import { DateDigitsInput } from "../components/dateDigitsInput";
 
 // 탈퇴 완료처럼 로그인 화면으로 돌아가며 한 번만 보여 줄 안내 (세션이 비워진 뒤라 상태 대신 sessionStorage에 둔다)
 const FLASH_KEY = "welloop-flash";
@@ -130,7 +131,7 @@ export function Settings() {
   const breq = useAsync();
   const saveBirth = (underageConfirmed = false) => {
     if (!birth) return setProfileMsg({ warn: true, text: "생년월일을 넣어 주세요." });
-    if (!isValidBirth(birth)) return setProfileMsg({ warn: true, text: "생년월일을 확인해 주세요. 연도는 4자리(예: 1975)로 넣어요." });
+    if (!isValidBirth(birth)) return setProfileMsg({ warn: true, text: "생년월일을 확인해 주세요. 달력에 있는 날짜를 연도 4자리·월 2자리·일 2자리로 넣어요 (예: 1975-03-15)." });
     const minor = ageOn(birth) < 19;
     if (minor && !underageConfirmed) {
       setUnderageAsk(true);
@@ -182,7 +183,8 @@ export function Settings() {
       <div className="card">
         <h2>회원정보 수정</h2>
         <p className="sub" style={{ margin: "0 0 8px" }}>성별: {profile.sex === "FEMALE" ? "여성" : "남성"}</p>
-        <label className="field">생년월일<input type="date" min={BIRTH_MIN} max={todayKey()} value={birth} onChange={(e) => { setBirth(e.target.value); setProfileMsg(null); }} /></label>
+        <label className="field">생년월일<DateDigitsInput value={birth} onChange={(v) => { setBirth(v); setProfileMsg(null); }} />
+          <span className="sub" style={{ display: "block", fontSize: 12, marginTop: 4 }}>숫자 8자리만 넣으면 돼요 (예: 19750315)</span></label>
         <button className="ghost" style={{ width: "100%", marginTop: 10 }} disabled={birth === profile.birth_date || breq.busy} onClick={() => saveBirth()}>저장</button>
         {profileMsg && (
           <div className={`notice ${profileMsg.warn ? "warn" : ""}`} style={{ marginTop: 8, marginBottom: 0 }}><span>{profileMsg.warn ? "!" : "✓"}</span><span>{profileMsg.text}</span></div>
