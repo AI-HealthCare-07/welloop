@@ -41,40 +41,66 @@
     10,
     90
   ],
+  "band_source": "사람 단위 교차검증(폴드 밖) 오차. 독립 자료로 검증한 개인 예측구간이 아님",
+  "band_line": {
+    "note": "오차 분위 = intercept + slope × 경과 연수 (분위 회귀). band_by_year의 lo·hi는 이 식의 값",
+    "lo": {
+      "intercept": -20.929,
+      "slope": -0.9011
+    },
+    "hi": {
+      "intercept": 21.975,
+      "slope": 1.1236
+    }
+  },
   "band_by_year": {
     "1": {
-      "lo": -20.8,
-      "hi": 23.3,
+      "lo": -21.8,
+      "hi": 23.1,
+      "empirical_lo": -21.0,
+      "empirical_hi": 23.3,
       "n": 4177
     },
     "2": {
-      "lo": -23.0,
-      "hi": 23.7,
+      "lo": -22.7,
+      "hi": 24.2,
+      "empirical_lo": -23.2,
+      "empirical_hi": 23.6,
       "n": 3210
     },
     "3": {
-      "lo": -24.2,
-      "hi": 25.5,
+      "lo": -23.6,
+      "hi": 25.3,
+      "empirical_lo": -24.4,
+      "empirical_hi": 25.5,
       "n": 3387
     },
     "4": {
       "lo": -24.5,
-      "hi": 26.8,
+      "hi": 26.5,
+      "empirical_lo": -24.5,
+      "empirical_hi": 26.8,
       "n": 2602
     },
     "5": {
-      "lo": -26.7,
-      "hi": 24.8,
+      "lo": -25.4,
+      "hi": 27.6,
+      "empirical_lo": -26.8,
+      "empirical_hi": 25.0,
       "n": 1862
     },
     "6": {
-      "lo": -24.6,
-      "hi": 30.8,
+      "lo": -26.3,
+      "hi": 28.7,
+      "empirical_lo": -24.9,
+      "empirical_hi": 31.0,
       "n": 1598
     },
     "7": {
-      "lo": -25.0,
-      "hi": 29.1,
+      "lo": -27.2,
+      "hi": 29.8,
+      "empirical_lo": -25.3,
+      "empirical_hi": 29.3,
       "n": 895
     }
   },

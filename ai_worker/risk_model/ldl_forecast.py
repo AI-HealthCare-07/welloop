@@ -18,12 +18,14 @@
        - D 회귀(LDL-C 원값) / E 회귀(한국 백분위 z, 같은 값 기준 대응) / F 회귀(SWAN 자기 백분위 z, 같은 순위 기준 대응)
        - G 부스팅(원값, 더 유연한 알고리즘의 상한 확인용)
     5. 지표: R², MAE, RMSE, 평균 오차(치우침), 경과 구간별 R², 변화량(도착-출발) R², 오차 분위(개인 범위).
+    6. 점검(#172 리뷰): 사람별 가중치(1/쌍 수)를 줘도 결과가 같은지, 개인 범위 폭을 해마다 따로 구할지 1차식으로 구할지.
 
 주의
     - **교차검증 결과만 있고 독립 검증이 없다.** 채택하면 새 모델이므로 DR-026에 따라 검증 범위를 따로 정해야 한다.
     - 약을 시작한 사람은 그 뒤 값이 빠진다. LDL-C가 많이 오른 사람이 줄어든 자료로 배우므로 예측이 낮게 치우칠 수 있다.
     - 위험이 얼마나 오르는지는 SWAN(미국 여성)에서 배운 것이고, 한국인 추적 자료로 확인하지 못했다.
     - CHARLS는 쓰지 않는다(2026-12-10 멘토링 뒤 결정).
+    - 개인 범위는 교차검증 오차로 구한 것이고, 독립 자료로 검증한 개인 예측구간이 아니다.
     - 집계 수치만 출력·저장한다(DR-015·016). 저장 파일에는 계수와 오차 분위만 있다.
 
 실행
@@ -43,7 +45,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import LinearRegression, QuantileRegressor
 from sklearn.metrics import r2_score
 from sklearn.model_selection import GroupKFold
 
@@ -253,6 +255,59 @@ def report(m: pd.DataFrame, pred: dict[str, np.ndarray]) -> None:
     print(f"\n=== 5. 회귀에서 계산한 '160 이상' 확률 5묶음 (예측 %, 실제 %) ===\n{rows}")
 
 
+def report_person_weighted(m: pd.DataFrame, pred: dict[str, np.ndarray]) -> None:
+    """방문이 많은 사람이 쌍을 더 많이 낸다(#172 리뷰). 사람마다 가중치 1/쌍 수를 줘도 결과가 같은지 본다."""
+    y, start = m.ldl_t.to_numpy(float), m.ldl.to_numpy(float)
+    per = m.groupby("sid").size()
+    w = 1 / m.groupby("sid").sid.transform("size").to_numpy(float)
+    fit_w = np.full(len(m), np.nan)
+    for tr, te in GroupKFold(n_splits=N_SPLITS).split(m, groups=m.sid):
+        a, b = m.iloc[tr], m.iloc[te]
+        lr = LinearRegression().fit(design(a, start[tr]), y[tr], sample_weight=w[tr])
+        fit_w[te] = lr.predict(design(b, start[te]))
+    print(f"\n=== 5-1. 사람별 가중치(1/쌍 수) 점검 — 사람당 쌍 수 중앙 {per.median():.0f}, 최대 {per.max()} ===")
+    for name, p in (("A 지금 값 그대로", pred["A 지금 값 그대로"]), (BEST, pred[BEST]), ("D 가중 적합", fit_w)):
+        mae = float(np.average(np.abs(y - p), weights=w))
+        print(
+            f"{name:<14} R² {r2_score(y, p):.3f} → 사람 가중 R² {r2_score(y, p, sample_weight=w):.3f}, 가중 MAE {mae:.1f}"
+        )
+    print(f"변화량 R²(가중 적합·가중 평가): {r2_score(y - start, fit_w - start, sample_weight=w):.3f}")
+
+
+def _band_line(h: np.ndarray, r: np.ndarray, q: int) -> tuple[float, float]:
+    """오차의 q번째 분위를 경과 연수의 1차식으로 (분위 회귀). (절편, 기울기)"""
+    qr = QuantileRegressor(quantile=q / 100, alpha=0, solver="highs").fit(h.reshape(-1, 1), r)
+    return float(qr.intercept_), float(qr.coef_[0])
+
+
+def report_band(m: pd.DataFrame, r: np.ndarray) -> None:
+    """범위 폭을 해마다 따로 구할지, 경과 연수의 1차식으로 구할지 (#172 리뷰).
+
+    r은 교차검증(폴드 밖) 오차다. 폭을 정한 폴드와 포함률을 재는 폴드를 나눠 두 방법의 포함률을 비교한다.
+    """
+    h = np.round(m.h.to_numpy(float))
+    in_year, in_line = np.zeros(len(m), bool), np.zeros(len(m), bool)
+    for tr, te in GroupKFold(n_splits=N_SPLITS).split(m, groups=m.sid):
+        (a0, a1), (b0, b1) = _band_line(h[tr], r[tr], BAND[0]), _band_line(h[tr], r[tr], BAND[1])
+        in_line[te] = (r[te] >= a0 + a1 * h[te]) & (r[te] <= b0 + b1 * h[te])
+        for yr in np.unique(h):
+            lo, hi = np.percentile(r[tr][h[tr] == yr], BAND)
+            idx = te[h[te] == yr]
+            in_year[idx] = (r[idx] >= lo) & (r[idx] <= hi)
+    (a0, a1), (b0, b1) = _band_line(h, r, BAND[0]), _band_line(h, r, BAND[1])
+    print("\n=== 5-2. 개인 범위 폭: 해마다 따로 vs 경과 연수 1차식 (교차검증 오차, 폴드 밖 포함률) ===")
+    print(f"1차식: 아래 {a0:+.2f} {a1:+.3f}×h, 위 {b0:+.2f} {b1:+.3f}×h")
+    print(f"전체 포함률: 해마다 따로 {in_year.mean():.1%}, 1차식 {in_line.mean():.1%}")
+    print(f"{'경과':>4}{'쌍':>6}{'따로 아래':>9}{'위':>7}{'1차식 아래':>10}{'위':>7}{'포함률 따로':>10}{'1차식':>8}")
+    for yr in EXPORT_YEARS:
+        k = h == yr
+        lo, hi = np.percentile(r[k], BAND)
+        print(
+            f"{yr:>4}{int(k.sum()):>6}{lo:>10.1f}{hi:>8.1f}{a0 + a1 * yr:>11.1f}{b0 + b1 * yr:>8.1f}"
+            f"{in_year[k].mean():>11.1%}{in_line[k].mean():>9.1%}"
+        )
+
+
 def report_mapping(obs: pd.DataFrame) -> None:
     sw = swan_table(obs)
     print("\n=== 6. 같은 LDL-C 값의 한국·SWAN 백분위 대응 ===")
@@ -266,17 +321,27 @@ def report_mapping(obs: pd.DataFrame) -> None:
 
 
 # ---------- 5. 후보 저장 ----------
-def export_candidate(m: pd.DataFrame) -> dict:
-    """D 회귀를 학습 쌍 전체(홀드아웃 제외)로 적합해 계수와 경과 연수별 오차 분위를 저장한다."""
+def export_candidate(m: pd.DataFrame, cv_resid: np.ndarray) -> dict:
+    """D 회귀를 학습 쌍 전체(홀드아웃 제외)로 적합해 계수를 저장한다.
+
+    개인 범위는 교차검증(폴드 밖) 오차의 10·90번째를 경과 연수의 1차식으로 구한다(5-2 참고).
+    해마다 따로 구한 값(empirical_*)도 같이 싣는다. 독립 자료로 검증한 예측구간이 아니다.
+    """
     start = m.ldl.to_numpy(float)
     lr = LinearRegression().fit(design(m, start), m.ldl_t)
-    resid = m.ldl_t.to_numpy(float) - lr.predict(design(m, start))
-    h = m.h.to_numpy(float)
+    h = np.round(m.h.to_numpy(float))  # SWAN 나이는 정수라 경과도 정수
+    (a0, a1), (b0, b1) = _band_line(h, cv_resid, BAND[0]), _band_line(h, cv_resid, BAND[1])
     band = {}
     for yr in EXPORT_YEARS:
-        r = resid[np.round(h) == yr]  # 경과 연수가 그 해인 쌍만 (SWAN 나이는 정수라 경과도 정수)
+        r = cv_resid[h == yr]
         lo, hi = np.percentile(r, BAND)
-        band[str(yr)] = {"lo": round(float(lo), 1), "hi": round(float(hi), 1), "n": int(len(r))}
+        band[str(yr)] = {
+            "lo": round(a0 + a1 * yr, 1),
+            "hi": round(b0 + b1 * yr, 1),
+            "empirical_lo": round(float(lo), 1),
+            "empirical_hi": round(float(hi), 1),
+            "n": int(len(r)),
+        }
     out = {
         "version": CANDIDATE_VERSION,
         "status": "탐색 후보 (팀 채택 전, 교차검증만, 독립 검증 없음 — DR-019·026). 서비스 모델 아님",
@@ -293,6 +358,12 @@ def export_candidate(m: pd.DataFrame) -> dict:
         "coef": [round(float(v), 6) for v in lr.coef_],
         "intercept": round(float(lr.intercept_), 6),
         "band_percentiles": list(BAND),
+        "band_source": "사람 단위 교차검증(폴드 밖) 오차. 독립 자료로 검증한 개인 예측구간이 아님",
+        "band_line": {
+            "note": "오차 분위 = intercept + slope × 경과 연수 (분위 회귀). band_by_year의 lo·hi는 이 식의 값",
+            "lo": {"intercept": round(a0, 3), "slope": round(a1, 4)},
+            "hi": {"intercept": round(b0, 3), "slope": round(b1, 4)},
+        },
         "band_by_year": band,
         "applicability": {
             "start_age": list(START_AGE),
@@ -333,9 +404,13 @@ def main() -> None:
     h1, h2 = holdout_ids()
     p = p[~p.sid.isin(h1 | h2)]
     m = build_pairs(p)
-    report(m, cross_validate(m, p))
+    pred = cross_validate(m, p)
+    cv_resid = m.ldl_t.to_numpy(float) - pred[BEST]
+    report(m, pred)
+    report_person_weighted(m, pred)
+    report_band(m, cv_resid)
     report_mapping(p)
-    model = export_candidate(m)
+    model = export_candidate(m, cv_resid)
     print("\n=== 8. 가상 인물 예시 (만 47세, 이행기 초기, LDL-C 137) ===")
     for row in forecast(model, 47, "early", 137):
         print(row)
