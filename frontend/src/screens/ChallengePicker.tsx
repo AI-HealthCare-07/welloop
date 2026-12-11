@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { type ChallengeView, type Code } from "../logic/challenges";
 import { shortLabel, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
@@ -31,10 +31,13 @@ export function pausedText(v: ChallengeView): string {
 }
 
 /**
- * 혈압 안전 제한 안내 + "의료진에게 재개 확인했어요" (REQ-CHAL-002, SR-035).
- * 다음 날이 되어도 저절로 풀리지 않는다. 확인 버튼은 의료진 판단이나 면책 근거가 아니다.
+ * 혈압 안전 제한 안내 (REQ-CHAL-002, SR-035). 다음 날이 되어도 저절로 풀리지 않는다.
+ * 비응급 제한은 다시 잰 혈압으로만 풀고, "의료진에게 재개 확인했어요"는 응급 제한에만 둔다 (#179, ERD CLINICIAN_CONFIRMED).
+ * 확인 버튼은 의료진 판단이나 면책 근거가 아니다.
  */
 export function BpHoldCard() {
+  const nav = useNavigate();
+  const onRecords = useLocation().pathname === "/records"; // 기록 화면에서는 바로 아래 혈압 칸에 넣으면 된다
   const { setLogs, live, sv } = useApp();
   const req = useAsync();
   const [asking, setAsking] = useState(false);
@@ -62,9 +65,11 @@ export function BpHoldCard() {
       <p className="sub" style={{ margin: "0 0 8px" }}>
         {hold.reason === "EMERGENCY"
           ? "의료진이 활동을 다시 해도 된다고 안내했다면 아래 버튼을 눌러 주세요. 증상이 이어지면 119나 진료가 먼저예요."
-          : "1~2분 쉬고 다시 재서 '방금' 잰 값으로 기록하면 다시 확인해요. 의료진에게 다시 해도 된다고 들었다면 아래 버튼을 눌러도 돼요."}
+          : "1~2분 쉬고 다시 재서 '다시 잰 값'으로 기록하면 다시 확인해요. 매우 높거나 낮지 않으면 다시 할 수 있어요. 다시 재도 같으면 오늘 의료진 상담이나 진료를 받아 보세요."}
       </p>
-      {asking ? (
+      {hold.reason !== "EMERGENCY" ? (
+        !onRecords && <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/records?remeasure=1")}>혈압 다시 재서 기록하기</button>
+      ) : asking ? (
         <>
           <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: 13 }}>의료진에게 활동을 다시 해도 된다는 안내를 받으셨나요?</p>
           <div className="grid2">
@@ -76,7 +81,7 @@ export function BpHoldCard() {
         <button className="ghost" style={{ width: "100%" }} onClick={() => setAsking(true)}>의료진에게 재개 확인했어요</button>
       )}
       <ApiNotice error={req.error} />
-      <p className="sub" style={{ margin: "8px 0 0" }}>이 버튼은 사용자가 확인했다는 표시일 뿐, 의료진의 판단을 대신하거나 책임을 면제하는 확인이 아니에요.</p>
+      {hold.reason === "EMERGENCY" && <p className="sub" style={{ margin: "8px 0 0" }}>이 버튼은 사용자가 확인했다는 표시일 뿐, 의료진의 판단을 대신하거나 책임을 면제하는 확인이 아니에요.</p>}
     </div>
   );
 }
