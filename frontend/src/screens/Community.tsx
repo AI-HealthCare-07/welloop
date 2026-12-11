@@ -3,7 +3,7 @@ import { glassDailyCap } from "../logic/challenges";
 import { useMarbles } from "../state/views";
 import { useApp } from "../state/AppState";
 import { CommunityBoard, Composer } from "./communityBoard";
-import { MarbleGame } from "./MarbleGame";
+import { isDemo, MarbleGame } from "./MarbleGame";
 
 // 커뮤니티 탭 (요구사항 4.13 REQ-COMM-001~005, P2 제안). 위쪽 탭으로 게시판 | 구슬치기를 나눈다.
 // - 서버 모드: 게시판(글·댓글·공감·닉네임·신고·차단)은 communityBoard.tsx(#146). 가짜 데이터 모드는 미리보기만 둔다.
@@ -163,9 +163,9 @@ function MarbleJar({ m }: { m: Record<MarbleKind, number> & { total: number } })
 
 /** 구슬치기 탭: 구슬 왕 · 모은 구슬 항아리 · 구슬치기 게임(#154). */
 function MarbleTab() {
-  const { live } = useApp();
-  // TODO(데모 체크용, 나중에 지움 — #154): 가짜 데이터 모드에서만 구슬 종류별 2개씩 더해 보여준다. 서버 모드(실제 계정)는 그대로다.
-  const bonus = live ? 0 : 2;
+  const { live, auth } = useApp();
+  // TODO(데모 체크용, 나중에 지움 — #154): 데모(가짜 데이터 모드·시연용 계정)에서만 구슬 종류별 2개씩 더해 보여준다. 다른 실제 계정은 그대로다.
+  const bonus = isDemo(live, auth.email) ? 2 : 0;
   const raw = useMarbles();
   const m = { ...raw, glass: raw.glass + bonus, cider: raw.cider + bonus, amber: raw.amber + bonus, total: raw.total + bonus * 3 };
   return (
