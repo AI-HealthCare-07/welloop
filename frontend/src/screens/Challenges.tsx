@@ -242,7 +242,7 @@ export function MarbleBag({ title = "구슬 주머니", note = "실천하면 모
         ))}
       </div>
       <p className="sub" style={{ margin: 0 }}>
-        모은 구슬 {m.total}개 · 구슬치기에 쓰면 주머니에서 빠지지만 모은 구슬 수는 줄지 않아요. 돈이나 경품으로 바꾸지 않아요.
+        모은 구슬 {m.total}개 · 구슬치기에 쓰면 주머니에서 빠져요. 모은 구슬 수는 그대로예요.
       </p>
     </>
   );
