@@ -55,6 +55,10 @@ function roll(r: Rec): Rec {
   return r;
 }
 
+// TODO(데모 체크용, 나중에 지움): 가짜 데이터 모드, 그리고 서버 모드의 시연용 계정에서 구슬 추가·게임 리셋을 쓴다
+const DEMO_EMAIL = "test1234@naver.com";
+export const isDemo = (live: boolean, email: string | null) => !live || email?.toLowerCase() === DEMO_EMAIL;
+
 export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const { live, auth } = useApp();
   const key = keyOf(auth.email);
@@ -331,8 +335,8 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2>구슬치기</h2>
         <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          {/* TODO(데모 체크용, 나중에 지움): 던지기 횟수·쓴 구슬·기록·판을 처음으로 되돌린다. 가짜 데이터 모드에서만 보인다 */}
-          {!live && <button className="ghost" onClick={() => {
+          {/* TODO(데모 체크용, 나중에 지움): 던지기 횟수·쓴 구슬·기록·판을 처음으로 되돌린다. 데모(isDemo)일 때만 보인다 */}
+          {isDemo(live, auth.email) && <button className="ghost" onClick={() => {
             commit(fresh()); resetBoard.current(); setScore({ me: 0, com: 0 }); setIdle(true); setMsg("처음부터 다시 시작해요");
           }}>게임 리셋</button>}
           <span className="chip">P2</span>
