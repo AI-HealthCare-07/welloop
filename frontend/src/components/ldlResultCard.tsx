@@ -19,7 +19,7 @@ function consultText(ldl: number): string | null {
   return null;
 }
 
-function elapsed(examDate: string): string {
+export function elapsed(examDate: string): string {
   const a = fromKey(examDate), b = fromKey(todayKey());
   const months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) - (b.getDate() < a.getDate() ? 1 : 0);
   if (months < 1) return "이번 달";

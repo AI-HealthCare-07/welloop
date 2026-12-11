@@ -1,12 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import { GuidanceCard } from "../components/ui";
+import { TodayHeader } from "../components/todayHeader";
 import { LdlResultCard } from "../components/ldlResultCard";
 import { ResearchCalcCard } from "../components/researchCalcCard";
 import { ageOn, fromKey } from "../logic/dates";
 import { PredShap } from "../components/predShap";
 import { buildGuidance } from "../logic/guidance";
 import { STAGE_KO } from "../logic/demoPredict";
-import { FIXED_NOTICES, PREDICTION_ENABLED, REASON_TEXT, isExpired, judgeUser, type UserJudgment } from "../logic/judgeUser";
+import { FIXED_NOTICES, PREDICTION_ENABLED, REASON_TEXT, judgeUser, ldlExpired, type UserJudgment } from "../logic/judgeUser";
 import { useApp } from "../state/AppState";
 import { WeekStreak } from "./notiStreak";
 import { judgmentFromServer } from "../api/assessment";
@@ -42,6 +43,8 @@ export default function Today() {
   if (RESULT_LAYOUT === "new") {
     const hasLdl = assessment.consent_health_data && c?.ldl != null;
     const examDate = c?.exam_date ?? null;
+    // 검사일부터 2년 지남 (DR-030). 머리 알약과 검사 결과 카드가 같은 값을 쓴다 (#177 명석님·시윤님 리뷰)
+    const expired = ldlExpired(j?.expired, examDate);
     const ageAtExam = profile.birth_date ? ageOn(profile.birth_date, examDate ? fromKey(examDate) : new Date()) : null;
     // 검사 결과 카드가 같은 내용(검사 기록·만료·160·190·TG 400 상담)을 보여 주므로 공통 안내에서는 뺀다
     const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result"));
@@ -56,8 +59,8 @@ export default function Today() {
     const showFuture = showCalc && heroOk && canForecast(ageAtExam, j!.stage, c!.ldl!);
     return (
       <>
-        <h1>오늘의 건강</h1>
-        {assessment.consent_health_data && <WeekStreak compact />}
+        {/* 2026-12-11: 두 톤 제목 · 상태 알약 · 요일 띠 (참고 시안 기법, before·after 목업 승인) */}
+        <TodayHeader consent={assessment.consent_health_data} hasLdl={hasLdl} examDate={examDate} expired={expired} />
         {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
         {/* 2026-12-10 사용자 의견: 내 검사 결과를 맨 위에 크게, 같은 나이 그래프를 이 카드 안에 */}
         {hasLdl && (
@@ -67,9 +70,9 @@ export default function Today() {
             ageAtExam={ageAtExam}
             female={profile.sex === "FEMALE"}
             tgOver400={c!.tg_status === "GE_400"}
-            expired={!!j?.expired || (!!examDate && isExpired(examDate))}
+            expired={expired}
             chart={heroOk && !showFuture ? <LdlTrajectory points={[{ age: ageAtExam!, ldl: c!.ldl! }]} /> : undefined}
-            showWindow={profile.sex === "FEMALE" && (j?.branch === "B" || !!j?.expired || (!!examDate && isExpired(examDate)))}
+            showWindow={profile.sex === "FEMALE" && (j?.branch === "B" || expired)}
             onReport={() => nav("/report")}
             onEdit={() => nav("/checkup")}
           />
@@ -184,8 +187,8 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
       <p className="sub" style={{ margin: "0 0 6px" }}>아래 조건이 모두 맞을 때만 계산해요.</p>
       <CalcChecklist
         reasons={j.reasons}
-        // 서버는 C 사유가 있으면 LDL_EXPIRED를 보내지 않아 expired가 false로 온다. 날짜로도 직접 본다 (#166 리뷰)
-        ldl={!j.examDate ? "missing" : (j.expired || isExpired(j.examDate)) ? "expired" : "valid"}
+        // 서버가 expired를 false로 보내도 날짜로 직접 본다 — ldlExpired 하나로 통일 (#166·#177 리뷰)
+        ldl={!j.examDate ? "missing" : ldlExpired(j.expired, j.examDate) ? "expired" : "valid"}
         ageBasis={j.ageBasis}
         text={(code) => { const i = j.reasons.indexOf(code as never); if (code === "AGE_OUT_OF_RANGE") return j.ageBasis === "current" ? "지금 나이가 만 42~56세 밖이라 계산하지 않아요. 유효한 검사가 없어 지금 나이로 봤어요." : "검사 당시 나이가 만 42~56세 밖이라 계산하지 않아요. 이 계산은 만 42~56세 여성 자료로만 만들었어요."; return NEW_REASON_TEXT[code] ?? j.reasonTexts?.[i] ?? REASON_TEXT[code as keyof typeof REASON_TEXT] ?? code; }}
         action={(code) =>
