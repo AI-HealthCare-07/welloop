@@ -200,9 +200,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
   // 제목 칸이 생기기 전 글(title 없음)은 본문 첫 줄을 제목 자리에, 나머지를 본문에 보여 준다. 고치면 그대로 제목·본문으로 나뉘어 저장된다(첫 줄이 제목 한도 40자를 넘으면 제목 없이 본문만 고친다).
   const lines = post.content.split("\n");
   const [title, body] = post.is_deleted ? ["작성자가 지운 글이에요.", ""]
-    : post.title ? [post.title, post.content]
-    : lines[0].length > 40 ? [lines[0], post.content] // 제목 자리는 …로 잘리니 본문에 전체를 보여 준다
-    : [lines[0], lines.slice(1).join("\n").trim()];
+    : post.title ? [post.title, post.content] : [lines[0], lines.slice(1).join("\n").trim()];
   const d = new Date(post.created_at);
   const h = d.getHours();
 
@@ -227,7 +225,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
       </div>
       <div className="diary-box">
         <span className="diary-label">오늘의<br />중요한 일</span>
-        <b className="diary-title" title={title}>{title}</b>
+        <b className="diary-title">{title}</b>
       </div>
       <div className="diary-time">
         <span>쓴 시각 {h < 12 ? "오전" : "오후"} <u>{h % 12 || 12}</u> 시 <u>{d.getMinutes()}</u> 분{post.edited ? " · 고침" : ""}</span>
@@ -257,7 +255,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
       {menu && (
         <div className="post-menu">
           {canEdit && <>
-            <button className="link" onClick={() => { setMenu(false); setEditing({ title: post.title || lines[0].length <= 40 ? title : "", content: body }); }}>고치기</button>
+            <button className="link" onClick={() => { setMenu(false); setEditing(post.title || lines[0].length <= 40 ? { title, content: body } : { title: "", content: post.content }); }}>고치기</button>
             <button className="link" onClick={() => window.confirm("글을 지울까요? 지운 글은 되돌릴 수 없어요.") && act(async () => { await api.deletePost(post.post_id); onGone(); })}>지우기</button>
           </>}
           {canModerate && <Moderate target={{ post_id: post.post_id }} onDone={onGone} onError={onError} />}
