@@ -1,0 +1,75 @@
+// 오늘 화면 맨 위 결과 카드 (2026-12-10 멘토링 반영).
+// - 큰 숫자 하나 + 쉬운 말 한 줄 + 내 LDL 흐름 그래프. 넣은 값·SHAP·긴 안내는 아래 "자세히 보기"로 접는다.
+// - 항상 붙는 안내(MSG-018)는 짧은 꼬리표로 숫자 바로 아래에 둔다. 원문 안내 상자는 자세히 보기 안에 그대로 있다.
+// - 확률은 등급·점수·색 구간으로 바꾸지 않는다(SR-012). "100명 중 ○명" 같은 빈도 문장은 실제 발생으로 읽힐 수 있어 쓰지 않는다
+//   (#170 명석님 리뷰, 쓰려면 SR-012 담당 확인 뒤).
+// - MSG-018(결과 화면 항상 표시) 항목을 꼬리표로 모두 보인다: 검사일·모델 버전·외부 점검 기준 미달 포함 (#170 명석님 리뷰).
+// - 입력 전(검사 없음)에는 예시 값으로 같은 카드를 미리 보여 주고 "예시 화면 · 실제 계산 아님"을 그래프와 숫자에 붙인다.
+//   예시 확률도 실제 모델(predictDemo)로 계산해 화면과 모델이 어긋나지 않게 한다 (#170 리뷰).
+// - 예측 선(forecast)은 LDL 값을 내는 모델이 확정된 뒤에 붙인다. 지금은 그래프 자리만 있다 (#170 리뷰).
+import type { ReactNode } from "react";
+import { LdlTrajectory } from "./ldlTrajectory";
+import { predictDemo } from "../logic/demoPredict";
+import { useCountUp } from "./motion";
+
+/** 꼬리표와 별도로 늘 문장으로 보이는 두 가지: 검증되지 않은 연구용 모델의 값, 검사일 기준 3년 (REQ-PRED-006, #170 시윤님 리뷰) */
+export const FIXED_LINE = "검증되지 않은 연구용 모델이 계산한 값이에요. 3년은 앱을 쓴 날이 아니라 검사일부터 세요.";
+export const FIXED_TAGS = ["교육용 연구 계산", "진단 아님", "예방 효과 아님", "외부 점검(중국 CHARLS) 기준 미달", "한국인 검증 아님", "높게 나올 수 있음"];
+
+/** 교육용 AI 연구 계산 카드 (계산 대상 B만). 내 검사 결과 카드 아래쪽에 둔다 (2026-12-10 사용자 의견: 교육용 계산은 더 아래로) */
+export function ResultHero({ probability, examDate, modelVersion, unstable, details }: {
+  /** 0~1 */
+  probability: number;
+  examDate: string | null;
+  modelVersion: string;
+  /** 이행기 후기·폐경 후: 값이 크게 달라질 수 있음 */
+  unstable?: boolean;
+  /** 자세히 보기 안에 넣을 내용 (넣은 값·SHAP·원문 안내) */
+  details?: ReactNode;
+}) {
+  const p = probability * 100;
+  const shown = useCountUp(p);
+  return (
+    <div className="card">
+      <h2 style={{ margin: "0 0 6px" }}>교육용 AI 연구 계산 (3년)</h2>
+      <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
+      <p className="hero-say">
+        검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
+      </p>
+      <p className="hero-fixed">{FIXED_LINE}</p>
+      <div className="hero-tags">
+        {FIXED_TAGS.map((t) => <span key={t}>{t}</span>)}
+        <span>검사일 {examDate ?? "-"}부터 3년</span>
+        <span>모델 {modelVersion}</span>
+      </div>
+      {unstable && <p className="sub" style={{ margin: "-4px 0 8px" }}>⚠ 지금 폐경 단계에서는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</p>}
+      {details && (
+        <details className="hero-more">
+          <summary>자세히 보기 ›</summary>
+          {details}
+        </details>
+      )}
+    </div>
+  );
+}
+
+// 입력 전 미리보기: 예시 사용자(만 48세, LDL 137, 이행기 초기, 중성지방 400 미만)의 화면. 확률은 실제 모델로 계산한다.
+const SAMPLE = { age: 48, ldl: 137 };
+const SAMPLE_P = predictDemo({ age: SAMPLE.age, stage: "early", ldl: SAMPLE.ldl, tgStatus: "lt400" }).probability ?? 0;
+
+export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
+  return (
+    <div className="card hero-preview">
+      <h2 style={{ margin: "0 0 2px" }}>검사 결과를 넣으면 이렇게 보여 드려요</h2>
+      <p className="sub" style={{ margin: "0 0 8px" }}>건강검진 결과지의 LDL 콜레스테롤과 같은 검사의 중성지방(400 미만인지)이 있으면 돼요. 아래는 예시 화면이에요.</p>
+      <div className="hero-num" aria-label={`예시 ${(SAMPLE_P * 100).toFixed(1)}%`}><b>{(SAMPLE_P * 100).toFixed(1)}</b><span>% · 예시</span></div>
+      <p className="hero-say" style={{ fontSize: 14 }}>검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 (예시 값)</p>
+      <p className="hero-fixed">{FIXED_LINE}</p>
+      {/* 예시 확률에도 고정 안내를 붙인다 (MSG-018 항상 표시, BAN-D01) */}
+      <div className="hero-tags">{FIXED_TAGS.map((t) => <span key={t}>{t}</span>)}<span>검사일부터 3년</span></div>
+      <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} example />
+      <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: 16, padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
+      <p className="sub" style={{ margin: "8px 0 0" }}>검사 결과를 넣어도 연구 계산 조건(검사 당시 만 42~56세, LDL 160 mg/dL 미만, 중성지방 400 미만 확인 등)을 모두 맞춰야 결과가 나와요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
+    </div>
+  );
+}

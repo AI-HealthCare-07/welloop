@@ -13,6 +13,8 @@ import { judgmentFromServer } from "../api/assessment";
 import { EmergencyInfoCard } from "../components/emergencyCard";
 import { CheckupSteps } from "../components/viz3";
 import { CalcChecklist } from "../components/todayViz";
+import { ResultHero, ResultPreview } from "../components/resultHero";
+import { LdlTrajectory } from "../components/ldlTrajectory";
 
 const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" } as const;
 
@@ -41,10 +43,19 @@ export default function Today() {
     const ageAtExam = profile.birth_date ? ageOn(profile.birth_date, examDate ? fromKey(examDate) : new Date()) : null;
     // 검사 결과 카드가 같은 내용(검사 기록·만료·160·190·TG 400 상담)을 보여 주므로 공통 안내에서는 뺀다
     const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result"));
+    // 같은 나이 그래프는 국건영 표가 있는 여성 40~59세만 (그 밖은 기존 값 막대·점 그림)
+    const female = profile.sex === "FEMALE";
+    const heroOk = hasLdl && female && ageAtExam != null && ageAtExam >= 40 && ageAtExam <= 59;
+    // 입력 전 확률 예시는 A 분기(LDL-C만 없고 다른 제외 사유가 없는 사람)에게만, 출시 모드 아님(SR-040).
+    // A 판정에 성별·나이·Q0(생리 영향 요인)·폐경 단계 판정·진단·복약·모름이 모두 들어 있다 (#170 시윤님 리뷰)
+    const previewOk = PREDICTION_ENABLED && j?.branch === "A";
+    const showCalc = !!j && j.branch === "B" && PREDICTION_ENABLED && !j.predictionDisabled && !j.failed && j.result?.probability != null;
     return (
       <>
         <h1>오늘의 건강</h1>
         {assessment.consent_health_data && <WeekStreak compact />}
+        {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
+        {/* 2026-12-10 사용자 의견: 내 검사 결과를 맨 위에 크게, 같은 나이 그래프를 이 카드 안에 */}
         {hasLdl && (
           <LdlResultCard
             ldl={c!.ldl!}
@@ -53,12 +64,13 @@ export default function Today() {
             female={profile.sex === "FEMALE"}
             tgOver400={c!.tg_status === "GE_400"}
             expired={!!j?.expired || (!!examDate && isExpired(examDate))}
+            chart={heroOk ? <LdlTrajectory points={[{ age: ageAtExam!, ldl: c!.ldl! }]} /> : undefined}
             showWindow={profile.sex === "FEMALE" && (j?.branch === "B" || !!j?.expired || (!!examDate && isExpired(examDate)))}
             onReport={() => nav("/report")}
             onEdit={() => nav("/checkup")}
           />
         )}
-        {assessment.consent_health_data && !hasLdl && (
+        {assessment.consent_health_data && !hasLdl && !previewOk && (
           <div className="card">
             <h2>검사 결과를 넣어 보세요</h2>
             <CheckupSteps />
@@ -66,8 +78,17 @@ export default function Today() {
             <button className="primary" style={{ width: "100%" }} onClick={() => nav("/checkup")}>검진 결과 넣기</button>
           </div>
         )}
-        {j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
         <GuidanceCard items={guidance} />
+        {/* 교육용 AI 연구 계산은 검사 결과·건강관리 안내 아래로 (사용자 의견). B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
+        {showCalc
+          ? <ResultHero
+              probability={j!.result!.probability!}
+              examDate={j!.examDate}
+              modelVersion={j!.result!.modelVersion}
+              unstable={j!.stage === "late" || j!.stage === "post"}
+              details={<ResearchCalcCard embedded r={j!.result!} stage={j!.stage} examDate={j!.examDate} age={j!.age} onReport={() => nav("/report")} />}
+            />
+          : j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
         <EmergencyInfoCard />
         <button className="primary" style={{ width: "100%" }} onClick={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}>
           {selectedChallenges.length > 1 ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
