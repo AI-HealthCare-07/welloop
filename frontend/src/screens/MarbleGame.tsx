@@ -346,7 +346,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       </div>
       <div style={{ ...grid, marginBottom: 8 }}>
         {cell("오늘 무료 던지기", `${free} / ${FREE}`, free > 0)}
-        {cell("보너스 구슬", `${rec.wins} / ${rec.won}`, now === "win")}
+        {cell("보너스 구슬", Math.max(0, rec.wins || 0), now === "win")}
         {cell("오늘 밖으로 보낸 구슬", rec.todayOut)}
       </div>
       <div className="pills" style={{ marginBottom: 8 }} role="group" aria-label="무료 던지기를 다 쓴 뒤 쏠 구슬">
