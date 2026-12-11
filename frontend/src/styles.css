@@ -1,5 +1,8 @@
 /* 데모 시안(복숭아·세이지) 색을 토큰으로 옮겼다. 디자인 확정 시 이 파일만 바꾸면 된다. */
 :root {
+  --ui-scale: 1.15;
+  /* 화면 틀은 배율과 관계없이 폰 크기(최대 420px)를 유지하고 안의 글자·버튼만 커지게: zoom으로 키우는 만큼 틀 너비를 미리 나눈다 */
+  --app-w: calc(min(420px, 100vw) / var(--ui-scale));
   --bg: #f1e4d8;
   --phone: #fbf3ec;
   --card: #fffaf6;
@@ -22,7 +25,8 @@ body { margin: 0; background: var(--bg); }
 button { font: inherit; color: inherit; cursor: pointer; }
 
 .phone {
-  max-width: 420px; min-height: 100dvh; margin: 0 auto; background: var(--phone);
+  max-width: var(--app-w); min-height: calc(100dvh / var(--ui-scale)); margin: 0 auto; background: var(--phone);
+  zoom: var(--ui-scale); /* 설정 > 글자 크기 (logic/fontScale.ts). 기본 1.15 */
   display: flex; flex-direction: column; position: relative;
 }
 .topbar { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
@@ -95,7 +99,7 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 10px; paddi
 .board h1 { margin: 0; color: #fff; }
 
 .bottom-nav {
-  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 420px;
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--app-w);
   display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: 1px solid var(--line);
   padding: 6px 0 calc(8px + env(safe-area-inset-bottom, 0px));
 }
@@ -123,7 +127,7 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 10px; paddi
 .check.on { background: var(--accent); border-color: var(--accent); }
 
 .sheet-bg { position: fixed; inset: 0; background: rgba(40, 25, 15, .35); display: flex; justify-content: center; align-items: flex-end; z-index: 10; }
-.sheet { width: 100%; max-width: 420px; background: var(--phone); border-radius: 18px 18px 0 0; padding: 16px; max-height: 80dvh; overflow-y: auto; }
+.sheet { width: 100%; max-width: var(--app-w); background: var(--phone); border-radius: 18px 18px 0 0; padding: 16px; max-height: 80dvh; overflow-y: auto; }
 
 .demo-banner { position: sticky; top: 0; z-index: 5; background: #2f2a26; color: #ffe9a8; text-align: center; font-size: 12px; font-weight: 700; padding: 8px; letter-spacing: .02em; }
 .big-num { font-size: 40px; font-family: Georgia, serif; }
@@ -330,7 +334,7 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .comment p { font-family: "Nanum Pen Script", cursive; font-size: 20px; line-height: 1.25; }
 /* 하단 탭바(.bottom-nav, 약 59px) 바로 위에 붙인다 */
 .composer {
-  position: fixed; bottom: calc(59px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: 100%; max-width: 420px; z-index: 5;
+  position: fixed; bottom: calc(59px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--app-w); z-index: 5;
   background: #f6efdc; border-top: 2px solid #8a7a5a; padding: 8px 12px 6px; box-shadow: 0 -4px 12px rgba(59, 47, 34, .08);
 }
 .composer .notice { margin-bottom: 6px; }
@@ -351,7 +355,7 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .composer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-family: "Gowun Batang", serif; font-size: 14px; }
 /* 닫혀 있을 때: 탭바 위 오른쪽에 뜨는 '일기 쓰기' 버튼 (420px 폰 틀 안쪽에 맞춤) */
 .writebtn {
-  position: fixed; z-index: 5; bottom: calc(71px + env(safe-area-inset-bottom, 0px)); right: max(16px, calc(50% - 210px + 16px));
+  position: fixed; z-index: 5; bottom: calc(71px + env(safe-area-inset-bottom, 0px)); right: max(16px, calc(50% - var(--app-w) / 2 + 16px));
   border: 0; border-radius: 999px; padding: 12px 18px; background: #b83a2e; color: #fff; font-family: "Gowun Batang", serif; font-weight: 700; font-size: 15px;
   box-shadow: 0 3px 10px rgba(59, 47, 34, .25);
 }
