@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { glassDailyCap } from "../logic/challenges";
 import { useMarbles } from "../state/views";
 import { useApp } from "../state/AppState";
-import { CommunityBoard } from "./communityBoard";
+import { CommunityBoard, Composer } from "./communityBoard";
 import { isDemo, MarbleGame } from "./MarbleGame";
 
 // 커뮤니티 탭 (요구사항 4.13 REQ-COMM-001~005, P2 제안). 위쪽 탭으로 게시판 | 구슬치기를 나눈다.
@@ -11,7 +11,8 @@ import { isDemo, MarbleGame } from "./MarbleGame";
 // - 구슬: MVP는 누적 획득 구슬(줄지 않음)만 보여준다 (REQ-GAME-005, 12/8 팀 논의).
 //   항아리 옮기기·삼각형 따먹기·딴 개수 구슬 왕은 12/8 기준에 맞지 않아 뺐다.
 // - 구슬치기(REQ-GAME-006, P2)는 MarbleGame.tsx(#154). 하루 3번 무료, 이후 챌린지 구슬 1개씩. 누적 구슬은 줄지 않는다.
-const topics = ["폐경 증상 이야기", "챌린지 후기", "생활 팁", "자유"] as const;
+const topics = ["SYMPTOM", "CHALLENGE_REVIEW", "TIP", "FREE"] as const;
+const topicNames: Record<Topic, string> = { SYMPTOM: "폐경 증상 이야기", CHALLENGE_REVIEW: "챌린지 후기", TIP: "생활 팁", FREE: "자유" };
 type Topic = (typeof topics)[number];
 
 type Tab = "board" | "marble";
@@ -36,7 +37,7 @@ export default function Community() {
         <span className="chip">P2 제안 · 준비 중</span>
       </div>
       <div className="seg ctabs" role="tablist">
-        <button role="tab" aria-selected={tab === "board"} className={tab === "board" ? "on" : ""} onClick={() => setTab("board")}>게시판</button>
+        <button role="tab" aria-selected={tab === "board"} className={tab === "board" ? "on" : ""} onClick={() => setTab("board")}>일기장</button>
         <button role="tab" aria-selected={tab === "marble"} className={tab === "marble" ? "on" : ""} onClick={() => setTab("marble")}>구슬치기</button>
       </div>
       {tab === "board" ? <Board /> : <MarbleTab />}
@@ -46,7 +47,7 @@ export default function Community() {
 
 function Board() {
   const { live } = useApp();
-  const [topic, setTopic] = useState<Topic>("폐경 증상 이야기");
+  const [topic, setTopic] = useState<Topic>("SYMPTOM");
   return (
     <>
       {/* REQ-COMM-003 상단 고정 안내: 접지 않고 항상 한 줄로 보인다 */}
@@ -63,21 +64,13 @@ function Board() {
         </InfoToggle>
       </div>
 
-      {live ? <CommunityBoard /> : <div className="card">
-        <h2>게시판 미리보기</h2>
-        <div className="pills" style={{ marginBottom: 8 }}>
-          {topics.map((t) => <button key={t} className={`pill ${topic === t ? "on" : ""}`} onClick={() => setTopic(t)}>{t}</button>)}
+      {live ? <CommunityBoard /> : <>
+        <div className="pills feedtabs">
+          {topics.map((t) => <button key={t} className={`pill ${topic === t ? "on" : ""}`} onClick={() => setTopic(t)}>{topicNames[t]}</button>)}
         </div>
-        {topic === "폐경 증상 이야기" && (
-          <div className="notice warn" style={{ marginBottom: 8 }}>
-            <span>!</span>
-            <span>응급 의심 증상이 있으면 글을 남기지 말고 즉시 119에 연락하세요.</span>
-          </div>
-        )}
-        <p className="sub" style={{ margin: "0 0 8px" }}>게시판은 서버에 연결했을 때 쓸 수 있어요.</p>
-        <textarea disabled rows={2} style={{ width: "100%", boxSizing: "border-box" }} placeholder="글쓰기는 준비 중이에요" aria-label="글쓰기 (준비 중)" />
-        <p className="sub" style={{ margin: "4px 0 0", fontSize: 12 }}>검사 수치·약 이름·진단·연락처를 쓰면 다른 사람이 볼 수 있어요.</p>
-      </div>}
+        <div className="feed"><p className="sub feed-empty">일기장은 서버에 연결했을 때 볼 수 있어요.</p></div>
+        <Composer topic={topic} onTopic={setTopic} title="" onTitle={() => {}} value="" onChange={() => {}} onSend={() => {}} canSend={false} placeholder="글쓰기는 준비 중이에요" disabled />
+      </>}
     </>
   );
 }
