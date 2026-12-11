@@ -1,0 +1,30 @@
+/* 오늘 화면 머리·검사 결과 반원 게이지 (todayHeader.tsx, ldlResultCard.tsx — 2026-12-11 참고 시안 기법) */
+.th { margin: 4px 0 12px; }
+.th-date { margin: 0; font-size: 14px; color: var(--muted); }
+.th-title { margin: 2px 0 10px; font-size: 27px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; word-break: keep-all; }
+.th-title span { color: var(--muted); }
+.th-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.th-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; }
+.th-pill i { width: 7px; height: 7px; border-radius: 50%; background: #f0997b; flex: none; }
+.th-week { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 10px 0 0; padding: 0; }
+.th-week li { display: grid; justify-items: center; gap: 1px; padding: 6px 0 5px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.th-week b { font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.th-week li::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: transparent; margin-top: 1px; }
+.th-week li.done::after { background: var(--accent); }
+.th-week li.on { background: var(--ink); border-color: var(--ink); color: var(--accent-soft); }
+.th-week li.on b { color: #fff; }
+.th-week li.on.done::after { background: #f0997b; }
+
+/* 반원 눈금 게이지: 중립 색 하나, 눈금선은 기존 상담·진료 안내 기준(160·190)만 (BAN-A06, 색 구간 없음) */
+.lr-gauge { display: block; width: 100%; max-width: 300px; margin: 4px auto 0; }
+.lr-gauge .tk { stroke: var(--line); stroke-width: 2.2; stroke-linecap: round; transition: stroke .2s; }
+.lr-gauge .tk.on { stroke: var(--ink); }
+.lr-gauge .tk.ref { stroke: var(--muted); stroke-width: 3; }
+.lr-gauge .tk.ref.on { stroke: var(--ink); }
+.lr-gauge .lb { font-size: 11.5px; fill: var(--muted); }
+.lr-gauge .dot { fill: var(--accent); stroke: #fff; stroke-width: 3; }
+.lr-gauge .k { font-size: 14px; fill: var(--muted); }
+.lr-gauge .v { font-size: 52px; font-weight: 800; fill: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.lr-gauge .u { font-size: 15px; font-weight: 700; fill: var(--muted); }
+.lr-gauge .n { font-size: 12.5px; fill: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .lr-gauge .tk { transition: none; } }

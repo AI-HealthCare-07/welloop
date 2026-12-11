@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { GuidanceCard } from "../components/ui";
+import { TodayHeader } from "../components/todayHeader";
 import { LdlResultCard } from "../components/ldlResultCard";
 import { ResearchCalcCard } from "../components/researchCalcCard";
 import { ageOn, fromKey } from "../logic/dates";
@@ -52,8 +53,8 @@ export default function Today() {
     const showCalc = !!j && j.branch === "B" && PREDICTION_ENABLED && !j.predictionDisabled && !j.failed && j.result?.probability != null;
     return (
       <>
-        <h1>오늘의 건강</h1>
-        {assessment.consent_health_data && <WeekStreak compact />}
+        {/* 2026-12-11: 두 톤 제목 · 상태 알약 · 요일 띠 (참고 시안 기법, before·after 목업 승인) */}
+        <TodayHeader consent={assessment.consent_health_data} hasLdl={hasLdl} examDate={examDate} expired={!!j?.expired || (!!examDate && isExpired(examDate))} />
         {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
         {/* 2026-12-10 사용자 의견: 내 검사 결과를 맨 위에 크게, 같은 나이 그래프를 이 카드 안에 */}
         {hasLdl && (
