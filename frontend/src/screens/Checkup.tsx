@@ -250,7 +250,7 @@ export function CheckupInput() {
       {step === "pick" && (
         <>
           {/* 2026-12-10 멘토링: 50·60대가 보기 쉽게 큰 그림 카드 + 순서대로 켜지는 단계. 흐름·저장은 그대로 */}
-          <p className="ck-lead">건강검진 결과지에서 <b>LDL 콜레스테롤</b>만 있으면 돼요. 편한 방법을 골라 주세요.</p>
+          <p className="ck-lead">건강검진 결과지의 <b>LDL 콜레스테롤</b>과 같은 검사의 <b>중성지방</b>(400 미만인지)을 확인해 주세요. 편한 방법을 골라요.</p>
           <div className="ck-methods">
             {assessment.consent_image_processing ? (
               <>
