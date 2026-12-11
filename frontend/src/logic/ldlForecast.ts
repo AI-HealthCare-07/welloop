@@ -1,0 +1,60 @@
+// LDL-C 값 예측 (탐색 후보 ldl-forecast-v0.1-candidate, #172) — 브라우저에서 계산한다. demoPredict.ts와 같은 방식.
+// 원본: ai_worker/risk_model/ldl_forecast.py의 forecast(). 계수·범위는 src/data/ldl_forecast_candidate_v0.1.json
+// (ai_worker/risk_model/artifacts/ 같은 이름 파일 사본). 파이썬과 같은 값인지는 scripts/check_ldl_forecast.mjs로 확인한다.
+//
+// 예측 LDL-C(h년 뒤) = 절편 + Σ 계수 × [출발 LDL, 나이, h, 단계 원-핫, 각 입력 × h]
+// 범위 = 예측 + 그 해의 교차검증 오차 10~90번째 (나와 같은 조건 10명 중 8명이 들어오는 범위, 검증된 개인 예측구간 아님)
+// "160 넘을 가능성"은 같은 오차 범위를 정규분포로 보고 계산한 추정이다(학습 오차가 대체로 좌우 대칭).
+import model from "../data/ldl_forecast_candidate_v0.1.json";
+import type { Stage } from "./demoPredict";
+
+export type ForecastRow = { age: number; ldl: number; lo: number; hi: number };
+
+const STAGES = ["early", "late", "post"] as const;
+const Z90 = 2 * 1.2815515655446004; // 표준정규 10~90번째 폭
+export const FORECAST_VERSION: string = model.version;
+export const FORECAST_YEARS = 5; // 화면에 보이는 기간 (큰 숫자 "5년 뒤"와 맞춤)
+export const CUT = 160; // 기존 상담 안내 기준
+
+/** 예측을 낼 수 있는 입력인지 (학습 범위: 검사 당시 만 42~56세, LDL-C 25 이상 160 미만, 폐경 단계 판정됨) */
+export function canForecast(age: number | null, stage: Stage | null, ldl: number | null): boolean {
+  const [a0, a1] = model.applicability.start_age;
+  return age != null && ldl != null && stage != null && stage !== "unknown" && age >= a0 && age <= a1 && ldl >= 25 && ldl < 160;
+}
+
+/** 1~years년 뒤 예측(반올림 전 값). 끝 나이는 학습 범위(만 59세)까지만. */
+function raw(age: number, stage: Stage, ldl: number, years: number) {
+  const st = STAGES.map((s) => (stage === s ? 1 : 0));
+  const [y0, y1] = model.applicability.years;
+  const out: { age: number; mid: number; lo: number; hi: number }[] = [];
+  for (let h = y0; h <= Math.min(y1, years); h++) {
+    if (age + h > model.applicability.end_age_max) break;
+    const x = [ldl, age, h, ...st, ldl * h, age * h, ...st.map((s) => s * h)];
+    const mid = model.intercept + model.coef.reduce((acc, c, i) => acc + c * x[i], 0);
+    const bd = (model.band_by_year as Record<string, { lo: number; hi: number }>)[String(h)];
+    out.push({ age: age + h, mid, lo: mid + bd.lo, hi: mid + bd.hi });
+  }
+  return out;
+}
+
+/** 화면용 예측 곡선. 파이썬 forecast()와 같은 반올림 값 */
+export function forecastLdl(age: number, stage: Stage, ldl: number, years = FORECAST_YEARS): ForecastRow[] {
+  return raw(age, stage, ldl, years).map((r) => ({ age: r.age, ldl: Math.round(r.mid), lo: Math.round(r.lo), hi: Math.round(r.hi) }));
+}
+
+/** 표준정규 누적분포 (Abramowitz–Stegun 7.1.26, 오차 1.5e-7) */
+export function normCdf(z: number): number {
+  const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+  const e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(z * z) / 2);
+  return z >= 0 ? (1 + e) / 2 : (1 - e) / 2;
+}
+
+/** 해마다 160 이상일 가능성(추정, 0~1). 오차 10~90번째 범위를 정규분포로 본다 */
+export function over160ByYear(age: number, stage: Stage, ldl: number, years = FORECAST_YEARS): number[] {
+  return raw(age, stage, ldl, years).map((r) => 1 - normCdf((CUT - (r.lo + r.hi) / 2) / ((r.hi - r.lo) / Z90)));
+}
+
+/** 예측 범위 위쪽이 160에 처음 닿는 나이 (없으면 null) */
+export function firstCrossAge(rows: ForecastRow[]): number | null {
+  return rows.find((r) => r.hi >= CUT)?.age ?? null;
+}
