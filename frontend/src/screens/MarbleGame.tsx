@@ -4,6 +4,7 @@ import { useApp } from "../state/AppState";
 // 구슬치기 (REQ-GAME-006, P2). 흙바닥 동그라미 안 유리구슬을 흰 구슬로 쳐서 밖으로 보낸다.
 // - 하루 3번 무료, 그다음은 승리구슬, 그다음은 챌린지 구슬 1개로 한 번. 써도 "모은 구슬"(누적) 수는 줄지 않는다.
 // - 동그라미 안 구슬이 다 나가면 한 판. 그 판에서 컴퓨터보다 많이 보내면 승리구슬 +1(한 번 더 던지기).
+// - 던질 기회가 떨어져도 판은 저장해 두고, 다음에 기회가 생기면 이어서 한다.
 // shortcut: 던지기 횟수·기록은 이 브라우저 localStorage에 계정별(이메일)로 둔다. 서버 API(던지기·기록)가 생기면 그쪽으로 옮긴다.
 const KEY = "welloop.marbleThrow";
 // SR은 쏘는 구슬 자리 잡기·끌기 판정에 쓰는 여유 반지름(실제 구슬 반지름 16보다 넉넉하게)
@@ -24,7 +25,9 @@ const SHOT = {
 const COM = { r: 16, c: ["#868e96", "#343a40"] }, COM_SPEED = 3;
 type ShotKind = keyof typeof SHOT;
 
-type Rec = { day: string; freeUsed: number; todayOut: number; week: string; weekOut: number; month: string; monthOut: number; weekFree: number; monthFree: number; allOut: number; wins: number; won: number; spent: Record<Kind, number> };
+type Rec = { day: string; freeUsed: number; todayOut: number; week: string; weekOut: number; month: string; monthOut: number; weekFree: number; monthFree: number; allOut: number; wins: number; won: number; spent: Record<Kind, number>; board?: Board };
+// 하다 만 판: 점수·차례·내 구슬 자리·동그라미에 남은 구슬. 화면을 나갔다 와도 이어서 한다 (#175 리뷰)
+type Board = { me: number; com: number; turn: "me" | "com"; x: number; y: number; m: { x: number; y: number; c: string[] }[] };
 type Ball = { x: number; y: number; vx: number; vy: number; r: number; c?: string[]; alive?: boolean; shooter?: boolean };
 
 /** 한국 시간 기준 날짜·주(월요일)·월 키 */
@@ -60,7 +63,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const [msg, setMsg] = useState("흰 구슬을 뒤로 끌었다 놓아 쏘세요");
   const [idle, setIdle] = useState(true);
   const [pick, setPick] = useState<Kind>("glass");
-  const [score, setScore] = useState({ me: 0, com: 0 });
+  const [score, setScore] = useState({ me: rec.board?.me ?? 0, com: rec.board?.com ?? 0 });
   const recRef = useRef(rec);
   const countsRef = useRef(counts);
   countsRef.current = counts;
@@ -177,6 +180,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       for (const b of all) { b.vx *= FR; b.vy *= FR; if (Math.hypot(b.vx, b.vy) < 0.06) b.vx = b.vy = 0; else moving = true; }
       if (!moving) endShot();
     }
+    const saveBoard = () => commit({ ...recRef.current, board: { ...round, turn, ...myPos, m: marbles.filter((m) => m.alive).map(({ x, y, c }) => ({ x, y, c: c! })) } });
     function endShot() {
       let got = 0;
       for (const m of marbles) if (m.alive && Math.hypot(m.x - CX, m.y - CY) > R) { m.alive = false; got++; }
@@ -193,6 +197,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       placeShooter(shooter.x, shooter.y);
       myPos = { x: shooter.x, y: shooter.y };
       turn = "com"; // 기다리는 동안 내가 다시 쏘지 못하게 바로 넘긴다
+      saveBoard();
       setMsg(t + " · 이제 컴퓨터 차례");
       comTimer = window.setTimeout(comTurn, 500);
     }
@@ -229,6 +234,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       if (!marbles.some((m) => m.alive)) t += " · " + endRound();
       turn = "me";
       shooter = { ...shooter, x: myPos.x, y: myPos.y, vx: 0, vy: 0 }; // 컴퓨터 차례 전 멈춘 자리 그대로 (늘 동그라미 밖이라 새 구슬과 안 겹친다)
+      saveBoard();
       t += canThrow(recRef.current) ? " · 내 차례예요" : " · 오늘 던지기를 다 썼어요";
       setIdle(true); setMsg(t);
     }
@@ -291,7 +297,13 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       else if (turn === "me") dress();
       draw(); raf = requestAnimationFrame(loop);
     };
-    fill(); loop();
+    const b = recRef.current.board;
+    if (b?.m.length) {
+      marbles = b.m.map((m) => ({ ...m, vx: 0, vy: 0, r: MR, alive: true }));
+      round = { me: b.me, com: b.com }; placeShooter(b.x, b.y); myPos = { x: shooter.x, y: shooter.y };
+      if (b.turn === "com") { turn = "com"; comTimer = window.setTimeout(comTurn, 500); } // 컴퓨터 차례에 나갔으면 그 차례부터
+    } else fill();
+    loop();
     // 자정(한국 시간)이 지나면 무료 던지기를 다시 채운다
     const tick = setInterval(() => { if (state === "place") commit(recRef.current); }, 30000);
 
@@ -328,7 +340,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       </div>
       <div style={{ ...grid, marginBottom: 8 }}>
         {cell("오늘 무료 던지기", `${free} / ${FREE}`, free > 0)}
-        {cell("승리구슬", rec.won, now === "win")}
+        {cell("승리구슬 남은 / 받은", `${rec.wins} / ${rec.won}`, now === "win")}
         {cell("오늘 밖으로 보낸 구슬", rec.todayOut)}
       </div>
       <div className="pills" style={{ marginBottom: 8 }} role="group" aria-label="무료 던지기를 다 쓴 뒤 쏠 구슬">
