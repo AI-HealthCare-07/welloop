@@ -21,7 +21,8 @@ class _PostBody(BaseModel):
 
     @model_validator(mode="after")
     def _not_blank(self) -> Self:
-        self.title = (self.title or "").strip() or None
+        if self.title is not None:  # 대입하면 model_fields_set에 들어가 "제목 안 보냄"과 구분이 안 된다
+            self.title = self.title.strip() or None
         self.content = self.content.strip()
         if not self.title and not self.content:
             raise ValueError("제목이나 본문 중 하나는 적어 주세요.")

@@ -167,6 +167,9 @@ class TestCommunityApis(TestCase):
                 f"{API}/posts/{liked['post_id']}", json={"title": "저녁 산책", "content": "좋았다"}, headers=a
             )
             assert res.json()["title"] == "저녁 산책"
+            # title을 빼고 보내면 제목은 그대로 둔다
+            res = await c.patch(f"{API}/posts/{liked['post_id']}", json={"content": "또 좋았다"}, headers=a)
+            assert res.json()["title"] == "저녁 산책"
             await c.post(f"{API}/posts/{liked['post_id']}/comments", json={"content": "멋져요"}, headers=b)
             await c.delete(f"{API}/posts/{liked['post_id']}", headers=a)
             assert (await c.get(f"{API}/posts/{liked['post_id']}", headers=b)).json()["title"] is None

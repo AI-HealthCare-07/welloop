@@ -239,7 +239,8 @@ class CommunityService:
     async def update_post(self, user: User, post_id: int, data: PostUpdateRequest) -> PostDetailResponse:
         post = await self._own_post(user, post_id)
         _check_words(f"{data.title or ''} {data.content}", data.confirm)
-        post.title = data.title  # type: ignore[assignment]
+        if "title" in data.model_fields_set:  # title을 빼고 보내면 기존 제목을 그대로 둔다 (#174 리뷰)
+            post.title = data.title  # type: ignore[assignment]
         post.content = data.content
         if data.topic:
             post.topic = data.topic

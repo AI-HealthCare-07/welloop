@@ -4,7 +4,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, errorText } from "../api/client";
 import * as api from "../api/community";
-import stampImg from "../assets/retro/good_stamp.png";
 import type { CommunityPost, CommunityPostDetail, CommunityTopic, ReportReason } from "../api/community";
 
 const TOPICS: { value: CommunityTopic; label: string }[] = [
@@ -38,7 +37,7 @@ async function sendChecked<T>(send: (confirm: boolean) => Promise<T>): Promise<T
 export function CommunityBoard() {
   const [nickname, setNickname] = useState<string | null | undefined>(undefined);
   const [topic, setTopic] = useState<CommunityTopic | undefined>(undefined);
-  const [sort, setSort] = useState<"latest" | "popular">("popular");
+  const [sort, setSort] = useState<"latest" | "popular">("latest");
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [draft, setDraft] = useState("");
   const [draftTitle, setDraftTitle] = useState("");
@@ -156,9 +155,17 @@ export function Composer({ topic, onTopic, title, onTitle, value, onChange, onSe
   );
 }
 
-/** 옛날 일기장 선생님 도장 '참 잘했어요' — 좋아요 1~5위 글 제목 옆에 찍는다 */
+/** '좋아요' 도장 — 좋아요 1~5위 글 제목 옆에 찍는다. 글 내용을 평가하는 말(참 잘했어요)은 쓰지 않는다 (REQ-COMM-001, #174 리뷰) */
+const FLOWER = [0, 72, 144, 216, 288].map((a) => [Math.sin(a * Math.PI / 180) * 5.5, -Math.cos(a * Math.PI / 180) * 5.5]);
 function Stamp({ big }: { big?: boolean }) {
-  return <img className={`good-stamp${big ? " big" : ""}`} src={stampImg} alt="참 잘했어요" />;
+  const flower = (x: number, y: number) => <g transform={`translate(${x} ${y})`}>{FLOWER.map(([dx, dy], i) => <circle key={i} cx={dx} cy={dy} r={4.6} />)}<circle r={2.6} fill="#fff" /></g>;
+  return (
+    <svg className={`good-stamp${big ? " big" : ""}`} viewBox="0 0 100 100" role="img" aria-label="좋아요 많은 글" fill="#c8372d">
+      <circle cx={50} cy={50} r={45} fill="none" stroke="#c8372d" strokeWidth={5} />
+      {flower(33, 27)}{flower(66, 75)}
+      <text x={50} y={60} textAnchor="middle" fontSize={27} fontWeight={900}>좋아요</text>
+    </svg>
+  );
 }
 
 function Emergency() {
