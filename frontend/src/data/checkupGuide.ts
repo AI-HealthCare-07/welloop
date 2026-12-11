@@ -45,7 +45,7 @@ export const GUIDE_SERVICES: GuideService[] = [
       { text: "건강검진 결과 조회 메뉴로 들어가요." },
       { text: "등록할 검진 회차를 골라요." },
       { text: "결과지를 PDF로 내려받아요." },
-      { text: "WELLOOP으로 돌아와 '결과지 PDF 올리기'를 눌러 받은 파일을 골라요." },
+      { text: "WELLOOP으로 돌아와 '결과지 PDF 올리기'로 받은 파일을 올리거나, 결과지를 보며 '직접 입력하기'로 넣어요." },
     ],
   },
   {

@@ -2,7 +2,7 @@
 // - 한 화면에 한 단계: 실제 화면 캡처(휴대폰·브라우저 틀) + 누를 곳 동그라미 + 메뉴 경로 + 큰 글씨 한 문장.
 // - 내용은 data/checkupGuide.ts, 캡처는 src/assets/guide/<서비스 id>-<단계>.png. 캡처가 없으면 틀만 보이는 자리 표시를 그린다.
 // - 실제 화면 확인 전(checkedOn 없음)에는 그 사실을 표시한다.
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { GUIDE_SERVICES, type GuideService } from "../data/checkupGuide";
 import "./checkupBig.css";
 
@@ -13,26 +13,51 @@ const shotFor = (id: string, n: number): string | undefined => {
   return key ? SHOTS[key] : undefined;
 };
 
+// 캡처는 자르지 않고 원래 비율 그대로 보여 준다(#173 리뷰). 누를 곳 동그라미는 그림 크기 기준 %라 그림과 함께 커진다.
+function Shot({ src, alt, tap }: { src: string; alt: string; tap?: { x: number; y: number } }) {
+  return (
+    <span className="gs-shot">
+      <img src={src} alt={alt} />
+      {tap && <span className="gs-tap" style={{ left: `${tap.x}%`, top: `${tap.y}%` }} />}
+    </span>
+  );
+}
+
 function Frame({ svc, n, tap }: { svc: GuideService; n: number; tap?: { x: number; y: number } }) {
   const src = shotFor(svc.id, n);
-  return (
-    <div className={`gs-frame dev-${svc.device}`} aria-hidden={src ? undefined : true}>
-      {svc.device === "browser" ? (
-        <div className="gs-bar"><i /><i /><i /><span>{svc.name}</span></div>
-      ) : (
-        <div className="gs-notch" />
-      )}
-      <div className="gs-screen">
-        {src ? (
-          <img src={src} alt={`${svc.name} ${n}단계 화면`} />
-        ) : (
+  const zoom = useRef<HTMLDialogElement>(null);
+  const alt = `${svc.name} ${n}단계 화면`;
+  const chrome = svc.device === "browser"
+    ? <div className="gs-bar"><i /><i /><i /><span>{svc.name}</span></div>
+    : <div className="gs-notch" />;
+
+  if (!src) {
+    return (
+      <div className={`gs-frame dev-${svc.device}`} aria-hidden="true">
+        {chrome}
+        <div className="gs-screen">
           <div className="gs-empty">
             <span className="gs-empty-n">{n}</span>
             <span>실제 화면 캡처가 들어갈 자리</span>
           </div>
-        )}
-        {src && tap && <span className="gs-tap" style={{ left: `${tap.x}%`, top: `${tap.y}%` }} />}
+        </div>
       </div>
+    );
+  }
+  return (
+    <div className="gs-frame-wrap">
+      {/* 작은 틀에서는 글자가 작을 수 있어 누르면 화면 가득 크게 본다 */}
+      <button type="button" className={`gs-frame dev-${svc.device} zoomable`} onClick={() => zoom.current?.showModal()} aria-label={`${alt} 크게 보기`}>
+        {chrome}
+        <span className="gs-screen has-img"><Shot src={src} alt={alt} tap={tap} /></span>
+      </button>
+      <span className="gs-zoom-hint" aria-hidden="true">눌러서 크게 보기</span>
+      <dialog ref={zoom} className="gs-zoom" aria-label={`${alt} 크게 보기`} onClick={(e) => { if (e.target === e.currentTarget) zoom.current?.close(); }}>
+        <div className="gs-zoom-body">
+          <Shot src={src} alt={alt} tap={tap} />
+          <button type="button" className="primary" onClick={() => zoom.current?.close()}>닫기</button>
+        </div>
+      </dialog>
     </div>
   );
 }
