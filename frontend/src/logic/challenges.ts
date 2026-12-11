@@ -45,6 +45,13 @@ export const BP_BOUNDS = {
   dbp: { low: 60, elevated: 85, high: 100, veryHigh: 120 },
 } as const;
 
+/** 고·저혈압 동시 충족 (수축기 ≥135 및 이완기 <60, 또는 수축기 <90 및 이완기 ≥85). 수축기 > 이완기일 때만 본다 (#179) */
+export function bpMixed(sbp: number | null | undefined, dbp: number | null | undefined): boolean {
+  if (sbp == null || dbp == null || sbp <= dbp) return false;
+  const S = BP_BOUNDS.sbp, D = BP_BOUNDS.dbp;
+  return (sbp >= S.elevated && dbp < D.low) || (sbp < S.low && dbp >= D.elevated);
+}
+
 export function bpBand(sbp: number | null | undefined, dbp?: number | null): BpBandKind | null {
   if (sbp == null && dbp == null) return null;
   if (sbp != null && dbp != null && sbp <= dbp) return null; // 칸 바뀜: 입력 오류로만 안내 (#179)
@@ -53,7 +60,7 @@ export function bpBand(sbp: number | null | undefined, dbp?: number | null): BpB
   if (sbp != null && sbp >= S.extremeHigh) return lowDbp ? "MIXED_EXTREME_HIGH" : "EXTREME_HIGH";
   if (sbp != null && sbp < S.extremeLow) return "EXTREME_LOW";
   if ((sbp != null && sbp > S.veryHigh) || (dbp != null && dbp > D.veryHigh)) return "VERY_HIGH";
-  if (sbp != null && dbp != null && ((sbp >= S.elevated && lowDbp) || (sbp < S.low && dbp >= D.elevated))) return "MIXED";
+  if (bpMixed(sbp, dbp)) return "MIXED";
   if ((sbp != null && sbp < S.low) || (dbp != null && dbp < D.low)) return "LOW";
   if ((sbp != null && sbp >= S.high) || (dbp != null && dbp >= D.high)) return "HIGH";
   if ((sbp != null && sbp >= S.elevated) || (dbp != null && dbp >= D.elevated)) return "ELEVATED";

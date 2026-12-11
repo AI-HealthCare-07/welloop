@@ -65,10 +65,10 @@ export function BpHoldCard() {
       <p className="sub" style={{ margin: "0 0 8px" }}>
         {hold.reason === "EMERGENCY"
           ? "의료진이 활동을 다시 해도 된다고 안내했다면 아래 버튼을 눌러 주세요. 증상이 이어지면 119나 진료가 먼저예요."
-          : "1~2분 쉬고 다시 재서 '방금' 잰 값으로 기록하면 다시 확인해요. 매우 높거나 낮지 않으면 다시 할 수 있어요. 다시 재도 같으면 오늘 의료진 상담이나 진료를 받아 보세요."}
+          : "1~2분 쉬고 다시 재서 '다시 잰 값'으로 기록하면 다시 확인해요. 매우 높거나 낮지 않으면 다시 할 수 있어요. 다시 재도 같으면 오늘 의료진 상담이나 진료를 받아 보세요."}
       </p>
       {hold.reason !== "EMERGENCY" ? (
-        !onRecords && <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/records")}>혈압 다시 재서 기록하기</button>
+        !onRecords && <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/records?remeasure=1")}>혈압 다시 재서 기록하기</button>
       ) : asking ? (
         <>
           <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: 13 }}>의료진에게 활동을 다시 해도 된다는 안내를 받으셨나요?</p>
