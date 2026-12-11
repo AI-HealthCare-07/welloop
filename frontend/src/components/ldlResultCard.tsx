@@ -8,7 +8,6 @@ import { fromKey, todayKey } from "../logic/dates";
 import type { ReactNode } from "react";
 import { ExamWindow, PercentileDots } from "./todayViz";
 import { useCountUp } from "./motion";
-import "./todaySoft.css";
 
 const GUIDE_SRC = "한국지질·동맥경화학회 「이상지질혈증 진료지침」 제5판(2022)";
 const SCALE = { min: 50, max: 220 };
@@ -29,39 +28,7 @@ export function elapsed(examDate: string): string {
   return m ? `약 ${y}년 ${m}개월 전` : `약 ${y}년 전`;
 }
 
-
-// 반원 눈금 게이지 (2026-12-11 참고 시안 기법): 240° 호에 5 mg/dL마다 눈금, 값까지 진하게, 160·190만 긴 눈금과 이름.
-// 색 구간·분류 이름 없이 중립 색 하나만 쓴다(BAN-A06). 값 범위 밖은 양 끝에 붙인다.
-const G = { cx: 130, cy: 116, r: 96 };
-const gAng = (v: number) => ((210 - (240 * (Math.min(Math.max(v, SCALE.min), SCALE.max) - SCALE.min)) / (SCALE.max - SCALE.min)) * Math.PI) / 180;
-const gPt = (v: number, r: number): [number, number] => [G.cx + r * Math.cos(gAng(v)), G.cy - r * Math.sin(gAng(v))];
-const G_TICKS = Array.from({ length: (SCALE.max - SCALE.min) / 5 + 1 }, (_, i) => SCALE.min + i * 5);
-
-function LdlGauge({ value, shown }: { value: number; shown: number }) {
-  const dot = gPt(shown, G.r + 1);
-  const ends = [gPt(SCALE.min, G.r + 4), gPt(SCALE.max, G.r + 4)];
-  return (
-    <svg className="lr-gauge" viewBox="-22 0 304 182" role="img" aria-label={`LDL 콜레스테롤 ${value} mg/dL. 상담 안내 기준 160, 진료 안내 기준 190`}>
-      {G_TICKS.map((t) => {
-        const ref = TICKS.includes(t);
-        const [x1, y1] = gPt(t, G.r - (ref ? 18 : 11));
-        const [x2, y2] = gPt(t, G.r);
-        return <line key={t} x1={x1} y1={y1} x2={x2} y2={y2} className={`tk${ref ? " ref" : ""}${t <= shown ? " on" : ""}`} />;
-      })}
-      {TICKS.map((t) => {
-        const [x, y] = gPt(t, G.r + 12);
-        return <text key={t} x={x} y={y} className="lb" textAnchor={t === 160 ? "middle" : "start"}>{t} {t === 160 ? "상담" : "진료"}</text>;
-      })}
-      <text x={ends[0][0] + 4} y={ends[0][1] + 16} className="lb" textAnchor="middle">{SCALE.min}</text>
-      <text x={ends[1][0] - 4} y={ends[1][1] + 16} className="lb" textAnchor="middle">{SCALE.max}</text>
-      <circle cx={dot[0]} cy={dot[1]} r={7} className="dot" />
-      <text x={G.cx} y={G.cy - 30} className="k" textAnchor="middle">LDL 콜레스테롤</text>
-      <text x={G.cx} y={G.cy + 15} className="v" textAnchor="middle">{shown}</text>
-      <text x={G.cx} y={G.cy + 37} className="u" textAnchor="middle">mg/dL</text>
-      <text x={G.cx} y={G.cy + 59} className="n" textAnchor="middle">검사 당시 값 · 진단 아님</text>
-    </svg>
-  );
-}
+const pos = (v: number) => `${((Math.min(Math.max(v, SCALE.min), SCALE.max) - SCALE.min) / (SCALE.max - SCALE.min)) * 100}%`;
 
 export function LdlResultCard(props: {
   ldl: number;
@@ -96,10 +63,23 @@ export function LdlResultCard(props: {
         </div>
       )}
       <p className="lr-then">검사 당시 값이에요. <b>지금 상태와 다를 수 있어요.</b></p>
-      {/* 2026-12-11: 값 줄 + 가로 막대 대신 반원 눈금 게이지 가운데에 큰 숫자 (before·after 목업 승인) */}
-      <LdlGauge value={ldl} shown={shown} />
+      <div className="lr-num" aria-label={`LDL 콜레스테롤 ${ldl} mg/dL`}>
+        <span className="lr-k">LDL 콜레스테롤</span>
+        <span className="lr-val"><b>{shown}</b><span>mg/dL</span></span>
+      </div>
       {chart}
 
+      {/* 값 위치 막대: 중립 색, 눈금은 기존 상담·진료 안내 기준(160·190)만 */}
+      {!compact && <div style={{ position: "relative", height: 34, margin: "10px 4px 4px" }} aria-label={`LDL ${ldl}, 상담 안내 기준선 160·190`}>
+        <div style={{ position: "absolute", top: 10, left: 0, right: 0, height: 8, borderRadius: 4, background: "var(--accent-soft)" }} />
+        {TICKS.map((t) => (
+          <div key={t} style={{ position: "absolute", left: pos(t), top: 6, transform: "translateX(-50%)", textAlign: "center" }}>
+            <div style={{ width: 1, height: 16, background: "var(--ink)", opacity: 0.35, margin: "0 auto" }} />
+            <div style={{ fontSize: 10, color: "var(--ink)", opacity: 0.6 }}>{t}</div>
+          </div>
+        ))}
+        <div style={{ position: "absolute", left: pos(ldl), top: 6, transform: "translateX(-50%)", width: 16, height: 16, borderRadius: 8, background: "var(--ink)", border: "3px solid #fff", boxShadow: "0 0 0 1px var(--ink)" }} />
+      </div>}
 
       {consult && <div className="notice warn" style={{ marginTop: 6 }}><span>!</span><span>{consult}</span></div>}
       {tgOver400 && <div className="notice warn"><span>!</span><span>중성지방이 400 이상이라 의료진 상담을 먼저 권해요.</span></div>}
