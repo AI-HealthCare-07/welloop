@@ -67,6 +67,7 @@ export function CommunityBoard() {
       ok = true;
       setDraft("");
       setDraftTitle("");
+      setOpenId(created.post_id); // 좋아요 순이라 새 글이 아래에 붙으니 펼쳐서 올라간 걸 보여 준다
       if (topic && topic !== draftTopic) setTopic(draftTopic); else await reload();
     });
     return ok;
@@ -102,7 +103,7 @@ export function CommunityBoard() {
       <BlockList onChanged={reload} />
       <Composer
         topic={draftTopic} onTopic={setDraftTopic} title={draftTitle} onTitle={setDraftTitle} value={draft} onChange={setDraft}
-        onSend={submit} canSend={!busy && !!draftTitle.trim()} placeholder={`${nickname}(으)로 경험 나누기 (길게 써도 돼요)`}
+        onSend={submit} canSend={!busy && !!(draftTitle.trim() || draft.trim())} placeholder={`${nickname}(으)로 경험 나누기 (길게 써도 돼요)`}
       />
     </>
   );
@@ -191,7 +192,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
   const canEdit = post.is_mine && !post.is_deleted && editing === null;
   const canModerate = !post.is_mine && !post.is_deleted;
   const name = post.is_deleted ? "삭제된 글" : post.nickname ?? "탈퇴한 사용자";
-  // 제목 칸이 생기기 전 글(title 없음)은 본문 첫 줄을 제목 자리에, 나머지를 본문에 보여 준다. 고치면 그대로 제목·본문으로 나뉘어 저장된다.
+  // 제목 칸이 생기기 전 글(title 없음)은 본문 첫 줄을 제목 자리에, 나머지를 본문에 보여 준다. 고치면 그대로 제목·본문으로 나뉘어 저장된다(첫 줄이 제목 한도 40자를 넘으면 제목 없이 본문만 고친다).
   const lines = post.content.split("\n");
   const [title, body] = post.is_deleted ? ["작성자가 지운 글이에요.", ""]
     : post.title ? [post.title, post.content] : [lines[0], lines.slice(1).join("\n").trim()];
@@ -231,7 +232,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
           <textarea rows={6} maxLength={2000} value={editing.content} onChange={(e) => setEditing({ ...editing, content: e.target.value })} style={{ width: "100%", boxSizing: "border-box", margin: "6px 0" }} aria-label="본문 고치기" />
           <div style={{ display: "flex", gap: 8 }}>
             <button className="ghost" onClick={() => setEditing(null)}>취소</button>
-            <button className="primary" disabled={!editing.title.trim()} onClick={() => act(async () => { const d = await sendChecked((c) => api.updatePost(post.post_id, editing.title.trim(), editing.content.trim(), c)); if (d) { apply(d); setEditing(null); } })}>저장</button>
+            <button className="primary" disabled={!(editing.title.trim() || editing.content.trim())} onClick={() => act(async () => { const d = await sendChecked((c) => api.updatePost(post.post_id, editing.title.trim(), editing.content.trim(), c)); if (d) { apply(d); setEditing(null); } })}>저장</button>
           </div>
         </>
       ) : (
@@ -249,7 +250,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
       {menu && (
         <div className="post-menu">
           {canEdit && <>
-            <button className="link" onClick={() => { setMenu(false); setEditing({ title, content: body }); }}>고치기</button>
+            <button className="link" onClick={() => { setMenu(false); setEditing(post.title || lines[0].length <= 40 ? { title, content: body } : { title: "", content: post.content }); }}>고치기</button>
             <button className="link" onClick={() => window.confirm("글을 지울까요? 지운 글은 되돌릴 수 없어요.") && act(async () => { await api.deletePost(post.post_id); onGone(); })}>지우기</button>
           </>}
           {canModerate && <Moderate target={{ post_id: post.post_id }} onDone={onGone} onError={onError} />}
