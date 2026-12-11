@@ -297,7 +297,8 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .post-row.top { align-items: center; background: #fbe9e2; }
 .post-row.top .post-title { font-weight: 700; }
 .post-row.top .post-count { color: #b83a2e; font-weight: 700; }
-.post-rank { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #b83a2e; border-radius: 50%; color: #b83a2e; font-family: "Gowun Batang", serif; font-weight: 700; font-size: 13px; transform: rotate(-8deg); }
+.stamp { flex: none; width: 34px; height: 34px; margin: -6px 0; color: #c8322a; font-family: "Gowun Batang", serif; opacity: .88; transform: rotate(-14deg); }
+.stamp.big { width: 52px; height: 52px; margin: 2px 8px 2px 0; align-self: center; }
 /* 펼친 일기 한 장 */
 .diary { position: relative; margin: 6px; padding: 10px 10px 12px; border: 1.5px solid var(--ink-faint); background: #fbf6e6; }
 .diary + .post-row, .post-row + .diary { margin-top: 6px; }
