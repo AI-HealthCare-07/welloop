@@ -198,10 +198,17 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       if (lastFree) { r.weekFree += got; r.monthFree += got; }
       commit(r);
       let t = got ? `${got}개를 밖으로 보냈어요!` : "아깝다! 다시 노려 봐요";
-      if (!marbles.some((m) => m.alive)) t += " · " + endRound();
+      const ended = !marbles.some((m) => m.alive);
+      if (ended) t += " · " + endRound();
       // 내 구슬은 멈춘 자리에 그대로 둔다. 동그라미 안(선 위 포함)에 멈췄으면 같은 방향 바로 바깥으로만 옮긴다
       placeShooter(shooter.x, shooter.y);
       myPos = { x: shooter.x, y: shooter.y };
+      if (ended) { // 새 판은 늘 내가 먼저
+        saveBoard();
+        t += canThrow(recRef.current) ? " · 내 차례예요" : " · 오늘 던지기를 다 썼어요";
+        setIdle(true); setMsg(t);
+        return;
+      }
       turn = "com"; // 기다리는 동안 내가 다시 쏘지 못하게 바로 넘긴다
       saveBoard();
       setMsg(t + " · 이제 컴퓨터 차례");
