@@ -23,7 +23,7 @@ from app.dtos.community import (
 )
 from app.models.community import CommunityTopic
 from app.models.users import User
-from app.services.community import CommunityService, ensure_community_enabled
+from app.services.community import CommunityService, PostSort, ensure_community_enabled
 
 community_router = APIRouter(prefix="/community", tags=["community"], dependencies=[Depends(ensure_community_enabled)])
 
@@ -54,8 +54,9 @@ async def list_posts(
     topic: CommunityTopic | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,
+    sort: PostSort = "latest",
 ) -> Response:
-    return _ok(await service.list_posts(user, topic, page, size))
+    return _ok(await service.list_posts(user, topic, page, size, sort))
 
 
 @community_router.post("/posts", response_model=PostDetailResponse, status_code=status.HTTP_201_CREATED)

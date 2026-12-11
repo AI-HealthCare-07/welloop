@@ -33,6 +33,7 @@ class CommunityPost(models.Model):
         "models.User", related_name="community_posts", source_field="user_id", on_delete=fields.CASCADE
     )
     topic = fields.CharEnumField(enum_type=CommunityTopic)
+    title = fields.CharField(max_length=40, null=True)  # 제목 칸이 생기기 전 글은 NULL
     content = fields.TextField()
     is_hidden = fields.BooleanField(default=False)  # 신고 누적 임시 숨김 (관리자 확인 전)
     is_deleted = fields.BooleanField(default=False)  # 남의 댓글이 달린 글을 지우면 "삭제된 글"로 남긴다

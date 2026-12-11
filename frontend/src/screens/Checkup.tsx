@@ -7,9 +7,9 @@ import { addDays, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
-import { GuideStepper, ReadScope, ResultSheetHint, TgPath } from "../components/checkupViz";
+import { ReadScope, ResultSheetHint, TgPath } from "../components/checkupViz";
+import { GuideSlides } from "../components/guideSlides";
 import { ART, MethodBody, StageBar, fileCardKeys } from "../components/checkupBig";
-import type { IconKey } from "../components/vizIcons";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
 import type { ReportDetail } from "../api/types";
@@ -122,44 +122,6 @@ export function CheckupConfirm({ value, onSave, onEdit }: { value: Checkup; onSa
   );
 }
 
-/** icons: 단계마다 보여 줄 그림(components/vizIcons). 단계 문구를 바꾸면 그림도 같이 맞춘다. */
-export type CheckupGuideItem = { title: string; note: string; icons: IconKey[]; steps: string[] };
-const GUIDES: CheckupGuideItem[] = [
-  {
-    title: "국민건강보험공단 누리집",
-    note: "검진 결과 조회 · PDF 받기 가능",
-    icons: ["login", "menu", "pdf", "upload"],
-    steps: [
-      "컴퓨터나 휴대폰 브라우저로 국민건강보험공단 누리집에 들어가 본인 인증으로 로그인해요.",
-      "건강검진 결과 조회 메뉴에서 등록할 검진 회차를 골라요.",
-      "결과지를 PDF로 저장해요. 비밀번호가 걸려 있으면 보통 생년월일 6자리예요.",
-      "WELLOOP에서 '결과지 PDF 올리기'로 올리거나, 결과지를 보며 '직접 입력하기'로 넣어요.",
-    ],
-  },
-  {
-    title: "건강보험25시 앱 (국민건강보험공단)",
-    note: "검진 결과 조회 · PDF 받기 가능",
-    icons: ["login", "menu", "pdf", "upload"],
-    steps: [
-      "건강보험25시 앱을 열고 간편인증 등으로 로그인해요.",
-      "건강검진 결과 조회 메뉴에서 등록할 검진 회차를 골라요.",
-      "결과지를 PDF로 내려받아요.",
-      "WELLOOP에서 '결과지 PDF 올리기'로 올리거나 '직접 입력하기'로 넣어요.",
-    ],
-  },
-  {
-    title: "나의건강기록 앱 (보건복지부)",
-    note: "검진 결과 조회만 · PDF 받기 안 돼요",
-    icons: ["login", "menu", "look", "type"],
-    steps: [
-      "나의건강기록 앱을 열고 로그인해요.",
-      "건강검진 이력에서 등록할 검진을 골라요.",
-      "LDL 콜레스테롤(mg/dL), 중성지방, 검사일을 확인해요.",
-      "WELLOOP에서 '직접 입력하기'로 확인한 값을 넣어요.",
-    ],
-  },
-];
-
 /** 검진 결과 조회·발급·등록 안내 (REQ-ASMT-010). 초기 평가와 검진 결과 입력 화면에서 같이 쓰고, 언제든 다시 펼쳐 볼 수 있다. */
 export function CheckupGuide() {
   return (
@@ -168,8 +130,8 @@ export function CheckupGuide() {
       <p className="sub" style={{ margin: "0 0 8px", lineHeight: 1.6 }}>
         이미 쓰고 있는 곳에서 조회하면 돼요. 검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
       </p>
-      {/* 2026-12-10 인터페이스 개선 2단계: 서비스별 접힌 글 목록 → 서비스를 고르면 단계 그림으로 보여 준다 */}
-      <GuideStepper guides={GUIDES} />
+      {/* 한 화면에 한 단계: 실제 화면 캡처 자리 + 누를 메뉴 + 큰 글씨 (내용은 data/checkupGuide.ts, 시윤님 정리 예정) */}
+      <GuideSlides />
       {/* 2026-12-10: 결과지에서 볼 칸은 접지 않고 그림으로 보여 준다 */}
       <p style={{ margin: "12px 0 0", fontWeight: 700, fontSize: 13 }}>결과지에서 볼 칸</p>
       <ResultSheetHint />

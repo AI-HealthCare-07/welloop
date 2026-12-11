@@ -224,6 +224,11 @@
 //    높은 혈압·일반 고혈압으로 내려와도 해제하고 무리한 활동 자제를 안내(요구사항 담당 확인, #152 리뷰). 백엔드 bp_safety.bp_level 동작과 같음.
 //    값 이름은 마이그레이션·코드에서 쓰고 있어 그대로 둠(스키마 변경 없음)
 //
+// ===== 커뮤니티 글 제목 추가 (2026-12-11, 일기장 화면 개편) =====
+// 1. community_posts.title(varchar 40, NULL 허용) 추가. 제목만 또는 본문만 있는 글도 가능(둘 다 비면 거부).
+//    칸 추가 전 글은 NULL로 두고 화면에서 본문 첫 줄을 제목 자리에 보여 줌. 지운 글("삭제된 글")은 제목도 비움
+// 2. 글 목록 API에 sort=popular(좋아요 많은 순, 같으면 최신순) 추가 — 스키마 변경 없음, community_likes 개수로 정렬
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -1255,7 +1260,8 @@ Table community_posts {
   post_id bigint [not null, note: 'community_posts TBL id']
   user_id bigint [not null, note: '작성자 id — 화면에는 users.nickname만 표시']
   topic Community_topic [not null, note: '주제']
-  content text [not null, note: '본문 (1~2000자, 텍스트만). 금칙어가 있으면 재확인 후 등록 (REQ-COMM-004)']
+  title varchar(40) [note: '제목 한 줄 (최대 40자). 제목 칸 추가(2026-12-11) 전 글·삭제된 글은 NULL. 제목·본문 중 하나는 필수']
+  content text [not null, note: '본문 (0~2000자, 텍스트만, 제목이 없으면 1자 이상). 금칙어가 있으면 제목과 함께 재확인 후 등록 (REQ-COMM-004)']
   is_hidden bool [not null, default: false, note: '신고 누적 임시 숨김 (관리자 확인 전). 작성자 본인에게만 보이고 수정·삭제 가능, 수정해도 숨김 유지 (REQ-COMM-001)']
   is_deleted bool [not null, default: false, note: '다른 사람 댓글이 달린 글을 지우면 본문을 비우고 "삭제된 글"로 남김']
   created_at timestamp [not null]
