@@ -1,14 +1,13 @@
+import { useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { BpHoldCard, EvidenceLink, challengeIcon, pausedText } from "./ChallengePicker";
 import { dietDayRate, glassDailyCap, type Code, type WeeklyProgress } from "../logic/challenges";
 import { todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
-import { useChallengeViews, useLiveTodayStatus, useMarbles, useProgress } from "../state/views";
+import { useChallengeViews, useLiveTodayStatus, useProgress } from "../state/views";
+import { SHOT, useMarblePocket, type Kind } from "./MarbleGame";
 import topImg from "../assets/retro/top.jpg";
 import trayImg from "../assets/retro/tray.jpg";
-import glassImg from "../assets/retro/c_glass.png";
-import ciderImg from "../assets/retro/c_cider.png";
-import amberImg from "../assets/retro/c_amber.png";
 
 function todayLabel() {
   const d = new Date();
@@ -175,15 +174,56 @@ export default function Challenges() {
   );
 }
 
-/** 구슬 주머니 (설계서 6.6). framed면 교실 액자 안에 들어가므로 카드 틀을 두지 않는다. */
+// 주머니 그림에 들어가는 구슬 자리 (아래 줄부터 4·3·4·3개). 이보다 많으면 주머니는 가득 찬 채로 두고 숫자로만 보여 준다.
+const POUCH_SLOTS = [[4, 150], [3, 129], [4, 108], [3, 87]].flatMap(([n, y]) =>
+  Array.from({ length: n }, (_, i) => ({ x: 80 + (i - (n - 1) / 2) * 23, y })));
+const POUCH_BODY = "M46 46 C22 62 12 98 16 136 C19 160 40 168 80 168 C120 168 141 160 144 136 C148 98 138 62 114 46 Z";
+
+/** 비치는 망사 주머니 안에 지금 가진 구슬 수만큼 구슬을 그린다. 자리(14개)를 넘으면 가득 찬 주머니만 그린다. */
+function PouchSvg({ kind, count }: { kind: Kind; count: number }) {
+  const id = useId();
+  const [hi, lo] = SHOT[kind].c;
+  return (
+    <svg className="pouchimg" viewBox="0 0 160 180" role="img" aria-label={`${SHOT[kind].name} 주머니, ${count}개`}>
+      <defs>
+        <radialGradient id={`${id}m`} cx=".35" cy=".3" r=".75"><stop offset="0" stopColor="#fff" /><stop offset=".5" stopColor={hi} /><stop offset="1" stopColor={lo} /></radialGradient>
+        <linearGradient id={`${id}b`} x1="0" x2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".5" /><stop offset=".5" stopColor="#fff" stopOpacity=".08" /><stop offset="1" stopColor="#dfe6ea" stopOpacity=".5" />
+        </linearGradient>
+        <pattern id={`${id}p`} width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0" stroke="#8a99a5" strokeWidth=".5" opacity=".22" /></pattern>
+      </defs>
+      <ellipse cx="80" cy="172" rx="56" ry="6" fill="#5b3a1e" opacity=".18" />
+      <path d={POUCH_BODY} fill="#f4f7f9" opacity=".75" />
+      {POUCH_SLOTS.slice(0, count).map((p, i) => (
+        <g key={i}>
+          <ellipse cx={p.x} cy={p.y + 8.8} rx="9.4" ry="3.3" fill="#000" opacity=".12" />
+          <circle cx={p.x} cy={p.y} r="11" fill={`url(#${id}m)`} />
+          <ellipse cx={p.x - 3.9} cy={p.y - 4.4} rx="3.5" ry="2.4" fill="#fff" opacity=".85" transform={`rotate(-30 ${p.x - 3.9} ${p.y - 4.4})`} />
+        </g>
+      ))}
+      <path d={POUCH_BODY} fill={`url(#${id}b)`} />
+      <path d={POUCH_BODY} fill={`url(#${id}p)`} />
+      <path d="M58 52 C50 90 48 130 54 164 M80 54 V166 M102 52 C110 90 112 130 106 164" stroke="#fff" strokeWidth="2" opacity=".3" fill="none" />
+      <path d={POUCH_BODY} fill="none" stroke="#b9c3ca" strokeWidth="1.6" />
+      {/* 오므린 윗부분과 빨간 끈 리본 */}
+      <path d="M46 46 C38 34 30 22 40 14 C48 24 52 10 62 12 C66 22 72 6 80 10 C88 6 94 22 98 12 C108 10 112 24 120 14 C130 22 122 34 114 46 Z" fill="#f7f9fa" stroke="#b9c3ca" strokeWidth="1.6" />
+      <path d="M46 46 Q80 56 114 46" fill="none" stroke="#c0392b" strokeWidth="4" strokeLinecap="round" />
+      <path d="M80 50 q-14 -10 -18 2 q8 6 18 -2 q14 -10 18 2 q-8 6 -18 -2" fill="#e05a4b" stroke="#a93226" strokeWidth="1.2" />
+      <path d="M80 50 q-4 14 -10 24 M80 50 q4 14 10 24" stroke="#c0392b" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+      <circle cx="70" cy="75" r="3" fill="#f4d03f" stroke="#b7950b" /><circle cx="90" cy="75" r="3" fill="#f4d03f" stroke="#b7950b" />
+    </svg>
+  );
+}
+
+/** 구슬 주머니 (설계서 6.6). 숫자는 지금 주머니에 있는 구슬(구슬치기에 쓴 만큼 빠짐). framed면 교실 액자 안에 들어가므로 카드 틀을 두지 않는다. */
 export function MarbleBag({ title = "구슬 주머니", note = "실천하면 모여요", framed = false }: { title?: string; note?: string; framed?: boolean }) {
   const { server } = useApp();
-  const m = useMarbles(); // 서버 모드: GET /marbles
+  const m = useMarblePocket(); // 서버 모드: GET /marbles − 구슬치기에 쓴 구슬 (커뮤니티 구슬치기와 같은 값)
   const cap = server.marbles?.today_glass_status.daily_limit ?? glassDailyCap();
-  const items = [
-    { kind: "유리구슬", count: m.glass, desc: `게임 한 판마다 · 하루 ${cap}개까지`, img: glassImg },
-    { kind: "사이다 구슬", count: m.cider, desc: "도시락 확인한 날", img: ciderImg },
-    { kind: "호박색 구슬", count: m.amber, desc: "개근 5일 · 정근 100일", img: amberImg },
+  const items: { kind: Kind; name: string; desc: string }[] = [
+    { kind: "glass", name: "유리구슬", desc: `게임 한 판마다 · 하루 ${cap}개까지` },
+    { kind: "cider", name: "사이다 구슬", desc: "도시락 확인한 날" },
+    { kind: "amber", name: "호박색 구슬", desc: "개근 5일 · 정근 100일" },
   ];
   const body = (
     <>
@@ -194,15 +234,15 @@ export function MarbleBag({ title = "구슬 주머니", note = "실천하면 모
       <div className="pouches">
         {items.map((x) => (
           <div key={x.kind} className="pouchbox">
-            <div className="pframe"><img className="pouchimg" src={x.img} alt={`${x.kind} 주머니`} /></div>
-            <b>{x.count}</b>
-            <span>{x.kind}</span>
+            <div className="pframe"><PouchSvg kind={x.kind} count={m.left[x.kind]} /></div>
+            <b>{m.left[x.kind]}</b>
+            <span>{x.name}</span>
             <span className="how">{x.desc}</span>
           </div>
         ))}
       </div>
       <p className="sub" style={{ margin: 0 }}>
-        모은 구슬 {m.total}개 · 돈이나 경품으로 바꾸지 않고, 모은 구슬 수는 줄지 않아요.
+        모은 구슬 {m.total}개 · 구슬치기에 쓰면 주머니에서 빠져요. 모은 구슬 수는 그대로예요.
       </p>
     </>
   );
