@@ -46,10 +46,9 @@ export default function Today() {
     // 같은 나이 그래프는 국건영 표가 있는 여성 40~59세만 (그 밖은 기존 값 막대·점 그림)
     const female = profile.sex === "FEMALE";
     const heroOk = hasLdl && female && ageAtExam != null && ageAtExam >= 40 && ageAtExam <= 59;
-    // 입력 전 확률 예시는 계산 대상이 될 수 있는 사람에게만 (#170 리뷰): 여성, 지금 만 42~56세, 고LDL 진단·약 복용 아님, 출시 모드 아님(SR-040)
-    const nowAge = profile.birth_date ? ageOn(profile.birth_date, new Date()) : null;
-    const previewOk = female && PREDICTION_ENABLED && nowAge != null && nowAge >= 42 && nowAge <= 56
-      && assessment.high_ldl_dx !== "YES" && assessment.lipid_med !== "YES";
+    // 입력 전 확률 예시는 A 분기(LDL-C만 없고 다른 제외 사유가 없는 사람)에게만, 출시 모드 아님(SR-040).
+    // A 판정에 성별·나이·Q0(생리 영향 요인)·폐경 단계 판정·진단·복약·모름이 모두 들어 있다 (#170 시윤님 리뷰)
+    const previewOk = PREDICTION_ENABLED && j?.branch === "A";
     const showCalc = !!j && j.branch === "B" && PREDICTION_ENABLED && !j.predictionDisabled && !j.failed && j.result?.probability != null;
     return (
       <>

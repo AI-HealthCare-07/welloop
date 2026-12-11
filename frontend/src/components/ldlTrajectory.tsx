@@ -4,6 +4,7 @@
 // - forecast: 연구 모델이 나이별 LDL-C 값을 낼 때 그 선과 범위를 점선으로 그린다. 지금 v0.2는 확률만 내서 비워 두고,
 //   예시 화면(입력 전 미리보기)에서만 "예시" 표시와 함께 쓴다. 백분위를 그대로 이은 선을 예측처럼 그리지 않는다(멘토 지적).
 // - 160은 기존 상담 안내 기준선. 색은 판정처럼 보이지 않게 중립색과 앱 강조색만.
+// - 세로축은 기본 70~210 mg/dL이고, 내 값·예측 범위가 벗어나면 그만큼 넓힌다 (끝에 붙여 그리면 실제 값과 위치가 어긋남, #170 시윤님 리뷰).
 import pctTables from "../data/ldl_pct_by_age_v2.json";
 import { useReveal } from "./motion";
 
@@ -14,17 +15,17 @@ const AGES = Array.from({ length: 20 }, (_, i) => 40 + i); // 40~59 (표가 있�
 const PCTS: number[] = pctTables.percentiles; // 2~98
 const cut = (age: number, p: number) => (pctTables.pooled as Record<string, number[]>)[String(age)][PCTS.indexOf(p)];
 
-const W = 340, H = 210, PAD = { l: 34, r: 12, t: 12, b: 26 };
-const Y0 = 70, Y1 = 210;
+const W = 340, H = 210, PAD = { l: 34, r: 12, t: 22, b: 26 };
+const BASE_Y0 = 70, BASE_Y1 = 210;
 const x = (age: number) => PAD.l + ((age - 40) / 19) * (W - PAD.l - PAD.r);
-const y = (v: number) => PAD.t + (1 - (Math.min(Math.max(v, Y0), Y1) - Y0) / (Y1 - Y0)) * (H - PAD.t - PAD.b);
 
-function bandPath(lo: number, hi: number): string {
-  const top = AGES.map((a) => `${x(a).toFixed(1)},${y(cut(a, hi)).toFixed(1)}`);
-  const bot = AGES.slice().reverse().map((a) => `${x(a).toFixed(1)},${y(cut(a, lo)).toFixed(1)}`);
-  return `M${top.join("L")}L${bot.join("L")}Z`;
+/** 세로축 범위: 기본 70~210, 그릴 값이 벗어나면 20 단위로 넓힌다 */
+export function yRange(values: number[]): [number, number] {
+  const v = values.filter((n) => Number.isFinite(n));
+  const lo = Math.min(BASE_Y0, ...v.map((n) => Math.floor((n - 10) / 20) * 20));
+  const hi = Math.max(BASE_Y1, ...v.map((n) => Math.ceil((n + 10) / 20) * 20));
+  return [Math.max(0, lo), hi];
 }
-const linePath = (pts: { age: number; v: number }[]) => pts.map((p, i) => `${i ? "L" : "M"}${x(p.age).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
 
 export function LdlTrajectory({ points, forecast, example = false }: {
   points: LdlPoint[];
@@ -42,20 +43,33 @@ export function LdlTrajectory({ points, forecast, example = false }: {
   const fcBand = fc.length && fc.every((p) => p.lo != null && p.hi != null)
     ? `M${fcPts.map((p) => `${x(p.age).toFixed(1)},${y(p.hi!).toFixed(1)}`).join("L")}L${fcPts.slice().reverse().map((p) => `${x(p.age).toFixed(1)},${y(p.lo!).toFixed(1)}`).join("L")}Z`
     : null;
+  const [Y0, Y1] = yRange([...pts.map((p) => p.ldl), ...fc.flatMap((p) => [p.ldl, p.lo ?? p.ldl, p.hi ?? p.ldl])]);
+  const y = (v: number) => PAD.t + (1 - (Math.min(Math.max(v, Y0), Y1) - Y0) / (Y1 - Y0)) * (H - PAD.t - PAD.b);
+  const bandPath = (lo: number, hi: number) => {
+    const top = AGES.map((a) => `${x(a).toFixed(1)},${y(cut(a, hi)).toFixed(1)}`);
+    const bot = AGES.slice().reverse().map((a) => `${x(a).toFixed(1)},${y(cut(a, lo)).toFixed(1)}`);
+    return `M${top.join("L")}L${bot.join("L")}Z`;
+  };
+  const linePath = (ps: { age: number; v: number }[]) => ps.map((p, i) => `${i ? "L" : "M"}${x(p.age).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+  // 눈금은 40 간격(80·120·160·200…), 범위가 넓어지면 따라 늘어난다
+  const ticks: number[] = [];
+  for (let t = Math.ceil((Y0 + 1) / 40) * 40; t < Y1; t += 40) ticks.push(t);
+
   const label = pts.length
-    ? `나이별 LDL-C 그래프. 같은 나이 한국 여성 범위 위에 내 검사 값 ${pts.map((p) => `만 ${p.age}세 ${p.ldl}`).join(", ")}${fc.length ? `, 예측 선 만 ${fc[fc.length - 1].age}세 ${fc[fc.length - 1].ldl}` : ""}. 160 상담 안내 기준선.`
+    ? `나이별 LDL-C 그래프(mg/dL). 같은 나이 한국 여성 범위 위에 내 검사 값 ${pts.map((p) => `만 ${p.age}세 ${p.ldl}`).join(", ")}${fc.length ? `, 예측 선 만 ${fc[fc.length - 1].age}세 ${fc[fc.length - 1].ldl}` : ""}. 160 mg/dL 상담 안내 기준선.`
     : "같은 나이 한국 여성의 나이별 LDL-C 범위 그래프";
 
   return (
     <figure className={`ldl-traj${on ? " on" : ""}`} style={{ margin: 0 }}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={label}>
-        {[80, 120, 160, 200].map((v) => (
+        <text x={PAD.l - 6} y={10} textAnchor="end" className="lt-tick">mg/dL</text>
+        {ticks.map((v) => (
           <g key={v}>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} className={v === 160 ? "lt-ref" : "lt-grid"} />
             <text x={PAD.l - 6} y={y(v) + 3.5} textAnchor="end" className="lt-tick">{v}</text>
           </g>
         ))}
-        <text x={W - PAD.r} y={y(160) - 4} textAnchor="end" className="lt-ref-label">160 상담 안내 기준</text>
+        <text x={W - PAD.r} y={y(160) - 4} textAnchor="end" className="lt-ref-label">160 mg/dL 상담 안내 기준</text>
         <path d={bandPath(10, 90)} className="lt-band-outer" />
         <path d={bandPath(25, 75)} className="lt-band-inner" />
         <path d={linePath(AGES.map((a) => ({ age: a, v: cut(a, 50) })))} className="lt-median" />
@@ -76,7 +90,7 @@ export function LdlTrajectory({ points, forecast, example = false }: {
           <g key={`${p.age}-${i}`} className="lt-me">
             <circle cx={x(p.age)} cy={y(p.ldl)} r={6} />
             {i === pts.length - 1 && (
-              <text x={x(p.age) + (p.age > 54 ? -10 : 10)} y={y(p.ldl) + (fc.length || p.ldl > 185 ? 18 : -10)} textAnchor={p.age > 54 ? "end" : "start"} className="lt-me-label">
+              <text x={x(p.age) + (p.age > 54 ? -10 : 10)} y={y(p.ldl) + (fc.length || y(p.ldl) < PAD.t + 20 ? 18 : -10)} textAnchor={p.age > 54 ? "end" : "start"} className="lt-me-label">
                 {example ? "예시" : "내 검사"} {p.ldl}
               </text>
             )}

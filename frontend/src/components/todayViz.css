@@ -89,3 +89,4 @@
 .lr-card .ghost, .lr-card .primary { font-size: 16px; min-height: 50px; }
 @keyframes lr-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lr-val { animation: none; } }
+.hero-fixed { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: 14px; line-height: 1.5; font-weight: 600; }
