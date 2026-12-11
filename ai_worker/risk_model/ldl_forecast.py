@@ -255,6 +255,16 @@ def report(m: pd.DataFrame, pred: dict[str, np.ndarray]) -> None:
     print(f"\n=== 5. 회귀에서 계산한 '160 이상' 확률 5묶음 (예측 %, 실제 %) ===\n{rows}")
 
 
+def report_by_year(m: pd.DataFrame, pred: dict[str, np.ndarray]) -> None:
+    """경과 연수 하나씩(1~7년) R²·MAE·쌍 수. 예측 기간을 정할 근거 (#178 태은님 리뷰: 해마다 값의 출처)."""
+    y = m.ldl_t.to_numpy(float)
+    print(f"\n=== 2-1. 경과 연수별 [{BEST}] (교차검증 예측, 그 해 쌍만) ===")
+    for yr in range(1, 8):
+        k = m.h.to_numpy() == yr
+        p = pred[BEST][k]
+        print(f"{yr}년: 쌍 {int(k.sum()):,}, R² {r2_score(y[k], p):.3f}, MAE {np.mean(np.abs(y[k] - p)):.1f}")
+
+
 def report_person_weighted(m: pd.DataFrame, pred: dict[str, np.ndarray]) -> None:
     """방문이 많은 사람이 쌍을 더 많이 낸다(#172 리뷰). 사람마다 가중치 1/쌍 수를 줘도 결과가 같은지 본다."""
     y, start = m.ldl_t.to_numpy(float), m.ldl.to_numpy(float)
@@ -407,6 +417,7 @@ def main() -> None:
     pred = cross_validate(m, p)
     cv_resid = m.ldl_t.to_numpy(float) - pred[BEST]
     report(m, pred)
+    report_by_year(m, pred)
     report_person_weighted(m, pred)
     report_band(m, cv_resid)
     report_mapping(p)
