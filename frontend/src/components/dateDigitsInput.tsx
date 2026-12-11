@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatDateDigits } from "../logic/dates";
 
 /** 숫자 8자리만 넣으면 YYYY-MM-DD로 맞춰 주는 날짜 칸.
@@ -9,7 +10,11 @@ export function DateDigitsInput({ value, onChange, placeholder = "예: 1975-03-1
   placeholder?: string;
   ariaLabel?: string;
 }) {
+  // 안내: 8자리보다 많은 숫자를 붙여 넣었을 때(앞 8자리만 쓰면 다른 날짜가 될 수 있어 넣지 않음, #169 시윤님 리뷰),
+  // 칸을 떠났는데 덜 찼을 때 (쓰는 중에는 띄우지 않음, #169 은지님 리뷰)
+  const [msg, setMsg] = useState<"over" | "short" | null>(null);
   return (
+    <>
     <input
       type="text"
       inputMode="numeric"
@@ -23,6 +28,12 @@ export function DateDigitsInput({ value, onChange, placeholder = "예: 1975-03-1
         const raw = e.target.value;
         // 붙여넣기(전체 바꿔 붙이기 포함)나 두 글자 넘게 한꺼번에 늘면 "1985-5-5" 같은 붙임표 구분도 읽는다
         const pasted = (e.nativeEvent as InputEvent).inputType === "insertFromPaste" || raw.length - value.length > 1;
+        // 구분자 없이 숫자만 8자리를 넘게 붙여 넣으면 앞 8자리로 자르지 않고 그대로 둔다 (조용히 다른 날짜가 되지 않게)
+        if (pasted && !/[^\d\s-]/.test(raw) && raw.replace(/\D/g, "").length > 8 && !/^\s*\d{4}-\d{1,2}-\d{1,2}\s*$/.test(raw)) {
+          setMsg("over");
+          return;
+        }
+        setMsg(null);
         let next = formatDateDigits(raw, pasted);
         // 붙임표(-) 바로 뒤에서 지우면 숫자가 그대로라 붙임표가 다시 생긴다 → 커서 바로 앞 숫자 하나를 같이 지운다.
         // 끝에서만이 아니라 가운데 붙임표를 지울 때도 커서 자리 숫자를 지우고 커서를 그 자리에 둔다 (#169 명석님 리뷰)
@@ -43,6 +54,15 @@ export function DateDigitsInput({ value, onChange, placeholder = "예: 1975-03-1
           requestAnimationFrame(() => el.setSelectionRange(pos, pos));
         }
       }}
+      onBlur={() => { if (value && value.length < 10) setMsg("short"); }}
     />
+    {msg && (
+      <span className="sub" role="alert" style={{ display: "block", margin: "4px 0 0", fontSize: 12.5, color: "var(--warn-ink)" }}>
+        {msg === "over"
+          ? "붙여 넣은 숫자가 8자리보다 많아요. 생년월일 숫자 8자리만 넣어 주세요 (예: 19750315)."
+          : "연도 4자리·월 2자리·일 2자리, 숫자 8자리로 넣어 주세요 (예: 19750315)."}
+      </span>
+    )}
+    </>
   );
 }
