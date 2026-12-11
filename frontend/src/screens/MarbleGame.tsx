@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppState";
 
 // 구슬치기 (REQ-GAME-006, P2). 흙바닥 동그라미 안 유리구슬을 흰 구슬로 쳐서 밖으로 보낸다.
-// - 하루 3번 무료, 그다음은 승리구슬, 그다음은 챌린지 구슬 1개로 한 번. 써도 "모은 구슬"(누적) 수는 줄지 않는다.
-// - 동그라미 안 구슬이 다 나가면 한 판. 그 판에서 컴퓨터보다 많이 보내면 승리구슬 +1(한 번 더 던지기).
+// - 하루 3번 무료, 그다음은 보너스 구슬, 그다음은 챌린지 구슬 1개로 한 번. 써도 "모은 구슬"(누적) 수는 줄지 않는다.
+// - 동그라미 안 구슬이 다 나가면 한 판. 그 판에서 컴퓨터보다 많이 보내면 보너스 구슬 +1(한 번 더 던지기).
 // - 던질 기회가 떨어져도 판은 저장해 두고, 다음에 기회가 생기면 이어서 한다.
 // shortcut: 던지기 횟수·기록은 이 브라우저 localStorage에 계정별(이메일)로 둔다. 서버 API(던지기·기록)가 생기면 그쪽으로 옮긴다.
 const KEY = "welloop.marbleThrow";
@@ -19,7 +19,7 @@ const SHOT = {
   glass: { r: 16, c: ["#4dabf7", "#1c4fa8"], name: "유리구슬" },
   cider: { r: 16, c: ["#b2f2bb", "#2f9e44"], name: "사이다 구슬" },
   amber: { r: 16, c: ["#ffc078", "#b35309"], name: "호박색 구슬" },
-  win: { r: 16, c: ["#ffe066", "#e67700"], name: "승리구슬" },
+  win: { r: 16, c: ["#ffe066", "#e67700"], name: "보너스 구슬" },
 };
 // 컴퓨터는 늘 이 구슬로 쏘고, 화면에서 빨리 굴러가도록 한 프레임에 물리를 여러 번 돌린다
 const COM = { r: 16, c: ["#868e96", "#343a40"] }, COM_SPEED = 3;
@@ -56,8 +56,9 @@ function roll(r: Rec): Rec {
 }
 
 // TODO(데모 체크용, 나중에 지움): 가짜 데이터 모드, 그리고 서버 모드의 시연용 계정에서 구슬 추가·게임 리셋을 쓴다
-const DEMO_EMAIL = "test1234@naver.com";
-export const isDemo = (live: boolean, email: string | null) => !live || email?.toLowerCase() === DEMO_EMAIL;
+// 시연 계정은 레포에 넣지 않고 시연 PC의 .env.local VITE_DEMO_EMAILS(쉼표로 여러 개)에만 둔다 (#175 리뷰)
+const DEMO_EMAILS = (import.meta.env.VITE_DEMO_EMAILS ?? "").split(",").map((s: string) => s.trim().toLowerCase()).filter(Boolean);
+export const isDemo = (live: boolean, email: string | null) => !live || (!!email && DEMO_EMAILS.includes(email.toLowerCase()));
 
 export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const { live, auth } = useApp();
@@ -67,6 +68,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const [msg, setMsg] = useState("흰 구슬을 뒤로 끌었다 놓아 쏘세요");
   const [idle, setIdle] = useState(true);
   const [pick, setPick] = useState<Kind>("glass");
+  const [winPop, setWinPop] = useState<string | null>(null); // 판을 이겼을 때 띄우는 팝업의 점수("나:컴퓨터")
   const [score, setScore] = useState({ me: rec.board?.me ?? 0, com: rec.board?.com ?? 0 });
   const recRef = useRef(rec);
   const countsRef = useRef(counts);
@@ -79,7 +81,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const own = (r: Rec) => KINDS.reduce((s, k) => s + left(r, k), 0);
   const freeLeft = (r: Rec) => FREE - r.freeUsed;
   const canThrow = (r: Rec) => freeLeft(r) > 0 || r.wins > 0 || own(r) > 0;
-  /** 이번에 쏠 구슬: 무료가 남으면 흰 구슬, 다음은 승리구슬, 아니면 고른 구슬(다 썼으면 남은 것 중 앞 순서) */
+  /** 이번에 쏠 구슬: 무료가 남으면 흰 구슬, 다음은 보너스 구슬, 아니면 고른 구슬(다 썼으면 남은 것 중 앞 순서) */
   const shotKind = (r: Rec): ShotKind | null =>
     freeLeft(r) > 0 ? "white" : r.wins > 0 ? "win" : left(r, pickRef.current) > 0 ? pickRef.current : KINDS.find((k) => left(r, k) > 0) ?? null;
   const commit = (r: Rec) => {
@@ -222,12 +224,12 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
         shooter.vx = comPlan.dx; shooter.vy = comPlan.dy; comPlan = null; state = "moving";
       }, 350);
     }
-    /** 동그라미가 비면 한 판 끝: 이기면 승리구슬 +1, 점수는 0으로, 동그라미를 새로 채운다 */
+    /** 동그라미가 비면 한 판 끝: 이기면 보너스 구슬 +1, 점수는 0으로, 동그라미를 새로 채운다 */
     function endRound() {
       const win = round.me > round.com;
-      const t = win ? `이번 판 승리! 승리구슬 +1 (${round.me}:${round.com})` : round.me < round.com ? `이번 판은 컴퓨터 승 (${round.me}:${round.com})` : `이번 판은 비겼어요 (${round.me}:${round.com})`;
-      // wins는 던지면 줄어드는 남은 승리구슬, won은 화면에 보이는 받은 승리구슬 수(던져도 안 줄어든다)
-      if (win) commit({ ...recRef.current, wins: recRef.current.wins + 1, won: recRef.current.won + 1 });
+      const t = win ? `🎉 이번 판은 내가 이겼어요! 보너스 구슬 +1 (${round.me}:${round.com})` : round.me < round.com ? `이번 판은 컴퓨터 승 (${round.me}:${round.com})` : `이번 판은 비겼어요 (${round.me}:${round.com})`;
+      // wins는 던지면 줄어드는 남은 보너스 구슬, won은 지금까지 받은 보너스 구슬 수(던져도 안 줄어든다)
+      if (win) { commit({ ...recRef.current, wins: recRef.current.wins + 1, won: recRef.current.won + 1 }); setWinPop(`${round.me}:${round.com}`); }
       round = { me: 0, com: 0 }; setScore({ ...round });
       fill();
       return t + " · 새 판 시작";
@@ -337,14 +339,14 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
         <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
           {/* TODO(데모 체크용, 나중에 지움): 던지기 횟수·쓴 구슬·기록·판을 처음으로 되돌린다. 데모(isDemo)일 때만 보인다 */}
           {isDemo(live, auth.email) && <button className="ghost" onClick={() => {
-            commit(fresh()); resetBoard.current(); setScore({ me: 0, com: 0 }); setIdle(true); setMsg("처음부터 다시 시작해요");
+            commit(fresh()); resetBoard.current(); setScore({ me: 0, com: 0 }); setWinPop(null); setIdle(true); setMsg("처음부터 다시 시작해요");
           }}>게임 리셋</button>}
           <span className="chip">P2</span>
         </span>
       </div>
       <div style={{ ...grid, marginBottom: 8 }}>
         {cell("오늘 무료 던지기", `${free} / ${FREE}`, free > 0)}
-        {cell("승리구슬 남은 / 받은", `${rec.wins} / ${rec.won}`, now === "win")}
+        {cell("보너스 구슬", `${rec.wins} / ${rec.won}`, now === "win")}
         {cell("오늘 밖으로 보낸 구슬", rec.todayOut)}
       </div>
       <div className="pills" style={{ marginBottom: 8 }} role="group" aria-label="무료 던지기를 다 쓴 뒤 쏠 구슬">
@@ -370,7 +372,17 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
           <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "rgba(30,18,8,.6)", color: "#fff", textAlign: "center", padding: 20 }}>
             <div>
               <h2 style={{ margin: "0 0 8px" }}>오늘 던지기를 다 썼어요</h2>
-              <p style={{ margin: 0 }}>컴퓨터를 이겨 승리구슬을 얻거나 챌린지로 구슬을 모으면 더 던질 수 있어요.<br />무료 던지기는 내일 0시(한국 시간)에 다시 3번 생겨요.</p>
+              <p style={{ margin: 0 }}>컴퓨터를 이겨 보너스 구슬을 얻거나 챌린지로 구슬을 모으면 더 던질 수 있어요.<br />무료 던지기는 내일 0시(한국 시간)에 다시 3번 생겨요.</p>
+            </div>
+          </div>
+        )}
+        {winPop && (
+          <div role="dialog" aria-modal="true" aria-labelledby="win-title" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "rgba(30,18,8,.6)", padding: 20 }}>
+            <div style={{ background: "var(--card, #fff8ec)", borderRadius: 18, padding: "20px 24px", textAlign: "center", maxWidth: 320 }}>
+              <div aria-hidden style={{ width: 48, height: 48, margin: "0 auto 8px", borderRadius: "50%", background: `radial-gradient(circle at 35% 30%, #fff, ${SHOT.win.c[0]} 40%, ${SHOT.win.c[1]})` }} />
+              <h2 id="win-title" style={{ margin: "0 0 6px" }}>🎉 이번 판 승리! ({winPop})</h2>
+              <p style={{ margin: "0 0 14px" }}>컴퓨터를 이겼어요. 보너스 구슬 1개를 얻었어요!<br />보너스 구슬로 한 번 더 던질 수 있어요.</p>
+              <button autoFocus onClick={() => setWinPop(null)}>확인</button>
             </div>
           </div>
         )}
@@ -381,8 +393,8 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
         {cell("누적 보낸 구슬", rec.allOut)}
       </div>
       <p className="sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
-        하루 3번은 흰 구슬로 무료로 던지고, 다음은 승리구슬로, 그다음부터는 모은 유리·사이다·호박색 구슬 중 하나를 골라 1개씩 던져요. 구슬 종류는 색만 달라요. 챌린지 구슬을 써도 모은 구슬 수(누적 {collected}개)는 줄지 않아요.
-        동그라미 안 구슬이 다 나가면 한 판이 끝나요. 컴퓨터보다 많이 보내면 승리구슬 1개를 받아 한 번 더 던질 수 있어요. 주간 기록은 월요일 0시, 월간 기록은 매월 1일 0시(한국 시간)에 초기화돼요. 기록은 이 기기에만 저장돼요.
+        하루 3번은 흰 구슬로 무료로 던지고, 다음은 보너스 구슬로, 그다음부터는 모은 유리·사이다·호박색 구슬 중 하나를 골라 1개씩 던져요. 구슬 종류는 색만 달라요. 챌린지 구슬을 써도 모은 구슬 수(누적 {collected}개)는 줄지 않아요.
+        동그라미 안 구슬이 다 나가면 한 판이 끝나요. 컴퓨터보다 많이 보내면 보너스 구슬 1개를 받아 한 번 더 던질 수 있어요. 주간 기록은 월요일 0시, 월간 기록은 매월 1일 0시(한국 시간)에 초기화돼요. 기록은 이 기기에만 저장돼요.
       </p>
     </div>
   );
