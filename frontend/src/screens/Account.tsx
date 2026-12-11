@@ -183,7 +183,8 @@ export function Settings() {
       <div className="card">
         <h2>회원정보 수정</h2>
         <p className="sub" style={{ margin: "0 0 8px" }}>성별: {profile.sex === "FEMALE" ? "여성" : "남성"}</p>
-        <label className="field">생년월일<DateDigitsInput value={birth} onChange={(v) => { setBirth(v); setProfileMsg(null); }} /></label>
+        <label className="field">생년월일<DateDigitsInput value={birth} onChange={(v) => { setBirth(v); setProfileMsg(null); }} />
+          <span className="sub" style={{ display: "block", fontSize: 12, marginTop: 4 }}>숫자 8자리만 넣으면 돼요 (예: 19750315)</span></label>
         <button className="ghost" style={{ width: "100%", marginTop: 10 }} disabled={birth === profile.birth_date || breq.busy} onClick={() => saveBirth()}>저장</button>
         {profileMsg && (
           <div className={`notice ${profileMsg.warn ? "warn" : ""}`} style={{ marginTop: 8, marginBottom: 0 }}><span>{profileMsg.warn ? "!" : "✓"}</span><span>{profileMsg.text}</span></div>
