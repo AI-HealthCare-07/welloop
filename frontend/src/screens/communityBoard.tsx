@@ -156,13 +156,13 @@ export function Composer({ topic, onTopic, title, onTitle, value, onChange, onSe
 }
 
 /** 옛날 일기장 선생님 도장 '참 잘했어요' — 좋아요 1~5위 글 제목 옆에 찍는다 */
-function Stamp({ rank, big }: { rank: number; big?: boolean }) {
+function Stamp({ big }: { big?: boolean }) {
   return (
-    <svg className={`stamp${big ? " big" : ""}`} viewBox="0 0 48 48" role="img" aria-label={`참 잘했어요 · 좋아요 ${rank}위`}>
-      <circle cx="24" cy="24" r="21.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
-      <circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" strokeWidth="0.9" />
-      <text x="24" y="21" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="currentColor">참</text>
-      <text x="24" y="31.5" textAnchor="middle" fontSize="7.8" fontWeight="700" fill="currentColor" letterSpacing="-0.3">잘했어요</text>
+    <svg className={`stamp${big ? " big" : ""}`} viewBox="0 0 48 48" role="img" aria-label="참 잘했어요">
+      <circle cx="24" cy="24" r="21.5" fill="none" stroke="currentColor" strokeWidth="2.8" />
+      <circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <text x="24" y="21" textAnchor="middle" fontSize="12.5" fontWeight="800" fill="currentColor">참</text>
+      <text x="24" y="31.5" textAnchor="middle" fontSize="7.8" fontWeight="800" fill="currentColor" letterSpacing="-0.3">잘했어요</text>
     </svg>
   );
 }
@@ -220,8 +220,8 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
     return (
       <button className={`post-row${rank ? " top" : ""}`} aria-expanded={false} onClick={onToggle}>
         <span className="post-date">{d.getMonth() + 1}.{d.getDate()}</span>
+        {rank > 0 && <Stamp />}
         <span className="post-title">{title}</span>
-        {rank > 0 && <Stamp rank={rank} />}
         <span className="post-count">♥{post.like_count} · 댓글 {post.comment_count}</span>
       </button>
     );
@@ -237,8 +237,8 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
       </div>
       <div className="diary-box">
         <span className="diary-label">오늘의<br />중요한 일</span>
+        {rank > 0 && <Stamp big />}
         <b className="diary-title">{title}</b>
-        {rank > 0 && <Stamp rank={rank} big />}
       </div>
       <div className="diary-time">
         <span>쓴 시각 {h < 12 ? "오전" : "오후"} <u>{h % 12 || 12}</u> 시 <u>{d.getMinutes()}</u> 분{post.edited ? " · 고침" : ""}</span>
