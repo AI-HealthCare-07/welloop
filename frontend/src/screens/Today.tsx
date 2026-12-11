@@ -15,6 +15,8 @@ import { CheckupSteps } from "../components/viz3";
 import { CalcChecklist } from "../components/todayViz";
 import { ResultHero, ResultPreview } from "../components/resultHero";
 import { LdlTrajectory } from "../components/ldlTrajectory";
+import { FutureCard } from "../components/futureCard";
+import { canForecast } from "../logic/ldlForecast";
 
 const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" } as const;
 
@@ -50,6 +52,8 @@ export default function Today() {
     // A 판정에 성별·나이·Q0(생리 영향 요인)·폐경 단계 판정·진단·복약·모름이 모두 들어 있다 (#170 시윤님 리뷰)
     const previewOk = PREDICTION_ENABLED && j?.branch === "A";
     const showCalc = !!j && j.branch === "B" && PREDICTION_ENABLED && !j.predictionDisabled && !j.failed && j.result?.probability != null;
+    // 앞으로 5년 카드 (2026-12-11): 연구 계산 대상(B)이고 예측 모델 학습 범위 안일 때만. 그래프는 이 카드로 옮기고 검사 결과 카드는 같은 나이 점 100개로
+    const showFuture = showCalc && heroOk && canForecast(ageAtExam, j!.stage, c!.ldl!);
     return (
       <>
         <h1>오늘의 건강</h1>
@@ -64,10 +68,18 @@ export default function Today() {
             female={profile.sex === "FEMALE"}
             tgOver400={c!.tg_status === "GE_400"}
             expired={!!j?.expired || (!!examDate && isExpired(examDate))}
-            chart={heroOk ? <LdlTrajectory points={[{ age: ageAtExam!, ldl: c!.ldl! }]} /> : undefined}
+            chart={heroOk && !showFuture ? <LdlTrajectory points={[{ age: ageAtExam!, ldl: c!.ldl! }]} /> : undefined}
             showWindow={profile.sex === "FEMALE" && (j?.branch === "B" || !!j?.expired || (!!examDate && isExpired(examDate)))}
             onReport={() => nav("/report")}
             onEdit={() => nav("/checkup")}
+          />
+        )}
+        {showFuture && (
+          <FutureCard
+            age={ageAtExam!}
+            stage={j!.stage}
+            ldl={c!.ldl!}
+            onStart={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}
           />
         )}
         {assessment.consent_health_data && !hasLdl && !previewOk && (

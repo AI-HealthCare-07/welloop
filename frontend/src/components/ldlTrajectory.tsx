@@ -17,7 +17,6 @@ const cut = (age: number, p: number) => (pctTables.pooled as Record<string, numb
 
 const W = 340, H = 210, PAD = { l: 34, r: 12, t: 22, b: 26 };
 const BASE_Y0 = 70, BASE_Y1 = 210;
-const x = (age: number) => PAD.l + ((age - 40) / 19) * (W - PAD.l - PAD.r);
 
 /** 세로축 범위: 기본 70~210, 그릴 값이 벗어나면 20 단위로 넓힌다 */
 export function yRange(values: number[]): [number, number] {
@@ -27,12 +26,18 @@ export function yRange(values: number[]): [number, number] {
   return [Math.max(0, lo), hi];
 }
 
-export function LdlTrajectory({ points, forecast, example = false }: {
+export function LdlTrajectory({ points, forecast, example = false, span = [40, 59] }: {
   points: LdlPoint[];
   forecast?: ForecastPoint[];
+  /** 가로축 나이 범위 (기본 40~59). 앞으로 5년 카드는 검사 나이~예측 끝 나이만 크게 본다 */
+  span?: [number, number];
   /** 입력 전 미리보기: 값이 예시라는 표시를 그래프 안에 넣는다 */
   example?: boolean;
 }) {
+  const [A0, A1] = span;
+  const x = (age: number) => PAD.l + ((age - A0) / (A1 - A0)) * (W - PAD.l - PAD.r);
+  const ages = AGES.filter((a) => a >= A0 && a <= A1);
+  const ageTicks = A1 - A0 > 10 ? [40, 45, 50, 55, 59].filter((a) => a >= A0 && a <= A1) : ages;
   const on = useReveal([points.map((p) => `${p.age}:${p.ldl}`).join(",")]);
   const pts = points.filter((p) => p.age >= 40 && p.age <= 59).sort((a, b) => a.age - b.age);
   const last = pts[pts.length - 1];
@@ -40,14 +45,15 @@ export function LdlTrajectory({ points, forecast, example = false }: {
   const fcLine = last && fc.length ? [{ age: last.age, v: last.ldl }, ...fc.map((p) => ({ age: p.age, v: p.ldl }))] : [];
   // 예측 범위 띠: 마지막 검사 점(폭 0)에서 시작해 예측 점의 lo~hi로 벌어진다
   const fcPts: ForecastPoint[] = last ? [{ age: last.age, ldl: last.ldl, lo: last.ldl, hi: last.ldl }, ...fc] : [];
+  const [Y0, Y1] = yRange([...pts.map((p) => p.ldl), ...fc.flatMap((p) => [p.ldl, p.lo ?? p.ldl, p.hi ?? p.ldl])]);
+  const y = (v: number) => PAD.t + (1 - (Math.min(Math.max(v, Y0), Y1) - Y0) / (Y1 - Y0)) * (H - PAD.t - PAD.b);
+  // 범위 띠는 y(세로축)를 정한 뒤에 만든다 (전에는 y보다 먼저 불러 forecast에 lo·hi를 주면 화면이 멈췄다)
   const fcBand = fc.length && fc.every((p) => p.lo != null && p.hi != null)
     ? `M${fcPts.map((p) => `${x(p.age).toFixed(1)},${y(p.hi!).toFixed(1)}`).join("L")}L${fcPts.slice().reverse().map((p) => `${x(p.age).toFixed(1)},${y(p.lo!).toFixed(1)}`).join("L")}Z`
     : null;
-  const [Y0, Y1] = yRange([...pts.map((p) => p.ldl), ...fc.flatMap((p) => [p.ldl, p.lo ?? p.ldl, p.hi ?? p.ldl])]);
-  const y = (v: number) => PAD.t + (1 - (Math.min(Math.max(v, Y0), Y1) - Y0) / (Y1 - Y0)) * (H - PAD.t - PAD.b);
   const bandPath = (lo: number, hi: number) => {
-    const top = AGES.map((a) => `${x(a).toFixed(1)},${y(cut(a, hi)).toFixed(1)}`);
-    const bot = AGES.slice().reverse().map((a) => `${x(a).toFixed(1)},${y(cut(a, lo)).toFixed(1)}`);
+    const top = ages.map((a) => `${x(a).toFixed(1)},${y(cut(a, hi)).toFixed(1)}`);
+    const bot = ages.slice().reverse().map((a) => `${x(a).toFixed(1)},${y(cut(a, lo)).toFixed(1)}`);
     return `M${top.join("L")}L${bot.join("L")}Z`;
   };
   const linePath = (ps: { age: number; v: number }[]) => ps.map((p, i) => `${i ? "L" : "M"}${x(p.age).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
@@ -72,8 +78,8 @@ export function LdlTrajectory({ points, forecast, example = false }: {
         <text x={W - PAD.r} y={y(160) - 4} textAnchor="end" className="lt-ref-label">160 mg/dL 상담 안내 기준</text>
         <path d={bandPath(10, 90)} className="lt-band-outer" />
         <path d={bandPath(25, 75)} className="lt-band-inner" />
-        <path d={linePath(AGES.map((a) => ({ age: a, v: cut(a, 50) })))} className="lt-median" />
-        {[40, 45, 50, 55, 59].map((a) => (
+        <path d={linePath(ages.map((a) => ({ age: a, v: cut(a, 50) })))} className="lt-median" />
+        {ageTicks.map((a) => (
           <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="lt-tick">{a}세</text>
         ))}
 
@@ -90,7 +96,7 @@ export function LdlTrajectory({ points, forecast, example = false }: {
           <g key={`${p.age}-${i}`} className="lt-me">
             <circle cx={x(p.age)} cy={y(p.ldl)} r={6} />
             {i === pts.length - 1 && (
-              <text x={x(p.age) + (p.age > 54 ? -10 : 10)} y={y(p.ldl) + (fc.length || y(p.ldl) < PAD.t + 20 ? 18 : -10)} textAnchor={p.age > 54 ? "end" : "start"} className="lt-me-label">
+              <text x={x(p.age) + (x(p.age) > W - 90 ? -10 : 10)} y={y(p.ldl) + (fc.length || y(p.ldl) < PAD.t + 20 ? 18 : -10)} textAnchor={x(p.age) > W - 90 ? "end" : "start"} className="lt-me-label">
                 {example ? "예시" : "내 검사"} {p.ldl}
               </text>
             )}

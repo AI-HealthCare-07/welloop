@@ -6,10 +6,11 @@
 // - MSG-018(결과 화면 항상 표시) 항목을 꼬리표로 모두 보인다: 검사일·모델 버전·외부 점검 기준 미달 포함 (#170 명석님 리뷰).
 // - 입력 전(검사 없음)에는 예시 값으로 같은 카드를 미리 보여 주고 "예시 화면 · 실제 계산 아님"을 그래프와 숫자에 붙인다.
 //   예시 확률도 실제 모델(predictDemo)로 계산해 화면과 모델이 어긋나지 않게 한다 (#170 리뷰).
-// - 예측 선(forecast)은 LDL 값을 내는 모델이 확정된 뒤에 붙인다. 지금은 그래프 자리만 있다 (#170 리뷰).
+// - 예측 선(forecast): 미리보기는 예시 값에 LDL-C 값 예측(ldl-forecast-v0.1, 탐색 후보)을 붙인다. 실제 결과는 futureCard.tsx (2026-12-11).
 import type { ReactNode } from "react";
 import { LdlTrajectory } from "./ldlTrajectory";
 import { predictDemo } from "../logic/demoPredict";
+import { forecastLdl } from "../logic/ldlForecast";
 import { useCountUp } from "./motion";
 
 /** 꼬리표와 별도로 늘 문장으로 보이는 두 가지: 검증되지 않은 연구용 모델의 값, 검사일 기준 3년 (REQ-PRED-006, #170 시윤님 리뷰) */
@@ -67,7 +68,7 @@ export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
       <p className="hero-fixed">{FIXED_LINE}</p>
       {/* 예시 확률에도 고정 안내를 붙인다 (MSG-018 항상 표시, BAN-D01) */}
       <div className="hero-tags">{FIXED_TAGS.map((t) => <span key={t}>{t}</span>)}<span>검사일부터 3년</span></div>
-      <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} example />
+      <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} forecast={forecastLdl(SAMPLE.age, "early", SAMPLE.ldl)} example />
       <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: 16, padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
       <p className="sub" style={{ margin: "8px 0 0" }}>검사 결과를 넣어도 연구 계산 조건(검사 당시 만 42~56세, LDL 160 mg/dL 미만, 중성지방 400 미만 확인 등)을 모두 맞춰야 결과가 나와요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
     </div>
