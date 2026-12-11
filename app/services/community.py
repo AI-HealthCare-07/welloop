@@ -9,7 +9,7 @@
 """
 
 from datetime import timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import HTTPException, status
 from tortoise.exceptions import IntegrityError
@@ -43,6 +43,7 @@ from app.models.community import (
 from app.models.users import User, UserStatus
 
 # shortcut: 기준은 도입 전 정함(REQ-COMM-004) — 운영 정책 확정 시 설정값으로 옮긴다
+PostSort = Literal["latest", "popular"]
 REPORT_HIDE_THRESHOLD = 3
 # shortcut: 금칙어 목록은 도입 전 정함(REQ-COMM-003) — 확정되면 관리자 화면에서 고치는 테이블로 옮긴다
 FORBIDDEN_WORDS = ("약 끊", "복용 중단", "약 그만", "완치", "판매", "구매 문의", "오픈채팅", "카톡", "텔레그램", "010-")
@@ -86,7 +87,7 @@ async def purge_user_community(user_id: int) -> None:
     await UserBlock.filter(blocker_id=user_id).delete()
     await UserBlock.filter(blocked_id=user_id).delete()
     kept = await CommunityComment.filter(post__user_id=user_id).values_list("post_id", flat=True)
-    await CommunityPost.filter(user_id=user_id, id__in=list(kept)).update(is_deleted=True, content="")
+    await CommunityPost.filter(user_id=user_id, id__in=list(kept)).update(is_deleted=True, title=None, content="")
     await CommunityPost.filter(user_id=user_id).exclude(id__in=list(kept)).delete()
 
 
@@ -147,6 +148,7 @@ class CommunityService:
                 post_id=p.id,
                 topic=p.topic,
                 nickname=None if p.is_deleted else p.user.nickname,
+                title=None if p.is_deleted else p.title,
                 content="" if p.is_deleted else p.content,
                 is_mine=p.user_id == user.id,  # type: ignore[attr-defined]
                 is_deleted=p.is_deleted,
@@ -175,14 +177,20 @@ class CommunityService:
 
     # ---------- 글 ----------
 
-    async def list_posts(self, user: User, topic: CommunityTopic | None, page: int, size: int) -> PostListResponse:
+    async def list_posts(
+        self, user: User, topic: CommunityTopic | None, page: int, size: int, sort: PostSort = "latest"
+    ) -> PostListResponse:
         self.ensure_allowed(user)
         hidden = await self.hidden_user_ids(user.id)
         qs = CommunityPost.filter(self._shown(user)).exclude(user_id__in=hidden or {0})
         if topic:
             qs = qs.filter(topic=topic)
         total = await qs.count()
-        posts = await qs.order_by("-created_at", "-id").offset((page - 1) * size).limit(size).select_related("user")
+        if sort == "popular":  # 좋아요 많은 순, 같으면 최신순
+            qs = qs.annotate(like_n=Count("likes")).order_by("-like_n", "-created_at", "-id")
+        else:
+            qs = qs.order_by("-created_at", "-id")
+        posts = await qs.offset((page - 1) * size).limit(size).select_related("user")
         return PostListResponse(
             items=await self._post_responses(user, posts, hidden), total=total, page=page, size=size
         )
@@ -217,8 +225,8 @@ class CommunityService:
     async def create_post(self, user: User, data: PostCreateRequest) -> PostDetailResponse:
         self.ensure_allowed(user)
         self.ensure_nickname(user)
-        _check_words(data.content, data.confirm)
-        post = await CommunityPost.create(user=user, topic=data.topic, content=data.content.strip())
+        _check_words(f"{data.title or ''} {data.content}", data.confirm)
+        post = await CommunityPost.create(user=user, topic=data.topic, title=data.title, content=data.content)
         return await self.get_post(user, post.id)
 
     async def _own_post(self, user: User, post_id: int) -> CommunityPost:
@@ -230,11 +238,12 @@ class CommunityService:
 
     async def update_post(self, user: User, post_id: int, data: PostUpdateRequest) -> PostDetailResponse:
         post = await self._own_post(user, post_id)
-        _check_words(data.content, data.confirm)
-        post.content = data.content.strip()
+        _check_words(f"{data.title or ''} {data.content}", data.confirm)
+        post.title = data.title  # type: ignore[assignment]
+        post.content = data.content
         if data.topic:
             post.topic = data.topic
-        await post.save(update_fields=["content", "topic", "updated_at"])
+        await post.save(update_fields=["title", "content", "topic", "updated_at"])
         return await self.get_post(user, post.id)
 
     async def delete_post(self, user: User, post_id: int) -> None:
@@ -243,8 +252,9 @@ class CommunityService:
         await CommunityComment.filter(post_id=post.id, user_id=user.id).delete()
         if await CommunityComment.filter(post_id=post.id).exists():
             post.is_deleted = True
+            post.title = None  # type: ignore[assignment]
             post.content = ""
-            await post.save(update_fields=["is_deleted", "content", "updated_at"])
+            await post.save(update_fields=["is_deleted", "title", "content", "updated_at"])
         else:
             await post.delete()
 
