@@ -7,7 +7,8 @@ import { addDays, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
-import { ChoiceSteps, GuideStepper, ReadScope, ResultSheetHint, TgPath } from "../components/checkupViz";
+import { GuideStepper, ReadScope, ResultSheetHint, TgPath } from "../components/checkupViz";
+import { ART, MethodBody, StageBar, fileCardKeys } from "../components/checkupBig";
 import type { IconKey } from "../components/vizIcons";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
@@ -234,37 +235,52 @@ export function CheckupInput() {
   if (!assessment.consent_health_data) {
     return (
       <>
-        <h1>검진 결과 입력</h1>
+        <h1>검진 결과 넣기</h1>
         <div className="notice"><span>ⓘ</span><span>검사 결과를 저장하려면 건강정보 수집·이용 동의가 필요해요. 설정 › 동의 관리에서 바꿀 수 있어요.</span></div>
         <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/settings")}>설정으로 가기</button>
       </>
     );
   }
 
+  // 확인 화면은 아직 저장 전이라 "값 확인", 저장을 마치면 세 칸 모두 ✓ (#171 명석님 리뷰)
+  const stage: 0 | 1 | 2 | 3 = saved ? 3 : step === "confirm" || step === "form" ? 1 : 0;
   return (
-    <>
-      <h1>검진 결과 입력</h1>
+    <div className="ck-big">
+      <h1>검진 결과 넣기</h1>
+      <StageBar at={stage} />
       {step === "pick" && (
         <>
-          {/* 2026-12-10: 읽는 범위 문장을 칩으로 (같은 내용) */}
-          <ReadScope />
-          <div className="choices">
+          {/* 2026-12-10 멘토링: 50·60대가 보기 쉽게 큰 그림 카드 + 순서대로 켜지는 단계. 흐름·저장은 그대로 */}
+          <p className="ck-lead">건강검진 결과지의 <b>LDL 콜레스테롤</b>과 같은 검사의 <b>중성지방</b>(400 미만인지)을 확인해 주세요. 편한 방법을 골라요.</p>
+          <div className="ck-methods">
             {assessment.consent_image_processing ? (
               <>
-                <label className="choice upload"><span className="choice-title">📷 결과지 사진 찍기·올리기</span><ChoiceSteps steps={["찍거나 올리기", "필요한 칸 자동 인식", "값 확인·고치기"]} />
+                <label className="ck-method main" {...fileCardKeys}>
+                  <MethodBody art={ART.photo} title="결과지 사진 찍기" desc="종이 결과지를 찍거나 사진을 올려요" steps={["찍기", "자동으로 읽기", "값 확인"]} />
                   <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files?.length) recognize("photo"); e.target.value = ""; }} />
                 </label>
-                <label className="choice upload"><span className="choice-title">📄 결과지 PDF 올리기</span><ChoiceSteps steps={["PDF 올리기", "필요하면 비밀번호", "자동 인식", "값 확인"]} />
+                <label className="ck-method" {...fileCardKeys}>
+                  <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={["PDF 고르기", "비밀번호", "자동으로 읽기", "값 확인"]} />
                   <input type="file" accept="application/pdf" hidden onChange={(e) => { if (e.target.files?.length) setStep("pdfpw"); e.target.value = ""; }} />
                 </label>
               </>
             ) : (
-              <button className="choice" onClick={() => setStep("imgconsent")}><span className="choice-title">📷 결과지 사진·PDF로 넣기</span><ChoiceSteps steps={["사진·PDF 올리기", "필요한 칸 자동 인식", "값 확인·고치기"]} /></button>
+              <button className="ck-method main" onClick={() => setStep("imgconsent")}>
+                <MethodBody art={ART.photo} title="사진·PDF로 넣기" desc="결과지를 찍거나 PDF를 올리면 자동으로 읽어요" steps={["올리기", "자동으로 읽기", "값 확인"]} />
+              </button>
             )}
-            <button className="choice" onClick={() => setStep("form")}><span className="choice-title">⌨ 직접 입력하기</span><ChoiceSteps steps={["결과지 보며 칸에 적기", "값 확인"]} /></button>
+            <button className="ck-method" onClick={() => setStep("form")}>
+              <MethodBody art={ART.type} title="직접 적기" desc="결과지를 보면서 숫자를 칸에 적어요" steps={["숫자 적기", "값 확인"]} />
+            </button>
             {/* 시연용: 결과지 인식 연결 전에도 흐름을 보여 준다. 가짜 데이터 모드에서만 보인다. */}
-            {!live && <button className="choice" onClick={() => setStep("sample")}><span className="choice-title">🧪 예시 결과지로 해 보기 (시연용)</span><ChoiceSteps steps={["가상 결과지 보기", "읽은 값 채우기", "값 확인"]} /></button>}
+            {!live && (
+              <button className="ck-method" onClick={() => setStep("sample")}>
+                <MethodBody art={ART.sample} title="예시 결과지로 해 보기" badge="시연용" desc="가상 결과지로 어떻게 읽는지 미리 봐요" steps={["예시 보기", "읽은 값 채우기", "값 확인"]} />
+              </button>
+            )}
           </div>
+          {/* 읽는 범위 칩 (결과지 처리 동의와 같은 범위, REQ-ASMT-008) */}
+          <div style={{ marginTop: 14 }}><ReadScope /></div>
           <CheckupGuide />
           {live ? (
             server.checkupItems.length > 0 && (
@@ -357,7 +373,7 @@ export function CheckupInput() {
           <button className="primary" style={{ width: "100%" }} onClick={() => nav("/today")}>저장했어요 · 오늘 화면으로</button>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

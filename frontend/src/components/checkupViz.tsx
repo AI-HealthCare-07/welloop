@@ -1,7 +1,7 @@
 // 검진 결과 입력 시각화 (2026-12-10 인터페이스 개선 2단계, REQ-ASMT-010·IN-032).
 // - GuideStepper: 서비스별 접힌 글 목록 대신 서비스를 고르면 단계를 아이콘과 선으로 보여 준다. 단계 문구는 그대로다.
 // - ResultSheetHint: 결과지에서 볼 다섯 칸(LDL·중성지방·허리둘레·혈압·검사일)을 이름 없는 가상 양식에 표시한다. 그림 속 숫자는 없다.
-// - ReadScope·ChoiceSteps: 검진 입력 첫 화면의 읽는 범위와 방법별 순서를 칩·화살표로 보여 준다 (2026-12-10).
+// - ReadScope: 검진 입력 첫 화면의 읽는 범위를 칩으로 보여 준다 (2026-12-10).
 // - TgPath: 같은 검사의 중성지방 선택지가 각각 어떻게 이어지는지 보여 준다. 판정은 기존 분기 규칙(DR-021·DR-030) 그대로이고 여기서 정하지 않는다.
 import { useState } from "react";
 import type { TgStatus } from "../types";
@@ -82,15 +82,6 @@ export function ReadScope() {
       <div className="rs-row"><span className="rs-k">안 읽어요</span>
         <ul>{SKIP.map((t) => <li key={t} className="rs-chip off">{t}</li>)}</ul></div>
     </div>
-  );
-}
-
-/** 선택 카드 아래 작은 단계 흐름 (예: 올리기 → 자동 인식 → 확인) */
-export function ChoiceSteps({ steps }: { steps: string[] }) {
-  return (
-    <span className="choice-steps" aria-label={`순서: ${steps.join(", ")}`}>
-      {steps.map((t, i) => <span key={t} className="cs-step">{i > 0 && <i aria-hidden="true">→</i>}{t}</span>)}
-    </span>
   );
 }
 
