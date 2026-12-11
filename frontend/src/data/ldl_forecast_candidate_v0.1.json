@@ -1,8 +1,8 @@
 {
-  "version": "ldl-forecast-v0.1-candidate",
+  "version": "ldl-forecast-v0.1.1-candidate",
   "status": "탐색 후보 (팀 채택 전, 교차검증만, 독립 검증 없음 — DR-019·026). 서비스 모델 아님",
   "outcome": "출발 검사 후 h년 뒤의 LDL-C 값 (mg/dL, 지질강하제 시작 전)",
-  "formula": "예측 LDL-C = intercept + Σ coef[i] × features[i]. 범위 = 예측 + band[h].lo ~ 예측 + band[h].hi",
+  "formula": "예측 LDL-C = intercept + Σ coef[i] × features[i]. 범위 = 예측 + band_plane.lo ~ 예측 + band_plane.hi (각각 intercept + slope_h × 경과 연수 + slope_ldl × 출발 LDL-C)",
   "features": [
     "ldl",
     "age",
@@ -42,8 +42,21 @@
     90
   ],
   "band_source": "사람 단위 교차검증(폴드 밖) 오차. 독립 자료로 검증한 개인 예측구간이 아님",
+  "band_plane": {
+    "note": "화면에 쓰는 범위(v0.1.1). 오차 분위 = intercept + slope_h × 경과 연수 + slope_ldl × 출발 LDL-C (분위 회귀). 출발 LDL-C가 높을수록 넓다",
+    "lo": {
+      "intercept": -9.019,
+      "slope_h": -0.9828,
+      "slope_ldl": -0.1073
+    },
+    "hi": {
+      "intercept": 9.012,
+      "slope_h": 1.1942,
+      "slope_ldl": 0.11526
+    }
+  },
   "band_line": {
-    "note": "오차 분위 = intercept + slope × 경과 연수 (분위 회귀). band_by_year의 lo·hi는 이 식의 값",
+    "note": "비교용(v0.1 범위). 오차 분위 = intercept + slope × 경과 연수 (분위 회귀). band_by_year의 lo·hi는 이 식의 값. 출발 LDL-C 130 이상에서 좁다(포함률 약 70%)",
     "lo": {
       "intercept": -20.929,
       "slope": -0.9011

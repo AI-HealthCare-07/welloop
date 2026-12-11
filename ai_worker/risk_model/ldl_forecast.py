@@ -19,6 +19,8 @@
        - G 부스팅(원값, 더 유연한 알고리즘의 상한 확인용)
     5. 지표: R², MAE, RMSE, 평균 오차(치우침), 경과 구간별 R², 변화량(도착-출발) R², 오차 분위(개인 범위).
     6. 점검(#172 리뷰): 사람별 가중치(1/쌍 수)를 줘도 결과가 같은지, 개인 범위 폭을 해마다 따로 구할지 1차식으로 구할지.
+    7. 점검(2026-12-11): 개인 범위가 출발 LDL-C 구간마다 10명 중 8명을 담는지. 경과 연수만의 1차식은 출발 LDL-C가
+       높은 구간에서 좁았다(130 이상 약 70%). 그래서 범위를 **경과 연수와 출발 LDL-C의 1차식**으로 바꿨다(v0.1.1).
 
 주의
     - **교차검증 결과만 있고 독립 검증이 없다.** 채택하면 새 모델이므로 DR-026에 따라 검증 범위를 따로 정해야 한다.
@@ -58,7 +60,7 @@ warnings.filterwarnings("ignore")
 ARTIFACTS = Path(__file__).parent / "artifacts"
 PCT_FILE = ARTIFACTS / "ldl_pct_by_age_v2.json"
 MODEL_OUT = ARTIFACTS / "ldl_forecast_candidate_v0.1.json"
-CANDIDATE_VERSION = "ldl-forecast-v0.1-candidate"
+CANDIDATE_VERSION = "ldl-forecast-v0.1.1-candidate"  # v0.1.1: 계수는 v0.1과 같고 개인 범위만 출발 LDL-C에 따라 달라짐
 
 LIPID_VISITS = [1, 3, 4, 5, 6, 7]  # V2는 지질 검사 없음
 STAGE = {5: "pre", 4: "early", 3: "late", 1: "post", 2: "post"}
@@ -73,6 +75,7 @@ EXPORT_YEARS = range(1, 8)
 BAND = (10, 90)  # 개인 범위: 오차의 10~90번째 (10명 중 8명)
 N_SPLITS = 5
 MIN_WINDOW_N = 100
+LDL_BINS = [(25, 100), (100, 130), (130, 145), (145, 160)]  # 범위 포함률을 나눠 보는 출발 LDL-C 구간
 
 FEATURES = ["ldl", "age", "h", *STAGES, "ldl_x_h", "age_x_h", *[f"{s}_x_h" for s in STAGES]]
 MODELS = [
@@ -290,6 +293,45 @@ def _band_line(h: np.ndarray, r: np.ndarray, q: int) -> tuple[float, float]:
     return float(qr.intercept_), float(qr.coef_[0])
 
 
+def _band_plane(h: np.ndarray, ldl: np.ndarray, r: np.ndarray, q: int) -> tuple[float, float, float]:
+    """오차의 q번째 분위를 경과 연수와 출발 LDL-C의 1차식으로 (분위 회귀). (절편, 경과 기울기, LDL 기울기)"""
+    qr = QuantileRegressor(quantile=q / 100, alpha=0, solver="highs").fit(np.column_stack([h, ldl]), r)
+    return float(qr.intercept_), float(qr.coef_[0]), float(qr.coef_[1])
+
+
+def report_band_by_ldl(m: pd.DataFrame, r: np.ndarray) -> None:
+    """개인 범위가 출발 LDL-C 구간마다 10명 중 8명을 담는지 (2026-12-11 점검).
+
+    경과 연수만의 1차식(v0.1)과 경과 연수 + 출발 LDL-C의 1차식(v0.1.1)을 폴드 밖 포함률로 비교한다.
+    r은 교차검증(폴드 밖) 오차이고, 폭을 정한 폴드와 포함률을 재는 폴드를 나눈다.
+    """
+    h, s = np.round(m.h.to_numpy(float)), m.ldl.to_numpy(float)
+    in_line, in_plane = np.zeros(len(m), bool), np.zeros(len(m), bool)
+    for tr, te in GroupKFold(n_splits=N_SPLITS).split(m, groups=m.sid):
+        (a0, a1), (b0, b1) = _band_line(h[tr], r[tr], BAND[0]), _band_line(h[tr], r[tr], BAND[1])
+        in_line[te] = (r[te] >= a0 + a1 * h[te]) & (r[te] <= b0 + b1 * h[te])
+        lo, hi = _band_plane(h[tr], s[tr], r[tr], BAND[0]), _band_plane(h[tr], s[tr], r[tr], BAND[1])
+        in_plane[te] = (r[te] >= lo[0] + lo[1] * h[te] + lo[2] * s[te]) & (
+            r[te] <= hi[0] + hi[1] * h[te] + hi[2] * s[te]
+        )
+    lo, hi = _band_plane(h, s, r, BAND[0]), _band_plane(h, s, r, BAND[1])
+    print("\n=== 5-3. 개인 범위: 경과 연수만(v0.1) vs 경과 연수 + 출발 LDL-C(v0.1.1) — 폴드 밖 포함률 ===")
+    print(f"아래 {lo[0]:+.2f} {lo[1]:+.3f}×h {lo[2]:+.4f}×LDL, 위 {hi[0]:+.2f} {hi[1]:+.3f}×h {hi[2]:+.4f}×LDL")
+    print(f"전체 포함률: 경과만 {in_line.mean():.1%}, 경과+LDL {in_plane.mean():.1%}")
+    for yr in (None, 3, 5):
+        ky = np.ones(len(m), bool) if yr is None else h == yr
+        print(f"[{'전체 경과' if yr is None else f'{yr}년'}]")
+        for a, b in LDL_BINS:
+            k = ky & (s >= a) & (s < b)
+            print(
+                f"  출발 LDL-C {a}~{b}: 쌍 {int(k.sum()):,}, 경과만 {in_line[k].mean():.1%}, 경과+LDL {in_plane[k].mean():.1%}"
+            )
+        for st in ["pre", *STAGES]:
+            k = ky & (m.stage == st).to_numpy()
+            if k.sum() >= MIN_WINDOW_N:
+                print(f"  {st}: 쌍 {int(k.sum()):,}, 경과만 {in_line[k].mean():.1%}, 경과+LDL {in_plane[k].mean():.1%}")
+
+
 def report_band(m: pd.DataFrame, r: np.ndarray) -> None:
     """범위 폭을 해마다 따로 구할지, 경과 연수의 1차식으로 구할지 (#172 리뷰).
 
@@ -334,13 +376,15 @@ def report_mapping(obs: pd.DataFrame) -> None:
 def export_candidate(m: pd.DataFrame, cv_resid: np.ndarray) -> dict:
     """D 회귀를 학습 쌍 전체(홀드아웃 제외)로 적합해 계수를 저장한다.
 
-    개인 범위는 교차검증(폴드 밖) 오차의 10·90번째를 경과 연수의 1차식으로 구한다(5-2 참고).
-    해마다 따로 구한 값(empirical_*)도 같이 싣는다. 독립 자료로 검증한 예측구간이 아니다.
+    개인 범위는 교차검증(폴드 밖) 오차의 10·90번째를 **경과 연수와 출발 LDL-C의 1차식**(band_plane)으로 구한다(5-3 참고).
+    경과 연수만의 1차식(band_line, v0.1)과 해마다 따로 구한 값(empirical_*)은 비교용으로 같이 싣는다.
+    독립 자료로 검증한 예측구간이 아니다.
     """
     start = m.ldl.to_numpy(float)
     lr = LinearRegression().fit(design(m, start), m.ldl_t)
     h = np.round(m.h.to_numpy(float))  # SWAN 나이는 정수라 경과도 정수
     (a0, a1), (b0, b1) = _band_line(h, cv_resid, BAND[0]), _band_line(h, cv_resid, BAND[1])
+    p_lo, p_hi = _band_plane(h, start, cv_resid, BAND[0]), _band_plane(h, start, cv_resid, BAND[1])
     band = {}
     for yr in EXPORT_YEARS:
         r = cv_resid[h == yr]
@@ -356,7 +400,7 @@ def export_candidate(m: pd.DataFrame, cv_resid: np.ndarray) -> dict:
         "version": CANDIDATE_VERSION,
         "status": "탐색 후보 (팀 채택 전, 교차검증만, 독립 검증 없음 — DR-019·026). 서비스 모델 아님",
         "outcome": "출발 검사 후 h년 뒤의 LDL-C 값 (mg/dL, 지질강하제 시작 전)",
-        "formula": "예측 LDL-C = intercept + Σ coef[i] × features[i]. 범위 = 예측 + band[h].lo ~ 예측 + band[h].hi",
+        "formula": "예측 LDL-C = intercept + Σ coef[i] × features[i]. 범위 = 예측 + band_plane.lo ~ 예측 + band_plane.hi (각각 intercept + slope_h × 경과 연수 + slope_ldl × 출발 LDL-C)",
         "features": FEATURES,
         "feature_notes": {
             "ldl": "출발 LDL-C (mg/dL, 원값)",
@@ -369,8 +413,13 @@ def export_candidate(m: pd.DataFrame, cv_resid: np.ndarray) -> dict:
         "intercept": round(float(lr.intercept_), 6),
         "band_percentiles": list(BAND),
         "band_source": "사람 단위 교차검증(폴드 밖) 오차. 독립 자료로 검증한 개인 예측구간이 아님",
+        "band_plane": {
+            "note": "화면에 쓰는 범위(v0.1.1). 오차 분위 = intercept + slope_h × 경과 연수 + slope_ldl × 출발 LDL-C (분위 회귀). 출발 LDL-C가 높을수록 넓다",
+            "lo": {"intercept": round(p_lo[0], 3), "slope_h": round(p_lo[1], 4), "slope_ldl": round(p_lo[2], 5)},
+            "hi": {"intercept": round(p_hi[0], 3), "slope_h": round(p_hi[1], 4), "slope_ldl": round(p_hi[2], 5)},
+        },
         "band_line": {
-            "note": "오차 분위 = intercept + slope × 경과 연수 (분위 회귀). band_by_year의 lo·hi는 이 식의 값",
+            "note": "비교용(v0.1 범위). 오차 분위 = intercept + slope × 경과 연수 (분위 회귀). band_by_year의 lo·hi는 이 식의 값. 출발 LDL-C 130 이상에서 좁다(포함률 약 70%)",
             "lo": {"intercept": round(a0, 3), "slope": round(a1, 4)},
             "hi": {"intercept": round(b0, 3), "slope": round(b1, 4)},
         },
@@ -404,8 +453,11 @@ def forecast(model: dict, age: int, stage: str, ldl: float) -> list[dict[str, fl
             break
         x = np.array([ldl, age, yr, *st, ldl * yr, age * yr, *[s * yr for s in st]])
         mid = float(b0 + coef @ x)
-        bd = model["band_by_year"][str(yr)]
-        out.append({"age": age + yr, "ldl": round(mid), "lo": round(mid + bd["lo"]), "hi": round(mid + bd["hi"])})
+        lo, hi = (
+            bp["intercept"] + bp["slope_h"] * yr + bp["slope_ldl"] * ldl
+            for bp in (model["band_plane"]["lo"], model["band_plane"]["hi"])
+        )
+        out.append({"age": age + yr, "ldl": round(mid), "lo": round(mid + lo), "hi": round(mid + hi)})
     return out
 
 
@@ -420,6 +472,7 @@ def main() -> None:
     report_by_year(m, pred)
     report_person_weighted(m, pred)
     report_band(m, cv_resid)
+    report_band_by_ldl(m, cv_resid)
     report_mapping(p)
     model = export_candidate(m, cv_resid)
     print("\n=== 8. 가상 인물 예시 (만 47세, 이행기 초기, LDL-C 137) ===")
