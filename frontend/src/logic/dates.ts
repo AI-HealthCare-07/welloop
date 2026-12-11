@@ -57,10 +57,10 @@ export function isValidBirth(v: string, today = todayKey()): boolean {
 }
 /** 숫자만 넣어도 YYYY-MM-DD로 맞춘다: "19850505" → "1985-05-05", 쓰는 중이면 "198505" → "1985-05".
  *  "1985.5.5"·"1985/05/05"·"1985년 5월 5일"처럼 구분자를 넣은 값은 월·일을 두 자리로 채운다. */
-export function formatDateDigits(raw: string): string {
+export function formatDateDigits(raw: string, pasted = false): string {
   // 점·빗금·"년월일"로 나눈 값만 구분자로 읽는다. 붙임표(-)는 이 칸이 넣는 글자라, 지우는 중인 "1985-05-0"을
-  // "1985-05-00"으로 채우지 않도록 숫자 경로로 보낸다.
-  const sep = /[^\d\s-]/.test(raw) ? /^\s*(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/.exec(raw) : null;
+  // "1985-05-00"으로 채우지 않도록 숫자 경로로 보낸다. 다만 한꺼번에 붙여 넣은 "1985-5-5"는 구분자로 읽는다 (#169 리뷰).
+  const sep = pasted || /[^\d\s-]/.test(raw) ? /^\s*(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/.exec(raw) : null;
   if (sep) return `${sep[1]}-${sep[2].padStart(2, "0")}-${sep[3].padStart(2, "0")}`;
   const d = raw.replace(/\D/g, "").slice(0, 8);
   return d.slice(0, 4) + (d.length > 4 ? "-" + d.slice(4, 6) : "") + (d.length > 6 ? "-" + d.slice(6) : "");
