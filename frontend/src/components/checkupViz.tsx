@@ -1,37 +1,11 @@
 // 검진 결과 입력 시각화 (2026-12-10 인터페이스 개선 2단계, REQ-ASMT-010·IN-032).
-// - GuideStepper: 서비스별 접힌 글 목록 대신 서비스를 고르면 단계를 아이콘과 선으로 보여 준다. 단계 문구는 그대로다.
 // - ResultSheetHint: 결과지에서 볼 다섯 칸(LDL·중성지방·허리둘레·혈압·검사일)을 이름 없는 가상 양식에 표시한다. 그림 속 숫자는 없다.
 // - ReadScope: 검진 입력 첫 화면의 읽는 범위를 칩으로 보여 준다 (2026-12-10).
 // - TgPath: 같은 검사의 중성지방 선택지가 각각 어떻게 이어지는지 보여 준다. 판정은 기존 분기 규칙(DR-021·DR-030) 그대로이고 여기서 정하지 않는다.
 import { useState } from "react";
 import type { TgStatus } from "../types";
-import type { CheckupGuideItem } from "../screens/Checkup";
-import { ICONS } from "./vizIcons";
 import { useReveal } from "./motion";
 import "./viz2.css";
-
-export function GuideStepper({ guides }: { guides: CheckupGuideItem[] }) {
-  const [i, setI] = useState(0);
-  const g = guides[i];
-  return (
-    <div>
-      <div className="pills" role="tablist" aria-label="결과지 조회 서비스" style={{ marginBottom: 6 }}>
-        {guides.map((x, k) => (
-          <button key={x.title} role="tab" aria-selected={k === i} className={`pill ${k === i ? "on" : ""}`} onClick={() => setI(k)}>{x.title.replace(/\s*\(.*\)$/, "")}</button>
-        ))}
-      </div>
-      <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>{g.title} · {g.note}</p>
-      <ol className="g-steps" key={g.title}>
-        {g.steps.map((t, k) => (
-          <li key={t} style={{ animationDelay: `${k * 90}ms` }}>
-            <span className="g-dot">{ICONS[g.icons[k] ?? "menu"]}<i>{k + 1}</i></span>
-            <span className="g-text">{t}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
 
 /** 결과지에서 볼 칸: 이름 없는 가상 양식에 읽는 칸 5개만 강조하고, 무엇을 보면 되는지 칸 오른쪽에 적는다 (값은 없음). */
 const HINT_ROWS: { label: string; look?: string }[] = [
