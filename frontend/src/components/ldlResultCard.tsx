@@ -5,7 +5,9 @@
 // - 같은 나이 비교는 국건영 표(모델 아님)가 있는 여성 40~59세만 보여 준다(서비스 핵심 대상 범위 유지, #142 리뷰).
 import { ldlPercentile, percentileDisplay, pctCitation } from "../logic/demoPredict";
 import { fromKey, todayKey } from "../logic/dates";
+import type { ReactNode } from "react";
 import { ExamWindow, PercentileDots } from "./todayViz";
+import { useCountUp } from "./motion";
 
 const GUIDE_SRC = "한국지질·동맥경화학회 「이상지질혈증 진료지침」 제5판(2022)";
 const SCALE = { min: 50, max: 220 };
@@ -37,32 +39,35 @@ export function LdlResultCard(props: {
   expired: boolean;
   /** 2년 막대를 보여 줄지. 연구 계산을 하는 사용자(B)나 2년이 지난 검사일 때만 (#166 리뷰) */
   showWindow: boolean;
-  /** 위에 LDL 흐름 그래프가 있을 때: 값 위치 막대·점 100개를 빼고 숫자·안내만 (같은 위치를 두 번 그리지 않음) */
-  compact?: boolean;
+  /** 같은 나이 그래프(LdlTrajectory). 주면 값 막대·점 100개 대신 이 그래프를 보여 준다 (같은 위치를 두 번 그리지 않음) */
+  chart?: ReactNode;
   onReport: () => void;
   onEdit: () => void;
 }) {
-  const { ldl, examDate, ageAtExam, female, tgOver400, expired, showWindow, compact = false } = props;
+  const { ldl, examDate, ageAtExam, female, tgOver400, expired, showWindow, chart } = props;
+  const compact = !!chart;
+  const shown = Math.round(useCountUp(ldl, 900));
   const consult = consultText(ldl);
   const pct = female && ageAtExam != null ? ldlPercentile(ldl, ageAtExam) : null;
   const pd = pct ? percentileDisplay(pct.pct, pct.table) : null;
 
   return (
-    <div className="card">
-      <h2 style={{ margin: 0 }}>내 검사 결과</h2>
+    <div className="card lr-card">
+      {/* 2026-12-10 사용자 의견: 어른들이 보기 쉽게 큼직하게. 검사일·"검사 당시 값"을 먼저, 숫자는 천천히 올라오게 */}
+      <h2 className="lr-title">내 검사 결과</h2>
       {examDate && (
-        <p className="sub" style={{ margin: "4px 0 0" }}>
-          검사일 <b>{examDate}</b> ({elapsed(examDate)}) · 검사 당시 값이라 지금 상태와 다를 수 있어요
-        </p>
+        <div className="lr-date">
+          <span className="lr-k">검사일</span>
+          <b>{examDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, d) => `${y}년 ${Number(m)}월 ${Number(d)}일`)}</b>
+          <span className="lr-ago">{elapsed(examDate)}</span>
+        </div>
       )}
-      {/* 2026-12-10: 검사일부터 2년(연구 계산용 검사 활용 기한, IN-033) 중 지금 어디쯤인지.
-          계산하지 않는 사용자(C)에게 "계산에 써요"로 오해되지 않게, 계산하는 사용자(B)나 2년이 지난 경우에만 (#166 리뷰) */}
-      {examDate && showWindow && <ExamWindow examDate={examDate} />}
-      <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 8 }}>
-        <span className="sub" style={{ margin: 0 }}>LDL 콜레스테롤</span>
-        <span className="big-num" style={{ fontSize: 30, marginLeft: "auto" }}>{ldl}</span>
-        <span className="sub" style={{ margin: 0 }}>mg/dL</span>
+      <p className="lr-then">검사 당시 값이에요. <b>지금 상태와 다를 수 있어요.</b></p>
+      <div className="lr-num" aria-label={`LDL 콜레스테롤 ${ldl} mg/dL`}>
+        <span className="lr-k">LDL 콜레스테롤</span>
+        <span className="lr-val"><b>{shown}</b><span>mg/dL</span></span>
       </div>
+      {chart}
 
       {/* 값 위치 막대: 중립 색, 눈금은 기존 상담·진료 안내 기준(160·190)만 */}
       {!compact && <div style={{ position: "relative", height: 34, margin: "10px 4px 4px" }} aria-label={`LDL ${ldl}, 상담 안내 기준선 160·190`}>
@@ -84,13 +89,15 @@ export function LdlResultCard(props: {
         <>
         {/* 2026-12-10: 100명 문장을 점 100개로 (중립색, 판단 기준 아님은 아래 문장 그대로) */}
         {!compact && <PercentileDots rank={pd.rank} />}
-        <p className="sub" style={{ margin: "4px 0 8px" }}>
+        <p className="lr-pct">
           {pd.label}이에요. 정상·비정상을 판단하는 기준이 아니에요. <span style={{ opacity: 0.75 }}>({pctCitation} · 모델 아님)</span>
         </p>
         </>
       )}
 
-      <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+      {/* 검사일부터 2년(연구 계산용 검사 활용 기한, IN-033) 중 지금 어디쯤인지. 계산하는 사용자(B)나 2년이 지난 경우에만 (#166 리뷰) */}
+      {examDate && showWindow && <ExamWindow examDate={examDate} />}
+      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
         {consult && <button className="primary" style={{ flex: 1 }} onClick={props.onReport}>상담할 때 쓸 리포트</button>}
         <button className="ghost" style={{ flex: consult ? "0 0 auto" : 1 }} onClick={props.onEdit}>검진 결과 고치기·새로 넣기</button>
       </div>

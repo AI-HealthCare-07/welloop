@@ -71,3 +71,21 @@
 .hero-more > summary { list-style: none; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--accent); padding: 10px 0 2px; }
 .hero-more > summary::-webkit-details-marker { display: none; }
 .hero-more[open] > summary { margin-bottom: 8px; }
+
+/* 내 검사 결과 카드 — 큼직하게 (2026-12-10 사용자 의견) */
+.lr-card { padding: 18px 16px; }
+.lr-title { font-size: 20px; margin: 0 0 10px; }
+.lr-k { font-size: 15px; color: var(--muted); }
+.lr-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.lr-date b { font-size: 19px; color: var(--ink); }
+.lr-ago { font-size: 13px; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.lr-then { margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); font-size: 15.5px; line-height: 1.45; }
+.lr-num { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 6px; }
+.lr-val { display: inline-flex; align-items: baseline; gap: 6px; animation: lr-rise .7s ease-out both; }
+.lr-val b { font-size: 56px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--ink); }
+.lr-val span { font-size: 17px; color: var(--muted); font-weight: 700; }
+.lr-pct { font-size: 14.5px; line-height: 1.55; color: var(--ink); margin: 8px 0 6px; }
+.lr-pct span { font-size: 12px; }
+.lr-card .ghost, .lr-card .primary { font-size: 16px; min-height: 50px; }
+@keyframes lr-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lr-val { animation: none; } }

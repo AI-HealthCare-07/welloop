@@ -12,37 +12,27 @@ import { useCountUp } from "./motion";
 
 export const FIXED_TAGS = ["교육용 연구 계산", "진단 아님", "예방 효과 아님", "한국인 검증 아님", "높게 나올 수 있음", "검사일부터 3년"];
 
-export function ResultHero({ ldl, ageAtExam, probability, unstable, details }: {
-  ldl: number;
-  ageAtExam: number;
-  /** 0~1. 연구 계산을 하지 않는 사용자(C·출시 모드)는 undefined → 그래프만 */
-  probability?: number;
+/** 교육용 AI 연구 계산 카드 (계산 대상 B만). 내 검사 결과 카드 아래쪽에 둔다 (2026-12-10 사용자 의견: 교육용 계산은 더 아래로) */
+export function ResultHero({ probability, unstable, details }: {
+  /** 0~1 */
+  probability: number;
   /** 이행기 후기·폐경 후: 값이 크게 달라질 수 있음 */
   unstable?: boolean;
   /** 자세히 보기 안에 넣을 내용 (넣은 값·SHAP·원문 안내) */
   details?: ReactNode;
 }) {
-  const p = probability != null ? probability * 100 : null;
-  const shown = useCountUp(p ?? 0);
+  const p = probability * 100;
+  const shown = useCountUp(p);
   return (
     <div className="card">
-      <h2 style={{ margin: "0 0 6px" }}>내 LDL 콜레스테롤, 앞으로</h2>
-      {p != null ? (
-        <>
-          <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
-          <p className="hero-say">
-            검사일부터 <b>3년 안에</b> LDL이 <b>160 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
-            같은 조건 여성 <b>100명 중 약 {Math.round(p)}명</b>꼴이에요.
-          </p>
-          <div className="hero-tags">{FIXED_TAGS.map((t) => <span key={t}>{t}</span>)}</div>
-          {unstable && <p className="sub" style={{ margin: "-4px 0 8px" }}>⚠ 지금 폐경 단계에서는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</p>}
-        </>
-      ) : (
-        <p className="hero-say" style={{ marginTop: 0 }}>
-          검사 당시 만 {ageAtExam}세, LDL <b>{ldl}</b>. 같은 나이 한국 여성 가운데 어디쯤인지 보여 드려요.
-        </p>
-      )}
-      <LdlTrajectory points={[{ age: ageAtExam, ldl }]} />
+      <h2 style={{ margin: "0 0 6px" }}>교육용 AI 연구 계산 (3년)</h2>
+      <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
+      <p className="hero-say">
+        검사일부터 <b>3년 안에</b> LDL이 <b>160 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
+        같은 조건 여성 <b>100명 중 약 {Math.round(p)}명</b>꼴이에요.
+      </p>
+      <div className="hero-tags">{FIXED_TAGS.map((t) => <span key={t}>{t}</span>)}</div>
+      {unstable && <p className="sub" style={{ margin: "-4px 0 8px" }}>⚠ 지금 폐경 단계에서는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</p>}
       {details && (
         <details className="hero-more">
           <summary>자세히 보기 ›</summary>
