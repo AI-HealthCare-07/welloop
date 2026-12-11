@@ -306,7 +306,10 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .diary u, .diary-time u { text-decoration: none; font-family: "Nanum Pen Script", cursive; font-size: 20px; color: #3b2f22; padding: 0 3px; }
 .diary-box { display: flex; align-items: stretch; border-bottom: 1.5px solid var(--ink-faint); }
 .diary-label { flex: none; display: grid; place-items: center; width: 62px; padding: 6px 2px; border-right: 1.5px solid var(--ink-faint); font-family: "Gowun Batang", serif; font-size: 11px; line-height: 1.3; text-align: center; color: var(--ink-faint); }
-.diary-title { flex: 1; min-width: 0; padding: 8px 10px; font-family: "Nanum Pen Script", cursive; font-weight: 400; font-size: 25px; line-height: 1.2; overflow-wrap: anywhere; }
+.diary-title { flex: 1; min-width: 0; padding: 8px 10px; font-family: "Nanum Pen Script", cursive; font-weight: 400; font-size: 25px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sorttabs { display: flex; justify-content: flex-end; gap: 10px; margin: -4px 0 8px; font-size: 12px; }
+.sorttabs button { border: 0; background: none; padding: 2px 0; color: #6b5d48; }
+.sorttabs button.on { color: #b83a2e; font-weight: 700; text-decoration: underline; }
 .diary-time { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 2px; font-family: "Gowun Batang", serif; font-size: 12px; color: var(--ink-faint); border-bottom: 1.5px solid var(--ink-faint); }
 /* 본문: 손글씨를 줄 위에 쓴 것처럼 (줄 간격 = 배경 줄 간격) */
 .post-body {

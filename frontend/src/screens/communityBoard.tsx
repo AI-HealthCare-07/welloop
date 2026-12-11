@@ -37,6 +37,7 @@ async function sendChecked<T>(send: (confirm: boolean) => Promise<T>): Promise<T
 export function CommunityBoard() {
   const [nickname, setNickname] = useState<string | null | undefined>(undefined);
   const [topic, setTopic] = useState<CommunityTopic | undefined>(undefined);
+  const [sort, setSort] = useState<"latest" | "popular">("popular");
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [draft, setDraft] = useState("");
   const [draftTitle, setDraftTitle] = useState("");
@@ -50,8 +51,8 @@ export function CommunityBoard() {
     setBusy(true);
     try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
-  // 좋아요 많은 글을 위로 (같으면 최신순, 서버 sort=popular). 누를 때마다 자리가 튀지 않게 불러올 때만 순서가 바뀐다.
-  const reload = useCallback(() => run(async () => setPosts((await api.listPosts(topic, "popular")).items)), [topic]);
+  // 좋아요순은 서버 sort=popular(같으면 최신순). 누를 때마다 자리가 튀지 않게 불러올 때만 순서가 바뀐다.
+  const reload = useCallback(() => run(async () => setPosts((await api.listPosts(topic, sort)).items)), [topic, sort]);
 
   useEffect(() => { api.getCommunityMe().then((r) => setNickname(r.nickname)).catch((e) => { setNickname(null); setError(errorText(e)); }); }, []);
   useEffect(() => { void reload(); }, [reload]);
@@ -67,14 +68,14 @@ export function CommunityBoard() {
       ok = true;
       setDraft("");
       setDraftTitle("");
-      setOpenId(created.post_id); // 좋아요 순이라 새 글이 아래에 붙으니 펼쳐서 올라간 걸 보여 준다
+      setOpenId(created.post_id); // 좋아요순이면 새 글이 아래에 붙으니 펼쳐서 올라간 걸 보여 준다
       if (topic && topic !== draftTopic) setTopic(draftTopic); else await reload();
     });
     return ok;
   };
 
-  // 목록이 좋아요 순(sort=popular)이라 앞에서부터 좋아요가 있는 글 5개가 1~5위
-  const top = posts.filter((p) => p.like_count > 0 && !p.is_deleted).slice(0, 5);
+  // 불러온 글 중 좋아요가 있는 글 5개가 1~5위 (최신순일 때도 같은 기준, 동점이면 최신 글 먼저)
+  const top = posts.filter((p) => p.like_count > 0 && !p.is_deleted).sort((a, b) => b.like_count - a.like_count).slice(0, 5);
 
   // 앱 피드 배치: 다른 사람 글은 위, 글쓰기 칸은 아래(탭바 위)에 고정한다.
   return (
@@ -82,6 +83,10 @@ export function CommunityBoard() {
       <div className="pills feedtabs">
         <button className={`pill ${!topic ? "on" : ""}`} onClick={() => setTopic(undefined)}>전체</button>
         {TOPICS.map((t) => <button key={t.value} className={`pill ${topic === t.value ? "on" : ""}`} onClick={() => setTopic(t.value)}>{t.label}</button>)}
+      </div>
+      <div className="sorttabs" role="group" aria-label="정렬">
+        <button className={sort === "latest" ? "on" : ""} aria-pressed={sort === "latest"} onClick={() => setSort("latest")}>최신순</button>
+        <button className={sort === "popular" ? "on" : ""} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>좋아요순</button>
       </div>
       {topic === "SYMPTOM" && <Emergency />}
       {error && <div className="notice warn" role="alert"><span>!</span><span>{error}</span></div>}
@@ -195,7 +200,9 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
   // 제목 칸이 생기기 전 글(title 없음)은 본문 첫 줄을 제목 자리에, 나머지를 본문에 보여 준다. 고치면 그대로 제목·본문으로 나뉘어 저장된다(첫 줄이 제목 한도 40자를 넘으면 제목 없이 본문만 고친다).
   const lines = post.content.split("\n");
   const [title, body] = post.is_deleted ? ["작성자가 지운 글이에요.", ""]
-    : post.title ? [post.title, post.content] : [lines[0], lines.slice(1).join("\n").trim()];
+    : post.title ? [post.title, post.content]
+    : lines[0].length > 40 ? [lines[0], post.content] // 제목 자리는 …로 잘리니 본문에 전체를 보여 준다
+    : [lines[0], lines.slice(1).join("\n").trim()];
   const d = new Date(post.created_at);
   const h = d.getHours();
 
@@ -220,7 +227,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
       </div>
       <div className="diary-box">
         <span className="diary-label">오늘의<br />중요한 일</span>
-        <b className="diary-title">{title}</b>
+        <b className="diary-title" title={title}>{title}</b>
       </div>
       <div className="diary-time">
         <span>쓴 시각 {h < 12 ? "오전" : "오후"} <u>{h % 12 || 12}</u> 시 <u>{d.getMinutes()}</u> 분{post.edited ? " · 고침" : ""}</span>
@@ -250,7 +257,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
       {menu && (
         <div className="post-menu">
           {canEdit && <>
-            <button className="link" onClick={() => { setMenu(false); setEditing(post.title || lines[0].length <= 40 ? { title, content: body } : { title: "", content: post.content }); }}>고치기</button>
+            <button className="link" onClick={() => { setMenu(false); setEditing({ title: post.title || lines[0].length <= 40 ? title : "", content: body }); }}>고치기</button>
             <button className="link" onClick={() => window.confirm("글을 지울까요? 지운 글은 되돌릴 수 없어요.") && act(async () => { await api.deletePost(post.post_id); onGone(); })}>지우기</button>
           </>}
           {canModerate && <Moderate target={{ post_id: post.post_id }} onDone={onGone} onError={onError} />}
