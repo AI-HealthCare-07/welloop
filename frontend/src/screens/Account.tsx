@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { PasswordInput, TopBar } from "../components/ui";
+import { PasswordInput, Segmented, TopBar } from "../components/ui";
+import { applyFontScale, FONT_SCALES, loadFontScale } from "../logic/fontScale";
+import { NicknameSetting } from "./communityBoard";
 import { notiIcon } from "../logic/notiRules";
 import { useNotifications } from "./notiBanner";
 import { useApp, type NotificationSettings } from "../state/AppState";
@@ -86,6 +88,7 @@ export function Settings() {
   const nav = useNavigate();
   const { auth, logout, assessment, update, setAssessment, setLogs, setSelected, setJar, profile, setProfile, notificationSettings: ns, setNotificationSettings, resetAll, live, sv, restricted, server } = useApp();
   const [confirm, setConfirm] = useState<"withdraw" | "reset" | null>(null);
+  const [fontScale, setFontScale] = useState(loadFontScale);
   const req = useAsync();
   // 건강정보 동의 철회 (REQ-AUTH-005, SR-037): 사전 파기 안내 → 확인 → 건강정보·파생정보 파기, 계정은 유지. 재동의 시 새로 입력.
   const [consentStep, setConsentStep] = useState<"confirm-withdraw" | "withdrawn" | "reconsented" | null>(null);
@@ -180,6 +183,12 @@ export function Settings() {
         <h2>계정</h2>
         <p className="sub" style={{ margin: 0 }}>{auth.email ?? "로그인하지 않음"}{auth.provider && auth.provider !== "EMAIL" ? ` · ${auth.provider}` : ""}</p>
       </div>
+      <div className="card">
+        <h2>글자 크기</h2>
+        <p className="sub" style={{ margin: "0 0 8px" }}>글자와 버튼이 함께 커져요. 이 기기에만 저장돼요.</p>
+        <Segmented options={[...FONT_SCALES]} value={fontScale} onChange={(v) => { setFontScale(v); applyFontScale(v); }} />
+      </div>
+      {live && !restricted && <NicknameSetting />}
       <div className="card">
         <h2>회원정보 수정</h2>
         <p className="sub" style={{ margin: "0 0 8px" }}>성별: {profile.sex === "FEMALE" ? "여성" : "남성"}</p>
