@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../state/AppState";
+import { useMarbles } from "../state/views";
 
 // 구슬치기 (REQ-GAME-006, P2). 흙바닥 동그라미 안 유리구슬을 흰 구슬로 쳐서 밖으로 보낸다.
 // - 하루 3번 무료, 그다음은 보너스 구슬, 그다음은 챌린지 구슬 1개로 한 번. 써도 "모은 구슬"(누적) 수는 줄지 않는다.
@@ -14,7 +15,7 @@ const COLS = [["#ff6b6b", "#b3261e"], ["#4dabf7", "#1864ab"], ["#69db7c", "#2b8a
 export type Kind = "glass" | "cider" | "amber";
 const KINDS: Kind[] = ["glass", "cider", "amber"];
 // 구슬 종류는 색만 다르고 크기·무게는 같다. 구슬을 많이 모은 사람이 유리하지 않게 (REQ-GAME-004·006, #154 리뷰)
-const SHOT = {
+export const SHOT = {
   white: { r: 16, c: ["#e8eef3", "#8a9aa6"], name: "흰 구슬" },
   glass: { r: 16, c: ["#4dabf7", "#1c4fa8"], name: "유리구슬" },
   cider: { r: 16, c: ["#b2f2bb", "#2f9e44"], name: "사이다 구슬" },
@@ -59,6 +60,18 @@ function roll(r: Rec): Rec {
 // 시연 계정은 레포에 넣지 않고 시연 PC의 .env.local VITE_DEMO_EMAILS(쉼표로 여러 개)에만 둔다 (#175 리뷰)
 const DEMO_EMAILS = (import.meta.env.VITE_DEMO_EMAILS ?? "").split(",").map((s: string) => s.trim().toLowerCase()).filter(Boolean);
 export const isDemo = (live: boolean, email: string | null) => !live || (!!email && DEMO_EMAILS.includes(email.toLowerCase()));
+
+/** 주머니에 있는 구슬 = 모은 구슬(누적, 줄지 않음) − 구슬치기에 쓴 구슬. 챌린지 화면 주머니와 구슬치기가 같은 값을 본다. */
+export function useMarblePocket() {
+  const { live, auth } = useApp();
+  const raw = useMarbles();
+  // TODO(데모 체크용, 나중에 지움 — #154): 데모(가짜 데이터 모드·시연용 계정)에서만 구슬 종류별 2개씩 더한다. 다른 실제 계정은 그대로다.
+  const bonus = isDemo(live, auth.email) ? 2 : 0;
+  const collected: Record<Kind, number> = { glass: raw.glass + bonus, cider: raw.cider + bonus, amber: raw.amber + bonus };
+  const { spent } = load(keyOf(auth.email));
+  const left = Object.fromEntries(KINDS.map((k) => [k, Math.max(0, collected[k] - spent[k])])) as Record<Kind, number>;
+  return { collected, left, total: raw.total + bonus * 3 };
+}
 
 export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const { live, auth } = useApp();
