@@ -6,23 +6,23 @@
 
 * **관련 테이블**: `llm_usage_logs`(원문 미포함 사용량 집계 — MVP는 외부 OCR·식단 사진 인식 기록, LLM 코칭은 구현 보류), `health_reports`(기간·선택 섹션 조건만 저장, 스냅샷·영구 PDF 미저장), `meal_logs`, `meal_items`, `record_change_logs`, `wording_rules`, `safety_alerts`, `message_templates` *(최신 `REQ-LLM-003`에 따라 대화 이력 및 코칭 응답 원문의 DB 지속 저장은 수행하지 않음)*
 
-* **관련 요구사항**: `REQ-LLM-001~006`, `REQ-PRED-013`, `REQ-RPT-001~003`, `REQ-FOOD-001~003`, `REQ-LOG-005`, `DR-021`, `DR-023`, `NFR-101~102`, `NFR-108`, `SR-011~015`, `SR-018~019`, `SR-026`, `SR-030~033`, `SR-035`, `SR-037`, `SR-039`, `SR-041~043`
+* **관련 요구사항**: `REQ-LLM-001~006`, `REQ-PRED-013`, `REQ-RPT-001~003`, `REQ-FOOD-001~003`, `REQ-LOG-002`, `REQ-LOG-005`, `REQ-LOG-008`, `IN-064`, `DR-021`, `DR-023`, `NFR-101~103`, `NFR-108`, `SR-011~015`, `SR-018~019`, `SR-026`, `SR-030~033`, `SR-035`, `SR-037`, `SR-039`, `SR-041~043`
 
 * **공통 Enum 정의**:
 
-  * `Alert_type` *(ERD v3.0 `safety_alerts` 통일 · `SR-033`, `SR-035`)*:
+  * `Alert_type` *(ERD v3.0 `safety_alerts` 통일 · `SR-033`, `SR-035` 7개 혈압 구간 및 동시 충족 예외 `#148`·`#149`·`#179`·`#180` 정합)*:
 
-    * `EMERGENCY_119`: 흉통, 호흡곤란, 의식 저하, 한쪽 마비·발음 어눌함 등 응급 의심 증상(혈압 수치·측정 시점과 무관) 또는 저혈압 + 실신·의식 변화·급격한 악화 발생 시 재측정 및 일반 코칭보다 **즉시 119 신고 및 응급실 방문 최우선 안내** (`SR-033`, `SR-035`, 고정 문구 `MSG-021`)
+    * `EMERGENCY_119`: ① 흉통, 심한 호흡곤란, 급격한 의식 변화, 실신, 한쪽 얼굴·팔다리 마비나 근력 저하, 언어장애, 시야 이상 등 공통 응급 의심 증상(혈압 수치·측정 시점과 무관), ② **극심한 고혈압(`SBP ≥ 220`, 단 `DBP < 60` 동시 충족 시에는 즉시 증상 확인에서 양성일 때만 `#179`) 또는 극심한 저혈압(`SBP < 80`) `"방금"` 최초 측정 즉시**, 또는 ③ 매우 높은 혈압(`SBP > 180` 또는 `DBP > 120`)·저혈압(`SBP < 90` 또는 `DBP < 60`) 재측정 지속 + 관련 증상 양성 시 오타 확인·재측정 및 일반 코칭보다 **즉시 119 신고 및 응급실 방문 최우선 안내** (`SR-033`, `SR-035`, 고정 문구 `MSG-021`)
 
-    * `REMEASURE`: 응급 증상 없는 이상 혈압(`SBP > 180` 또는 `DBP > 120`, 저혈압 `SBP < 90` 또는 `DBP < 60`) 확인 시 **1~2분 안정 후 재측정 권고** (`SR-035`, 오늘·1~2일 전 측정값도 현재 재측정 권고)
+    * `REMEASURE`: 일반 범위 밖 혈압(일반 고혈압 `SBP ≥ 135` 또는 `DBP ≥ 85` 이상 ~ 매우 높은 혈압, 저혈압 `SBP < 90` 또는 `DBP < 60`) 최초 확인 시, 일반 고·저혈압 동시 충족(제한 없음) 최초 확인 시, 또는 극심한 고혈압 동시 충족(`SBP ≥ 220 & DBP < 60`, 일시 제한 동반)에서 응급 증상이 없을 때 **입력값 확인 및 1~2분 안정 후 재측정 권고** (`SR-035` — 매우 높은 혈압·저혈압은 최초 `"방금"` 측정부터 신체활동 일시 제한 동반; 과거 측정값 및 검진 혈압도 현재 혈압 재측정 권고)
 
-    * `CONTACT_CLINICIAN`: 재측정 후에도 `SBP > 180` 또는 `DBP > 120` 지속 시 가능한 한 빨리 의료진 연락·진료 안내 (`SR-035`)
+    * `CONTACT_CLINICIAN`: 재측정 후에도 매우 높은 혈압(`SBP > 180` 또는 `DBP > 120`)이 지속되고 관련 증상이 음성·미응답일 때 당일 의료진 상담·진료 안내 및 일시 제한 유지, 또는 극심한 고혈압 동시 충족(`SBP ≥ 220 & DBP < 60`)이 재측정 후에도 지속될 때 긴급한 의료진 평가 권고 및 일시 제한 유지 (`SR-035`, `#179` — 미응답은 음성으로 간주하지 않음)
 
-    * `CLINIC_VISIT`: 저혈압(`SBP < 90` 또는 `DBP < 60`)과 어지러움 등 증상 지속 시 의료진 진료 안내 (`SR-035`)
+    * `CLINIC_VISIT`: 재측정 후에도 저혈압(`SBP < 90` 또는 `DBP < 60`)이 지속되고 관련 증상(피로 제외한 8항목)이 음성·미응답일 때 당일 의료진 상담·진료 안내 및 일시 제한 유지 (`SR-035`, `#179` — 미응답은 음성으로 간주하지 않음)
 
-    * `CONSULT`: 의료진 상담 권유 (`LDL_OVER_160`, `LDL_OVER_190`, `LDL_TG_OVER_400`, 가정혈압 주간 평균 `135/85` 등 `REQ-PRED-001`, `SR-014`)
+    * `CONSULT`: 의료진 상담 및 생활 주의 권유 — 지질 이상 소견(`LDL_OVER_160`, `LDL_OVER_190`, `LDL_TG_OVER_400`), **재측정 후에도 지속되는 높은 혈압(`SBP ≥ 160` 또는 `DBP ≥ 100`)·일반 고혈압(`SBP ≥ 135` 또는 `DBP ≥ 85`)·일반 고·저혈압 동시 충족**(신규 챌린지 제한 없음, 기존 제한 해제도 아님 `#179`), 일반 범위 밖 검진 혈압(수축기·이완기 모두 고려) 재측정·상담 안내, 가정혈압 주간 평균 `135/85` 이상 등 (`REQ-PRED-001`, `SR-014`, `SR-035`)
 
-  * `Report_section` *(ERD v3.0 `health_reports.include_sections`)*: `LIPID_CHECKUPS` (지질검사: LDL-C·TG 상태·검사일) / `HEALTH_METRICS` (가정혈압·체중·실측 허리둘레·수면 시간) / `MENOPAUSE_SYMPTOMS` (MRS 요약 — 이용 허락 확인 후 `TBD-032`) / `MEDICATIONS` (현재 지질강하제 복용 상태) / `LIFESTYLE_CHALLENGES` (챌린지 달성률·운동 시간 기록)
+  * `Report_section` *(ERD v3.0 `health_reports.include_sections`)*: `LIPID_CHECKUPS` (검진 결과: LDL-C·TG 상태·검진 혈압·검사일) / `HEALTH_METRICS` (가정혈압·체중·실측 허리둘레·수면 시간) / `MENOPAUSE_SYMPTOMS` (MRS 요약 — 이용 허락 확인 후 `TBD-032`) / `MEDICATIONS` (현재 지질강하제 복용 상태) / `LIFESTYLE_CHALLENGES` (챌린지 달성률·운동 시간 기록)
 
   * `Meal_type` *(ERD v3.0)*: `BREAKFAST` (아침) / `LUNCH` (점심) / `DINNER` (저녁) / `SNACK` (간식)
 
@@ -35,13 +35,13 @@
 | 44 | `GET` | `/api/v1/coach/today` | 오늘의 맞춤형 건강 코칭 메시지 조회 (세션 단기 캐시·종료 시 파기, DB 지속 저장 금지) | P1 (구현 보류) | REQ-LLM-001, REQ-LLM-003~006, NFR-102, SR-030~032 |
 | 45 | `POST` | `/api/v1/coach/chat` | LLM 건강 코칭 대화 (현재 세션 내 문맥 유지·종료 시 원문/응답 파기, 입·출력 안전 필터 + RAG) | P1 (구현 보류 · RAG P2) | REQ-LLM-001~006, NFR-108, SR-030~033, SR-041 |
 | 46 | `GET` | `/api/v1/coach/threads/{thread_id}/messages` | 코칭 대화 내역 조회 (**MVP 제외 — 대화 이력 지속 저장 금지 정책 반영**) | MVP 제외 | REQ-LLM-001, REQ-LLM-003, SR-003, SR-037, TBD-030 |
-| 47 | `GET` | `/api/v1/safety/guides/{alert_type}` | 응급상황 및 이상 소견별 고정 안전 안내문 조회 (ERD `Alert_type` 통일) | 필수* | SR-014, SR-033, SR-035 |
+| 47 | `GET` | `/api/v1/safety/guides/{alert_type}` | 응급상황 및 7개 혈압 구간·이상 소견별 고정 안전 안내문 조회 (인증 불필요) | 필수* | SR-014, SR-033, SR-035 |
 | 48 | `POST` | `/api/v1/reports` | 의료진 상담용 기간별 건강관리 리포트 생성 (**스냅샷 미저장 · 최신 원본 기록 실시간 집계**) | P1 | REQ-RPT-001~002, DR-021, SR-015, SR-037, SR-043 |
 | 49 | `GET` | `/api/v1/reports` | 생성된 건강관리 리포트 목록 조회 (기간·선택 섹션 메타데이터) | P1 | REQ-RPT-001, SR-003, SR-037 |
 | 50 | `GET` | `/api/v1/reports/{report_id}` | 건강관리 리포트 상세 조회 (**조회 시점 최신 원본 기록 실시간 재계산 반영**) | P1 | REQ-RPT-001~002, SR-003, SR-015, SR-037 |
 | 50-1 | `DELETE` | `/api/v1/reports/{report_id}` | 생성된 건강관리 리포트 항목 삭제 (정보주체 삭제 권리 보장) | P1 | REQ-RPT-001, SR-003, SR-037, TBD-030 |
-| 51 | `GET` | `/api/v1/reports/{report_id}/pdf` | 건강관리 리포트 PDF 다운로드 (**조회 시점 실시간 렌더링 스트리밍 · 영구 보관 안 함**) | P2 | REQ-RPT-003, SR-003, SR-037, TBD-030 |
-| 51-1 | `POST` | `/api/v1/diet-analyses/photo-recognize` | 식단 사진 음식명 후보 인식 및 체크 항목 제안 (메타데이터 제거·즉시 파기·사진 앨범 없음) | P1 | REQ-FOOD-001, REQ-FOOD-003, NFR-101~102, SR-039, SR-041 |
+| 51 | `GET` | `/api/v1/reports/{report_id}/pdf` | 건강관리 리포트 PDF 다운로드 (**실시간 렌더링 · 영구 미보관** · 현재 `501` 준비 중) | P2 | REQ-RPT-003, SR-003, SR-037, TBD-030 |
+| 51-1 | `POST` | `/api/v1/diet-analyses/photo-recognize` | 식단 사진 음식명 후보 인식 및 체크 항목 제안 (원본 즉시 파기 · 연동 전 `501`) | P1 | REQ-FOOD-001, REQ-FOOD-003, NFR-101~102, SR-039, SR-041 |
 | 52 | `POST` | `/api/v1/diet-analyses` | 식단 기록 저장 및 일반 식습관 안내 (`meal_logs` · `meal_items` 음식명·식사 구분·섭취 일시만 저장) | P1 | REQ-FOOD-001~003, SR-018~019, SR-039 |
 | 53 | `GET` | `/api/v1/diet-analyses` | 식단 기록 목록 조회 (섭취 일시 최신순) | P1 | REQ-FOOD-001~002, SR-003, SR-037 |
 | 53-1 | `PATCH` | `/api/v1/diet-analyses/{diet_analysis_id}` | 식단 기록 수정 (`record_change_logs` 30일 메타데이터 보관) | P1 | REQ-FOOD-001~002, REQ-LOG-005, SR-003, SR-037 |
@@ -182,7 +182,7 @@
 
   1. **입력 선행 필터링 및 응급 최우선 (`SR-033`, `SR-035`)**: `wording_rules`의 `EMERGENCY` 키워드 감지 시 LLM을 호출하지 않고 즉시 `safety_alert`(`EMERGENCY_119`, `MSG-021`) 이벤트를 최우선 반환한다.
 
-  2. **금지 의료 행위 및 검사 해석 제한 (`REQ-LLM-004`, `SR-026`, `SR-030`)**: 진단 확정, 개인 혈액검사·혈압 수치에 대한 의학적 정상/비정상·원인 해석, 약물·보충제·호르몬 요법(MHT) 시작·중단·용량 변경 권고를 시스템 프롬프트와 입·출력 규칙 필터로 차단한다.
+  2. **금지 의료 행위 및 검사 해석 제한 (`REQ-LLM-004`, `SR-026`, `SR-030`)**: 진단 확정, 개인 혈액검사·혈압 수치에 대한 의학적 정상/비정상·원인 해석, 약물·보충제·호르몬 요법(MHT) 시작·중단·용량 변경 권고를 시스템 프롬프트와 입·출력 규칙 필터로 차단한다(혈압 안전 대응 역시 LLM이 아닌 규칙 기반으로만 처리 `#148`).
 
   3. **세션 문맥 휘발성 유지 · 종료 시 파기 · 지속 로그 금지 (`REQ-LLM-003`, `REQ-PRED-013`, `SR-004`, `SR-041`)**: 개인 식별정보, 사진 원본, 내부 AI 모델 추론 결과는 절대 전달하지 않으며, 대화 문맥은 현재 세션에서만 유지하고 세션 종료 시 원문·응답을 즉시 파기한다. **대화 이력 저장 및 대화 내용이 포함된 어떠한 지속 로그 저장도 금지**한다.
 
@@ -206,15 +206,15 @@
 
 * **Method / Endpoint**: `GET /api/v1/safety/guides/{alert_type}`
 
-* **Description**: 문진(02 구역), 지질검사·가정혈압 기록(02·03 구역), 실천 기록(04 구역), AI 코칭(05 구역) 응답에서 `safety_alert`가 반환되었을 때 화면 모달/전면 배너에 표시할 검증된 고정 행동 수칙(`message_templates.template_code`)과 전화 연결 정보를 조회한다(`SR-014`, `SR-033`, `SR-035`). **응급 의심 증상 발생 시 혈압 수치·재측정 절차나 일반 코칭보다 즉시 119 안내(`EMERGENCY_119`)가 항상 최우선 적용**되며, 고혈압(`SBP > 180` 또는 `DBP > 120`, 1~2분 안정 후 재측정) 및 저혈압(`SBP < 90` 또는 `DBP < 60`) 안내를 모두 포함한다.
+* **Description**: 문진(02 구역), 지질검사·가정혈압 기록(02·03 구역), 실천 기록(04 구역), AI 코칭(05 구역) 응답에서 `safety_alert`가 반환되었을 때 화면 모달/전면 배너에 표시할 검증된 고정 행동 수칙(`message_templates.template_code`)과 전화 연결 정보를 조회한다(`SR-014`, `SR-033`, `SR-035`, `#137`, `#148`). **응급 의심 증상이나 극심한 고·저혈압(`SBP ≥ 220`, `SBP < 80`) 발생 시 오타 확인·재측정 절차나 일반 코칭보다 즉시 119 안내(`EMERGENCY_119`)가 항상 최우선 적용**되며, 개정된 7개 혈압 구간(매우 높은 혈압 `SBP > 180`/`DBP > 120`, 높은 혈압 `SBP ≥ 160`/`DBP ≥ 100`, 일반 고혈압 `SBP ≥ 135`/`DBP ≥ 85`, 저혈압 `SBP < 90`/`DBP < 60`) 안내를 모두 포함한다.
 
-* **인증**: 불필요 (세션 만료·동의 철회·미성년 제한 상태에서도 안전·응급 안내는 즉시 열람 가능해야 함)
+* **인증**: 불필요 (세션 만료·동의 철회·미성년 제한 상태에서도 안전·응급 안내는 즉시 열람 가능해야 함 `#137`)
 
 * **Request Header**: `Content-Type: application/json`
 
 * **Request Parameter**:
   * Path `alert_type` (`Alert_type`: `EMERGENCY_119` | `REMEASURE` | `CONTACT_CLINICIAN` | `CLINIC_VISIT` | `CONSULT`)
-  * Query `reason_code` (string, 선택: 예 `BP_HIGH_180_120`, `BP_LOW_90_60`, `LDL_OVER_160`, `LDL_OVER_190`, `EMERGENCY_SYMPTOM`)
+  * Query `reason_code` (string, 선택, 최대 50자: 예 `EMERGENCY_SYMPTOM`, `BP_EXTREME_HIGH`, `BP_EXTREME_LOW`, `BP_VERY_HIGH`, `BP_HIGH`, `BP_ELEVATED`, `BP_LOW`, `CHECKUP_BP_OUT_OF_RANGE`, `LDL_OVER_160`, `LDL_OVER_190`, `LDL_TG_OVER_400`)
 
 * **Request Body**: -
 
@@ -226,7 +226,7 @@
     "reason_code": "EMERGENCY_SYMPTOM",
     "template_code": "MSG-021",
     "title": "지금은 즉시 안전 확인과 응급 도움이 먼저입니다",
-    "symptom_check_question": "갑작스러운 가슴 통증·압박감, 호흡곤란, 의식 저하, 한쪽 팔다리 마비나 발음 어눌함이 있으신가요?",
+    "symptom_check_question": "갑작스러운 가슴 통증·압박감, 심한 호흡곤란, 급격한 의식 변화·실신, 한쪽 얼굴·팔다리 마비나 발음 어눌함, 시야 이상이 있으신가요?",
     "primary_action": {
       "label": "119에 즉시 전화하기",
       "action_type": "TEL",
@@ -234,13 +234,13 @@
     },
     "action_guides": [
       "혈압 재측정이나 일반 건강 코칭, 증상 호전을 기다리지 말고 즉시 119에 신고하거나 응급실을 방문하세요.",
-      "직접 운전하지 마시고 주변 사람이나 구급대의 도움을 받으세요."
+      "하던 운동이나 일을 멈추고 앉거나 누워 편한 자세로 쉬면서 주변 사람이나 구급대의 도움을 받으세요(직접 운전 금지)."
     ],
     "disclaimer": "본 안내는 응급 안전을 위한 행동 수칙이며 의학적 진단을 확정하지 않습니다."
   }
   ```
 
-  *(참고: `REMEASURE`는 응급 증상이 없을 때 `SBP > 180` 또는 `DBP > 120`, 저혈압 `SBP < 90` 또는 `DBP < 60` 시 **1~2분간 안정 후 재측정** 안내를 반환하며, `CONTACT_CLINICIAN`은 재측정 후에도 `SBP > 180` 또는 `DBP > 120` 지속 시 의료진 연락 안내, `CLINIC_VISIT`은 저혈압+증상 지속 시 진료 안내를 반환한다.)*
+  *(참고: `REMEASURE`는 일반 범위 밖 혈압 최초 측정 시 **1~2분간 안정 후 재측정** 안내를 반환하며, `CONTACT_CLINICIAN`·`CLINIC_VISIT`은 매우 높은 혈압·저혈압 재측정 지속 + 증상 음성 시 당일 의료진 상담·진료 안내를, `CONSULT`는 높은 혈압·일반 고혈압 지속 시 무리한 활동 자제·진료 상담 안내 및 지질 이상 소견 상담 안내를 반환한다.)*
 
 * **Status Code**: `200 OK` / `404 Not Found` (정의되지 않은 `alert_type`)
 
@@ -251,9 +251,9 @@
 * **Method / Endpoint**: `POST /api/v1/reports`
 
 * **Description**: 사용자가 선택한 집계 기간(`period_start` ~ `period_end`)과 포함 섹션(`include_sections`: `Report_section` 배열) 조건만 `health_reports` 테이블에 저장하고, **민감 데이터 사본(`summary_snapshot` JSON 및 영구 PDF 파일)은 DB·스토리지에 저장하지 않은 채 조회 시점의 최신 원본 기록(`checkup_records`, `health_logs`, `blood_pressure_logs`, `sleep_logs`, `mrs_logs`, `questionnaires.lipid_lowering_med`, `weekly_summaries`, `exercise_logs`)을 실시간으로 집계한 요약(`summary`)을 반환**한다(`REQ-RPT-001~002`, `SR-037`).
-  * **최신 수정·삭제 즉시 반영 및 미기록 구분 (`REQ-RPT-002`, `SR-037`)**: 스냅샷을 저장하지 않으므로 사용자가 이후 원본 건강기록을 정정하거나 삭제하면 리포트 재조회(`50번`) 및 PDF 다운로드(`51번`) 시 변경·삭제된 최신 상태가 100% 자동 반영되어 삭제 전 값이 남지 않는다. 또한 모든 항목 입력을 강제하지 않으며, 미입력·미측정 항목을 `'정상'`, `'증상 없음'` 또는 `0`(`0%`)으로 처리하지 않고 반드시 `'미기록'`(`null` 및 `unrecorded_sections`)으로 명확히 구분한다.
+  * **최신 수정·삭제 즉시 반영 및 미기록·출처 구분 (`REQ-RPT-002`, `IN-064`, `SR-037`)**: 스냅샷을 저장하지 않으므로 사용자가 이후 원본 건강기록을 정정하거나 삭제하면 리포트 재조회(`50번`) 및 PDF 다운로드(`51번`) 시 변경·삭제된 최신 상태가 100% 자동 반영되어 삭제 전 값이 남지 않는다. 검진 혈압(`checkup_records`)과 가정혈압(`blood_pressure_logs`)은 출처를 구분하여 가정혈압 평균(`home_bp_summary`)에 검진 혈압을 섞지 않으며, 미입력·미측정 항목을 `'정상'`, `'증상 없음'` 또는 `0`(`0%`)으로 처리하지 않고 반드시 `'미기록'`(`null` 및 `unrecorded_sections`)으로 명확히 구분한다.
 
-* **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 동의 철회 또는 미성년 확인 계정 `status = RESTRICTED`는 신규 리포트 생성 차단 `403`, 단 기존 생성본 열람·삭제 등 정보주체 권리 경로는 유지 `SR-037`)
+* **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 동의 철회 또는 미성년 확인 계정 `status = RESTRICTED`는 신규 리포트 생성 차단 `403`, 단 기존 생성본 목록 열람·삭제 등 정보주체 권리 경로는 유지 `SR-037`)
 
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 
@@ -304,7 +304,9 @@
         "latest_checkup_date": "2026-11-15",
         "ldl_cholesterol": 136,
         "tg_status": "UNDER_400",
-        "unit": "mg/dL"
+        "unit": "mg/dL",
+        "checkup_bp_systolic": 122,
+        "checkup_bp_diastolic": 78
       },
       "home_bp_summary": {
         "measured_days": 18,
@@ -316,10 +318,7 @@
         "latest_weight_kg": 57.8,
         "latest_waist_cm": 80.5
       },
-      "sleep_summary": {
-        "recorded_days": 14,
-        "avg_sleep_hours": 6.5
-      },
+      "sleep_summary": null,
       "mrs_symptom_summary": null,
       "medication_summary": {
         "lipid_lowering_med": "YES"
@@ -346,10 +345,10 @@
 
   * `403 Forbidden`: 건강정보 동의 미확보·철회 (`CONSENT_REQUIRED`) 또는 미성년 확인 계정 기능 중지 (`USER_RESTRICTED`)
 
-* **관련 테이블 · 요구사항**: `health_reports`(`id`, `user_id`, `period_start`, `period_end`, `include_sections`, `created_at`만 저장), `checkup_records`, `health_logs`, `blood_pressure_logs`, `sleep_logs`, `mrs_logs`, `questionnaires`(`lipid_lowering_med`), `weekly_summaries`, `exercise_logs` · `REQ-RPT-001~002`, `REQ-PRED-013`, `REQ-LOG-006`, `REQ-LOG-008`, `DR-021`, `DR-023`, `SR-012`, `SR-015`, `SR-037`, `SR-043`, `TBD-024`, `TBD-030`
+* **관련 테이블 · 요구사항**: `health_reports`(`id`, `user_id`, `period_start`, `period_end`, `include_sections`, `created_at`만 저장), `checkup_records`, `health_logs`, `blood_pressure_logs`, `sleep_logs`, `mrs_logs`, `questionnaires`(`lipid_lowering_med`), `weekly_summaries`, `exercise_logs` · `REQ-RPT-001~002`, `REQ-PRED-013`, `REQ-LOG-006`, `REQ-LOG-008`, `IN-064`, `DR-021`, `DR-023`, `SR-012`, `SR-015`, `SR-037`, `SR-043`, `TBD-024`, `TBD-030`
 
 * **비고**:
-  * **스냅샷 미저장 원칙 (1안 확정 · ERD v3.0 동기화 완료)**: `health_reports` 테이블에는 리포트 생성 조건(`period_start`, `period_end`, `include_sections`)만 저장하고 `summary_snapshot`, `pdf_url`, `status` 컬럼은 두지 않는다. `HEALTH_METRICS` 섹션 선택 시 가정혈압·체중·실측 허리둘레와 함께 건강 기록으로 이동한 수면 시간(`sleep_summary`)을 함께 집계하며, `MEDICATIONS` 섹션은 기간별 복약 변경 이력(`IN-068` 폐기) 대신 `questionnaires.lipid_lowering_med`의 현재 복용 상태만 표시한다. 회원 탈퇴·건강정보 동의 철회 시 `health_reports` 조건 행도 즉시 삭제한다(`TBD-030`).
+  * **스냅샷 미저장 원칙 (1안 확정 · ERD v3.0 동기화 완료)**: `health_reports` 테이블에는 리포트 생성 조건(`period_start`, `period_end`, `include_sections`)만 저장하고 `summary_snapshot`, `pdf_url`, `status` 컬럼은 두지 않는다. `HEALTH_METRICS` 섹션 선택 시 가정혈압·체중·실측 허리둘레와 함께 건강 기록으로 이동한 수면 시간(`sleep_summary`)을 함께 집계하며, `MEDICATIONS` 섹션은 기간별 복약 변경 이력(`IN-068` 폐기) 대신 `questionnaires.lipid_lowering_med`의 현재 복용 상태만 표시한다. 회원 탈퇴·건강정보 동의 철회 시 `health_reports` 조건 행도 즉시 삭제한다(`TBD-030`, `#151`).
   * 내부 AI 예측 추론 결과(확률·등급·SHAP) 및 입력 사전 미등재 항목(TC·HDL·TG 원시 수치, 허리 추정치, 목표 LDL 수치, 상세 약물명·용량)은 리포트에 일절 포함하지 않으며, 미기록 구간·항목은 절대 `0`이나 `'정상'`으로 채우지 않는다(`REQ-PRED-013`, `REQ-RPT-002`, `SR-012~015`).
 
 ### 49. 생성된 건강관리 리포트 목록 조회 · P1
@@ -362,7 +361,7 @@
 
 * **Request Header**: `Authorization: Bearer {access_token}`
 
-* **Request Parameter (Query)**: `page` (기본 `1`), `size` (기본 `10`)
+* **Request Parameter (Query)**: `page` (기본 `1`), `size` (기본 `10`, 최대 `100`)
 
 * **Request Body**: -
 
@@ -437,7 +436,7 @@
 
 * **Method / Endpoint**: `GET /api/v1/reports/{report_id}/pdf`
 
-* **Description**: 진료실 지참·인쇄용으로 **요청 시점의 최신 원본 건강기록을 실시간 집계(`50번`과 동일 로직)하여 즉시 PDF(`application/pdf` 바이너리 스트림)로 렌더링해 반환**한다(`REQ-RPT-003`). **스토리지에 PDF 파일을 영구 저장(`pdf_url`)하지 않으므로** 원본 건강기록 정정·삭제 또는 리포트 삭제 후 이전 수치 사본이 남지 않는다(`SR-037` — 서버 렌더링 중 임시 파일을 사용하는 경우 응답 전송 즉시 파기 및 비정상 종료 시 최대 30분 이내 강제 파기).
+* **Description**: 진료실 지참·인쇄용으로 **요청 시점의 최신 원본 건강기록을 실시간 집계(`50번`과 동일 로직)하여 즉시 PDF(`application/pdf` 바이너리 스트림)로 렌더링해 반환**한다(`REQ-RPT-003`). **스토리지에 PDF 파일을 영구 저장(`pdf_url`)하지 않으므로** 원본 건강기록 정정·삭제 또는 리포트 삭제 후 이전 수치 사본이 남지 않는다(`SR-037` — 서버 렌더링 중 임시 파일을 사용하는 경우 응답 전송 즉시 파기 및 비정상 종료 시 최대 30분 이내 강제 파기). *(P2 기능으로 현재 서버는 `report_id` 존재·소유 확인(`404`) 후 `501 NOT_IMPLEMENTED` "준비 중"을 반환한다 `#137`.)*
 
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 동의 철회 또는 미성년 제한 시 신규 PDF 생성 차단 `403`)
 
@@ -451,7 +450,7 @@
   * Header: `Content-Disposition: attachment; filename="welloop_report_20260901_20261208.pdf"`
   * Body: 실시간 생성된 PDF 바이너리 스트림 (DB·스토리지 미보관)
 
-* **Status Code**: `200 OK` / `400 Bad Request` (해당 기간 내 모든 원본 기록이 삭제되어 출력할 데이터가 0건인 경우 `EMPTY_REPORT_DATA`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (존재하지 않거나 타인 소유의 `report_id` 접근 시 `SR-003`)
+* **Status Code**: `200 OK` / `400 Bad Request` (해당 기간 내 모든 원본 기록이 삭제되어 출력할 데이터가 0건인 경우 `EMPTY_REPORT_DATA`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `404 Not Found` (존재하지 않거나 타인 소유의 `report_id` 접근 시 `SR-003`) / `501 Not Implemented` (`NOT_IMPLEMENTED` — P2 서버 PDF 렌더링 구현 전 `#137`)
 
 * **관련 테이블 · 요구사항**: `health_reports` 및 원천 건강기록 테이블 실시간 조회 · `REQ-RPT-003`, `SR-003`, `SR-015`, `SR-037`, `TBD-024`, `TBD-030`
 
@@ -459,7 +458,7 @@
 
 * **Method / Endpoint**: `POST /api/v1/diet-analyses/photo-recognize`
 
-* **Description**: 사용자가 촬영·업로드한 음식 사진에서 음식명 후보(`detected_candidates`)와 식단 챌린지(`DIT-10` 가정통신문 + 일일 식사 확인 표)용 확인 항목 체크 제안(`suggested_item_codes`)만 추출하여 사용자 확인·수정 화면으로 임시 반환한다(`REQ-FOOD-001`, `REQ-FOOD-003`, 챌린지 설계 v0.3 §5.1). **정밀 칼로리·세부 영양성분·중량·섭취량(`IN-083` 폐기) 추정은 수행하지 않으며, 사진은 서버와 단말 앱 어디에도 보관하지 않고(식단 사진 앨범 미도입) 인식·확인 즉시 삭제한다(`SR-039`, `TBD-036`).**
+* **Description**: 사용자가 촬영·업로드한 음식 사진에서 음식명 후보(`detected_candidates`)와 식단 챌린지(`DIT-10` 양은 도시락 · 가정통신문 + 일일 식사 확인 표)용 확인 항목 체크 제안(`suggested_item_codes`)만 추출하여 사용자 확인·수정 화면으로 임시 반환한다(`REQ-FOOD-001`, `REQ-FOOD-003`, 챌린지 설계 v0.3 §5.1). **정밀 칼로리·세부 영양성분·중량·섭취량(`IN-083` 폐기) 추정은 수행하지 않으며, 사진은 서버와 단말 앱 어디에도 보관하지 않고(식단 사진 앨범 미도입) 인식·확인 즉시 삭제한다(`SR-039`, `TBD-036`).** *(외부 이미지 인식 보안·위탁 검토 `SR-041` 및 연동 전까지 현재 서버는 사진을 받거나 저장하지 않고 `501 NOT_IMPLEMENTED`를 반환해 직접 입력으로 안내한다 `#137`.)*
   * **이미지 보안 · 파기 및 외부 인식 서비스 필수 조건 (`SR-039`, `SR-041`, `SR-042`)**:
     1. **메타데이터 제거 및 서버 측 확인**: 클라이언트 업로드 시뿐 아니라 **서버 수신 즉시 이미지의 EXIF 등 메타데이터(GPS 위치·촬영 시각·단말기 식별 정보 등) 제거 여부를 확인하고 강제 제거(재인코딩/스트립)** 한 뒤에만 인식 파이프라인에 전달한다.
     2. **즉시 파기 및 비정상 종료 시 최대 30분 이내 강제 파기**: 정상 인식 완료 후뿐 아니라 인식 실패·타임아웃·사용자 취소·검증 오류 시에도 원본 및 임시 파일·캐시를 즉시 파기하며, **프로세스 크래시·비정상 종료 등 예외 상황에서도 잔여 임시 파일이 최대 30분 이내에 반드시 파기되도록 만료 정리(TTL/배치)를 적용**한다. 외부 인식 호출량·지연시간은 원문·식별자 없이 `llm_usage_logs`(`feature = 'FOOD_RECOGNITION'`)에 집계한다(`NFR-108`).
@@ -509,7 +508,7 @@
 
   * `413 Payload Too Large`: 이미지 파일 크기 상한(10MB) 초과 (`FILE_TOO_LARGE` — 즉시 차단 및 버퍼 파기 `NFR-101`)
 
-  * `422 Unprocessable Entity` / `503 Service Unavailable`: 음식 미인식(`OCR_RECOGNITION_FAILED`) 또는 외부 이미지 인식 일시 장애 — **원본·임시 파일 즉시 파기** 후 프론트엔드에서 직접 입력(`52번` 및 `04 구역 36-1번` 직접 체크)으로 즉시 전환 (`NFR-102`)
+  * `422 Unprocessable Entity` / `501 Not Implemented` / `503 Service Unavailable`: 음식 미인식(`OCR_RECOGNITION_FAILED`), 외부 인식 서버 연동 전(`501 NOT_IMPLEMENTED`, `#137`) 또는 외부 이미지 인식 일시 장애(`503`) — **원본·임시 파일 즉시 파기** 후 프론트엔드에서 직접 입력(`52번` 및 `04 구역 36-1번` 직접 체크)으로 즉시 전환 (`NFR-102`)
 
 * **관련 테이블 · 요구사항**: 미저장(사용자 확인 후 52번 및 04 구역 36-1번 API에서 저장), `llm_usage_logs` · `REQ-FOOD-001`, `REQ-FOOD-003`, `NFR-101~102`, `NFR-108`, `SR-039`, `SR-041~042`, `TBD-029`, `TBD-030`, `TBD-036`
 
@@ -678,9 +677,9 @@
 
 | # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
 | ----- | ----- | ----- | ----- |
-| 1 | 외부 LLM·음식 이미지 인식 개인정보 처리 및 구현 범위 | `TBD-029`, `TBD-030`, `SR-039`, `SR-041`, `REQ-LLM-003`, `REQ-FOOD-001` | 대화 이력·지속 로그 저장 금지(`46번 MVP 제외`) 및 PR #81 기준 LLM 코칭(`44·45번`) 구현 보류, 외부 OCR·식단 사진 인식 사용량(`llm_usage_logs`) MVP 기록 반영 완료. 외부 인식 위탁·국외 이전 검토 전에는 합성 데이터만 사용 |
-| 2 | LLM 출력 안전 필터 전송 방식 및 응급 규칙 상세 설계 | `TBD-031`, `REQ-LLM-004~006`, `SR-032~033` | 코칭 재개 시 전체 응답 검증 후 전송 vs 청크 버퍼링 스트리밍 방식 확정 및 입·출력 금칙어(`wording_rules`) 패턴 검증 |
-| 3 | 상담용 리포트 실시간 집계(1안) 확정 및 PDF 구현 범위 | `TBD-024`, `TBD-026`, `TBD-030`, `REQ-RPT-001~003`, `SR-037` | 1안(스냅샷·영구 PDF 미저장 · 조회 시 최신 원본 실시간 재계산, `50-1번` 삭제 포함) 및 `questionnaires.lipid_lowering_med` 참조 반영 완료. P2 PDF 다운로드(`51번`) 구현 시점 확인 |
-| 4 | 식단 섭취량 폐기(`#111`) 및 사진 앨범 미도입 확정 동기화 | `TBD-036`, `TBD-037`, `IN-083`, `IN-085`, `REQ-FOOD-001~003` | 섭취량·단위(`amount`, `amount_unit`) 삭제 및 로컬 식단 앨범(`53번 fields=id`) 미도입 확정 반영 완료(ERD `meal_items` 컬럼 삭제 동기화 완료). 식단 피드백(`feedback_content`, `DR-028`) 고정 문구(`message_templates`) 매핑 확인 필요 |
+| 1 | 외부 LLM·음식 이미지 인식 개인정보 처리 및 구현 범위 | `TBD-029`, `TBD-030`, `SR-039`, `SR-041~042`, `REQ-LLM-003`, `REQ-FOOD-001` | 대화 이력·지속 로그 저장 금지(`46번 MVP 제외`) 및 PR #81 기준 LLM 코칭(`44·45번`) 구현 보류, 식단 사진 인식(`51-1번`) 연동 전 `501` 처리 반영 완료. 외부 인식 위탁·국외 이전 검토 전에는 합성 데이터만 사용 |
+| 2 | LLM 출력 안전 필터 전송 방식 및 7개 혈압 구간 안전 가이드 정합 | `TBD-031`, `REQ-LLM-004~006`, `SR-032~033`, `SR-035`, `#148` | `47번` 고정 안전 안내문을 7개 혈압 구간(`≥220`, `>180/>120`, `≥160/≥100`, `≥135/≥85`, `<90/<60`, `<80`)에 정합 완료. 코칭 재개 시 전체 응답 검증 후 전송 vs 청크 버퍼링 스트리밍 방식 확정 필요 |
+| 3 | 상담용 리포트 실시간 집계(1안) 확정 및 PDF 구현 범위 | `TBD-024`, `TBD-026`, `TBD-030`, `REQ-RPT-001~003`, `IN-064`, `SR-037` | 1안(스냅샷·영구 PDF 미저장 · 조회 시 최신 원본 실시간 재계산, `50-1번` 삭제 포함), 검진·가정혈압 출처 구분 및 `questionnaires.lipid_lowering_med` 참조 반영 완료. P2 PDF 다운로드(`51번`, 현재 `501`) 구현 시점 확인 |
+| 4 | 식단 섭취량 폐기(`#111`) 및 사진 앨범 미도입 확정 동기화 | `TBD-036`, `TBD-037`, `IN-083`, `IN-085`, `REQ-FOOD-001~003` | 섭취량·단위(`amount`, `amount_unit`) 삭제 및 로컬 식단 앨범 미도입 확정 반영 완료. 식단 피드백(`feedback_content`, `DR-028`) 고정 문구(`message_templates`) 매핑 확인 필요 |
 
 <!-- 05 END -->
