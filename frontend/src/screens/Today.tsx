@@ -84,6 +84,8 @@ export default function Today() {
         {showCalc
           ? <ResultHero
               probability={j!.result!.probability!}
+              examDate={j!.examDate}
+              modelVersion={j!.result!.modelVersion}
               unstable={j!.stage === "late" || j!.stage === "post"}
               details={<ResearchCalcCard embedded r={j!.result!} stage={j!.stage} examDate={j!.examDate} age={j!.age} onReport={() => nav("/report")} />}
             />
