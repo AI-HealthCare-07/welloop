@@ -158,8 +158,8 @@ export function Composer({ topic, onTopic, title, onTitle, value, onChange, onSe
 /** 옛날 일기장 선생님 도장 '참 잘했어요' — 좋아요 1~5위 글 제목 옆에 찍는다 */
 function Stamp({ big }: { big?: boolean }) {
   return (
-    <svg className={`stamp${big ? " big" : ""}`} viewBox="0 0 48 48" role="img" aria-label="참 잘했어요">
-      <circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" strokeWidth="1.2" />
+    <svg className={`good-stamp${big ? " big" : ""}`} viewBox="0 0 48 48" role="img" aria-label="참 잘했어요">
+      <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="2.2" />
       <text x="24" y="21" textAnchor="middle" fontSize="12.5" fontWeight="800" fill="currentColor">참</text>
       <text x="24" y="31.5" textAnchor="middle" fontSize="7.8" fontWeight="800" fill="currentColor" letterSpacing="-0.3">잘했어요</text>
     </svg>
