@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.community import CommunityTopic, ReportReason
 
@@ -13,16 +14,27 @@ class CommunityMeResponse(BaseModel):
     nickname: str | None
 
 
-class PostCreateRequest(BaseModel):
-    topic: CommunityTopic
-    content: str = Field(..., min_length=1, max_length=2000)
+class _PostBody(BaseModel):
+    title: str | None = Field(None, max_length=40, description="제목 한 줄. 없으면 본문만 있는 글")
+    content: str = Field("", max_length=2000)
     confirm: bool = Field(False, description="금칙어 재확인 뒤 그대로 올린다 (REQ-COMM-004)")
 
+    @model_validator(mode="after")
+    def _not_blank(self) -> Self:
+        if self.title is not None:  # 대입하면 model_fields_set에 들어가 "제목 안 보냄"과 구분이 안 된다
+            self.title = self.title.strip() or None
+        self.content = self.content.strip()
+        if not self.title and not self.content:
+            raise ValueError("제목이나 본문 중 하나는 적어 주세요.")
+        return self
 
-class PostUpdateRequest(BaseModel):
+
+class PostCreateRequest(_PostBody):
+    topic: CommunityTopic
+
+
+class PostUpdateRequest(_PostBody):
     topic: CommunityTopic | None = None
-    content: str = Field(..., min_length=1, max_length=2000)
-    confirm: bool = False
 
 
 class CommentCreateRequest(BaseModel):
@@ -44,6 +56,7 @@ class PostResponse(BaseModel):
     post_id: int
     topic: CommunityTopic
     nickname: str | None  # 삭제된 글은 None
+    title: str | None  # 제목 칸이 생기기 전 글·삭제된 글은 None
     content: str
     is_mine: bool
     is_deleted: bool

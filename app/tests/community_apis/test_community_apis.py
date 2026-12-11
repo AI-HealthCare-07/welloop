@@ -144,6 +144,36 @@ class TestCommunityApis(TestCase):
             assert (await CommunityPost.get(id=kept)).is_deleted
             assert (await User.get(id=user.id)).nickname is None
 
+    async def test_title_and_popular_sort(self):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as c:
+            a = await member(c, "comm_t1@example.com", "제목씨")
+            b = await member(c, "comm_t2@example.com", "읽는이")
+            # 제목만, 본문만 모두 된다. 둘 다 비면 400 VALIDATION_ERROR
+            res = await c.post(f"{API}/posts", json={"topic": "FREE", "title": "  ", "content": " "}, headers=a)
+            assert res.json()["code"] == "VALIDATION_ERROR"
+            liked = (await c.post(f"{API}/posts", json={"topic": "FREE", "title": "산책 일기"}, headers=a)).json()
+            assert liked["title"] == "산책 일기" and liked["content"] == ""
+            newer = (await c.post(f"{API}/posts", json={"topic": "FREE", "content": "제목 없는 글"}, headers=a)).json()
+            assert newer["title"] is None
+            await c.put(f"{API}/posts/{liked['post_id']}/like", headers=b)
+
+            ids = lambda r: [p["post_id"] for p in r.json()["items"]]  # noqa: E731
+            assert ids(await c.get(f"{API}/posts", headers=b)) == [newer["post_id"], liked["post_id"]]
+            res = await c.get(f"{API}/posts", params={"sort": "popular"}, headers=b)
+            assert ids(res) == [liked["post_id"], newer["post_id"]]
+
+            # 고치면 제목도 바뀌고, 남의 댓글이 달린 글을 지우면 제목도 비운다
+            res = await c.patch(
+                f"{API}/posts/{liked['post_id']}", json={"title": "저녁 산책", "content": "좋았다"}, headers=a
+            )
+            assert res.json()["title"] == "저녁 산책"
+            # title을 빼고 보내면 제목은 그대로 둔다
+            res = await c.patch(f"{API}/posts/{liked['post_id']}", json={"content": "또 좋았다"}, headers=a)
+            assert res.json()["title"] == "저녁 산책"
+            await c.post(f"{API}/posts/{liked['post_id']}/comments", json={"content": "멋져요"}, headers=b)
+            await c.delete(f"{API}/posts/{liked['post_id']}", headers=a)
+            assert (await c.get(f"{API}/posts/{liked['post_id']}", headers=b)).json()["title"] is None
+
     async def test_disabled_in_prod(self):
         # SR-042 출시 조건 충족 전까지 운영에서는 닫는다 (REQ-COMM-002)
         async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as c:
