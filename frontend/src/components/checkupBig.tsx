@@ -2,7 +2,7 @@
 // - 방법 고르기: 큰 그림 + 큰 제목 + 짧은 한 줄 + 순서대로 켜지는 단계 표시(움직임 줄이기 설정이면 멈춤).
 // - 맨 위 3단계 막대: 방법 고르기 → 값 확인 → 저장. 지금 어디쯤인지 보여 준다.
 // 흐름·검증·저장 로직은 Checkup.tsx 그대로이고, 여기서는 보이는 모양만 맡는다.
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import "./checkupBig.css";
 
 const S = { fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -61,6 +61,15 @@ export function LoopSteps({ steps }: { steps: string[] }) {
 }
 
 /** 방법 카드 본문. 감싸는 요소(button·label)는 화면이 정한다 (파일 올리기는 label+input) */
+
+/** 파일 올리기 카드(label+숨긴 input)를 키보드로도 고를 수 있게: Tab으로 오고 Enter·Space로 파일 고르기를 연다 */
+export const fileCardKeys = {
+  tabIndex: 0,
+  role: "button",
+  onKeyDown: (e: KeyboardEvent<HTMLLabelElement>) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.querySelector("input")?.click(); }
+  },
+};
 export function MethodBody({ art, title, desc, steps, badge }: { art: ReactNode; title: string; desc: string; steps: string[]; badge?: string }) {
   return (
     <>
@@ -76,10 +85,10 @@ export function MethodBody({ art, title, desc, steps, badge }: { art: ReactNode;
 }
 
 const STAGES = ["방법 고르기", "값 확인", "저장"];
-/** 맨 위 3단계 막대 */
-export function StageBar({ at }: { at: 0 | 1 | 2 }) {
+/** 맨 위 3단계 막대. at=3이면 저장까지 마친 상태(세 칸 모두 ✓) */
+export function StageBar({ at }: { at: 0 | 1 | 2 | 3 }) {
   return (
-    <ol className="ck-stage" aria-label={`검진 결과 넣기 ${STAGES.length}단계 중 ${at + 1}단계: ${STAGES[at]}`}>
+    <ol className="ck-stage" aria-label={at > 2 ? "검진 결과 넣기를 모두 마쳤어요" : `검진 결과 넣기 ${STAGES.length}단계 중 ${at + 1}단계: ${STAGES[at]}`}>
       {STAGES.map((t, i) => (
         <li key={t} className={i < at ? "done" : i === at ? "cur" : ""}>
           <b>{i < at ? "✓" : i + 1}</b><span>{t}</span>

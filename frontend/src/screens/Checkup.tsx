@@ -8,7 +8,7 @@ import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import { GuideStepper, ReadScope, ResultSheetHint, TgPath } from "../components/checkupViz";
-import { ART, MethodBody, StageBar } from "../components/checkupBig";
+import { ART, MethodBody, StageBar, fileCardKeys } from "../components/checkupBig";
 import type { IconKey } from "../components/vizIcons";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
@@ -235,14 +235,15 @@ export function CheckupInput() {
   if (!assessment.consent_health_data) {
     return (
       <>
-        <h1>검진 결과 입력</h1>
+        <h1>검진 결과 넣기</h1>
         <div className="notice"><span>ⓘ</span><span>검사 결과를 저장하려면 건강정보 수집·이용 동의가 필요해요. 설정 › 동의 관리에서 바꿀 수 있어요.</span></div>
         <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/settings")}>설정으로 가기</button>
       </>
     );
   }
 
-  const stage: 0 | 1 | 2 = step === "confirm" || saved ? 2 : step === "form" ? 1 : 0;
+  // 확인 화면은 아직 저장 전이라 "값 확인", 저장을 마치면 세 칸 모두 ✓ (#171 명석님 리뷰)
+  const stage: 0 | 1 | 2 | 3 = saved ? 3 : step === "confirm" || step === "form" ? 1 : 0;
   return (
     <div className="ck-big">
       <h1>검진 결과 넣기</h1>
@@ -254,11 +255,11 @@ export function CheckupInput() {
           <div className="ck-methods">
             {assessment.consent_image_processing ? (
               <>
-                <label className="ck-method main">
+                <label className="ck-method main" {...fileCardKeys}>
                   <MethodBody art={ART.photo} title="결과지 사진 찍기" desc="종이 결과지를 찍거나 사진을 올려요" steps={["찍기", "자동으로 읽기", "값 확인"]} />
                   <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files?.length) recognize("photo"); e.target.value = ""; }} />
                 </label>
-                <label className="ck-method">
+                <label className="ck-method" {...fileCardKeys}>
                   <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={["PDF 고르기", "비밀번호", "자동으로 읽기", "값 확인"]} />
                   <input type="file" accept="application/pdf" hidden onChange={(e) => { if (e.target.files?.length) setStep("pdfpw"); e.target.value = ""; }} />
                 </label>
