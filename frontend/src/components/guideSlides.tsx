@@ -54,7 +54,8 @@ function Frame({ svc, n, tap }: { svc: GuideService; n: number; tap?: { x: numbe
       <span className="gs-zoom-hint" aria-hidden="true">눌러서 크게 보기</span>
       <dialog ref={zoom} className="gs-zoom" aria-label={`${alt} 크게 보기`} onClick={(e) => { if (e.target === e.currentTarget) zoom.current?.close(); }}>
         <div className="gs-zoom-body">
-          <Shot src={src} alt={alt} tap={tap} />
+          {/* 스크롤은 바깥 상자에만: 동그라미 %가 보이는 상자가 아니라 그림 전체 기준이 되게 (#173 은지님 리뷰) */}
+          <div className="gs-zoom-scroll"><Shot src={src} alt={alt} tap={tap} /></div>
           <button type="button" className="primary" onClick={() => zoom.current?.close()}>닫기</button>
         </div>
       </dialog>

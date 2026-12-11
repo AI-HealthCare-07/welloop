@@ -91,7 +91,7 @@
 .gs-zoom { border: 0; padding: 0; background: transparent; max-width: min(96vw, 520px); max-height: 94dvh; }
 .gs-zoom::backdrop { background: rgba(30, 22, 18, .72); }
 .gs-zoom-body { display: grid; gap: 10px; }
-.gs-zoom-body .gs-shot { max-height: calc(94dvh - 70px); overflow: auto; border-radius: 12px; background: var(--card); }
+.gs-zoom-scroll { max-height: calc(94dvh - 70px); overflow: auto; border-radius: 12px; background: var(--card); }
 .gs-zoom-body .primary { min-height: 52px; font-size: 17px; }
 .gs-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 8px; text-align: center; font-size: 11px; color: var(--muted);
   background: repeating-linear-gradient(135deg, var(--phone) 0 8px, var(--card) 8px 16px); }
