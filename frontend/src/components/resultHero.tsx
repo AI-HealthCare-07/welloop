@@ -6,7 +6,7 @@
 // - MSG-018(결과 화면 항상 표시) 항목을 꼬리표로 모두 보인다: 검사일·모델 버전·외부 점검 기준 미달 포함 (#170 명석님 리뷰).
 // - 입력 전(검사 없음)에는 예시 값으로 같은 카드를 미리 보여 주고 "예시 화면 · 실제 계산 아님"을 그래프와 숫자에 붙인다.
 //   예시 확률도 실제 모델(predictDemo)로 계산해 화면과 모델이 어긋나지 않게 한다 (#170 리뷰).
-// - 예측 선(forecast): 미리보기는 예시 값에 LDL-C 값 예측(ldl-forecast-v0.1, 탐색 후보)을 붙인다. 실제 결과는 futureCard.tsx (2026-12-11).
+// - 예측 선(forecast): 미리보기는 예시 값에 LDL-C 값 예측(ldl-forecast-v0.1.1, 탐색 후보)을 붙인다. 실제 결과는 futureCard.tsx (2026-12-11).
 import type { ReactNode } from "react";
 import { LdlTrajectory } from "./ldlTrajectory";
 import { predictDemo } from "../logic/demoPredict";

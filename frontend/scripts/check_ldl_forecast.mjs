@@ -1,5 +1,6 @@
 // LDL-C 값 예측 TS 이식본(src/logic/ldlForecast.ts)이 파이썬 원본(ai_worker/risk_model/ldl_forecast.py forecast())과 같은지 확인한다.
 // 기대값: scripts/ldl_forecast_expected.json (만 42~56세 × 폐경 단계 4 × LDL-C 7값 = 420개, 5년까지)
+//   다시 만들기: PYTHONPATH=. uv run --group analysis python frontend/scripts/make_ldl_forecast_expected.py
 // 실행: cd frontend && npm run check:forecast
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";

@@ -1,9 +1,11 @@
-// LDL-C 값 예측 (탐색 후보 ldl-forecast-v0.1-candidate, #172) — 브라우저에서 계산한다. demoPredict.ts와 같은 방식.
+// LDL-C 값 예측 (탐색 후보 ldl-forecast-v0.1.1-candidate, #172 · 범위는 v0.1.1) — 브라우저에서 계산한다. demoPredict.ts와 같은 방식.
 // 원본: ai_worker/risk_model/ldl_forecast.py의 forecast(). 계수·범위는 src/data/ldl_forecast_candidate_v0.1.json
 // (ai_worker/risk_model/artifacts/ 같은 이름 파일 사본). 파이썬과 같은 값인지는 scripts/check_ldl_forecast.mjs로 확인한다.
 //
 // 예측 LDL-C(h년 뒤) = 절편 + Σ 계수 × [출발 LDL, 나이, h, 단계 원-핫, 각 입력 × h]
-// 범위 = 예측 + 그 해의 교차검증 오차 10~90번째 (나와 같은 조건 10명 중 8명이 들어오는 범위, 검증된 개인 예측구간 아님)
+// 범위 = 예측 + 교차검증 오차 10~90번째 (나와 같은 조건 10명 중 8명이 들어오는 범위, 검증된 개인 예측구간 아님).
+//   v0.1.1: 오차 분위를 경과 연수와 출발 LDL-C의 1차식(band_plane)으로 둔다. 경과 연수만 쓰면 출발 LDL-C 130 이상에서
+//   10명 중 7명만 들어와 좁았다(2026-12-11 점검). 출발 LDL-C가 높을수록 범위가 넓다.
 // "160 넘을 가능성"은 같은 오차 범위를 정규분포로 보고 계산한 추정이다(학습 오차가 대체로 좌우 대칭).
 import model from "../data/ldl_forecast_candidate_v0.1.json";
 import type { Stage } from "./demoPredict";
@@ -31,8 +33,8 @@ function raw(age: number, stage: Stage, ldl: number, years: number) {
     if (age + h > model.applicability.end_age_max) break;
     const x = [ldl, age, h, ...st, ldl * h, age * h, ...st.map((s) => s * h)];
     const mid = model.intercept + model.coef.reduce((acc, c, i) => acc + c * x[i], 0);
-    const bd = (model.band_by_year as Record<string, { lo: number; hi: number }>)[String(h)];
-    out.push({ age: age + h, mid, lo: mid + bd.lo, hi: mid + bd.hi });
+    const { lo, hi } = model.band_plane;
+    out.push({ age: age + h, mid, lo: mid + lo.intercept + lo.slope_h * h + lo.slope_ldl * ldl, hi: mid + hi.intercept + hi.slope_h * h + hi.slope_ldl * ldl });
   }
   return out;
 }
