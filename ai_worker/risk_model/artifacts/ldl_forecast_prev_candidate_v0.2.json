@@ -1,0 +1,73 @@
+{
+  "version": "ldl-forecast-v0.2-candidate",
+  "status": "탐색 후보. 서비스·화면에 쓰지 않는다. 사람 단위 교차검증만 했고 독립 검증이 없다",
+  "formula": "예측 LDL-C = intercept + Σ coef[i] × features[i]. 범위 = 예측 + band_plane.lo ~ 예측 + band_plane.hi",
+  "features": [
+    "ldl",
+    "age",
+    "h",
+    "early",
+    "late",
+    "post",
+    "ldl_x_h",
+    "age_x_h",
+    "early_x_h",
+    "late_x_h",
+    "post_x_h",
+    "prev",
+    "prev_x_h"
+  ],
+  "coef": [
+    0.586788,
+    0.576885,
+    0.171199,
+    3.121222,
+    2.937216,
+    2.799001,
+    -0.026618,
+    0.069775,
+    -0.370865,
+    -0.839156,
+    -1.424624,
+    0.341228,
+    0.01726
+  ],
+  "intercept": -20.9208,
+  "band_percentiles": [
+    10,
+    90
+  ],
+  "band_plane": {
+    "lo": {
+      "intercept": -8.104,
+      "slope_h": -0.909,
+      "slope_ldl": -0.10504
+    },
+    "hi": {
+      "intercept": 7.879,
+      "slope_h": 1.3265,
+      "slope_ldl": 0.11389
+    }
+  },
+  "applicability": {
+    "start_age": [
+      42,
+      56
+    ],
+    "start_ldl": [
+      25,
+      160
+    ],
+    "end_age_max": 59,
+    "years": [
+      1,
+      7
+    ],
+    "prev": "출발 검사 0.5~3년 전의 LDL-C (약·호르몬제 사용 전). 없으면 v0.1.1을 쓴다"
+  },
+  "train": {
+    "pairs": 10776,
+    "people": 1466,
+    "excluded_holdout_ids": "모델 1·2 홀드아웃 합집합"
+  }
+}
