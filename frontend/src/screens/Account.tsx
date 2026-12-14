@@ -17,7 +17,7 @@ function peekFlash(): string | null { try { return sessionStorage.getItem(FLASH_
 function clearFlash() { try { sessionStorage.removeItem(FLASH_KEY); } catch { /* 무시 */ } }
 
 // 로그인 (REQ-AUTH). 백엔드 연결 전에는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
-// TODO(승환): POST /api/v1/auth/login, /auth/signup, /auth/oauth/{provider}, 토큰 갱신(/auth/refresh) 연결.
+// 로그인·가입·토큰 갱신은 api/auth.ts·client.ts에 연결됨. TODO(승환): 소셜 로그인 /auth/oauth/{provider} 연결.
 export function Login() {
   const nav = useNavigate();
   const { login, onboarded, live, sv } = useApp();
@@ -58,7 +58,7 @@ export function Login() {
             <p className="sub" style={{ marginTop: 6, marginBottom: 0 }}>이메일을 다시 확인해 주세요. 탈퇴한 계정이라면 같은 이메일로 새로 가입할 수 있어요.</p>
           )}
           <div className="links" style={{ marginTop: 8 }}>
-            <button type="button" className="link" onClick={() => setMsg("비밀번호 재설정 메일 보내기는 백엔드 연결 후 동작해요 (POST /auth/password-reset/request).")}>비밀번호 찾기</button>
+            <button type="button" className="link" onClick={() => setMsg("비밀번호 재설정 메일 보내기는 아직 준비 중이에요.")}>비밀번호 찾기</button>
             <button type="button" className="link" onClick={() => nav("/signup")}>이메일로 가입하기</button>
           </div>
           {msg && <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>{msg}</p>}
@@ -85,7 +85,7 @@ const labels: Record<keyof NotificationSettings, string> = {
 export function Settings() {
   const nav = useNavigate();
   const { auth, logout, assessment, update, setAssessment, setLogs, setSelected, setJar, profile, setProfile, notificationSettings: ns, setNotificationSettings, resetAll, live, sv, restricted, server } = useApp();
-  const [confirm, setConfirm] = useState<"withdraw" | "reset" | null>(null);
+  const [confirm, setConfirm] = useState<"withdraw" | "reset" | "blank" | null>(null);
   const req = useAsync();
   // 건강정보 동의 철회 (REQ-AUTH-005, SR-037): 사전 파기 안내 → 확인 → 건강정보·파생정보 파기, 계정은 유지. 재동의 시 새로 입력.
   const [consentStep, setConsentStep] = useState<"confirm-withdraw" | "withdrawn" | "reconsented" | null>(null);
@@ -293,12 +293,15 @@ export function Settings() {
           </form>
         ) : confirm ? (
           <div className="notice warn" style={{ alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ flex: 1 }}>{confirm === "withdraw" ? "탈퇴하면 기록이 모두 지워지고 되돌릴 수 없어요." : "이 브라우저에 저장된 프로토타입 데이터를 처음 상태로 돌릴까요?"}</span>
-            <button className="pill on" onClick={() => { resetAll(); nav("/"); }}>{confirm === "withdraw" ? "탈퇴하기 (데모)" : "초기화"}</button>
+            <span style={{ flex: 1 }}>{confirm === "withdraw" ? "탈퇴하면 기록이 모두 지워지고 되돌릴 수 없어요."
+              : confirm === "blank" ? "가짜 기록·검진 값 없이 빈 새 사용자로 시작할까요? 로그인 화면부터 다시 해요."
+              : "이 브라우저에 저장된 프로토타입 데이터를 처음 상태(예시 기록이 들어 있는 가짜 사용자)로 돌릴까요?"}</span>
+            <button className="pill on" onClick={() => { resetAll({ blank: confirm === "blank" }); nav("/"); }}>{confirm === "withdraw" ? "탈퇴하기 (데모)" : confirm === "blank" ? "새로 시작" : "초기화"}</button>
             <button className="pill" onClick={() => setConfirm(null)}>취소</button>
           </div>
         ) : (
           <div className="links">
+            {!live && <button className="link" onClick={() => setConfirm("blank")}>새 사용자로 시작 (시연용)</button>}
             <button className="link" onClick={() => setConfirm("reset")}>프로토타입 데이터 초기화</button>
             <button className="link" onClick={() => setConfirm("withdraw")}>회원 탈퇴</button>
           </div>

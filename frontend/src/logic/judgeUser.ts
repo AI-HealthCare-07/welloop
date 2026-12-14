@@ -74,6 +74,12 @@ export function isExpired(examDate: string, today = todayKey()): boolean {
   return fromKey(today) > d;
 }
 
+/** 화면에서 쓰는 검사 만료 판단 (DR-030). 서버는 C 사유가 있으면 LDL_EXPIRED를 보내지 않아
+ *  expired가 false로 올 수 있어 검사일로도 직접 본다 (#166 리뷰). 오늘 화면의 머리 알약·검사 결과 카드·계산 조건 목록이 모두 이 값을 쓴다 (#177) */
+export function ldlExpired(serverExpired: boolean | undefined, examDate: string | null | undefined): boolean {
+  return !!serverExpired || (!!examDate && isExpired(examDate));
+}
+
 const CODE_MAP: Record<string, UserReasonCode> = {
   ldl_ge_160: "LDL_GE_160",
   tg_ge_400: "LDL_TG_OVER_400",

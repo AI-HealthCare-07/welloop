@@ -1,9 +1,5 @@
 // 검진 결과 입력 시각화 (2026-12-10 인터페이스 개선 2단계, REQ-ASMT-010·IN-032).
 // - ResultSheetHint: 결과지에서 볼 다섯 칸(LDL·중성지방·허리둘레·혈압·검사일)을 이름 없는 가상 양식에 표시한다. 그림 속 숫자는 없다.
-// - ReadScope: 검진 입력 첫 화면의 읽는 범위를 칩으로 보여 준다 (2026-12-10).
-// - TgPath: 같은 검사의 중성지방 선택지가 각각 어떻게 이어지는지 보여 준다. 판정은 기존 분기 규칙(DR-021·DR-030) 그대로이고 여기서 정하지 않는다.
-import { useState } from "react";
-import type { TgStatus } from "../types";
 import { useReveal } from "./motion";
 import "./viz2.css";
 
@@ -42,44 +38,5 @@ export function ResultSheetHint() {
       })}
       <text x="20" y="220" fontSize="10" fill="var(--muted)">칸 이름은 기관마다 조금 달라요. 강조한 다섯 칸만 보면 돼요.</text>
     </svg>
-  );
-}
-
-/** 검진 입력 첫 화면 맨 위: 읽는 것과 안 읽는 것 (결과지 처리 동의 문구와 같은 범위, REQ-ASMT-008) */
-const READ = ["LDL 콜레스테롤", "중성지방", "허리둘레", "혈압", "검사일"];
-const SKIP = ["이름", "주민번호", "주소", "병원 정보"];
-export function ReadScope() {
-  return (
-    <div className="read-scope" role="group" aria-label="결과지에서 읽는 것과 읽지 않는 것">
-      <div className="rs-row"><span className="rs-k">읽어요</span>
-        <ul>{READ.map((t) => <li key={t} className="rs-chip on">{t}</li>)}</ul></div>
-      <div className="rs-row"><span className="rs-k">안 읽어요</span>
-        <ul>{SKIP.map((t) => <li key={t} className="rs-chip off">{t}</li>)}</ul></div>
-    </div>
-  );
-}
-
-const TG_PATH: { v: TgStatus; label: string; out: string }[] = [
-  { v: "LT_400", label: "400 미만", out: "다른 조건도 맞으면 교육용 연구 계산에 써요" },
-  { v: "GE_400", label: "400 이상", out: "연구 계산은 하지 않고, 진료 상담을 안내해요" },
-  { v: "UNKNOWN", label: "미확인", out: "저장은 돼요. 연구 계산은 400 미만 확인 뒤에 해요" },
-];
-
-export function TgPath({ value }: { value: TgStatus }) {
-  return (
-    <div className="tg-path" aria-live="polite">
-      <svg className="tg-fork" viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M150 0v6M50 18V12q0-6 6-6h188q6 0 6 6v6M150 6v12" fill="none" stroke="var(--line)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div className="tg-cols">
-        {TG_PATH.map((x) => (
-          <div key={x.v} className={`tg-col ${value === x.v ? "on" : ""}`}>
-            <b>{x.label}</b>
-            <span>{x.out}</span>
-          </div>
-        ))}
-      </div>
-      <p className="sub" style={{ margin: "6px 0 0", fontSize: 11.5 }}>어느 쪽이든 챌린지와 기록은 그대로 쓸 수 있어요.</p>
-    </div>
   );
 }

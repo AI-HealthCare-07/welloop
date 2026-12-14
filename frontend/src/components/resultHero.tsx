@@ -6,18 +6,23 @@
 // - MSG-018(결과 화면 항상 표시) 항목을 꼬리표로 모두 보인다: 검사일·모델 버전·외부 점검 기준 미달 포함 (#170 명석님 리뷰).
 // - 입력 전(검사 없음)에는 예시 값으로 같은 카드를 미리 보여 주고 "예시 화면 · 실제 계산 아님"을 그래프와 숫자에 붙인다.
 //   예시 확률도 실제 모델(predictDemo)로 계산해 화면과 모델이 어긋나지 않게 한다 (#170 리뷰).
-// - 예측 선(forecast)은 LDL 값을 내는 모델이 확정된 뒤에 붙인다. 지금은 그래프 자리만 있다 (#170 리뷰).
+// - 예측 선(forecast): 미리보기는 예시 값에 LDL-C 값 예측(ldl-forecast-v0.1.1, 탐색 후보)을 붙인다. 실제 결과는 futureCard.tsx (2026-12-11).
 import type { ReactNode } from "react";
 import { LdlTrajectory } from "./ldlTrajectory";
 import { predictDemo } from "../logic/demoPredict";
+import { forecastLdl } from "../logic/ldlForecast";
 import { useCountUp } from "./motion";
 
 /** 꼬리표와 별도로 늘 문장으로 보이는 두 가지: 검증되지 않은 연구용 모델의 값, 검사일 기준 3년 (REQ-PRED-006, #170 시윤님 리뷰) */
-export const FIXED_LINE = "검증되지 않은 연구용 모델이 계산한 값이에요. 3년은 앱을 쓴 날이 아니라 검사일부터 세요.";
-export const FIXED_TAGS = ["교육용 연구 계산", "진단 아님", "예방 효과 아님", "외부 점검(중국 CHARLS) 기준 미달", "한국인 검증 아님", "높게 나올 수 있음"];
+const FIXED_LINE = "검증되지 않은 연구용 모델이 계산한 값이에요. 3년은 앱을 쓴 날이 아니라 검사일부터 세요.";
+const FIXED_TAGS = ["교육용 연구 계산", "진단 아님", "예방 효과 아님", "외부 점검(중국 CHARLS) 기준 미달", "한국인 검증 아님", "높게 나올 수 있음"];
 
-/** 교육용 AI 연구 계산 카드 (계산 대상 B만). 내 검사 결과 카드 아래쪽에 둔다 (2026-12-10 사용자 의견: 교육용 계산은 더 아래로) */
-export function ResultHero({ probability, examDate, modelVersion, unstable, details }: {
+/**
+ * 교육용 AI 연구 계산 카드 (계산 대상 B만).
+ * - LDL 추이 카드(futureCard)를 보여 줄 때는 그 카드 안에 embedded로 넣는다. 그래프와 숫자를 함께, 위험 숫자는 이것 하나 (#178 4절, #189).
+ * - 추이 카드가 없을 때(학습 범위 밖 등)는 따로 카드로, 검사 결과·건강관리 안내 아래에 둔다 (2026-12-10 사용자 의견: 교육용 계산은 더 아래로).
+ */
+export function ResultHero({ probability, examDate, modelVersion, unstable, details, embedded = false }: {
   /** 0~1 */
   probability: number;
   examDate: string | null;
@@ -26,12 +31,14 @@ export function ResultHero({ probability, examDate, modelVersion, unstable, deta
   unstable?: boolean;
   /** 자세히 보기 안에 넣을 내용 (넣은 값·SHAP·원문 안내) */
   details?: ReactNode;
+  /** LDL 추이 카드(futureCard) 안에 넣을 때: 카드 테두리 없이 (#178 4절, 숫자 하나) */
+  embedded?: boolean;
 }) {
   const p = probability * 100;
   const shown = useCountUp(p);
   return (
-    <div className="card">
-      <h2 style={{ margin: "0 0 6px" }}>교육용 AI 연구 계산 (3년)</h2>
+    <div className={embedded ? "hero-embedded" : "card"}>
+      {embedded ? <h3 style={{ margin: "0 0 4px" }}>교육용 AI 연구 계산 (3년)</h3> : <h2 style={{ margin: "0 0 6px" }}>교육용 AI 연구 계산 (3년)</h2>}
       <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
       <p className="hero-say">
         검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
@@ -67,7 +74,7 @@ export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
       <p className="hero-fixed">{FIXED_LINE}</p>
       {/* 예시 확률에도 고정 안내를 붙인다 (MSG-018 항상 표시, BAN-D01) */}
       <div className="hero-tags">{FIXED_TAGS.map((t) => <span key={t}>{t}</span>)}<span>검사일부터 3년</span></div>
-      <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} example />
+      <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} forecast={forecastLdl(SAMPLE.age, "early", SAMPLE.ldl)} example />
       <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: 16, padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
       <p className="sub" style={{ margin: "8px 0 0" }}>검사 결과를 넣어도 연구 계산 조건(검사 당시 만 42~56세, LDL 160 mg/dL 미만, 중성지방 400 미만 확인 등)을 모두 맞춰야 결과가 나와요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
     </div>

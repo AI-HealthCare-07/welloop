@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { glassDailyCap } from "../logic/challenges";
 import { useApp } from "../state/AppState";
 import { CommunityBoard, Composer } from "./communityBoard";
@@ -8,7 +8,9 @@ import { MarbleGame, useMarblePocket } from "./MarbleGame";
 // - 서버 모드: 게시판(글·댓글·공감·닉네임·신고·차단)은 communityBoard.tsx(#146). 가짜 데이터 모드는 미리보기만 둔다.
 // - 친구 수락·관리자 신고 처리·댓글/공감 알림은 아직 없다.
 // - 구슬: MVP는 누적 획득 구슬(줄지 않음)만 보여준다 (REQ-GAME-005, 12/8 팀 논의).
-//   항아리 옮기기·삼각형 따먹기·딴 개수 구슬 왕은 12/8 기준에 맞지 않아 뺐다.
+//   항아리 옮기기·삼각형 따먹기(친구 구슬 걸기)는 12/8 기준에 맞지 않아 뺐다.
+// - 구슬 왕: 무료 던지기로 동그라미 밖에 보낸 구슬 수로 매긴다(주간·월간, 친구 안에서만). 승리구슬·사용 가능 구슬
+//   던지기는 넣지 않는다 (설계서 6.6, #160·#175). 값은 MarbleGame.tsx의 weekFree·monthFree다.
 // - 구슬치기(REQ-GAME-006, P2)는 MarbleGame.tsx(#154). 하루 3번 무료, 이후 챌린지 구슬 1개씩. 누적 구슬은 줄지 않는다.
 const topics = ["SYMPTOM", "CHALLENGE_REVIEW", "TIP", "FREE"] as const;
 const topicNames: Record<Topic, string> = { SYMPTOM: "폐경 증상 이야기", CHALLENGE_REVIEW: "챌린지 후기", TIP: "생활 팁", FREE: "자유" };
@@ -16,9 +18,15 @@ type Topic = (typeof topics)[number];
 
 type Tab = "board" | "marble";
 
-/** ⓘ 버튼을 누르면 설명이 펼쳐진다. 화면 글을 줄이고 필요한 사람만 읽게 한다. */
-function InfoToggle({ label, children }: { label: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+/** ⓘ 버튼을 누르면 설명이 펼쳐진다. 화면 글을 줄이고 필요한 사람만 읽게 한다.
+ *  firstSeenKey를 주면 처음 들어왔을 때만 펼쳐 두고, 본 뒤로는 접어 둔다 (이 브라우저 localStorage). */
+function InfoToggle({ label, children, firstSeenKey }: { label: string; children: ReactNode; firstSeenKey?: string }) {
+  const [open, setOpen] = useState(() => {
+    if (!firstSeenKey) return false;
+    try { return !localStorage.getItem(firstSeenKey); } catch { return true; } // 저장소를 못 쓰면 펼쳐 둔다 (안내를 놓치지 않게)
+  });
+  // 본 것으로 표시는 화면에 나온 뒤에 한다 (초기값 함수 안에서 쓰면 개발 모드에서 두 번 불려 처음부터 접힐 수 있다)
+  useEffect(() => { if (firstSeenKey) try { localStorage.setItem(firstSeenKey, "1"); } catch { /* 무시 */ } }, [firstSeenKey]);
   return (
     <>
       <button className="infobtn" aria-expanded={open} onClick={() => setOpen(!open)}>ⓘ {label}</button>
@@ -36,10 +44,12 @@ export default function Community() {
         <span className="chip">P2 제안 · 준비 중</span>
       </div>
       <div className="seg ctabs" role="tablist">
-        <button role="tab" aria-selected={tab === "board"} className={tab === "board" ? "on" : ""} onClick={() => setTab("board")}>일기장</button>
-        <button role="tab" aria-selected={tab === "marble"} className={tab === "marble" ? "on" : ""} onClick={() => setTab("marble")}>구슬치기</button>
+        <button role="tab" id="ctab-board" aria-controls="cpanel" aria-selected={tab === "board"} className={tab === "board" ? "on" : ""} onClick={() => setTab("board")}>일기장</button>
+        <button role="tab" id="ctab-marble" aria-controls="cpanel" aria-selected={tab === "marble"} className={tab === "marble" ? "on" : ""} onClick={() => setTab("marble")}>구슬치기</button>
       </div>
-      {tab === "board" ? <Board /> : <MarbleTab />}
+      <div role="tabpanel" id="cpanel" aria-labelledby={tab === "board" ? "ctab-board" : "ctab-marble"}>
+        {tab === "board" ? <Board /> : <MarbleTab />}
+      </div>
     </>
   );
 }
@@ -53,9 +63,9 @@ function Board() {
       <p className="commfixed" role="note">
         <span aria-hidden>!</span>이곳은 이용자 간 경험 나눔이며 의료 상담이 아니에요. 진단·약은 의료진과 상의하세요.
       </p>
-      {/* REQ-COMM-002 공개 범위 안내: ⓘ로 접어 둔다 */}
+      {/* REQ-COMM-002 공개 범위 안내: 처음 이용할 때는 펼쳐 두고, 본 뒤로는 ⓘ로 접어 둔다 (#161 리뷰) */}
       <div>
-        <InfoToggle label="이용 상 주의사항">
+        <InfoToggle label="이용 상 주의사항" firstSeenKey="welloop.commScopeNoticeSeen">
           <div className="notice">
             <span>ⓘ</span>
             <span>쓴 글은 로그인한 모든 이용자가 볼 수 있어요. 닉네임으로만 표시되고, 내 글은 언제든 고치거나 지울 수 있어요. 건강 기록·구슬 수는 자동으로 올라가지 않아요.</span>
@@ -131,7 +141,8 @@ function JarSvg({ counts }: { counts: Record<MarbleKind, number> }) {
 }
 
 /**
- * 구슬 왕 (예전 데모 디자인). 순위는 서로 수락한 친구 안에서 순위판 판 최고 점수로 정한다.
+ * 구슬 왕 (예전 데모 디자인). 순위는 서로 수락한 친구 안에서, 무료 던지기로 동그라미 밖에 보낸 구슬 수
+ * (주간: 월요일 0시, 월간: 1일 0시 한국 시간 초기화)로 정한다. 승리구슬·사용 가능 구슬 던지기는 빼고 센다 (설계서 6.6, #160·#175).
  * 친구·순위 기능이 아직 없어 "아직 없어요"만 보여 준다.
  */
 function MarbleKing() {

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WELLOOP 안내 캡처 강조 표시 편집기</title>
+<!--
+  로컬 작업용 도구 (배포 코드 아님). 브라우저에서 이 파일을 바로 열어 쓴다. 외부 라이브러리·서버 호출 없음.
+  - 캡처를 여러 장 불러와 순서를 정하고, 서비스 id로 파일 이름(<id>-<n>.<확장자>)을 붙인다.
+  - 그림 위를 드래그해 강조 표시(사각형·원)를 만들고, frontend/src/data/checkupGuide.ts의 steps 코드를 만든다.
+  - 좌표는 그림 자체 영역 기준 %(x·y = 왼쪽 위, w·h = 크기). 해상도·비율이 달라도 같은 자리를 가리킨다.
+  - 작업 저장(JSON·브라우저 저장소)에는 그림을 넣지 않는다. 다시 열면 같은 파일 이름의 그림을 다시 불러오면 된다.
+  - 원본 캡처는 tools/guide-work/ (git 제외)에 두고, 개인정보를 가린 그림만 frontend/src/assets/guide/에 넣는다.
+-->
+<style>
+  /* ===== 서비스와 같은 강조 표시 규칙: frontend/src/components/checkupBig.css의 .gs-shot/.gs-mark와 맞춘다 ===== */
+  .gs-shot { position: relative; display: block; }
+  .gs-shot img { display: block; width: 100%; height: auto; }
+  .gs-mark { position: absolute; box-sizing: border-box; border: 2px solid #2563EB; border-radius: 4px; box-shadow: 0 0 0 2px #fff, inset 0 0 0 1px #fff; pointer-events: none; animation: gs-mark-in .35s ease-out both; }
+  .gs-mark.circle { border-radius: 50%; }
+  .gs-mark-n { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; background: #2563EB; color: #fff; font-size: 10px; font-weight: 800; font-style: normal; line-height: 1; display: grid; place-items: center; }
+  .gs-mark.edge .gs-mark-n { transform: none; left: 2px; top: 2px; }
+  .gs-zoom-scroll .gs-mark { border-width: 3px; }
+  .gs-zoom-scroll .gs-mark-n { width: 28px; height: 28px; font-size: 15px; }
+  @keyframes gs-mark-in { from { opacity: 0; } to { opacity: 1; } }
+  /* ===== 여기까지 ===== */
+
+  :root { --line: #d6d3d1; --muted: #6b7280; --ink: #1f2937; --blue: #2563EB; --bg: #f5f5f4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--ink); background: var(--bg); }
+  header { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  header h1 { font-size: 16px; margin: 0; }
+  .warn { flex: 1 1 320px; margin: 0; padding: 6px 10px; border-radius: 8px; background: #fef3c7; color: #78350f; font-size: 13px; }
+  main { display: grid; grid-template-columns: 260px minmax(0, 1fr) 320px; gap: 12px; padding: 12px; align-items: start; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-width: 0; }
+  h2 { font-size: 14px; margin: 0 0 8px; }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin: 6px 0 2px; }
+  input[type="text"], input[type="number"], select, textarea { width: 100%; font: inherit; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  textarea { resize: vertical; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--blue); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.danger { color: #b91c1c; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .drop { margin-top: 8px; padding: 14px 8px; border: 2px dashed var(--line); border-radius: 8px; text-align: center; color: var(--muted); font-size: 12.5px; }
+  .drop.over { border-color: var(--blue); background: #eff6ff; }
+
+  /* 이미지 목록 */
+  .items { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+  .items li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; background: #fff; }
+  .items li.on { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+  .items li.dragover { border-style: dashed; border-color: var(--blue); }
+  .items .thumb { width: 44px; height: 56px; object-fit: contain; background: #e7e5e4; border-radius: 4px; }
+  .items .missing { width: 44px; height: 56px; border-radius: 4px; background: repeating-linear-gradient(135deg, #e7e5e4 0 6px, #fff 6px 12px); }
+  .items .name { font-weight: 700; word-break: break-all; }
+  .items .meta { font-size: 11.5px; color: var(--muted); word-break: break-all; }
+  .items .row button { padding: 1px 7px; font-size: 12px; }
+
+  /* 편집 영역 */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button.on { background: var(--blue); color: #fff; }
+  .canvas { overflow: auto; max-height: 78vh; background: #e7e5e4; border-radius: 8px; padding: 12px; }
+  .ed { margin: 0 auto; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .ed .layer { position: absolute; inset: 0; cursor: crosshair; }
+  .ed .gs-mark { pointer-events: auto; cursor: move; animation: none; }
+  .ed .gs-mark.sel { outline: 2px dashed #f59e0b; outline-offset: 4px; }
+  .ed .h { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #fff; border: 2px solid #f59e0b; border-radius: 2px; }
+  .ed .h.nw { left: 0; top: 0; cursor: nwse-resize; } .ed .h.ne { left: 100%; top: 0; cursor: nesw-resize; }
+  .ed .h.sw { left: 0; top: 100%; cursor: nesw-resize; } .ed .h.se { left: 100%; top: 100%; cursor: nwse-resize; }
+  .ed .ghost { position: absolute; border: 2px dashed var(--blue); background: rgba(37, 99, 235, .08); pointer-events: none; }
+  .empty-ed { padding: 60px 10px; text-align: center; color: var(--muted); }
+
+  .marks { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+  .marks th, .marks td { border-bottom: 1px solid var(--line); padding: 3px 3px; text-align: left; }
+  .marks td input { width: 62px; padding: 2px 4px; }
+  .marks td select { width: auto; padding: 2px 4px; }
+  .marks tr.on td { background: #eff6ff; }
+  .marks button { padding: 1px 6px; font-size: 12px; }
+
+  /* 미리보기: 서비스의 작은 틀(앱 132px·브라우저 172px)과 크게 보기(최대 520px) */
+  .pv { display: grid; gap: 10px; }
+  .pv-small { width: 132px; border-radius: 12px; overflow: hidden; background: #fff; border: 6px solid #3a2a22; }
+  .pv-small.browser { width: 172px; border-radius: 6px; }
+  .pv-big { max-width: 520px; max-height: 70vh; overflow: auto; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+  .code { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 220px; white-space: pre; }
+  .status { min-height: 18px; font-size: 12.5px; color: #047857; }
+</style>
+</head>
+<body>
+<header>
+  <h1>WELLOOP 안내 캡처 강조 표시 편집기</h1>
+  <p class="warn">원본 캡처는 <b>tools/guide-work/</b>(git 제외)에 두세요. 이름·주민번호·연락처·검사값 등 개인정보를 <b>가린 그림만</b> frontend/src/assets/guide/에 넣습니다. 이 도구는 그림을 가리거나 합성하지 않아요.</p>
+</header>
+
+<main>
+  <!-- 1. 이미지 목록 -->
+  <section>
+    <h2>1. 캡처 불러오기·순서</h2>
+    <label for="svc">서비스 id (파일 이름 앞부분)</label>
+    <input id="svc" type="text" list="svc-list" placeholder="예: nhis-app" autocomplete="off" />
+    <datalist id="svc-list"></datalist>
+    <label for="device">틀 모양 (미리보기용)</label>
+    <select id="device">
+      <option value="phone">휴대폰</option>
+      <option value="browser">브라우저</option>
+    </select>
+    <label for="files">캡처 이미지 (여러 장, png·jpg·webp)</label>
+    <input id="files" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple />
+    <div id="drop" class="drop">여기에 그림 파일을 끌어다 놓아도 돼요</div>
+    <ul id="items" class="items"></ul>
+    <div class="row" style="margin-top:8px">
+      <button id="dl-one" disabled>이 그림 이름 바꿔 받기</button>
+      <button id="dl-all" disabled>전체 받기</button>
+    </div>
+    <p class="muted">받은 파일은 원본 그대로(재압축 없음)이고 이름만 바뀝니다.</p>
+  </section>
+
+  <!-- 2. 편집 -->
+  <section>
+    <h2>2. 강조 표시</h2>
+    <div class="toolbar">
+      <span class="seg" role="group" aria-label="새 표시 모양">
+        <button id="shape-rect" class="on">사각형</button>
+        <button id="shape-circle">원</button>
+      </span>
+      <label style="margin:0">번호
+        <select id="numbered" style="width:auto">
+          <option value="auto">자동 (2개 이상일 때)</option>
+          <option value="on">표시</option>
+          <option value="off">숨김</option>
+        </select>
+      </label>
+      <label style="margin:0">편집 폭
+        <input id="zoom" type="range" min="280" max="1000" step="20" value="420" style="vertical-align:middle" />
+      </label>
+      <button id="del-sel" class="danger" disabled>선택 삭제</button>
+      <button id="clear" class="danger" disabled>이 그림 표시 전체 지우기</button>
+    </div>
+    <div class="canvas"><div id="editor"><p class="empty-ed">왼쪽에서 캡처를 불러오면 여기서 드래그해 표시를 그릴 수 있어요.</p></div></div>
+    <p class="muted">빈 곳을 드래그: 새 표시 · 표시를 드래그: 옮기기 · 모서리 네모: 크기 · Delete: 선택 삭제 · 방향키(Shift=1%): 0.1%씩 옮기기</p>
+    <table class="marks">
+      <thead><tr><th>번호</th><th>모양</th><th>x %</th><th>y %</th><th>w %</th><th>h %</th><th></th></tr></thead>
+      <tbody id="marks"></tbody>
+    </table>
+    <label for="path">누를 메뉴 경로 (› 또는 &gt; 로 구분)</label>
+    <input id="path" type="text" placeholder="예: 건강검진 › 검진결과 조회" />
+    <label for="text">안내 문구 (한 문장)</label>
+    <textarea id="text" rows="2"></textarea>
+  </section>
+
+  <!-- 3. 미리보기·코드 -->
+  <section>
+    <h2>3. 미리보기</h2>
+    <div class="pv">
+      <div><div class="muted">작은 틀</div><div id="pv-small" class="pv-small"></div></div>
+      <div><div class="muted">크게 보기</div><div id="pv-big" class="pv-big gs-zoom-scroll"></div></div>
+    </div>
+    <h2 style="margin-top:12px">4. checkupGuide.ts 코드</h2>
+    <div class="row">
+      <select id="scope" style="width:auto">
+        <option value="all">steps 전체</option>
+        <option value="one">현재 단계만</option>
+      </select>
+      <button id="copy" class="primary">복사</button>
+    </div>
+    <textarea id="code" class="code" rows="12" readonly></textarea>
+    <h2 style="margin-top:12px">5. 작업 저장</h2>
+    <div class="row">
+      <button id="save">작업 내려받기 (.json)</button>
+      <label class="muted" style="margin:0"><input id="load" type="file" accept=".json,application/json" style="width:180px" /></label>
+      <button id="reset" class="danger">새로 시작</button>
+    </div>
+    <p class="muted">브라우저에 자동 저장돼요(그림 제외). 다시 열면 같은 파일 이름의 그림을 불러오면 이어서 작업할 수 있어요.</p>
+    <p id="status" class="status" role="status"></p>
+  </section>
+</main>
+
+<script>
+"use strict";
+// checkupGuide.ts의 서비스 id 후보 (직접 입력도 가능)
+const KNOWN_SERVICES = ["nhis-app", "nhis-web", "myhealth"];
+const STORE_KEY = "welloop-guide-editor-v1";
+const OK_EXT = ["png", "jpg", "jpeg", "webp"];
+const MIN_SIZE = 0.5; // % — 이보다 작게 드래그하면 클릭으로 보고 무시
+const EDGE = 7; // % — 이 안쪽에 붙은 표시는 번호를 표시 안쪽에 둔다 (guideSlides.tsx와 같게)
+
+const $ = (id) => document.getElementById(id);
+const round1 = (v) => Math.round(v * 10) / 10;
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+// ----- 상태 (그림 URL은 저장하지 않는다) -----
+let state = { service: "", device: "phone", shape: "rect", scope: "all", items: [], cur: null };
+let sel = null; // 선택한 표시 index
+const urls = new Map(); // item.id -> { url, file }
+
+function save() {
+  const plain = { ...state, items: state.items.map(({ id, file, ext, w, h, marks, numbered, path, text }) => ({ id, file, ext, w, h, marks, numbered, path, text })) };
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(plain)); } catch (_) { /* 저장 공간이 없으면 JSON 내려받기를 쓴다 */ }
+}
+function restore(obj) {
+  if (!obj || !Array.isArray(obj.items)) throw new Error("작업 파일 형식이 아니에요.");
+  state = {
+    service: String(obj.service || ""), device: obj.device === "browser" ? "browser" : "phone",
+    shape: obj.shape === "circle" ? "circle" : "rect", scope: obj.scope === "one" ? "one" : "all",
+    items: obj.items.map((it) => ({
+      id: String(it.id || uid()), file: String(it.file || ""), ext: String(it.ext || "png"),
+      w: Number(it.w) || 0, h: Number(it.h) || 0,
+      marks: (Array.isArray(it.marks) ? it.marks : []).map(normMark).filter(Boolean),
+      numbered: it.numbered === true || it.numbered === false ? it.numbered : null,
+      path: Array.isArray(it.path) ? it.path.map(String) : [], text: String(it.text || ""),
+    })),
+    cur: obj.cur || null,
+  };
+  if (!state.items.some((it) => it.id === state.cur)) state.cur = state.items[0]?.id ?? null;
+  sel = null;
+}
+function normMark(m) {
+  if (!m) return null;
+  const x = clamp(Number(m.x) || 0, 0, 100), y = clamp(Number(m.y) || 0, 0, 100);
+  const w = clamp(Number(m.w) || 0, 0, 100 - x), h = clamp(Number(m.h) || 0, 0, 100 - y);
+  return { shape: m.shape === "circle" ? "circle" : "rect", x: round1(x), y: round1(y), w: round1(w), h: round1(h) };
+}
+
+const cur = () => state.items.find((it) => it.id === state.cur) || null;
+const fileName = (it, i) => `${state.service.trim() || "service"}-${i + 1}.${it.ext}`;
+const showNumbers = (it) => (it.numbered === null ? it.marks.length > 1 : it.numbered);
+
+// ----- 그림 불러오기 -----
+function addFiles(list) {
+  const files = [...list];
+  const bad = files.filter((f) => !OK_EXT.includes(extOf(f.name)));
+  if (bad.length) flash(`지원하지 않는 형식이라 뺐어요: ${bad.map((f) => f.name).join(", ")}`, true);
+  const good = files.filter((f) => OK_EXT.includes(extOf(f.name))).sort((a, b) => a.name.localeCompare(b.name, "ko", { numeric: true }));
+  let pending = good.length;
+  if (!pending) return;
+  good.forEach((f) => {
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      // 저장해 둔 작업에 같은 원본 파일 이름이 있으면 그 단계에 다시 붙인다
+      let it = state.items.find((x) => x.file === f.name && !urls.has(x.id));
+      if (!it) {
+        it = { id: uid(), file: f.name, ext: extOf(f.name), w: 0, h: 0, marks: [], numbered: null, path: [], text: "" };
+        state.items.push(it);
+      } else if (it.w && (it.w !== img.naturalWidth || it.h !== img.naturalHeight)) {
+        flash(`${f.name}: 저장할 때와 해상도가 달라요(${it.w}×${it.h} → ${img.naturalWidth}×${img.naturalHeight}). %좌표라 비율이 같으면 그대로 맞아요.`, true);
+      }
+      it.w = img.naturalWidth; it.h = img.naturalHeight;
+      urls.set(it.id, { url, file: f });
+      if (!state.cur) state.cur = it.id;
+      if (--pending === 0) { save(); render(); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); flash(`${f.name}: 그림을 읽지 못했어요.`, true); if (--pending === 0) render(); };
+    img.src = url;
+  });
+}
+function extOf(name) { const m = /\.([a-z0-9]+)$/i.exec(name); return m ? m[1].toLowerCase() : ""; }
+
+function move(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; }
+
+// ----- 화면 그리기 -----
+function render() {
+  $("svc").value = state.service;
+  $("device").value = state.device;
+  $("scope").value = state.scope;
+  $("shape-rect").classList.toggle("on", state.shape === "rect");
+  $("shape-circle").classList.toggle("on", state.shape === "circle");
+  renderItems(); renderEditor(); renderFields(); renderPreview(); renderCode();
+}
+
+function renderItems() {
+  const ul = $("items");
+  ul.innerHTML = "";
+  state.items.forEach((it, i) => {
+    const li = document.createElement("li");
+    li.className = it.id === state.cur ? "on" : "";
+    li.draggable = true;
+    const u = urls.get(it.id);
+    const ratio = it.w && it.h ? ` · 비율 ${(it.w / it.h).toFixed(3)}` : "";
+    li.innerHTML = `${u ? `<img class="thumb" alt="">` : `<span class="missing" title="그림을 다시 불러오세요"></span>`}
+      <div><div class="name"></div><div class="meta"></div>
+      <div class="row"><button data-a="up" title="위로">▲</button><button data-a="down" title="아래로">▼</button><button data-a="del" class="danger" title="목록에서 빼기">빼기</button></div></div>`;
+    if (u) li.querySelector("img").src = u.url;
+    li.querySelector(".name").textContent = `${i + 1}. ${fileName(it, i)}`;
+    li.querySelector(".meta").textContent = `원본 ${it.file}${it.w ? ` · ${it.w}×${it.h}px` : ""}${ratio} · 표시 ${it.marks.length}개${u ? "" : " · 그림 없음"}`;
+    li.onclick = (e) => {
+      const a = e.target.closest("button")?.dataset.a;
+      if (a === "up") move(state.items, i, -1);
+      else if (a === "down") move(state.items, i, 1);
+      else if (a === "del") {
+        if (!confirm(`${it.file}을(를) 목록에서 뺄까요? 이 그림의 표시도 지워져요.`)) return;
+        const u2 = urls.get(it.id); if (u2) URL.revokeObjectURL(u2.url);
+        urls.delete(it.id); state.items.splice(i, 1);
+        if (state.cur === it.id) state.cur = state.items[Math.min(i, state.items.length - 1)]?.id ?? null;
+      } else { if (state.cur !== it.id) sel = null; state.cur = it.id; }
+      save(); render();
+    };
+    li.ondragstart = (e) => { e.dataTransfer.setData("text/x-item", String(i)); e.dataTransfer.effectAllowed = "move"; };
+    li.ondragover = (e) => { if (e.dataTransfer.types.includes("text/x-item")) { e.preventDefault(); li.classList.add("dragover"); } };
+    li.ondragleave = () => li.classList.remove("dragover");
+    li.ondrop = (e) => {
+      const from = Number(e.dataTransfer.getData("text/x-item"));
+      li.classList.remove("dragover");
+      if (Number.isNaN(from) || from === i) return;
+      e.preventDefault(); e.stopPropagation();
+      const [x] = state.items.splice(from, 1); state.items.splice(i, 0, x);
+      save(); render();
+    };
+    ul.appendChild(li);
+  });
+  const it = cur();
+  $("dl-one").disabled = !(it && urls.has(it.id));
+  $("dl-all").disabled = !state.items.some((x) => urls.has(x.id));
+}
+
+// 서비스와 같은 마크업: <span class="gs-mark rect|circle [edge]"><b class="gs-mark-n">n</b></span>
+function markEl(m, i, numbers) {
+  const el = document.createElement("span");
+  el.className = `gs-mark ${m.shape}${m.x < EDGE || m.y < EDGE ? " edge" : ""}`;
+  Object.assign(el.style, { left: `${m.x}%`, top: `${m.y}%`, width: `${m.w}%`, height: `${m.h}%` });
+  if (numbers) { const b = document.createElement("b"); b.className = "gs-mark-n"; b.textContent = String(i + 1); el.appendChild(b); }
+  return el;
+}
+function shotEl(it) {
+  const u = urls.get(it.id);
+  const wrap = document.createElement("span");
+  wrap.className = "gs-shot";
+  const img = document.createElement("img"); img.src = u.url; img.alt = ""; img.draggable = false;
+  wrap.appendChild(img);
+  const numbers = showNumbers(it);
+  it.marks.forEach((m, i) => wrap.appendChild(markEl(m, i, numbers)));
+  return wrap;
+}
+
+function renderEditor() {
+  const box = $("editor");
+  const it = cur();
+  box.innerHTML = "";
+  $("del-sel").disabled = sel === null;
+  $("clear").disabled = !(it && it.marks.length);
+  if (!it || !urls.has(it.id)) {
+    box.innerHTML = `<p class="empty-ed">${it ? `"${escapeHtml(it.file)}" 그림을 다시 불러오세요.` : "왼쪽에서 캡처를 불러오면 여기서 드래그해 표시를 그릴 수 있어요."}</p>`;
+    renderMarkTable();
+    return;
+  }
+  const shot = shotEl(it);
+  shot.classList.add("ed");
+  shot.style.width = `${$("zoom").value}px`;
+  const layer = document.createElement("span"); layer.className = "layer";
+  shot.insertBefore(layer, shot.querySelector(".gs-mark"));
+  shot.querySelectorAll(".gs-mark").forEach((el, i) => {
+    el.dataset.i = String(i);
+    if (i === sel) {
+      el.classList.add("sel");
+      ["nw", "ne", "sw", "se"].forEach((c) => { const h = document.createElement("span"); h.className = `h ${c}`; h.dataset.h = c; el.appendChild(h); });
+    }
+  });
+  shot.addEventListener("pointerdown", onDown);
+  box.appendChild(shot);
+  renderMarkTable();
+}
+
+function renderMarkTable() {
+  const tb = $("marks");
+  tb.innerHTML = "";
+  const it = cur();
+  if (!it) return;
+  it.marks.forEach((m, i) => {
+    const tr = document.createElement("tr");
+    tr.className = i === sel ? "on" : "";
+    tr.innerHTML = `<td>${i + 1}</td>
+      <td><select data-k="shape"><option value="rect">사각형</option><option value="circle">원</option></select></td>
+      ${["x", "y", "w", "h"].map((k) => `<td><input type="number" step="0.1" min="0" max="100" data-k="${k}"></td>`).join("")}
+      <td class="row"><button data-a="up">▲</button><button data-a="down">▼</button><button data-a="del" class="danger">삭제</button></td>`;
+    tr.querySelector("select").value = m.shape;
+    tr.querySelectorAll("input").forEach((inp) => { inp.value = String(m[inp.dataset.k]); });
+    tr.onchange = (e) => {
+      const k = e.target.dataset.k; if (!k) return;
+      const next = { ...m, [k]: k === "shape" ? e.target.value : Number(e.target.value) };
+      it.marks[i] = normMark(next); sel = i; save(); render();
+    };
+    tr.onclick = (e) => {
+      const a = e.target.closest("button")?.dataset.a;
+      if (a === "up") { move(it.marks, i, -1); sel = Math.max(i - 1, 0); }
+      else if (a === "down") { move(it.marks, i, 1); sel = Math.min(i + 1, it.marks.length - 1); }
+      else if (a === "del") { it.marks.splice(i, 1); sel = null; }
+      else if (e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT") sel = i;
+      else return;
+      save(); render();
+    };
+    tb.appendChild(tr);
+  });
+}
+
+function renderFields() {
+  const it = cur();
+  ["path", "text", "numbered"].forEach((id) => { $(id).disabled = !it; });
+  $("path").value = it ? it.path.join(" › ") : "";
+  $("text").value = it ? it.text : "";
+  $("numbered").value = !it || it.numbered === null ? "auto" : it.numbered ? "on" : "off";
+}
+
+function renderPreview() {
+  const small = $("pv-small"), big = $("pv-big");
+  small.className = `pv-small${state.device === "browser" ? " browser" : ""}`;
+  small.innerHTML = ""; big.innerHTML = "";
+  const it = cur();
+  if (!it || !urls.has(it.id)) return;
+  small.appendChild(shotEl(it));
+  big.appendChild(shotEl(it));
+}
+
+// ----- 코드 만들기 -----
+const q = (s) => JSON.stringify(s);
+function stepCode(it, pad) {
+  const p = pad + "  ";
+  const lines = [`${pad}{`, `${p}text: ${q(it.text || "")},`];
+  if (it.path.length) lines.push(`${p}path: [${it.path.map(q).join(", ")}],`);
+  if (it.marks.length) {
+    lines.push(`${p}marks: [`);
+    it.marks.forEach((m) => lines.push(`${p}  { shape: ${q(m.shape)}, x: ${m.x}, y: ${m.y}, w: ${m.w}, h: ${m.h} },`));
+    lines.push(`${p}],`);
+  }
+  if (it.numbered !== null) lines.push(`${p}numbered: ${it.numbered},`);
+  lines.push(`${pad}},`);
+  return lines.join("\n");
+}
+function renderCode() {
+  const it = cur();
+  let out = "";
+  if (state.scope === "one") {
+    out = it ? `// ${fileName(it, state.items.indexOf(it))}\n${stepCode(it, "")}` : "";
+  } else if (state.items.length) {
+    const head = `// ${state.service.trim() || "service"}: ${state.items.map((x, i) => fileName(x, i)).join(", ")}`;
+    out = `${head}\nsteps: [\n${state.items.map((x) => stepCode(x, "  ")).join("\n")}\n],`;
+  }
+  $("code").value = out;
+}
+
+// ----- 그림 위 마우스·터치 -----
+let drag = null;
+function pct(e, rect) {
+  return { x: clamp(((e.clientX - rect.left) / rect.width) * 100, 0, 100), y: clamp(((e.clientY - rect.top) / rect.height) * 100, 0, 100) };
+}
+function onDown(e) {
+  if (e.button !== 0) return;
+  const it = cur(); if (!it) return;
+  const shot = e.currentTarget;
+  const rect = shot.querySelector("img").getBoundingClientRect(); // 그림 자체 영역 기준
+  const p = pct(e, rect);
+  const handle = e.target.closest(".h")?.dataset.h;
+  const markNode = e.target.closest(".gs-mark");
+  e.preventDefault();
+  if (handle && sel !== null) {
+    const m = it.marks[sel];
+    // 잡은 모서리의 반대쪽을 고정점으로
+    const ax = handle.includes("w") ? m.x + m.w : m.x;
+    const ay = handle.includes("n") ? m.y + m.h : m.y;
+    drag = { kind: "resize", ax, ay, rect };
+  } else if (markNode) {
+    sel = Number(markNode.dataset.i);
+    const m = it.marks[sel];
+    drag = { kind: "move", dx: p.x - m.x, dy: p.y - m.y, rect };
+    renderEditor(); // 선택 표시·핸들
+  } else {
+    sel = null;
+    const g = document.createElement("span"); g.className = "ghost";
+    shot.appendChild(g);
+    drag = { kind: "new", ax: p.x, ay: p.y, rect, ghost: g };
+    shot.querySelectorAll(".gs-mark.sel").forEach((n) => n.classList.remove("sel"));
+  }
+  // 선택이 바뀌면 다시 그려서 요소가 새로 생기므로, 지금 화면의 그림 상자에 포인터를 붙잡는다
+  const target = $("editor").querySelector(".gs-shot");
+  target.setPointerCapture(e.pointerId);
+  target.onpointermove = onMove;
+  target.onpointerup = target.onpointercancel = onUp;
+}
+function boxFrom(ax, ay, p) {
+  return { x: Math.min(ax, p.x), y: Math.min(ay, p.y), w: Math.abs(p.x - ax), h: Math.abs(p.y - ay) };
+}
+function onMove(e) {
+  if (!drag) return;
+  const it = cur();
+  const p = pct(e, drag.rect);
+  if (drag.kind === "new") {
+    const b = boxFrom(drag.ax, drag.ay, p);
+    Object.assign(drag.ghost.style, { left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, borderRadius: state.shape === "circle" ? "50%" : "4px" });
+    return;
+  }
+  const m = it.marks[sel];
+  if (drag.kind === "move") {
+    m.x = round1(clamp(p.x - drag.dx, 0, 100 - m.w));
+    m.y = round1(clamp(p.y - drag.dy, 0, 100 - m.h));
+  } else {
+    Object.assign(m, normMark({ ...boxFrom(drag.ax, drag.ay, p), shape: m.shape }));
+  }
+  const el = $("editor").querySelector(`.gs-mark[data-i="${sel}"]`);
+  if (el) {
+    Object.assign(el.style, { left: `${m.x}%`, top: `${m.y}%`, width: `${m.w}%`, height: `${m.h}%` });
+    el.classList.toggle("edge", m.x < EDGE || m.y < EDGE);
+  }
+}
+function onUp(e) {
+  if (!drag) return;
+  const it = cur();
+  if (drag.kind === "new") {
+    const b = boxFrom(drag.ax, drag.ay, pct(e, drag.rect));
+    if (b.w >= MIN_SIZE && b.h >= MIN_SIZE) { it.marks.push(normMark({ ...b, shape: state.shape })); sel = it.marks.length - 1; }
+  } else if (sel !== null && (it.marks[sel].w < MIN_SIZE || it.marks[sel].h < MIN_SIZE)) {
+    flash("너무 작은 표시예요. 크기를 다시 조절해 주세요.", true);
+  }
+  drag = null;
+  save(); render();
+}
+
+document.addEventListener("keydown", (e) => {
+  const it = cur();
+  if (!it || sel === null || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
+  const m = it.marks[sel];
+  const step = e.shiftKey ? 1 : 0.1;
+  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); it.marks.splice(sel, 1); sel = null; }
+  else if (d) { e.preventDefault(); m.x = round1(clamp(m.x + d[0], 0, 100 - m.w)); m.y = round1(clamp(m.y + d[1], 0, 100 - m.h)); }
+  else return;
+  save(); render();
+});
+
+// ----- 입력 -----
+$("files").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+const drop = $("drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); drop.classList.add("over"); } }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, () => drop.classList.remove("over")));
+drop.addEventListener("drop", (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+// 창 아무 데나 떨어뜨려도 브라우저가 그림을 열어 버리지 않게
+window.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); });
+window.addEventListener("drop", (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
+
+$("svc").oninput = (e) => { state.service = e.target.value.trim(); save(); renderItems(); renderCode(); };
+$("device").onchange = (e) => { state.device = e.target.value; save(); renderPreview(); };
+$("scope").onchange = (e) => { state.scope = e.target.value; save(); renderCode(); };
+$("shape-rect").onclick = () => { state.shape = "rect"; setSelShape(); };
+$("shape-circle").onclick = () => { state.shape = "circle"; setSelShape(); };
+function setSelShape() {
+  const it = cur();
+  if (it && sel !== null) it.marks[sel].shape = state.shape; // 선택한 표시가 있으면 그 모양도 바꾼다
+  save(); render();
+}
+$("numbered").onchange = (e) => { const it = cur(); if (!it) return; it.numbered = { auto: null, on: true, off: false }[e.target.value]; save(); render(); };
+$("zoom").oninput = () => renderEditor();
+$("path").oninput = (e) => { const it = cur(); if (!it) return; it.path = e.target.value.split(/[›>]/).map((s) => s.trim()).filter(Boolean); save(); renderItems(); renderCode(); };
+$("text").oninput = (e) => { const it = cur(); if (!it) return; it.text = e.target.value; save(); renderCode(); };
+$("del-sel").onclick = () => { const it = cur(); if (it && sel !== null) { it.marks.splice(sel, 1); sel = null; save(); render(); } };
+$("clear").onclick = () => { const it = cur(); if (it && it.marks.length && confirm("이 그림의 표시를 모두 지울까요?")) { it.marks = []; sel = null; save(); render(); } };
+
+function download(href, name) { const a = document.createElement("a"); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+$("dl-one").onclick = () => { const it = cur(); const u = it && urls.get(it.id); if (u) download(u.url, fileName(it, state.items.indexOf(it))); };
+$("dl-all").onclick = async () => {
+  if (!state.service.trim()) { flash("서비스 id를 먼저 입력해 주세요.", true); return; }
+  for (const [i, it] of state.items.entries()) {
+    const u = urls.get(it.id); if (!u) continue;
+    download(u.url, fileName(it, i));
+    await new Promise((r) => setTimeout(r, 300)); // 여러 파일 받기 허용을 물을 수 있어요
+  }
+};
+
+$("copy").onclick = async () => {
+  const ta = $("code");
+  try { await navigator.clipboard.writeText(ta.value); flash("복사했어요."); }
+  catch (_) { ta.select(); const ok = document.execCommand && document.execCommand("copy"); flash(ok ? "복사했어요." : "자동 복사가 막혔어요. 선택된 글을 직접 복사해 주세요.", !ok); }
+};
+$("save").onclick = () => {
+  save();
+  const blob = new Blob([localStorage.getItem(STORE_KEY) || "{}"], { type: "application/json" });
+  const u = URL.createObjectURL(blob);
+  download(u, `guide-${state.service.trim() || "work"}.json`);
+  setTimeout(() => URL.revokeObjectURL(u), 1000);
+};
+$("load").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    restore(JSON.parse(await f.text()));
+    urls.forEach((u) => URL.revokeObjectURL(u.url)); urls.clear();
+    save(); render();
+    flash("작업을 불러왔어요. 같은 파일 이름의 그림을 다시 불러오세요.");
+  } catch (err) { flash(`불러오지 못했어요: ${err.message}`, true); }
+};
+$("reset").onclick = () => {
+  if (!confirm("지금 작업을 지우고 새로 시작할까요? (먼저 작업 내려받기를 권해요)")) return;
+  urls.forEach((u) => URL.revokeObjectURL(u.url)); urls.clear();
+  state = { service: "", device: "phone", shape: "rect", scope: "all", items: [], cur: null }; sel = null;
+  localStorage.removeItem(STORE_KEY); render();
+};
+
+let flashTimer;
+function flash(msg, warn) { const s = $("status"); s.textContent = msg; s.style.color = warn ? "#b45309" : "#047857"; clearTimeout(flashTimer); flashTimer = setTimeout(() => { s.textContent = ""; }, 6000); }
+function escapeHtml(s) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+
+// ----- 시작 -----
+$("svc-list").innerHTML = KNOWN_SERVICES.map((s) => `<option value="${escapeHtml(s)}"></option>`).join("");
+try { const raw = localStorage.getItem(STORE_KEY); if (raw) { restore(JSON.parse(raw)); if (state.items.length) flash("지난 작업을 이어서 열었어요. 그림을 다시 불러오세요."); } } catch (_) { /* 깨진 저장은 무시하고 새로 시작 */ }
+render();
+</script>
+</body>
+</html>
