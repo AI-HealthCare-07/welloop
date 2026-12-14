@@ -17,7 +17,7 @@ function peekFlash(): string | null { try { return sessionStorage.getItem(FLASH_
 function clearFlash() { try { sessionStorage.removeItem(FLASH_KEY); } catch { /* 무시 */ } }
 
 // 로그인 (REQ-AUTH). 백엔드 연결 전에는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
-// TODO(승환): POST /api/v1/auth/login, /auth/signup, /auth/oauth/{provider}, 토큰 갱신(/auth/refresh) 연결.
+// 로그인·가입·토큰 갱신은 api/auth.ts·client.ts에 연결됨. TODO(승환): 소셜 로그인 /auth/oauth/{provider} 연결.
 export function Login() {
   const nav = useNavigate();
   const { login, onboarded, live, sv } = useApp();

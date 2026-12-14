@@ -203,7 +203,7 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .bp-line { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .9s ease-out; }
 .bp-line.on { stroke-dashoffset: 0; }
 .seg-mini { display: flex; gap: 6px; margin: 0 0 6px; }
-.seg-mini button { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
+.seg-mini button { font-size: 14px; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
 .seg-mini button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .grow-x, .bar .b, .bp-line { transition: none; }
