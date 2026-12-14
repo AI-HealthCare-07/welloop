@@ -112,7 +112,12 @@ export default function MyHealth() {
 // 기록 없는 날은 선을 끊는다 (임의로 이어 그리지 않음, REQ-DASH-005)
 // 기간이 바뀌면 선을 왼쪽부터 다시 그린다. 점(30일 이하)을 누르면 그날 값을 보여 준다.
 function BpChart({ data }: { data: { date: string; sbp: number | null; dbp: number | null }[] }) {
-  const W = 300, H = 110, min = 60, max = 170;
+  // 세로축은 기본 60~170이고, 그보다 높거나 낮은 값이 있으면 넓힌다. 190/55·230 같은 안전 관련 값이 그래프 밖으로 나가지 않게.
+  const W = 300, H = 110;
+  const vals = data.flatMap((d) => [d.sbp, d.dbp]).filter((v): v is number => v != null);
+  const min = Math.min(60, Math.floor((Math.min(...vals, 60) - 5) / 10) * 10);
+  const max = Math.max(170, Math.ceil((Math.max(...vals, 170) + 5) / 10) * 10);
+  const grid = max >= 200 ? [80, 120, 160, 200] : [80, 120, 160];
   const [pick, setPick] = useState<number | null>(null);
   const on = useReveal([data.length]);
   useEffect(() => setPick(null), [data.length]);
@@ -134,24 +139,27 @@ function BpChart({ data }: { data: { date: string; sbp: number | null; dbp: numb
   return (
     <>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`최근 ${data.length}일 혈압`}>
-        {[80, 120, 160].map((g) => (
+        {grid.map((g) => (
           <g key={g}>
             <line x1="16" x2={W - 8} y1={y(g)} y2={y(g)} stroke="var(--line)" />
-            <text x="0" y={y(g) + 3} fontSize="8" fill="var(--muted)">{g}</text>
+            <text x="0" y={y(g) + 3.5} fontSize="10" fill="var(--muted)">{g}</text>
           </g>
         ))}
         {pick != null && <line x1={x(pick)} x2={x(pick)} y1="8" y2={H - 14} stroke="var(--muted)" strokeDasharray="2 2" />}
         {segs("sbp").map((d, i) => <path key={`s${data.length}-${i}`} d={d} pathLength={1} className={`bp-line${on ? " on" : ""}`} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
         {segs("dbp").map((d, i) => <path key={`d${data.length}-${i}`} d={d} pathLength={1} className={`bp-line${on ? " on" : ""}`} fill="none" stroke="var(--sage)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
         {dots && data.map((d, i) => d.sbp == null ? null : (
-          <g key={i} onClick={() => setPick(pick === i ? null : i)} style={{ cursor: "pointer" }}>
-            <rect x={x(i) - 6} y="0" width="12" height={H - 14} fill="transparent" />
+          <g key={i} onClick={() => setPick(pick === i ? null : i)} style={{ cursor: "pointer" }}
+            role="button" tabIndex={0} aria-label={`${d.date} ${d.sbp}/${d.dbp ?? "-"} mmHg`}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPick(pick === i ? null : i); } }}>
+            {/* 누르는 범위: 점 사이 간격만큼 (최소 12), 50·60대 손가락에 맞게 */}
+            <rect x={x(i) - Math.max(6, (W - 32) / Math.max(1, data.length - 1) / 2)} y="0" width={Math.max(12, (W - 32) / Math.max(1, data.length - 1))} height={H - 14} fill="transparent" />
             <circle cx={x(i)} cy={y(d.sbp)} r={pick === i ? 4 : 2.5} fill="var(--accent)" />
             {d.dbp != null && <circle cx={x(i)} cy={y(d.dbp)} r={pick === i ? 4 : 2.5} fill="var(--sage)" />}
           </g>
         ))}
         {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
-          <text key={i} x={x(i)} y={H - 2} fontSize="8" fill="var(--muted)" textAnchor="middle">{data[i].date}</text>
+          <text key={i} x={x(i)} y={H - 1} fontSize="10" fill="var(--muted)" textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}>{data[i].date}</text>
         ))}
       </svg>
       <p className="sub" style={{ margin: "4px 0 0", minHeight: 18 }} aria-live="polite">

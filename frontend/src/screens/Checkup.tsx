@@ -16,7 +16,7 @@ import type { ReportDetail } from "../api/types";
 import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 
 // TG 상태 표시는 입력·확인·리포트 모두 '미확인'으로 맞춘다 (IN-032)
-export const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
+const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
 
 /** 입력 중인 값. 확인 전에는 문자열로만 들고 있고 저장하지 않는다 (REQ-ASMT-009, §2 '미확인 값 저장 금지'). */
 export interface CheckupDraft { ldl: string; exam_date: string; tg_status: TgStatus; waist: string; sbp: string; dbp: string }
@@ -168,6 +168,7 @@ export function CheckupInput() {
   const [saved, setSaved] = useState<string | null>(null);
   const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "sample" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
+  const [fromUpload, setFromUpload] = useState(false);
   const [pdfPw, setPdfPw] = useState("");
   const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(assessment.checkup));
   const [ack, setAck] = useState(false);
@@ -178,6 +179,9 @@ export function CheckupInput() {
   const recognize = (kind: "photo" | "pdf") => {
     // TODO(시윤·승환): ocr-extract 응답 { ldl, exam_date, tg_status, waist_cm, sbp, dbp }로 draft 채우기
     setNote(`${kind === "photo" ? "사진" : "PDF"} 인식은 아직 연결 전이에요. 값을 직접 넣어 주세요. 올린 파일은 저장하지 않았어요.`);
+    // 이전 검진 값을 미리 채워 두면 올린 결과지를 잘못 읽은 것처럼 보인다. 빈 칸에서 시작한다.
+    setDraft(toDraft(null));
+    setFromUpload(true);
     setStep("form");
   };
   const toConfirm = () => {
@@ -322,6 +326,7 @@ export function CheckupInput() {
             <button className="primary" onClick={() => { setPdfPw(""); recognize("pdf"); }}>읽기</button>
             <button className="ghost" onClick={() => { setPdfPw(""); recognize("pdf"); }}>비밀번호 없음</button>
           </div>
+          <button className="link" style={{ marginTop: 10 }} onClick={() => { setPdfPw(""); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         </div>
       )}
 
@@ -329,9 +334,15 @@ export function CheckupInput() {
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
           <p className="ck-lead" style={{ fontSize: 15 }}>결과지의 <b>LDL 콜레스테롤</b>과 같은 검사의 <b>중성지방</b>이 400 mg/dL 미만인지 확인해서 넣어 주세요.</p>
+          {fromUpload && !live && (
+            <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => { setNote(null); setFromUpload(false); setStep("sample"); }}>
+              결과지를 읽는 모습은 예시 결과지로 볼 수 있어요 ›
+            </button>
+          )}
           <CheckupFields draft={draft} setDraft={setDraft} />
           {tried && <DraftChecks reject={v.reject} confirm={v.confirm} ack={ack} onAck={setAck} />}
           <button className="primary" style={{ width: "100%", marginTop: 12 }} onClick={toConfirm}>확인하기</button>
+          <button className="link" style={{ marginTop: 10 }} onClick={() => { setNote(null); setFromUpload(false); setTried(false); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         </div>
       )}
 

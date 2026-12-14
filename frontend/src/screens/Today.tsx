@@ -55,8 +55,19 @@ export default function Today() {
     // A 판정에 성별·나이·Q0(생리 영향 요인)·폐경 단계 판정·진단·복약·모름이 모두 들어 있다 (#170 시윤님 리뷰)
     const previewOk = PREDICTION_ENABLED && j?.branch === "A";
     const showCalc = !!j && j.branch === "B" && PREDICTION_ENABLED && !j.predictionDisabled && !j.failed && j.result?.probability != null;
-    // 앞으로 5년 카드 (2026-12-11): 연구 계산 대상(B)이고 예측 모델 학습 범위 안일 때만. 그래프는 이 카드로 옮기고 검사 결과 카드는 같은 나이 점 100개로
+    // 검사일부터 3년 카드 (2026-12-11, 3년은 #178 권고안): 연구 계산 대상(B)이고 예측 모델 학습 범위 안일 때만. 그래프는 이 카드로 옮기고 검사 결과 카드는 같은 나이 점 100개로
     const showFuture = showCalc && heroOk && canForecast(ageAtExam, j!.stage, c!.ldl!);
+    // 3년 확률 카드 (unified-pct-v0.2-candidate). 화면의 위험 숫자는 이것 하나다 (#178 병행 규칙 1). 고정 안내(MSG-018)가 늘 함께 나온다.
+    const riskHero = (embedded: boolean) => (
+      <ResultHero
+        embedded={embedded}
+        probability={j!.result!.probability!}
+        examDate={j!.examDate}
+        modelVersion={j!.result!.modelVersion}
+        unstable={j!.stage === "late" || j!.stage === "post"}
+        details={<ResearchCalcCard embedded r={j!.result!} stage={j!.stage} examDate={j!.examDate} age={j!.age} onReport={() => nav("/report")} />}
+      />
+    );
     return (
       <>
         {/* 2026-12-11: 두 톤 제목 · 상태 알약 · 요일 띠 (참고 시안 기법, before·after 목업 승인) */}
@@ -82,6 +93,7 @@ export default function Today() {
             age={ageAtExam!}
             stage={j!.stage}
             ldl={c!.ldl!}
+            risk={riskHero(true)}
             onStart={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}
           />
         )}
@@ -94,27 +106,10 @@ export default function Today() {
           </div>
         )}
         <GuidanceCard items={guidance} />
-        {/* 교육용 AI 연구 계산은 검사 결과·건강관리 안내 아래로 (사용자 의견). B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
+        {/* 교육용 AI 연구 계산: LDL 추이 카드가 있으면 그 안에 들어가 있어(#178 4절, 숫자 하나·접지 않음) 여기서 다시 보여 주지 않는다.
+            추이 카드가 없을 때만 B는 큰 숫자 카드를 여기(검사 결과·건강관리 안내 아래, 사용자 의견)에, C·실패는 기존 조건 목록 */}
         {showCalc
-          ? (() => {
-              const hero = (
-                <ResultHero
-                  probability={j!.result!.probability!}
-                  examDate={j!.examDate}
-                  modelVersion={j!.result!.modelVersion}
-                  unstable={j!.stage === "late" || j!.stage === "post"}
-                  details={<ResearchCalcCard embedded r={j!.result!} stage={j!.stage} examDate={j!.examDate} age={j!.age} onReport={() => nav("/report")} />}
-                />
-              );
-              // 앞으로 5년 카드와 정의가 다른 "160" 숫자가 나란히 보이지 않게 3년 확률 카드는 접어 둔다 (#176 태은님 리뷰, 방법 가).
-              // 펼치면 확률과 고정 안내(MSG-018)가 함께 나온다.
-              return showFuture ? (
-                <details className="card fu-fold">
-                  <summary>교육용 AI 연구 계산 (3년) 보기 ›<span>위 5년 예측과 기간·정의가 달라요 (3년 · 약 시작 포함)</span></summary>
-                  {hero}
-                </details>
-              ) : hero;
-            })()
+          ? !showFuture && riskHero(false)
           : j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
         <EmergencyInfoCard />
         <button className="primary" style={{ width: "100%" }} onClick={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}>
@@ -175,7 +170,7 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
   if (j.branch === "A") return null;
   if (j.branch === "B") {
     if (!PREDICTION_ENABLED || j.predictionDisabled) return null;
-    if (j.failed || !j.result || j.result.probability == null) {
+    if (!j.result || j.result.probability == null) {
       return <div className="card"><div className="notice warn"><span>!</span><span>{j.serverNotices?.[0] ?? "교육용 연구 계산을 지금은 하지 못했어요. 입력한 정보와 다른 기능은 그대로예요."}</span></div></div>;
     }
     return <ResearchCalcCard r={j.result} stage={j.stage} examDate={j.examDate} age={j.age} onReport={onReport} />;
