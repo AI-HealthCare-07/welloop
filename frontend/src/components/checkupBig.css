@@ -1,8 +1,6 @@
 /* 검진 입력 화면 — 큰 글자·큰 그림·단계 움직임 (checkupBig.tsx) */
 .ck-lead { font-size: 16px; line-height: 1.55; color: var(--ink); margin: 0 0 12px; }
 
-/* 맨 위 3단계 막대 */
-
 /* 방법 카드 */
 .ck-methods { display: grid; gap: 10px; }
 /* 직접 적기 화면 위쪽 돌아가기 (40~60대가 찾기 쉽게 크게) */

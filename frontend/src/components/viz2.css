@@ -52,5 +52,5 @@ details[open] > .em-summary .em-peek { display: none; }
 .sample-sheet.on .row { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .sample-sheet .row { transition: none; } }
 
-/* 검진 입력 첫 화면 (2026-12-10): 읽는 범위 칩, 선택 카드 단계, 결과지 볼 칸 그림 */
+/* 결과지에서 볼 칸 그림 (2026-12-10) */
 .sample-sheet.hint { max-width: 340px; margin: 8px auto 0; }

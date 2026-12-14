@@ -40,5 +40,3 @@ export function ResultSheetHint() {
     </svg>
   );
 }
-
-/** 검진 입력 첫 화면 맨 위: 읽는 것과 안 읽는 것 (결과지 처리 동의 문구와 같은 범위, REQ-ASMT-008) */

@@ -112,7 +112,7 @@ export const GUIDE_SERVICES: GuideService[] = [
         text: "다운 받은 검진결과 pdf 올리기",
         path: ["검진결과 넣기", "결과지 pdf 올리기"],
         marks: [
-          { shape: "rect", x: 7.4, y: 27, w: 85.2, h: 26.9 },
+          { shape: "rect", x: 3.2, y: 27.2, w: 93.5, h: 26.9 },
         ],
       },
       {
@@ -168,7 +168,7 @@ export const GUIDE_SERVICES: GuideService[] = [
         text: "WELLOOP으로 돌아와 결과지 PDF 올리기 클릭",
         path: ["WELLOOP 검진 결과 넣기", "결과지 PDF 올리기"],
         marks: [
-          { shape: "rect", x: 7.4, y: 17, w: 85.2, h: 17 },
+          { shape: "rect", x: 3.2, y: 18.8, w: 93.5, h: 18.6 },
         ],
       },
       {
