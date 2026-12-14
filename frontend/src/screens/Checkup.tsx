@@ -16,7 +16,7 @@ import type { ReportDetail } from "../api/types";
 import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 
 // TG 상태 표시는 입력·확인·리포트 모두 '미확인'으로 맞춘다 (IN-032)
-export const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
+const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
 
 /** 입력 중인 값. 확인 전에는 문자열로만 들고 있고 저장하지 않는다 (REQ-ASMT-009, §2 '미확인 값 저장 금지'). */
 export interface CheckupDraft { ldl: string; exam_date: string; tg_status: TgStatus; waist: string; sbp: string; dbp: string }
@@ -319,6 +319,7 @@ export function CheckupInput() {
             <button className="primary" onClick={() => { setPdfPw(""); recognize("pdf"); }}>읽기</button>
             <button className="ghost" onClick={() => { setPdfPw(""); recognize("pdf"); }}>비밀번호 없음</button>
           </div>
+          <button className="link" style={{ marginTop: 10 }} onClick={() => { setPdfPw(""); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         </div>
       )}
 
@@ -333,6 +334,7 @@ export function CheckupInput() {
           <CheckupFields draft={draft} setDraft={setDraft} />
           {tried && <DraftChecks reject={v.reject} confirm={v.confirm} ack={ack} onAck={setAck} />}
           <button className="primary" style={{ width: "100%", marginTop: 12 }} onClick={toConfirm}>확인하기</button>
+          <button className="link" style={{ marginTop: 10 }} onClick={() => { setNote(null); setFromUpload(false); setTried(false); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         </div>
       )}
 

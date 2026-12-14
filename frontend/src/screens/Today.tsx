@@ -170,7 +170,7 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
   if (j.branch === "A") return null;
   if (j.branch === "B") {
     if (!PREDICTION_ENABLED || j.predictionDisabled) return null;
-    if (j.failed || !j.result || j.result.probability == null) {
+    if (!j.result || j.result.probability == null) {
       return <div className="card"><div className="notice warn"><span>!</span><span>{j.serverNotices?.[0] ?? "교육용 연구 계산을 지금은 하지 못했어요. 입력한 정보와 다른 기능은 그대로예요."}</span></div></div>;
     }
     return <ResearchCalcCard r={j.result} stage={j.stage} examDate={j.examDate} age={j.age} onReport={onReport} />;

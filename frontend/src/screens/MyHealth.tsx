@@ -142,21 +142,24 @@ function BpChart({ data }: { data: { date: string; sbp: number | null; dbp: numb
         {grid.map((g) => (
           <g key={g}>
             <line x1="16" x2={W - 8} y1={y(g)} y2={y(g)} stroke="var(--line)" />
-            <text x="0" y={y(g) + 3} fontSize="8" fill="var(--muted)">{g}</text>
+            <text x="0" y={y(g) + 3.5} fontSize="10" fill="var(--muted)">{g}</text>
           </g>
         ))}
         {pick != null && <line x1={x(pick)} x2={x(pick)} y1="8" y2={H - 14} stroke="var(--muted)" strokeDasharray="2 2" />}
         {segs("sbp").map((d, i) => <path key={`s${data.length}-${i}`} d={d} pathLength={1} className={`bp-line${on ? " on" : ""}`} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
         {segs("dbp").map((d, i) => <path key={`d${data.length}-${i}`} d={d} pathLength={1} className={`bp-line${on ? " on" : ""}`} fill="none" stroke="var(--sage)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
         {dots && data.map((d, i) => d.sbp == null ? null : (
-          <g key={i} onClick={() => setPick(pick === i ? null : i)} style={{ cursor: "pointer" }}>
-            <rect x={x(i) - 6} y="0" width="12" height={H - 14} fill="transparent" />
+          <g key={i} onClick={() => setPick(pick === i ? null : i)} style={{ cursor: "pointer" }}
+            role="button" tabIndex={0} aria-label={`${d.date} ${d.sbp}/${d.dbp ?? "-"} mmHg`}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPick(pick === i ? null : i); } }}>
+            {/* 누르는 범위: 점 사이 간격만큼 (최소 12), 50·60대 손가락에 맞게 */}
+            <rect x={x(i) - Math.max(6, (W - 32) / Math.max(1, data.length - 1) / 2)} y="0" width={Math.max(12, (W - 32) / Math.max(1, data.length - 1))} height={H - 14} fill="transparent" />
             <circle cx={x(i)} cy={y(d.sbp)} r={pick === i ? 4 : 2.5} fill="var(--accent)" />
             {d.dbp != null && <circle cx={x(i)} cy={y(d.dbp)} r={pick === i ? 4 : 2.5} fill="var(--sage)" />}
           </g>
         ))}
         {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
-          <text key={i} x={x(i)} y={H - 2} fontSize="8" fill="var(--muted)" textAnchor="middle">{data[i].date}</text>
+          <text key={i} x={x(i)} y={H - 1} fontSize="10" fill="var(--muted)" textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}>{data[i].date}</text>
         ))}
       </svg>
       <p className="sub" style={{ margin: "4px 0 0", minHeight: 18 }} aria-live="polite">

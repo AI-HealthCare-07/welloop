@@ -14,8 +14,8 @@ import { forecastLdl } from "../logic/ldlForecast";
 import { useCountUp } from "./motion";
 
 /** 꼬리표와 별도로 늘 문장으로 보이는 두 가지: 검증되지 않은 연구용 모델의 값, 검사일 기준 3년 (REQ-PRED-006, #170 시윤님 리뷰) */
-export const FIXED_LINE = "검증되지 않은 연구용 모델이 계산한 값이에요. 3년은 앱을 쓴 날이 아니라 검사일부터 세요.";
-export const FIXED_TAGS = ["교육용 연구 계산", "진단 아님", "예방 효과 아님", "외부 점검(중국 CHARLS) 기준 미달", "한국인 검증 아님", "높게 나올 수 있음"];
+const FIXED_LINE = "검증되지 않은 연구용 모델이 계산한 값이에요. 3년은 앱을 쓴 날이 아니라 검사일부터 세요.";
+const FIXED_TAGS = ["교육용 연구 계산", "진단 아님", "예방 효과 아님", "외부 점검(중국 CHARLS) 기준 미달", "한국인 검증 아님", "높게 나올 수 있음"];
 
 /**
  * 교육용 AI 연구 계산 카드 (계산 대상 B만).

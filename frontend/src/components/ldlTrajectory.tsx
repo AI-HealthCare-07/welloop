@@ -1,8 +1,8 @@
 // 내 LDL 흐름 그래프 — 오늘 화면 맨 위 카드의 중심 (2026-12-10 멘토링: "이 화면이 앱의 95%").
 // - 회색 띠: 같은 나이 한국 여성의 LDL-C 범위 (국민건강영양조사 표, 모델 아님). 진한 띠 25~75번째, 옅은 띠 10~90번째, 점선 중앙값.
 // - 진한 점: 내 검사 값 (검사 당시 나이 위치). 검사가 여러 번이면 선으로 잇는다.
-// - forecast: 연구 모델이 나이별 LDL-C 값을 낼 때 그 선과 범위를 점선으로 그린다. 지금 v0.2는 확률만 내서 비워 두고,
-//   예시 화면(입력 전 미리보기)에서만 "예시" 표시와 함께 쓴다. 백분위를 그대로 이은 선을 예측처럼 그리지 않는다(멘토 지적).
+// - forecast: LDL 값 예측(ldl-forecast, DR-031)의 평균 흐름 선과 참고 범위 띠를 점선으로 그린다. 실제 결과는 FutureCard가,
+//   입력 전 미리보기는 "예시" 표시와 함께 쓴다. 백분위를 그대로 이은 선을 예측처럼 그리지 않는다(멘토 지적).
 // - 160은 기존 상담 안내 기준선. 색은 판정처럼 보이지 않게 중립색과 앱 강조색만.
 // - 세로축은 기본 70~210 mg/dL이고, 내 값·예측 범위가 벗어나면 그만큼 넓힌다 (끝에 붙여 그리면 실제 값과 위치가 어긋남, #170 시윤님 리뷰).
 import pctTables from "../data/ldl_pct_by_age_v2.json";
@@ -15,11 +15,11 @@ const AGES = Array.from({ length: 20 }, (_, i) => 40 + i); // 40~59 (표가 있�
 const PCTS: number[] = pctTables.percentiles; // 2~98
 const cut = (age: number, p: number) => (pctTables.pooled as Record<string, number[]>)[String(age)][PCTS.indexOf(p)];
 
-const W = 340, H = 210, PAD = { l: 34, r: 12, t: 22, b: 26 };
+const W = 340, H = 214, PAD = { l: 40, r: 12, t: 24, b: 28 };
 const BASE_Y0 = 70, BASE_Y1 = 210;
 
 /** 세로축 범위: 기본 70~210, 그릴 값이 벗어나면 20 단위로 넓힌다 */
-export function yRange(values: number[]): [number, number] {
+function yRange(values: number[]): [number, number] {
   const v = values.filter((n) => Number.isFinite(n));
   const lo = Math.min(BASE_Y0, ...v.map((n) => Math.floor((n - 10) / 20) * 20));
   const hi = Math.max(BASE_Y1, ...v.map((n) => Math.ceil((n + 10) / 20) * 20));
@@ -87,7 +87,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
         {fcLine.length > 1 && <path d={linePath(fcLine)} className="lt-fc-line" />}
         {fc.length > 0 && (
           <text x={x(fc[fc.length - 1].age)} y={y(fc[fc.length - 1].ldl) - 8} textAnchor="end" className="lt-fc-label">
-            {example ? "예시 예측" : "연구 모델 예측"} {fc[fc.length - 1].ldl}
+            {example ? "예시 흐름" : "평균 흐름"} {fc[fc.length - 1].ldl}
           </text>
         )}
 
@@ -96,7 +96,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
           <g key={`${p.age}-${i}`} className="lt-me">
             <circle cx={x(p.age)} cy={y(p.ldl)} r={6} />
             {i === pts.length - 1 && (
-              <text x={x(p.age) + (x(p.age) > W - 90 ? -10 : 10)} y={y(p.ldl) + (fc.length || y(p.ldl) < PAD.t + 20 ? 18 : -10)} textAnchor={x(p.age) > W - 90 ? "end" : "start"} className="lt-me-label">
+              <text x={x(p.age) + (x(p.age) > W - 90 ? -10 : 10)} y={y(p.ldl) + (fc.length || y(p.ldl) < PAD.t + 20 || (p.ldl < 160 && y(p.ldl) - y(160) < 28) ? 18 : -10)} textAnchor={x(p.age) > W - 90 ? "end" : "start"} className="lt-me-label">
                 {example ? "예시" : "내 검사"} {p.ldl}
               </text>
             )}
@@ -108,7 +108,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
         <span><i className="lt-sw lt-sw-me" />{example ? "예시 검사 값" : "내 검사 값"}</span>
         <span><i className="lt-sw lt-sw-band" />같은 나이 한국 여성 가운데 50%·80%</span>
         <span><i className="lt-sw lt-sw-med" />중앙값</span>
-        {fc.length > 0 && <span><i className="lt-sw lt-sw-fc" />{example ? "예시 예측" : "연구 모델 예측"}</span>}
+        {fc.length > 0 && <span><i className="lt-sw lt-sw-fc" />{example ? "예시 흐름" : "비슷한 조건의 평균 흐름 (연구 모델)"}</span>}
       </figcaption>
     </figure>
   );
