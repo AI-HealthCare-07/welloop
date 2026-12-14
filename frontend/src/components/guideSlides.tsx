@@ -3,8 +3,13 @@
 // - 내용은 data/checkupGuide.ts, 캡처는 src/assets/guide/<서비스 id>-<단계>.png. 캡처가 없으면 틀만 보이는 자리 표시를 그린다.
 // - 실제 화면 확인 전(checkedOn 없음)에는 그 사실을 표시한다.
 import { useRef, useState, type KeyboardEvent } from "react";
-import { GUIDE_SERVICES, type GuideService } from "../data/checkupGuide";
+import { GUIDE_SERVICES, type GuideMark, type GuideService } from "../data/checkupGuide";
+import { ResultSheetHint } from "./checkupViz";
 import "./checkupBig.css";
+
+type Step = GuideService["steps"][number];
+// 그림 가장자리(%)에 붙은 표시는 번호를 안쪽에 둔다. tools/welloop-guide-editor.html의 EDGE와 같게
+const EDGE = 7;
 
 // 캡처 파일을 이름으로 찾는다: "nhis-app-1.png" → 그 URL
 const SHOTS = import.meta.glob("../assets/guide/*.{png,jpg,jpeg,webp}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
@@ -13,17 +18,36 @@ const shotFor = (id: string, n: number): string | undefined => {
   return key ? SHOTS[key] : undefined;
 };
 
-// 캡처는 자르지 않고 원래 비율 그대로 보여 준다(#173 리뷰). 누를 곳 동그라미는 그림 크기 기준 %라 그림과 함께 커진다.
-function Shot({ src, alt, tap }: { src: string; alt: string; tap?: { x: number; y: number } }) {
+// 강조 표시 하나: 위치·크기 모두 그림 기준 %라 해상도·비율이 달라도 같은 자리에 놓인다
+function Mark({ m, n }: { m: GuideMark; n?: number }) {
+  const shape = m.shape === "circle" ? "circle" : "rect";
+  const edge = m.x < EDGE || m.y < EDGE ? " edge" : "";
   return (
-    <span className="gs-shot">
-      <img src={src} alt={alt} />
-      {tap && <span className="gs-tap" style={{ left: `${tap.x}%`, top: `${tap.y}%` }} />}
+    <span className={`gs-mark ${shape}${edge}`} style={{ left: `${m.x}%`, top: `${m.y}%`, width: `${m.w}%`, height: `${m.h}%` }}>
+      {n !== undefined && <b className="gs-mark-n">{n}</b>}
     </span>
   );
 }
 
-function Frame({ svc, n, tap }: { svc: GuideService; n: number; tap?: { x: number; y: number } }) {
+// 캡처는 자르지 않고 원래 비율 그대로 보여 준다(#173 리뷰). 표시는 그림 크기 기준 %라 그림과 함께 커진다.
+// marks가 있으면 여러 표시(번호는 생략 시 2개 이상일 때만), 없으면 예전 tap 동그라미 하나.
+function Shot({ src, alt, step }: { src: string; alt: string; step: Step }) {
+  const marks = step.marks ?? [];
+  const numbered = step.numbered ?? marks.length > 1;
+  return (
+    <span className="gs-shot">
+      <img src={src} alt={alt} />
+      {marks.length > 0 && (
+        <span aria-hidden="true">
+          {marks.map((m, i) => <Mark key={i} m={m} n={numbered ? i + 1 : undefined} />)}
+        </span>
+      )}
+      {marks.length === 0 && step.tap && <span className="gs-tap" style={{ left: `${step.tap.x}%`, top: `${step.tap.y}%` }} />}
+    </span>
+  );
+}
+
+function Frame({ svc, n, step }: { svc: GuideService; n: number; step: Step }) {
   const src = shotFor(svc.id, n);
   const zoom = useRef<HTMLDialogElement>(null);
   const alt = `${svc.name} ${n}단계 화면`;
@@ -49,17 +73,41 @@ function Frame({ svc, n, tap }: { svc: GuideService; n: number; tap?: { x: numbe
       {/* 작은 틀에서는 글자가 작을 수 있어 누르면 화면 가득 크게 본다 */}
       <button type="button" className={`gs-frame dev-${svc.device} zoomable`} onClick={() => zoom.current?.showModal()} aria-label={`${alt} 크게 보기`}>
         {chrome}
-        <span className="gs-screen has-img"><Shot src={src} alt={alt} tap={tap} /></span>
+        <span className="gs-screen has-img"><Shot src={src} alt={alt} step={step} /></span>
       </button>
       <span className="gs-zoom-hint" aria-hidden="true">눌러서 크게 보기</span>
       <dialog ref={zoom} className="gs-zoom" aria-label={`${alt} 크게 보기`} onClick={(e) => { if (e.target === e.currentTarget) zoom.current?.close(); }}>
         <div className="gs-zoom-body">
           {/* 스크롤은 바깥 상자에만: 동그라미 %가 보이는 상자가 아니라 그림 전체 기준이 되게 (#173 은지님 리뷰) */}
-          <div className="gs-zoom-scroll"><Shot src={src} alt={alt} tap={tap} /></div>
+          <div className="gs-zoom-scroll"><Shot src={src} alt={alt} step={step} /></div>
           <button type="button" className="primary" onClick={() => zoom.current?.close()}>닫기</button>
         </div>
       </dialog>
     </div>
+  );
+}
+
+// 결과지에서 볼 칸: 한꺼번에 정보가 많지 않게 접어 두고, 펼칠 때 그림을 그린다(펼칠 때마다 칸이 차례로 켜짐)
+function SheetHint() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="gs-sheet" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><b>결과지에서 볼 칸</b></summary>
+      {open && <ResultSheetHint />}
+    </details>
+  );
+}
+
+// 올리기가 안 될 때: PDF를 받아 올리는 경로(svc.pdf)에서만
+function UploadHelp() {
+  return (
+    <details className="gs-sheet">
+      <summary><b>올리기가 안 될 때</b></summary>
+      <ul className="plain" style={{ margin: "0 0 4px" }}>
+        <li>암호가 걸린 PDF는 비밀번호를 넣어야 열려요. 비밀번호는 파일을 여는 데만 쓰고 저장하지 않아요.</li>
+        <li>사진·PDF로 읽은 값은 확인 화면에서 고칠 수 있고, 읽지 못하면 직접 입력으로 넘어가요.</li>
+      </ul>
+    </details>
   );
 }
 
@@ -83,15 +131,13 @@ export function GuideSlides({ services = GUIDE_SERVICES }: { services?: GuideSer
         {services.map((s, i) => (
           <button key={s.id} role="tab" aria-selected={i === si} className={i === si ? "on" : ""} onClick={() => { setSi(i); setK(0); }}>
             {s.name}
-            <small>{s.pdf ? "PDF 받기 가능" : "조회만"}</small>
+            <small>{s.pdf ? "조회 · PDF 받기" : "조회만"}</small>
           </button>
         ))}
       </div>
-      <p className="gs-can">{svc.can}</p>
-      {!svc.checkedOn && <p className="gs-unchecked">메뉴 이름과 화면은 실제 서비스로 확인하는 중이에요. 조금 다를 수 있어요.</p>}
 
       <div className="gs-stage" key={`${svc.id}-${k}`}>
-        <Frame svc={svc} n={k + 1} tap={step.tap} />
+        <Frame svc={svc} n={k + 1} step={step} />
         <div className="gs-copy">
           <div className="gs-count" aria-hidden="true">
             {svc.steps.map((_, i) => <i key={i} className={i === k ? "on" : i < k ? "done" : ""} />)}
@@ -112,6 +158,8 @@ export function GuideSlides({ services = GUIDE_SERVICES }: { services?: GuideSer
         <button className="ghost" onClick={() => go(-1)} disabled={k === 0}>‹ 이전</button>
         <button className="primary" onClick={() => (last ? setK(0) : go(1))}>{last ? "처음부터 다시 보기" : "다음 ›"}</button>
       </div>
+      {svc.sheetHint && <SheetHint key={svc.id} />}
+      {svc.pdf && <UploadHelp key={`up-${svc.id}`} />}
     </div>
   );
 }
