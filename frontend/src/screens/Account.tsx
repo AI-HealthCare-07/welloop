@@ -58,7 +58,7 @@ export function Login() {
             <p className="sub" style={{ marginTop: 6, marginBottom: 0 }}>이메일을 다시 확인해 주세요. 탈퇴한 계정이라면 같은 이메일로 새로 가입할 수 있어요.</p>
           )}
           <div className="links" style={{ marginTop: 8 }}>
-            <button type="button" className="link" onClick={() => setMsg("비밀번호 재설정 메일 보내기는 백엔드 연결 후 동작해요 (POST /auth/password-reset/request).")}>비밀번호 찾기</button>
+            <button type="button" className="link" onClick={() => setMsg("비밀번호 재설정 메일 보내기는 아직 준비 중이에요.")}>비밀번호 찾기</button>
             <button type="button" className="link" onClick={() => nav("/signup")}>이메일로 가입하기</button>
           </div>
           {msg && <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>{msg}</p>}

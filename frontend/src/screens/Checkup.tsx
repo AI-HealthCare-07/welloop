@@ -159,6 +159,7 @@ export function CheckupInput() {
   const [saved, setSaved] = useState<string | null>(null);
   const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "sample" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
+  const [fromUpload, setFromUpload] = useState(false);
   const [pdfPw, setPdfPw] = useState("");
   const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(assessment.checkup));
   const [ack, setAck] = useState(false);
@@ -169,6 +170,9 @@ export function CheckupInput() {
   const recognize = (kind: "photo" | "pdf") => {
     // TODO(시윤·승환): ocr-extract 응답 { ldl, exam_date, tg_status, waist_cm, sbp, dbp }로 draft 채우기
     setNote(`${kind === "photo" ? "사진" : "PDF"} 인식은 아직 연결 전이에요. 값을 직접 넣어 주세요. 올린 파일은 저장하지 않았어요.`);
+    // 이전 검진 값을 미리 채워 두면 올린 결과지를 잘못 읽은 것처럼 보인다. 빈 칸에서 시작한다.
+    setDraft(toDraft(null));
+    setFromUpload(true);
     setStep("form");
   };
   const toConfirm = () => {
@@ -321,6 +325,11 @@ export function CheckupInput() {
       {step === "form" && (
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
+          {fromUpload && !live && (
+            <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => { setNote(null); setFromUpload(false); setStep("sample"); }}>
+              결과지를 읽는 모습은 예시 결과지로 볼 수 있어요 ›
+            </button>
+          )}
           <CheckupFields draft={draft} setDraft={setDraft} />
           {tried && <DraftChecks reject={v.reject} confirm={v.confirm} ack={ack} onAck={setAck} />}
           <button className="primary" style={{ width: "100%", marginTop: 12 }} onClick={toConfirm}>확인하기</button>

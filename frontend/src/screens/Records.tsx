@@ -191,13 +191,14 @@ function HomeBpCard() {
   const [sbp, setSbp] = useState("");
   const [dbp, setDbp] = useState("");
   const [typoOk, setTypoOk] = useState(false);
-  const [timing, setTiming] = useState<BpTiming | null>(null);
+  const [params] = useSearchParams();
+  // 혈압 쉼 카드의 "혈압 다시 재서 기록하기"로 오면 '방금'을 미리 골라 "다시 잰 값" 선택지가 바로 보이게 한다.
+  const [timing, setTiming] = useState<BpTiming | null>(() => (params.get("remeasure") === "1" ? "NOW" : null));
   const [pastDay, setPastDay] = useState<"1" | "2">("1");
   const [oldDate, setOldDate] = useState(addDays(t, -3));
   const [q1, setQ1] = useState<"YES" | "NO" | null>(null); // 고혈압 관련 증상
   const [q2, setQ2] = useState<"YES" | "NO" | null>(null); // 저혈압 관련 증상
   // 처음 잰 값인지, 1~2분 쉬고 다시 잰 값인지. 사용자가 고른다 (혈압 쉼 카드의 "혈압 다시 재서 기록하기"로 오면 다시 잰 값)
-  const [params] = useSearchParams();
   const [kind, setKind] = useState<"FIRST" | "RE">(() => (params.get("remeasure") === "1" ? "RE" : "FIRST"));
   const [result, setResult] = useState<BpResultState | null>(null);
 
