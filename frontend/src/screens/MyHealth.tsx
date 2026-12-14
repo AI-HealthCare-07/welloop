@@ -112,7 +112,12 @@ export default function MyHealth() {
 // 기록 없는 날은 선을 끊는다 (임의로 이어 그리지 않음, REQ-DASH-005)
 // 기간이 바뀌면 선을 왼쪽부터 다시 그린다. 점(30일 이하)을 누르면 그날 값을 보여 준다.
 function BpChart({ data }: { data: { date: string; sbp: number | null; dbp: number | null }[] }) {
-  const W = 300, H = 110, min = 60, max = 170;
+  // 세로축은 기본 60~170이고, 그보다 높거나 낮은 값이 있으면 넓힌다. 190/55·230 같은 안전 관련 값이 그래프 밖으로 나가지 않게.
+  const W = 300, H = 110;
+  const vals = data.flatMap((d) => [d.sbp, d.dbp]).filter((v): v is number => v != null);
+  const min = Math.min(60, Math.floor((Math.min(...vals, 60) - 5) / 10) * 10);
+  const max = Math.max(170, Math.ceil((Math.max(...vals, 170) + 5) / 10) * 10);
+  const grid = max >= 200 ? [80, 120, 160, 200] : [80, 120, 160];
   const [pick, setPick] = useState<number | null>(null);
   const on = useReveal([data.length]);
   useEffect(() => setPick(null), [data.length]);
@@ -134,7 +139,7 @@ function BpChart({ data }: { data: { date: string; sbp: number | null; dbp: numb
   return (
     <>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`최근 ${data.length}일 혈압`}>
-        {[80, 120, 160].map((g) => (
+        {grid.map((g) => (
           <g key={g}>
             <line x1="16" x2={W - 8} y1={y(g)} y2={y(g)} stroke="var(--line)" />
             <text x="0" y={y(g) + 3} fontSize="8" fill="var(--muted)">{g}</text>
