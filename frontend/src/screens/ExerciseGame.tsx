@@ -267,7 +267,7 @@ export default function ExerciseGame() {
           {pocket ? (
             <>
               {sensorOff && <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>📱 움직임 센서를 쓸 수 없어서 직접 기록으로 왔어요. 아이폰은 Safari를 완전히 닫았다 열면 다시 물어요.</p>}
-              <button className="link" style={{ padding: 0, marginTop: 6 }} onClick={() => { setReps(null); setPhase("pocket"); }}>개발용: 센서 없이 게임 화면 확인하기</button>
+              {!live && <button className="link" style={{ padding: 0, marginTop: 6 }} onClick={() => { setReps(null); setPhase("pocket"); }}>개발용: 센서 없이 게임 화면 확인하기</button>}
             </>
           ) : (
             <>

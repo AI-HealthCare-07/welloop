@@ -123,7 +123,7 @@ export function PocketRound({ roundSec, cue, onFinish, onStop }: Props) {
     req();
     const onVis = () => { if (document.visibilityState === "visible") req(); };
     document.addEventListener("visibilitychange", onVis);
-    return () => { document.removeEventListener("visibilitychange", onVis); void wake?.release().catch(() => {}); wake = null; speechSynthesis?.cancel(); };
+    return () => { document.removeEventListener("visibilitychange", onVis); void wake?.release().catch(() => {}); wake = null; window.speechSynthesis?.cancel(); }; // 없는 브라우저(일부 앱 안 브라우저)에서도 오류 없이
   }, []);
 
   // 5초 준비: 주머니에 넣고 서기
@@ -196,7 +196,7 @@ export function PocketRound({ roundSec, cue, onFinish, onStop }: Props) {
       <button className="pocket-hold" onPointerDown={holdStart} onPointerUp={holdEnd} onPointerLeave={holdEnd} onPointerCancel={holdEnd}>
         <i style={{ width: `${hold * 100}%` }} />길게 눌러 멈추기
       </button>
-      <div className="pocket-tip">1.5초 누르고 있으면 멈춰요</div>
+      <div className="pocket-tip">1.5초 누르고 있으면 멈춰요 · 불편하면 언제든 멈춰요</div>
     </div>
   );
 }
