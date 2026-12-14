@@ -47,7 +47,7 @@ export default function Records() {
         {bp ? (
           <Stat ico="♥" k={bp.date === t ? "혈압 (오늘)" : `혈압 (${shortLabel(bp.date)})`} v={`${bp.sbp}/${bp.dbp}`} u="mmHg" />
         ) : ck?.sbp != null ? (
-          <Stat ico="♥" k="혈압 (검진 수축기)" v={String(ck.sbp)} u="mmHg" />
+          <Stat ico="♥" k="혈압 (검진)" v={ck.dbp != null ? `${ck.sbp}/${ck.dbp}` : String(ck.sbp)} u="mmHg" />
         ) : (
           <Stat ico="♥" k="혈압" v="기록 없음" u="" />
         )}

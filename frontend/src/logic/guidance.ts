@@ -22,10 +22,12 @@ export function buildGuidance(a: Assessment, sex?: Sex): GuidanceItem[] {
   }
   // 검진 혈압은 지난 값이라 그 수치만으로 응급 판정·챌린지 제한을 하지 않는다. 일반 범위 밖이면 지금 다시 재 보도록,
   // 필요하면 상담하도록만 안내하고, 다시 잰 가정혈압에 SR-035 구간별 대응을 적용한다 (요구사항 담당 확인 2026-12-10).
-  // 검진 입력에 이완기 칸이 생기기 전(검진 입력 화면 담당 후속)에는 수축기만 보고, 이완기를 정상으로 추정하지 않는다.
-  const band = bpBand(c?.sbp);
-  if (band === "EXTREME_HIGH" || band === "VERY_HIGH" || band === "HIGH" || band === "ELEVATED") {
+  // 수축기·이완기를 함께 봐서 이완기만 높거나 낮은 경우와 고·저 동시 충족(#179)도 놓치지 않는다 (#185 리뷰).
+  const band = bpBand(c?.sbp, c?.dbp);
+  if (band === "EXTREME_HIGH" || band === "MIXED_EXTREME_HIGH" || band === "VERY_HIGH" || band === "HIGH" || band === "ELEVATED") {
     items.push({ icon: "warn", text: "검진 혈압이 높게 적혀 있어요. 지금 혈압을 다시 재서 기록해 보고, 필요하면 진료 상담을 받아 보세요." });
+  } else if (band === "MIXED") {
+    items.push({ icon: "warn", text: "검진 혈압이 위는 높고 아래는 낮게(또는 반대로) 적혀 있어요. 지금 혈압을 다시 재서 기록해 보고, 필요하면 진료 상담을 받아 보세요." });
   } else if (band === "LOW" || band === "EXTREME_LOW") {
     items.push({ icon: "warn", text: "검진 혈압이 낮게 적혀 있어요. 지금 혈압을 다시 재서 기록해 보고, 필요하면 진료 상담을 받아 보세요." });
   }
