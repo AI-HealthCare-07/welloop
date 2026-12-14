@@ -55,8 +55,3 @@ export function normCdf(z: number): number {
 export function over160ByYear(age: number, stage: Stage, ldl: number, years = FORECAST_YEARS): number[] {
   return raw(age, stage, ldl, years).map((r) => 1 - normCdf((CUT - (r.lo + r.hi) / 2) / ((r.hi - r.lo) / Z90)));
 }
-
-/** 예측 범위 위쪽이 160에 처음 닿는 나이 (없으면 null) */
-export function firstCrossAge(rows: ForecastRow[]): number | null {
-  return rows.find((r) => r.hi >= CUT)?.age ?? null;
-}
