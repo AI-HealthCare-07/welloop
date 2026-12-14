@@ -79,9 +79,12 @@ type Props = {
   onFinish: (reps: number) => void;
   /** 길게 눌러 중간에 멈춤 (판으로 세지 않는다) */
   onStop: () => void;
+  /** 5초 준비가 끝날 때까지 센서 값이 하나도 없음. 주면 판을 시작하지 않고 부른다 (직접 기록으로 보내기).
+   *  움직였는지 확인할 수 없는 판에 구슬을 주지 않기 위해서다 (설계서 5.2.2·6.6, #195 시윤님 리뷰) */
+  onNoSensor?: () => void;
 };
 
-export function PocketRound({ roundSec, cue, onFinish, onStop }: Props) {
+export function PocketRound({ roundSec, cue, onFinish, onStop, onNoSensor }: Props) {
   const [settle, setSettle] = useState(SETTLE_SEC);
   const [left, setLeft] = useState(roundSec);
   const [reps, setReps] = useState(0);
@@ -123,7 +126,7 @@ export function PocketRound({ roundSec, cue, onFinish, onStop }: Props) {
     req();
     const onVis = () => { if (document.visibilityState === "visible") req(); };
     document.addEventListener("visibilitychange", onVis);
-    return () => { document.removeEventListener("visibilitychange", onVis); void wake?.release().catch(() => {}); wake = null; window.speechSynthesis?.cancel(); }; // 없는 브라우저(일부 앱 안 브라우저)에서도 오류 없이
+    return () => { document.removeEventListener("visibilitychange", onVis); void wake?.release().catch(() => {}); wake = null; }; // 음성은 끊지 않는다: 끝 안내("한 판 끝!")가 화면이 닫히며 잘리지 않게
   }, []);
 
   // 5초 준비: 주머니에 넣고 서기
@@ -131,11 +134,12 @@ export function PocketRound({ roundSec, cue, onFinish, onStop }: Props) {
     if (settle === SETTLE_SEC) speak("오 초 뒤에 시작해요. 주머니에 넣고 서 주세요");
     if (settle <= 3 && settle >= 1) speak(["", "하나", "둘", "셋"][settle]);
     if (settle === 0) {
+      if (!gotMotion.current && onNoSensor) { speak("센서가 느껴지지 않아서 직접 기록으로 넘어갈게요"); onNoSensor(); return; }
       counter.current.resetStanding(); // 마지막 순간의 선 자세를 기준으로 (이후로는 직전 자세 기준)
       playingRef.current = true;
       lastRep.current = performance.now();
       tone(660, 0.15);
-      speak(gotMotion.current ? `운동을 시작합니다. ${cue}` : "센서가 느껴지지 않아요. 구령에 맞춰 천천히 해 주세요");
+      speak(gotMotion.current ? `운동을 시작합니다. ${cue}` : "개발용: 센서 없이 진행해요");
       return;
     }
     const t = setTimeout(() => setSettle(settle - 1), 1000);
@@ -170,7 +174,7 @@ export function PocketRound({ roundSec, cue, onFinish, onStop }: Props) {
     holdTimer.current = window.setInterval(() => {
       const p = Math.min(1, (performance.now() - t0) / HOLD_MS);
       setHold(p);
-      if (p >= 1) { holdEnd(); playingRef.current = false; onStop(); }
+      if (p >= 1) { holdEnd(); playingRef.current = false; window.speechSynthesis?.cancel(); onStop(); } // 멈출 때만 하던 말을 끊는다. window.을 붙여 음성 기능 없는 브라우저에서도 오류 없이
     }, 30);
   };
   const holdEnd = () => { if (holdTimer.current) clearInterval(holdTimer.current); holdTimer.current = null; setHold(0); };

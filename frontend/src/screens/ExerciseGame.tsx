@@ -72,7 +72,8 @@ export default function ExerciseGame() {
   // 주머니 게임은 시작 버튼을 눌러야 센서 권한·소리를 켤 수 있어서 항상 시작 카드부터
   const [phase, setPhase] = useState<Phase>(pocket || !cameraNoticeSeen ? "notice" : "camera");
   const [reps, setReps] = useState<number | null>(null); // 주머니 게임에서 센 횟수 (재미용)
-  const [sensorOff, setSensorOff] = useState(false);
+  const [sensorOff, setSensorOff] = useState<"denied" | "nodata" | null>(null); // 직접 기록으로 온 이유
+  const [devNoSensor, setDevNoSensor] = useState(false); // 개발용: 센서 없이 게임 화면 보기
   const [roundSec, setRoundSec] = useState(60);
   const [left, setLeft] = useState(60);
   const [count, setCount] = useState(3);
@@ -102,8 +103,8 @@ export default function ExerciseGame() {
   /** 주머니 게임 시작: 버튼을 누른 순간 아이폰 센서 권한을 묻고 소리를 켠다 */
   const startPocket = () => {
     primePocket().then((p) => {
-      if (p === "granted") { setReps(null); setPhase("pocket"); return; }
-      setSensorOff(true); setPhase("nocamera"); // 센서를 못 쓰면 직접 기록 (설계서 5.2.2)
+      if (p === "granted") { setReps(null); setDevNoSensor(false); setPhase("pocket"); return; }
+      setSensorOff("denied"); setPhase("nocamera"); // 센서를 못 쓰면 직접 기록 (설계서 5.2.2)
     });
   };
 
@@ -179,7 +180,7 @@ export default function ExerciseGame() {
       {phase === "notice" && pocket && (
         <div className="card">
           <h2>📱 주머니에 넣고 한 판</h2>
-          <Lines items={[["①", "시작을 누르고 휴대폰을 바지 앞주머니에"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 시작"], ["🔊", "횟수와 남은 시간은 소리로 알려 줘요"], ["🔒", "움직임 값은 저장·전송하지 않아요"]]} />
+          <Lines items={[["①", "시작을 누르고 휴대폰을 바지 앞주머니에"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 시작"], ["🔊", "횟수와 남은 시간은 소리로 알려 줘요"], ["🔒", "움직임 값은 저장·전송하지 않아요"], ["✋", "아프거나 어지러우면 바로 멈추고 쉬어요"]]} />
           <button className="primary" style={{ width: "100%", marginTop: 10 }} onClick={startPocket}>시작하기</button>
           <button className="link" style={{ width: "100%", marginTop: 8 }} onClick={() => setPhase("nocamera")}>센서 없이 직접 기록하기</button>
         </div>
@@ -224,6 +225,7 @@ export default function ExerciseGame() {
           cue="의자에 앉았다 일어나세요"
           onFinish={(n) => { setReps(n); finishRound(); }}
           onStop={() => setPhase("pain")}
+          onNoSensor={devNoSensor ? undefined : () => { setSensorOff("nodata"); setPhase("nocamera"); }}
         />
       )}
 
@@ -266,8 +268,10 @@ export default function ExerciseGame() {
           {apiErr && <div className="notice warn" style={{ marginTop: 8 }}><span>!</span><span>{apiErr}</span></div>}
           {pocket ? (
             <>
-              {sensorOff && <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>📱 움직임 센서를 쓸 수 없어서 직접 기록으로 왔어요. 아이폰은 Safari를 완전히 닫았다 열면 다시 물어요.</p>}
-              {!live && <button className="link" style={{ padding: 0, marginTop: 6 }} onClick={() => { setReps(null); setPhase("pocket"); }}>개발용: 센서 없이 게임 화면 확인하기</button>}
+              {sensorOff && <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>{sensorOff === "denied"
+                ? "📱 움직임 센서를 쓸 수 없어서 직접 기록으로 왔어요. 아이폰은 Safari를 완전히 닫았다 열면 다시 물어요."
+                : "📱 센서 값이 들어오지 않아서 직접 기록으로 왔어요. 기본 브라우저(Safari·Chrome)에서 다시 해 보세요."}</p>}
+              {!live && <button className="link" style={{ padding: 0, marginTop: 6 }} onClick={() => { setReps(null); setDevNoSensor(true); setPhase("pocket"); }}>개발용: 센서 없이 게임 화면 확인하기</button>}
             </>
           ) : (
             <>
