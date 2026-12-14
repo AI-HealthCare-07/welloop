@@ -29,7 +29,7 @@ export function yRange(values: number[]): [number, number] {
 export function LdlTrajectory({ points, forecast, example = false, span = [40, 59] }: {
   points: LdlPoint[];
   forecast?: ForecastPoint[];
-  /** 가로축 나이 범위 (기본 40~59). 앞으로 5년 카드는 검사 나이~예측 끝 나이만 크게 본다 */
+  /** 가로축 나이 범위 (기본 40~59). 검사일부터 3년 카드는 검사 나이~예측 끝 나이만 크게 본다 */
   span?: [number, number];
   /** 입력 전 미리보기: 값이 예시라는 표시를 그래프 안에 넣는다 */
   example?: boolean;

@@ -12,7 +12,7 @@ from scipy.stats import norm
 from ai_worker.risk_model import ldl_forecast as lf
 
 OUT = Path(__file__).with_name("ldl_forecast_expected.json")
-YEARS = 5  # src/logic/ldlForecast.ts FORECAST_YEARS와 같게
+YEARS = 3  # src/logic/ldlForecast.ts FORECAST_YEARS와 같게 (검사일부터 3년, #178)
 Z90 = norm.ppf(0.9) - norm.ppf(0.1)
 
 
