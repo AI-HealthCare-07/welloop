@@ -73,7 +73,9 @@ export function BackToClass() {
 }
 
 /**
- * 교실·챌린지 화면에 보이는 진행. 금연은 이번 주(월~일) 출석일 ÷ 7일로 보여 준다.
+ * 교실·챌린지 화면에 보이는 진행. 금연은 이번 주(월~일) 출석일 ÷ 기록한 날로 보여 준다.
+ * 기록하지 않은 날은 분자·분모에서 빼서 미달성으로 치지 않는다 (REQ-CHAL-006, 설계서 6.2 STREAK, #161 리뷰).
+ * 기록이 하루도 없으면 rate는 null (0%가 아님, REQ-DASH-005).
  * 개근·정근 계산과 구슬은 그대로다. 서버 모드는 날짜별 출석 조회 API가 없어 이 기기에 남긴 기록만 센다.
  */
 export function useBoardProgress(): (code: Code) => WeeklyProgress {
@@ -81,8 +83,11 @@ export function useBoardProgress(): (code: Code) => WeeklyProgress {
   const progress = useProgress();
   return (code) => {
     if (code !== "SMK-10") return progress(code);
-    const days = weekKeys().filter((d) => logs.smoking[d] === "NO_SMOKE").length;
-    return { value: days, target: 7, rate: days / 7, label: `${days}일 출석 / 주 7일` };
+    const week = weekKeys();
+    const days = week.filter((d) => logs.smoking[d] === "NO_SMOKE").length;
+    const recorded = week.filter((d) => logs.smoking[d]).length;
+    if (!recorded) return { value: 0, target: null, rate: null, label: "이번 주 기록 전" };
+    return { value: days, target: recorded, rate: days / recorded, label: `${days}일 출석 / 기록한 ${recorded}일` };
   };
 }
 
