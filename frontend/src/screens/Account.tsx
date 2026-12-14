@@ -85,7 +85,7 @@ const labels: Record<keyof NotificationSettings, string> = {
 export function Settings() {
   const nav = useNavigate();
   const { auth, logout, assessment, update, setAssessment, setLogs, setSelected, setJar, profile, setProfile, notificationSettings: ns, setNotificationSettings, resetAll, live, sv, restricted, server } = useApp();
-  const [confirm, setConfirm] = useState<"withdraw" | "reset" | null>(null);
+  const [confirm, setConfirm] = useState<"withdraw" | "reset" | "blank" | null>(null);
   const req = useAsync();
   // 건강정보 동의 철회 (REQ-AUTH-005, SR-037): 사전 파기 안내 → 확인 → 건강정보·파생정보 파기, 계정은 유지. 재동의 시 새로 입력.
   const [consentStep, setConsentStep] = useState<"confirm-withdraw" | "withdrawn" | "reconsented" | null>(null);
@@ -293,12 +293,15 @@ export function Settings() {
           </form>
         ) : confirm ? (
           <div className="notice warn" style={{ alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ flex: 1 }}>{confirm === "withdraw" ? "탈퇴하면 기록이 모두 지워지고 되돌릴 수 없어요." : "이 브라우저에 저장된 프로토타입 데이터를 처음 상태로 돌릴까요?"}</span>
-            <button className="pill on" onClick={() => { resetAll(); nav("/"); }}>{confirm === "withdraw" ? "탈퇴하기 (데모)" : "초기화"}</button>
+            <span style={{ flex: 1 }}>{confirm === "withdraw" ? "탈퇴하면 기록이 모두 지워지고 되돌릴 수 없어요."
+              : confirm === "blank" ? "가짜 기록·검진 값 없이 빈 새 사용자로 시작할까요? 로그인 화면부터 다시 해요."
+              : "이 브라우저에 저장된 프로토타입 데이터를 처음 상태(예시 기록이 들어 있는 가짜 사용자)로 돌릴까요?"}</span>
+            <button className="pill on" onClick={() => { resetAll({ blank: confirm === "blank" }); nav("/"); }}>{confirm === "withdraw" ? "탈퇴하기 (데모)" : confirm === "blank" ? "새로 시작" : "초기화"}</button>
             <button className="pill" onClick={() => setConfirm(null)}>취소</button>
           </div>
         ) : (
           <div className="links">
+            {!live && <button className="link" onClick={() => setConfirm("blank")}>새 사용자로 시작 (시연용)</button>}
             <button className="link" onClick={() => setConfirm("reset")}>프로토타입 데이터 초기화</button>
             <button className="link" onClick={() => setConfirm("withdraw")}>회원 탈퇴</button>
           </div>
