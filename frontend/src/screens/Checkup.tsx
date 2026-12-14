@@ -7,9 +7,8 @@ import { addDays, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
-import { ReadScope, ResultSheetHint, TgPath } from "../components/checkupViz";
-import { GuideSlides } from "../components/guideSlides";
-import { ART, MethodBody, StageBar, fileCardKeys } from "../components/checkupBig";
+import { GuideSlides, SheetHint } from "../components/guideSlides";
+import { ART, MethodBody, fileCardKeys } from "../components/checkupBig";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
 import type { ReportDetail } from "../api/types";
@@ -62,7 +61,6 @@ export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDra
         options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
         value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
       />
-      {draft.ldl.trim() && <TgPath value={draft.tg_status} />}
       <div className="grid2" style={{ marginTop: 12 }}>
         <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist} onChange={(e) => setDraft({ ...draft, waist: e.target.value })} /></label>
       </div>
@@ -122,26 +120,35 @@ export function CheckupConfirm({ value, onSave, onEdit }: { value: Checkup; onSa
   );
 }
 
+/** 검진 결과 저장 항목 안내 (검진 결과 넣기 화면 하단). checkup_records 저장 칸과 같게 유지한다 (SR-039, REQ-ASMT-008) */
+function StoreScope() {
+  return (
+    <div className="ck-store" role="note">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6L12 3Z" />
+        <path d="m8.8 12.2 2.2 2.2 4.3-4.4" />
+      </svg>
+      <div>
+        <b>검진 결과 저장 항목 안내</b>
+        <p>LDL 콜레스테롤, 중성지방(400 mg/dL 미만 여부), 허리둘레, 혈압, 검사일만 저장해요.</p>
+        <p>이름, 주민등록번호, 주소, 병원 정보는 저장하지 않아요.</p>
+      </div>
+    </div>
+  );
+}
+
 /** 검진 결과 조회·발급·등록 안내 (REQ-ASMT-010). 초기 평가와 검진 결과 입력 화면에서 같이 쓰고, 언제든 다시 펼쳐 볼 수 있다. */
 export function CheckupGuide() {
   return (
     <div className="card" style={{ marginTop: 12 }}>
       <h2>결과지가 없나요?</h2>
       <p className="sub" style={{ margin: "0 0 8px", lineHeight: 1.6 }}>
-        이미 쓰고 있는 곳에서 조회하면 돼요. 검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
+        아래 중 편한 곳에서 조회해요. 검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
       </p>
       {/* 한 화면에 한 단계: 실제 화면 캡처 자리 + 누를 메뉴 + 큰 글씨 (내용은 data/checkupGuide.ts, 시윤님 정리 예정) */}
       <GuideSlides />
-      {/* 2026-12-10: 결과지에서 볼 칸은 접지 않고 그림으로 보여 준다 */}
-      <p style={{ margin: "12px 0 0", fontWeight: 700, fontSize: 13 }}>결과지에서 볼 칸</p>
-      <ResultSheetHint />
-      <details style={{ borderTop: "1px dashed var(--line)", padding: "8px 0 0", marginTop: 8 }}>
-        <summary style={{ cursor: "pointer" }}><b>올리기가 안 될 때</b></summary>
-        <ul className="plain" style={{ margin: "8px 0 0" }}>
-          <li>암호가 걸린 PDF는 비밀번호를 넣어야 열려요. 비밀번호는 파일을 여는 데만 쓰고 저장하지 않아요.</li>
-          <li>사진·PDF로 읽은 값은 확인 화면에서 고칠 수 있고, 읽지 못하면 직접 입력으로 넘어가요.</li>
-        </ul>
-      </details>
+      {/* 결과지에서 볼 칸은 나의건강기록 탭에서만 접힌 상태로 보여 준다(guideSlides.tsx SheetHint) */}
+      {/* "올리기가 안 될 때"는 PDF를 받는 탭(홈페이지·25시)에서만 보여 준다(guideSlides.tsx UploadHelp) */}
       <p className="sub" style={{ margin: "8px 0 0" }}>메뉴 이름은 각 서비스 사정에 따라 바뀔 수 있어요.</p>
     </div>
   );
@@ -208,45 +215,42 @@ export function CheckupInput() {
     );
   }
 
-  // 확인 화면은 아직 저장 전이라 "값 확인", 저장을 마치면 세 칸 모두 ✓ (#171 명석님 리뷰)
-  const stage: 0 | 1 | 2 | 3 = saved ? 3 : step === "confirm" || step === "form" ? 1 : 0;
   return (
     <div className="ck-big">
       <h1>검진 결과 넣기</h1>
-      <StageBar at={stage} />
       {step === "pick" && (
         <>
           {/* 2026-12-10 멘토링: 50·60대가 보기 쉽게 큰 그림 카드 + 순서대로 켜지는 단계. 흐름·저장은 그대로 */}
-          <p className="ck-lead">건강검진 결과지의 <b>LDL 콜레스테롤</b>과 같은 검사의 <b>중성지방</b>(400 미만인지)을 확인해 주세요. 편한 방법을 골라요.</p>
+          <p className="ck-lead">건강검진 결과를 등록해 주세요.<br />편한 방법을 선택해 주세요.</p>
           <div className="ck-methods">
             {assessment.consent_image_processing ? (
               <>
+                {/* 2026-12-14: PDF 올리기를 맨 위(강조)로 */}
                 <label className="ck-method main" {...fileCardKeys}>
-                  <MethodBody art={ART.photo} title="결과지 사진 찍기" desc="종이 결과지를 찍거나 사진을 올려요" steps={["찍기", "자동으로 읽기", "값 확인"]} />
-                  <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files?.length) recognize("photo"); e.target.value = ""; }} />
+                  <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={["PDF 선택", "비밀번호 입력", "결과 확인", "등록"]} />
+                  <input type="file" accept="application/pdf" hidden onChange={(e) => { if (e.target.files?.length) setStep("pdfpw"); e.target.value = ""; }} />
                 </label>
                 <label className="ck-method" {...fileCardKeys}>
-                  <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={["PDF 고르기", "비밀번호", "자동으로 읽기", "값 확인"]} />
-                  <input type="file" accept="application/pdf" hidden onChange={(e) => { if (e.target.files?.length) setStep("pdfpw"); e.target.value = ""; }} />
+                  <MethodBody art={ART.photo} title="결과지 사진 찍기" desc="종이 결과지를 찍거나 사진을 올려요" steps={["결과지 촬영", "결과 확인", "등록"]} />
+                  <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files?.length) recognize("photo"); e.target.value = ""; }} />
                 </label>
               </>
             ) : (
               <button className="ck-method main" onClick={() => setStep("imgconsent")}>
-                <MethodBody art={ART.photo} title="사진·PDF로 넣기" desc="결과지를 찍거나 PDF를 올리면 자동으로 읽어요" steps={["올리기", "자동으로 읽기", "값 확인"]} />
+                <MethodBody art={ART.photo} title="사진·PDF로 넣기" desc="결과지를 찍거나 PDF를 올리면 자동으로 읽어요" steps={["파일 선택", "결과 확인", "등록"]} />
               </button>
             )}
             <button className="ck-method" onClick={() => setStep("form")}>
-              <MethodBody art={ART.type} title="직접 적기" desc="결과지를 보면서 숫자를 칸에 적어요" steps={["숫자 적기", "값 확인"]} />
+              <MethodBody art={ART.type} title="직접 적기" desc="결과지를 보면서 숫자를 칸에 적어요" steps={["수치 입력", "결과 확인", "등록"]} />
             </button>
             {/* 시연용: 결과지 인식 연결 전에도 흐름을 보여 준다. 가짜 데이터 모드에서만 보인다. */}
             {!live && (
               <button className="ck-method" onClick={() => setStep("sample")}>
-                <MethodBody art={ART.sample} title="예시 결과지로 해 보기" badge="시연용" desc="가상 결과지로 어떻게 읽는지 미리 봐요" steps={["예시 보기", "읽은 값 채우기", "값 확인"]} />
+                <MethodBody art={ART.sample} title="예시 결과지로 해 보기" badge="시연용" desc="가상 결과지로 어떻게 읽는지 미리 봐요" steps={["예시 보기", "결과 확인", "등록"]} />
               </button>
             )}
           </div>
-          {/* 읽는 범위 칩 (결과지 처리 동의와 같은 범위, REQ-ASMT-008) */}
-          <div style={{ marginTop: 14 }}><ReadScope /></div>
+          {/* 2026-12-14 간소화: 읽는 범위 칩은 빼고, 조회 방법 안내를 등록 방법 카드 바로 아래에 둔다. 저장 범위는 화면 아래 StoreScope */}
           <CheckupGuide />
           {live ? (
             server.checkupItems.length > 0 && (
@@ -272,6 +276,7 @@ export function CheckupInput() {
               </ul>
             </div>
           )}
+          <StoreScope />
         </>
       )}
 
@@ -324,8 +329,13 @@ export function CheckupInput() {
       )}
 
       {step === "form" && (
+        <>
+        {/* 2026-12-14: 다른 방법 고르기를 위로, 크게 */}
+        <button type="button" className="ck-back" onClick={() => { setNote(null); setFromUpload(false); setTried(false); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
+          <p className="ck-lead" style={{ fontSize: 15 }}>결과지의 <b>LDL 콜레스테롤</b>과 같은 검사의 <b>중성지방</b>이 400 mg/dL 미만인지 확인해서 넣어 주세요.</p>
+          <SheetHint />
           {fromUpload && !live && (
             <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => { setNote(null); setFromUpload(false); setStep("sample"); }}>
               결과지를 읽는 모습은 예시 결과지로 볼 수 있어요 ›
@@ -334,8 +344,8 @@ export function CheckupInput() {
           <CheckupFields draft={draft} setDraft={setDraft} />
           {tried && <DraftChecks reject={v.reject} confirm={v.confirm} ack={ack} onAck={setAck} />}
           <button className="primary" style={{ width: "100%", marginTop: 12 }} onClick={toConfirm}>확인하기</button>
-          <button className="link" style={{ marginTop: 10 }} onClick={() => { setNote(null); setFromUpload(false); setTried(false); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         </div>
+        </>
       )}
 
       {step === "confirm" && !saved && <CheckupConfirm value={v.value} onSave={() => save()} onEdit={() => setStep("form")} />}
