@@ -148,7 +148,8 @@ export function PocketRound({ roundSec, cue, onFinish, onStop, onNoSensor }: Pro
 
   // 1분 한 판
   useEffect(() => {
-    if (!playing) return;
+    // 준비 효과가 판을 시작했을 때만 (센서 값이 없어 직접 기록으로 넘어가는 순간에는 돌지 않게, #195 태은님 리뷰)
+    if (!playing || !playingRef.current) return;
     if (left === 0) {
       playingRef.current = false;
       tone(523, 0.15); setTimeout(() => tone(784, 0.25), 160);
