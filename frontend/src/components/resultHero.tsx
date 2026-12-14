@@ -18,7 +18,7 @@ export const FIXED_LINE = "검증되지 않은 연구용 모델이 계산한 값
 export const FIXED_TAGS = ["교육용 연구 계산", "진단 아님", "예방 효과 아님", "외부 점검(중국 CHARLS) 기준 미달", "한국인 검증 아님", "높게 나올 수 있음"];
 
 /** 교육용 AI 연구 계산 카드 (계산 대상 B만). 내 검사 결과 카드 아래쪽에 둔다 (2026-12-10 사용자 의견: 교육용 계산은 더 아래로) */
-export function ResultHero({ probability, examDate, modelVersion, unstable, details }: {
+export function ResultHero({ probability, examDate, modelVersion, unstable, details, embedded = false }: {
   /** 0~1 */
   probability: number;
   examDate: string | null;
@@ -27,12 +27,14 @@ export function ResultHero({ probability, examDate, modelVersion, unstable, deta
   unstable?: boolean;
   /** 자세히 보기 안에 넣을 내용 (넣은 값·SHAP·원문 안내) */
   details?: ReactNode;
+  /** LDL 추이 카드(futureCard) 안에 넣을 때: 카드 테두리 없이 (#178 4절, 숫자 하나) */
+  embedded?: boolean;
 }) {
   const p = probability * 100;
   const shown = useCountUp(p);
   return (
-    <div className="card">
-      <h2 style={{ margin: "0 0 6px" }}>교육용 AI 연구 계산 (3년)</h2>
+    <div className={embedded ? "hero-embedded" : "card"}>
+      {embedded ? <h3 style={{ margin: "0 0 4px" }}>교육용 AI 연구 계산 (3년)</h3> : <h2 style={{ margin: "0 0 6px" }}>교육용 AI 연구 계산 (3년)</h2>}
       <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
       <p className="hero-say">
         검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.

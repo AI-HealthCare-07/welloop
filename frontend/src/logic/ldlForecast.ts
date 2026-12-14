@@ -15,7 +15,7 @@ export type ForecastRow = { age: number; ldl: number; lo: number; hi: number };
 const STAGES = ["early", "late", "post"] as const;
 const Z90 = 2 * 1.2815515655446004; // 표준정규 10~90번째 폭
 export const FORECAST_VERSION: string = model.version;
-export const FORECAST_YEARS = 5; // 화면에 보이는 기간 (큰 숫자 "5년 뒤"와 맞춤)
+export const FORECAST_YEARS = 3; // 화면에 보이는 기간: LDL-C 검사일부터 3년 (채택 권고안 #178, 3년 확률 모델과 같은 기간·기준점)
 export const CUT = 160; // 기존 상담 안내 기준
 
 /** 예측을 낼 수 있는 입력인지 (학습 범위: 검사 당시 만 42~56세, LDL-C 25 이상 160 미만, 폐경 단계 판정됨) */
@@ -51,7 +51,7 @@ export function normCdf(z: number): number {
   return z >= 0 ? (1 + e) / 2 : (1 - e) / 2;
 }
 
-/** 해마다 160 이상일 가능성(추정, 0~1). 오차 10~90번째 범위를 정규분포로 본다 */
+/** (화면 미사용, #178 병행 규칙 1 — 값 예측 확률은 쓰지 않는다. 파이썬 일치 검사용으로만 남김) 해마다 160 이상일 가능성(추정, 0~1). 오차 10~90번째 범위를 정규분포로 본다 */
 export function over160ByYear(age: number, stage: Stage, ldl: number, years = FORECAST_YEARS): number[] {
   return raw(age, stage, ldl, years).map((r) => 1 - normCdf((CUT - (r.lo + r.hi) / 2) / ((r.hi - r.lo) / Z90)));
 }
