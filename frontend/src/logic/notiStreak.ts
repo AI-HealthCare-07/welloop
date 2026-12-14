@@ -64,6 +64,15 @@ export function hasAnyRecord(logs: PracticeLogs, d: string): boolean {
 export const lastWeek = (base = todayKey()) => weekKeys(addDays(base, -7));
 
 /**
+ * day(YYYY-MM-DD)보다 앞선 날에 남긴 기록이 하나라도 있는지.
+ * 막 가입한 사용자에게 지난주 요약 알림이나 예시 주간 달성률(목업)을 보여 주지 않으려고 쓴다 (2026-12-14 시연 흐름 점검).
+ */
+export function hasHistoryBefore(logs: PracticeLogs, day: string): boolean {
+  const byDay = [logs.rounds, logs.manualExercise, logs.diet, logs.smoking, logs.homeBp, logs.meals, logs.waistLog];
+  return byDay.some((m) => !!m && Object.keys(m).some((k) => k < day));
+}
+
+/**
  * 연속 주 (설계서 6.4, REQ-GAME-001): 전체 주간 달성률 60% 이상인 주가 이어진 횟수.
  * 이번 주는 진행 중이라 60%를 넘었을 때만 더하고, 아직이면 지난주부터 센다.
  * 미집계 주·60% 미만 주에서 멈춘다. best는 최근 26주 안 최고 기록.

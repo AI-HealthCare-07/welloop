@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { challengeIcon } from "./ChallengePicker";
 import { challenges, weeklyRates } from "../mocks/data";
-import { todayKey } from "../logic/dates";
+import { todayKey, weekKeys } from "../logic/dates";
+import { hasHistoryBefore } from "../logic/notiStreak";
 import { useApp } from "../state/AppState";
 import { useChallengeViews, useMarbles } from "../state/views";
 import { BackBar, BoardTitle, boardName, useBoardProgress } from "./Challenges";
@@ -12,7 +13,7 @@ import { ApiNotice, useAsync } from "../components/apiNotice";
 // 생활통지표 (설계서 v0.3 5.8, 6.6). 내 기록만 보여주고 다른 사람과 비교하지 않는다 (REQ-GAME-003).
 export function ReportCard() {
   const nav = useNavigate();
-  const { selectedChallenges, live, server, sv } = useApp();
+  const { selectedChallenges, logs, live, server, sv } = useApp();
   const views = useChallengeViews().filter((v) => selectedChallenges.includes(v.code));
   const m = useMarbles();
   const weeklyProgress = useBoardProgress(); // 교실 칠판과 같은 기준 (금연은 이번 주 출석일 ÷ 7일)
@@ -20,7 +21,8 @@ export function ReportCard() {
   const req = useAsync();
   // 서버 모드: 주간 달성률 이력은 대시보드(challenge_achievement_trends)에서, 단계 조정 제안은 GET /challenges/weekly-transition
   useEffect(() => { if (live && !server.dashboard) sv.loadDashboard().catch(() => { /* 없으면 빈칸 */ }); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rates = live ? weeklyRatesFromDashboard(server.dashboard) : weeklyRates;
+  // 목업 예시 달성률은 지난 기록이 있는 가짜 사용자에게만. 새 사용자로 시작하면 같은 주들을 기록 없음(빈칸)으로 둔다
+  const rates = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? weeklyRates : weeklyRates.map((w) => ({ ...w, rate: null }));
   const recorded = rates.filter((w) => w.rate != null).length;
   const suggestions = (server.transition?.items ?? []).filter((i) => i.suggestion_type && i.suggestion_type !== "MAINTAIN");
 
