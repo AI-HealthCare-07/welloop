@@ -106,8 +106,8 @@ export default function Today() {
           </div>
         )}
         <GuidanceCard items={guidance} />
-        {/* 교육용 AI 연구 계산은 검사 결과·건강관리 안내 아래로 (사용자 의견). B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
-        {/* 3년 확률은 위 LDL 추이 카드 안에 들어가 있으면 여기서 다시 보여 주지 않는다 (#178 4절: 숫자 하나, 접지 않음) */}
+        {/* 교육용 AI 연구 계산: LDL 추이 카드가 있으면 그 안에 들어가 있어(#178 4절, 숫자 하나·접지 않음) 여기서 다시 보여 주지 않는다.
+            추이 카드가 없을 때만 B는 큰 숫자 카드를 여기(검사 결과·건강관리 안내 아래, 사용자 의견)에, C·실패는 기존 조건 목록 */}
         {showCalc
           ? !showFuture && riskHero(false)
           : j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
