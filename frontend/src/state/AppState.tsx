@@ -110,7 +110,8 @@ interface AppState extends Persisted {
   markCameraNotice: () => void;
   markRead: (id: number) => void;
   setNotificationSettings: (s: NotificationSettings) => void;
-  resetAll: () => void;
+  /** 프로토타입: 처음 상태로. blank면 가짜 기록·검진 값 없이 빈 새 사용자로 (시연에서 가입부터 보여 줄 때) */
+  resetAll: (opts?: { blank?: boolean }) => void;
   markChallengeNotice: () => void;
 }
 
@@ -440,7 +441,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setS((cur) => ({ ...cur, readNotifications: [...new Set([...cur.readNotifications, id])] }));
     },
     setNotificationSettings: (notificationSettings) => patch({ notificationSettings }),
-    resetAll: () => { if (USE_MOCK) setS(initial()); else clearSession(); },
+    resetAll: (opts) => {
+      if (!USE_MOCK) { clearSession(); return; }
+      setS(opts?.blank ? { ...initial(), assessment: emptyAssessment(), selectedChallenges: [], logs: emptyLogs() } : initial());
+    },
     markChallengeNotice: () => patch({ challengeNoticeSeen: true }),
   };
 
