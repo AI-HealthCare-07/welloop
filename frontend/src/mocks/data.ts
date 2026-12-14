@@ -32,9 +32,9 @@ export const challenges: Challenge[] = [
     evidence: "G6·G7 신체활동 지침(주 150분 중강도 유산소)",
   },
   {
-    code: "ACT-12", title: "스쿼트", category: "ACTIVITY", type: "WEEKLY_DAYS", levels: [1, 2, 3], unit: "일",
-    game: { name: "딱지치기", prop: "🟥", posture: "STANDING" },
-    how: "1분 동안 자기 속도로 가볍게 앉았다 일어나요. 무릎이 발끝을 넘지 않게 얕게 앉아요.",
+    code: "ACT-12", title: "의자에 앉았다 일어나기", category: "ACTIVITY", type: "WEEKLY_DAYS", levels: [1, 2, 3], unit: "일",
+    game: { name: "딱지치기", prop: "🟥", posture: "CHAIR" },
+    how: "휴대폰을 바지 주머니에 넣고 1분 동안 튼튼한 의자에 앉았다 일어나요. 횟수는 소리로 알려 줘요. 무릎을 짚거나 팔걸이를 잡아도 돼요.",
     evidence: "G5 근력 운동 주 2일 이상",
   },
   {
