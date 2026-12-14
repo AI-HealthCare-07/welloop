@@ -1,7 +1,6 @@
 // 검진 결과 조회·PDF 받기 안내 슬라이드 (REQ-ASMT-010, 2026-12-10 멘토링: "50대 엄마가 보자마자 따라 할 수 있게").
 // - 한 화면에 한 단계: 실제 화면 캡처(휴대폰·브라우저 틀) + 누를 곳 동그라미 + 메뉴 경로 + 큰 글씨 한 문장.
-// - 내용은 data/checkupGuide.ts, 캡처는 src/assets/guide/<서비스 id>-<단계>.png. 캡처가 없으면 틀만 보이는 자리 표시를 그린다.
-// - 실제 화면 확인 전(checkedOn 없음)에는 그 사실을 표시한다.
+// - 내용은 data/checkupGuide.ts, 캡처는 src/assets/guide/<서비스 id>-<단계>.webp(png·jpg도 됨). 캡처가 없으면 틀만 보이는 자리 표시를 그린다.
 import { useRef, useState, type KeyboardEvent } from "react";
 import { GUIDE_SERVICES, type GuideMark, type GuideService } from "../data/checkupGuide";
 import { ResultSheetHint } from "./checkupViz";
@@ -87,8 +86,8 @@ function Frame({ svc, n, step }: { svc: GuideService; n: number; step: Step }) {
   );
 }
 
-// 결과지에서 볼 칸: 한꺼번에 정보가 많지 않게 접어 두고, 펼칠 때 그림을 그린다(펼칠 때마다 칸이 차례로 켜짐)
-function SheetHint() {
+// 결과지에서 볼 칸(나의건강기록 탭, 직접 적기 화면, 온보딩 검사 입력): 한꺼번에 정보가 많지 않게 접어 두고, 펼칠 때 그림을 그린다(펼칠 때마다 칸이 차례로 켜짐)
+export function SheetHint() {
   const [open, setOpen] = useState(false);
   return (
     <details className="gs-sheet" onToggle={(e) => setOpen(e.currentTarget.open)}>

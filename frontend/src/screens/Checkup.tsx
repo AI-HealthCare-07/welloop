@@ -7,8 +7,7 @@ import { addDays, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
-import { TgPath } from "../components/checkupViz";
-import { GuideSlides } from "../components/guideSlides";
+import { GuideSlides, SheetHint } from "../components/guideSlides";
 import { ART, MethodBody, fileCardKeys } from "../components/checkupBig";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
@@ -62,7 +61,6 @@ export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDra
         options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
         value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
       />
-      {draft.ldl.trim() && <TgPath value={draft.tg_status} />}
       <div className="grid2" style={{ marginTop: 12 }}>
         <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist} onChange={(e) => setDraft({ ...draft, waist: e.target.value })} /></label>
       </div>
@@ -229,26 +227,26 @@ export function CheckupInput() {
               <>
                 {/* 2026-12-14: PDF 올리기를 맨 위(강조)로 */}
                 <label className="ck-method main" {...fileCardKeys}>
-                  <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={["PDF 고르기", "비밀번호", "자동으로 읽기", "값 확인"]} />
+                  <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={["PDF 선택", "비밀번호 입력", "결과 확인", "등록"]} />
                   <input type="file" accept="application/pdf" hidden onChange={(e) => { if (e.target.files?.length) setStep("pdfpw"); e.target.value = ""; }} />
                 </label>
                 <label className="ck-method" {...fileCardKeys}>
-                  <MethodBody art={ART.photo} title="결과지 사진 찍기" desc="종이 결과지를 찍거나 사진을 올려요" steps={["찍기", "자동으로 읽기", "값 확인"]} />
+                  <MethodBody art={ART.photo} title="결과지 사진 찍기" desc="종이 결과지를 찍거나 사진을 올려요" steps={["결과지 촬영", "결과 확인", "등록"]} />
                   <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files?.length) recognize("photo"); e.target.value = ""; }} />
                 </label>
               </>
             ) : (
               <button className="ck-method main" onClick={() => setStep("imgconsent")}>
-                <MethodBody art={ART.photo} title="사진·PDF로 넣기" desc="결과지를 찍거나 PDF를 올리면 자동으로 읽어요" steps={["올리기", "자동으로 읽기", "값 확인"]} />
+                <MethodBody art={ART.photo} title="사진·PDF로 넣기" desc="결과지를 찍거나 PDF를 올리면 자동으로 읽어요" steps={["파일 선택", "결과 확인", "등록"]} />
               </button>
             )}
             <button className="ck-method" onClick={() => setStep("form")}>
-              <MethodBody art={ART.type} title="직접 적기" desc="결과지를 보면서 숫자를 칸에 적어요" steps={["숫자 적기", "값 확인"]} />
+              <MethodBody art={ART.type} title="직접 적기" desc="결과지를 보면서 숫자를 칸에 적어요" steps={["수치 입력", "결과 확인", "등록"]} />
             </button>
             {/* 시연용: 결과지 인식 연결 전에도 흐름을 보여 준다. 가짜 데이터 모드에서만 보인다. */}
             {!live && (
               <button className="ck-method" onClick={() => setStep("sample")}>
-                <MethodBody art={ART.sample} title="예시 결과지로 해 보기" badge="시연용" desc="가상 결과지로 어떻게 읽는지 미리 봐요" steps={["예시 보기", "읽은 값 채우기", "값 확인"]} />
+                <MethodBody art={ART.sample} title="예시 결과지로 해 보기" badge="시연용" desc="가상 결과지로 어떻게 읽는지 미리 봐요" steps={["예시 보기", "결과 확인", "등록"]} />
               </button>
             )}
           </div>
@@ -331,9 +329,13 @@ export function CheckupInput() {
       )}
 
       {step === "form" && (
+        <>
+        {/* 2026-12-14: 다른 방법 고르기를 위로, 크게 */}
+        <button type="button" className="ck-back" onClick={() => { setNote(null); setFromUpload(false); setTried(false); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
           <p className="ck-lead" style={{ fontSize: 15 }}>결과지의 <b>LDL 콜레스테롤</b>과 같은 검사의 <b>중성지방</b>이 400 mg/dL 미만인지 확인해서 넣어 주세요.</p>
+          <SheetHint />
           {fromUpload && !live && (
             <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => { setNote(null); setFromUpload(false); setStep("sample"); }}>
               결과지를 읽는 모습은 예시 결과지로 볼 수 있어요 ›
@@ -342,8 +344,8 @@ export function CheckupInput() {
           <CheckupFields draft={draft} setDraft={setDraft} />
           {tried && <DraftChecks reject={v.reject} confirm={v.confirm} ack={ack} onAck={setAck} />}
           <button className="primary" style={{ width: "100%", marginTop: 12 }} onClick={toConfirm}>확인하기</button>
-          <button className="link" style={{ marginTop: 10 }} onClick={() => { setNote(null); setFromUpload(false); setTried(false); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         </div>
+        </>
       )}
 
       {step === "confirm" && !saved && <CheckupConfirm value={v.value} onSave={() => save()} onEdit={() => setStep("form")} />}
