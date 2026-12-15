@@ -359,3 +359,21 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .comment-write textarea { width: 100%; resize: vertical; border: 1px solid #c9b991; border-radius: 4px; padding: 6px 8px; background: #fffdf6; color: #3b2f22; font-family: "Nanum Pen Script", cursive; font-size: 20px; }
 .comment-write div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .comment-write .primary { padding: 8px 16px; }
+
+/* 건강관리 리포트 인쇄·PDF로 저장 (REQ-RPT-003). 화면에서는 .print-only를 숨기고, 인쇄할 때는 .print-area만 남긴다. */
+.print-only { display: none; }
+@media print {
+  @page { size: A4; margin: 16mm; }
+  body { background: #fff; }
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; color: #000; }
+  .print-area .no-print { display: none; }
+  .print-only { display: block; }
+  .print-head { border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 12px; }
+  .print-head strong { display: block; font-size: 18pt; }
+  .print-head span { font-size: 10pt; }
+  .print-area .card, .print-area .notice { background: #fff; border: 1px solid #999; }
+  .print-area .ledger { font-size: 11pt; }
+  .print-area .ledger td { border-bottom-color: #bbb; padding: 6px 4px; }
+}

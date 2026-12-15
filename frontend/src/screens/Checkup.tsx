@@ -11,6 +11,7 @@ import { GuideSlides, SheetHint } from "../components/guideSlides";
 import { ART, MethodBody, fileCardKeys } from "../components/checkupBig";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
+import { exportReportPdf } from "../logic/reportExport";
 import type { ReportDetail } from "../api/types";
 import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 
@@ -368,11 +369,19 @@ export function Report() {
   const bp = bpSeries.filter((d) => d.sbp != null);
   const avg = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0) / xs.length);
   const rated = weeklyRates.filter((w) => w.rate != null);
+  const end = todayKey();
+  const periodLabel = { "1M": "1개월", "3M": "3개월", "6M": "6개월", "1Y": "1년" }[period];
 
   return (
-    <>
-      <h1>건강관리 리포트</h1>
-      <Segmented options={[{ value: "1M", label: "1개월" }, { value: "3M", label: "3개월" }, { value: "6M", label: "6개월" }, { value: "1Y", label: "1년" }]} value={period} onChange={setPeriod} />
+    <div className="print-area">
+      <div className="print-only print-head">
+        <strong>WELLOOP 건강관리 리포트</strong>
+        <span>기간 {periodLabel} ({addDays(end, -PERIOD_DAYS[period])} ~ {end}) · 출력일 {end}</span>
+      </div>
+      <h1 className="no-print">건강관리 리포트</h1>
+      <div className="no-print">
+        <Segmented options={[{ value: "1M", label: "1개월" }, { value: "3M", label: "3개월" }, { value: "6M", label: "6개월" }, { value: "1Y", label: "1년" }]} value={period} onChange={setPeriod} />
+      </div>
       <div className="notice" style={{ marginTop: 10 }}><span>ⓘ</span><span>내가 기록한 내용을 모은 의료진 상담용 참고 자료예요. 진단이나 평가가 아니에요.</span></div>
       {live ? <LiveReport period={period} /> : <div className="card">
         <table className="ledger plain-table">
@@ -387,8 +396,11 @@ export function Report() {
           </tbody>
         </table>
       </div>}
-      <button className="ghost" style={{ width: "100%" }} disabled title="REQ-RPT-003 P2 · TBD-024">PDF로 받기 (P2, 준비 중)</button>
-    </>
+      <div className="no-print">
+        <button className="ghost" style={{ width: "100%" }} onClick={exportReportPdf}>PDF로 받기 · 인쇄하기</button>
+        <p className="sub" style={{ margin: "6px 2px 0" }}>인쇄 창이 열리면 프린터를 <b>'PDF로 저장'</b>으로 바꿔 저장해 주세요. 파일은 이 기기에만 저장돼요.</p>
+      </div>
+    </div>
   );
 }
 
