@@ -105,7 +105,7 @@
 //
 // ===== 챌린지 설계 v0.3(PR #96)·프론트 프로토타입(PR #95) 정합 (2026-12-07) =====
 // 근거: 챌린지 설계서 v0.3 9장 ERD 요청. #96 머지 전이라 이 변경은 #96 머지 후 머지한다. 프로토타입(frontend/, v0.3 기준)과 대조해 빠진 것을 함께 정리
-// 1. MVP 챌린지 5개(DIT-10, ACT-11 제자리 걷기, ACT-12 스쿼트, ACT-13 앉아서 팔 들기, SMK-10). v0.2의 ACT-14 스트레칭·OUT-10·RST-11~13 챌린지 삭제
+// 1. MVP 챌린지 5개(DIT-10, ACT-11 제자리 걷기, ACT-12 의자에 앉았다 일어나기(v0.3 12/14 개정 전 스쿼트), ACT-13 앉아서 팔 들기, SMK-10). v0.2의 ACT-14 스트레칭·OUT-10·RST-11~13 챌린지 삭제
 //    (ACT-14 코드는 P2 앉아서 박수치기로 다시 씀). challenges 초기 데이터 메모 갱신, Challenge_category OUTDOOR·REST와 Goal_type TOOL·WEEKLY_COUNT는 값만 유지
 // 2. 운동 허용 범위: LIGHT_WALK_OK → ACT-11·13(LIGHT만, ACT-12는 MODERATE라 제외), SEATED_ONLY → ACT-13. ACT-12 goal_type WEEKLY_DAYS
 // 3. 집 운동 1분 한 판: exercise_logs.rounds(판 수) 추가, TIMER 기록 minutes = 판 수 × 1분(판 사이 쉰 시간 제외, 수정 불가·체감 강도와 횟수만 수정). WEEKLY_TOTAL·TIMER 메모의 "휴식 포함" 삭제,
@@ -242,6 +242,21 @@
 // 1. community_posts.title(varchar 40, NULL 허용) 추가. 제목만 또는 본문만 있는 글도 가능(둘 다 비면 거부).
 //    칸 추가 전 글은 NULL로 두고 화면에서 본문 첫 줄을 제목 자리에 보여 줌. 지운 글("삭제된 글")은 제목도 비움
 // 2. 글 목록 API에 sort=popular(좋아요 많은 순, 같으면 최신순) 추가 — 스키마 변경 없음, community_likes 개수로 정렬
+//
+// ===== 백엔드 PR #137 리뷰 후속·코드 정합 (2026-12-15) =====
+// 기준: app/models(Tortoise)와 마이그레이션 0~7. DB 컬럼 이름은 source_field로 ERD와 같으므로 이름은 그대로 둠
+// 1. 복합 PK → id bigint PK + 같은 컬럼 묶음 UNIQUE: notification_settings, determination_reasons, challenge_log_items,
+//    weekly_challenge_results, weekly_summaries, user_streaks(user_id UNIQUE), user_categories, sleep_logs (community_likes와 같은 방식)
+// 2. 마이그레이션에서 정한 varchar 길이 반영(users.email 40, challenges.code 10, model_versions.description 500 등 19개)
+// 3. Ref에 ON DELETE 규칙 표기(코드 기준). 사용자 소유 기록은 cascade, 종목·챌린지·모델 버전 참조는 restrict,
+//    challenges.updated_by·challenge_logs.exercise_log_id·model_determinations.checkup_record_id는 set null.
+//    users 행은 탈퇴해도 지우지 않으므로 실제 정리는 탈퇴 처리에서 함(아래 5). 판정 이력 cascade/set null 불일치는 TBD-018에서 정함.
+//    관리자·P2 테이블(admin_logs, push_subscriptions 등)은 미구현이라 표기하지 않음
+// 4. 코드에서 not null인 updated_at 15개에 not null 표기. notifications.template_code의 message_templates FK는 "MVP 미적용" 메모
+// 5. 메모만: "기타" 운동 행과 custom_name 필수 조건(마이그레이션 3), 탈퇴 시 이메일 익명화·동의 이력·알림 설정 삭제(users 행은 남김),
+//    제한 해제 당일은 실천 독려를 보내지 않음(User_challenge_status.SAFETY_HOLD 메모 "해제 다음 날부터"와 같음), 허리둘레 독려 MSG-065 생성 중지(#148 정합 6)
+// 6. 챌린지 설계서 v0.3(2026-12-14) 9장: ACT-12 이름을 "의자에 앉았다 일어나기"로, challenges.verify_method 예시에 SENSOR 추가(ACT-12는 SENSOR,TIMER).
+//    백엔드 초기 데이터(마이그레이션 2)의 챌린지 이름 변경은 백엔드 후속
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -416,7 +431,7 @@ enum Challenge_cycle {
 enum Goal_type {
   WEEKLY_DAYS [note: '주 N일 실천']
   WEEKLY_COUNT [note: '주 N회 실천 (하루 최대 1회). v0.3 MVP 사용 챌린지 없음(ACT-12 → WEEKLY_DAYS), 값만 유지']
-  WEEKLY_TOTAL [note: '주 N분 — 제자리 걷기(ACT-11) 판 시간(1판 = 1분, 판 사이 쉰 시간 제외. 스쿼트·팔 들기 판은 넣지 않음) + 운동 기록 중 유산소 10분 이상 기록. 강도와 관계없이 시간 그대로(고강도 2배 환산은 중강도 이상 운동 시간 집계에만) (ACT-11, 챌린지 설계서 v0.3 5.2·6.1)']
+  WEEKLY_TOTAL [note: '주 N분 — 제자리 걷기(ACT-11) 판 시간(1판 = 1분, 판 사이 쉰 시간 제외. 앉았다 일어나기·팔 들기 판은 넣지 않음) + 운동 기록 중 유산소 10분 이상 기록. 강도와 관계없이 시간 그대로(고강도 2배 환산은 중강도 이상 운동 시간 집계에만) (ACT-11, 챌린지 설계서 v0.3 5.2·6.1)']
   ONCE [note: '한 번 하면 끝 — 달성률 제외']
   EVENT_RATIO [note: '상황 있는 날 중 N% — 기록 없는 주는 미집계']
   TOOL [note: '도구형 — 판정·달성률·연속 기록·단계 조정 제외. 동시 진행 개수에도 넣지 않음. v0.3 MVP 사용 챌린지 없음(RST-13은 건강 기록으로), 값만 유지']
@@ -610,8 +625,8 @@ enum Log_level {
 
 Table users {
   user_id bigint [not null, note: 'users TBL id']
-  email varchar [unique, not null, note: '이메일 (IN-001, 인증 방식 TBD-027)']
-  password varchar [not null, note: '비밀번호 해시 (IN-002, SR-008)']
+  email varchar(40) [unique, not null, note: '이메일 (IN-001, 인증 방식 TBD-027). 탈퇴 시 deleted-{user_id}@… 익명 값으로 바꿔 같은 이메일로 다시 가입할 수 있게 함 (#137)']
+  password varchar(128) [not null, note: '비밀번호 해시 (IN-002, SR-008)']
   birth_date date [not null, note: '생년월일 (IN-007) — 만 19세 이상만 가입, 나이는 LDL-C 검사일 기준 산출, LDL-C·검사일이 없거나 유효기간 경과 시 현재 만 나이로 A 분기 잠정 판정 (IN-011). 정정 시 재판정 (REQ-AUTH-004)']
   sex Sex [not null, note: '성별 (IN-021) — 가입 시 여성/남성 필수 선택, 초기 평가에서 재사용·중복 수집 안 함 (REQ-AUTH-001, REQ-ASMT-001). 남성은 모델 적용 C(일반 건강관리는 이용 가능)']
   nickname varchar(12) [unique, note: '커뮤니티 표시 이름 (REQ-COMM-001) — 2~12자 한글·영문·숫자·밑줄, 커뮤니티 글·댓글 작성 전에 설정. 다른 화면에는 쓰지 않음, 탈퇴 시 null']
@@ -621,7 +636,7 @@ Table users {
   locked_until timestamp [note: '잠금 해제 시각 (임시 기준: 5회 실패 시 10분)']
   last_login_at timestamp [note: '마지막 로그인 일시 — 로그인(API 2·54) 성공 시 갱신. 2년 미접속 계정 삭제 기산일(없으면 created_at, REQ-AUTH-005·TBD-030), 관리자 활성 사용자 집계(API 55)']
   created_at timestamp [not null, note: '가입 일시']
-  updated_at timestamp [note: '수정 일시']
+  updated_at timestamp [not null, note: '수정 일시']
   withdrawn_at timestamp [note: '탈퇴 요청 일시 (파기 시점 TBD-030)']
 
   indexes {
@@ -648,7 +663,7 @@ Table consents {
   id bigint [not null, note: 'consents TBL id']
   user_id bigint [not null, note: '사용자 id']
   consent_type Consent_type [not null, note: '동의 종류']
-  document_version varchar [not null, note: '동의 문서 버전']
+  document_version varchar(20) [not null, note: '동의 문서 버전']
   agreed bool [not null, note: '동의(true)·거부/철회(false)']
   agreed_at timestamp [not null, note: '동의·철회 일시']
 
@@ -662,6 +677,7 @@ Table consents {
 // ===== 알림 설정 =====
 
 Table notification_settings {
+  id bigint [not null, note: 'notification_settings TBL id']
   user_id bigint [not null, note: '사용자 id']
   ntf_type Notification_type [not null, note: '알림 종류 (SERVICE_NOTICE는 행을 두지 않음 — 끌 수 없음)']
   ntf_enabled bool [not null, default: true, note: '켜기·끄기 (기본값은 REQ-NOTI 알림 유형표)']
@@ -673,10 +689,11 @@ Table notification_settings {
   ntf_flg_fri bool [not null, default: true, note: '금요일']
   ntf_flg_sat bool [not null, default: true, note: '토요일']
   ntf_flg_sun bool [not null, default: true, note: '일요일']
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
-    (user_id, ntf_type) [pk]
+    (id) [pk]
+    (user_id, ntf_type) [unique]
   }
   Note: 'v3.0: ntf_frequency 삭제 — 빈도는 정책으로 고정(하루 최대 2건, 미기록 7일 이상 주 1회, 28일 이상 중지, REQ-NOTI-006)'
 }
@@ -719,7 +736,7 @@ Table questionnaires {
   is_completed bool [not null, default: false, note: '작성 완료 여부 (중간 저장, REQ-ASMT-007)']
   completed_at timestamp [note: '작성 완료 일시']
   created_at timestamp [not null, note: '작성 시작 일시']
-  updated_at timestamp [note: '수정 일시']
+  updated_at timestamp [not null, note: '수정 일시']
 
   indexes {
     (id) [pk]
@@ -742,7 +759,7 @@ Table checkup_records {
   input_source Checkup_input_source [not null, note: '입력 경로 — 사진·PDF 원본·전체 인식 텍스트와 암호화 PDF 비밀번호는 저장하지 않음 (SR-039, REQ-ASMT-008)']
   confirmed_at timestamp [not null, note: '사용자 확인 시각 — 확인 전 값은 저장하지 않음 (REQ-ASMT-009)']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
     (id) [pk]
@@ -759,10 +776,10 @@ enum Record_change_type {
 Table record_change_logs {
   id bigint [not null, note: 'record_change_logs TBL id']
   user_id bigint [not null, note: '사용자 id']
-  record_table varchar [not null, note: '대상 테이블 (checkup_records, health_logs, blood_pressure_logs, sleep_logs, mrs_logs, meal_logs 등)']
+  record_table varchar(50) [not null, note: '대상 테이블 (checkup_records, health_logs, blood_pressure_logs, sleep_logs, mrs_logs, meal_logs 등)']
   record_id bigint [not null, note: '대상 행 id — FK 없음(삭제 후에도 메타데이터 유지)']
   change_type Record_change_type [not null, note: '수정·삭제 유형']
-  changed_fields varchar [note: '바뀐 항목 이름만 (예: ldl_cholesterol,tg_status) — 값은 남기지 않음']
+  changed_fields varchar(255) [note: '바뀐 항목 이름만 (예: ldl_cholesterol,tg_status) — 값은 남기지 않음']
   changed_at timestamp [not null]
   expires_at timestamp [not null, note: 'changed_at + 30일 — 지나면 파기 (REQ-LOG-005)']
 
@@ -781,7 +798,7 @@ Table health_logs {
   weight decimal(4,1) [note: '체중 kg (IN-063)']
   waist_size decimal(4,1) [note: '허리둘레 cm 실측만 (IN-063). 추정값 저장 금지 (DR-023)']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
     (id) [pk]
@@ -808,16 +825,18 @@ Table blood_pressure_logs {
 }
 
 Table sleep_logs {
+  id bigint [not null, note: 'sleep_logs TBL id']
   user_id bigint [not null, note: '사용자 id']
   log_date date [not null, note: '기록일']
   sleep_hours decimal(3,1) [note: '수면 시간 (IN-067, P1) — 잠든·일어난 시각이 모두 있을 때 그 차이로 계산. "잘게요"만 누른 상태는 null (API 39-1)']
   slept_at timestamp [note: '잠든 시각 (건강 기록 "잘게요" 버튼 또는 직접 입력, IN-067). 선택. v0.3에서 RST-13 챌린지가 아니라 건강 기록 (챌린지 설계서 v0.3 8장)']
   woke_at timestamp [note: '일어난 시각 ("일어났어요" 버튼 또는 직접 입력). 선택. slept_at보다 늦어야 함']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
-    (user_id, log_date) [pk]
+    (id) [pk]
+    (user_id, log_date) [unique]
   }
 }
 
@@ -839,7 +858,7 @@ Table mrs_logs {
   is_complete bool [not null, default: false, note: '11문항 모두 응답했는지']
   total_score smallint [note: '총점 0~44 — is_complete = true일 때만 계산, 미완료면 null (REQ-LOG-007)']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
     (id) [pk]
@@ -873,7 +892,7 @@ Table model_determinations {
   care_track Care_track [note: '예방·관리·진료 확인 대기 흐름']
   provision_status Provision_status [not null, default: 'NOT_APPROVED', note: '사용자 제공 승인 상태 — 분기와 별도 기록. 미승인은 C 사유가 아님 (REQ-PRED-002)']
   model_version varchar [note: 'B 분기일 때 적용 모델 버전 (DR-013). 입력 기준 날짜: LDL-C 검사일은 checkup_record_id, 폐경 단계는 questionnaire_id (REQ-PRED-011)']
-  policy_version varchar [not null, note: '적용 조건 정책 버전 (NFR-107)']
+  policy_version varchar(20) [not null, note: '적용 조건 정책 버전 (NFR-107)']
   determined_at timestamp [not null, note: '판정 일시']
 
   indexes {
@@ -884,19 +903,21 @@ Table model_determinations {
 }
 
 Table determination_reasons {
+  id bigint [not null, note: 'determination_reasons TBL id']
   determination_id bigint [not null, note: '판정 id']
   reason_code Reason_code [not null, note: '사유 코드 — 한 판정에 여러 개 가능']
 
   indexes {
-    (determination_id, reason_code) [pk]
+    (id) [pk]
+    (determination_id, reason_code) [unique]
   }
   Note: '사유별 안내 화면에 사용 (REQ-PRED-004, TBD-023)'
 }
 
 Table model_versions {
-  model_version varchar [not null, note: '모델 버전 (예: c3-logreg-v1)']
+  model_version varchar(50) [not null, note: '모델 버전 (예: c3-logreg-v1)']
   model_name Model_name [not null, note: '모델 구분']
-  description varchar [note: '학습 데이터·변수 요약. 버전에 묶이는 것: 계수, 표준화 기준값(학습 평균·표준편차), 국건영 백분위 표(연도) — 하나라도 바뀌면 새 버전 (DR-030, #102 C)']
+  description varchar(500) [note: '학습 데이터·변수 요약. 버전에 묶이는 것: 계수, 표준화 기준값(학습 평균·표준편차), 국건영 백분위 표(연도) — 하나라도 바뀌면 새 버전 (DR-030, #102 C)']
   created_at timestamp [not null]
 
   indexes {
@@ -924,43 +945,45 @@ Table risk_predictions {
 
 Table challenges {
   challenge_id bigint [not null, note: 'challenges TBL id']
-  code varchar [unique, not null, note: '챌린지 코드 (예: ACT-11). MVP 초기 데이터 5개는 테이블 Note 참고']
+  code varchar(10) [unique, not null, note: '챌린지 코드 (예: ACT-11). MVP 초기 데이터 5개는 테이블 Note 참고']
   category Challenge_category [not null, note: '카테고리']
   title varchar(20) [not null, note: '화면 이름 (20자 이내)']
-  description varchar [not null, note: '왜 하는지 한두 문장 — 문구 표준표 금지어 검사 (관리자 수정 가능)']
+  description varchar(255) [not null, note: '왜 하는지 한두 문장 — 문구 표준표 금지어 검사 (관리자 수정 가능)']
   challenge_cycle Challenge_cycle [not null, default: 'WEEKLY', note: '일간·주간 구분 (API 04·06 영역)']
   goal_type Goal_type [not null, note: '목표 유형']
   level_targets json [note: '1~3단계 목표값과 단위 (예: {"level_1": 60, "level_2": 100, "level_3": 150, "unit": "분"}). ONCE·TOOL은 null']
   intensity Intensity [note: '강도 (신체활동만)']
   is_core bool [not null, default: true, note: '핵심(true)·보조(false)']
   is_high_volume bool [not null, default: false, note: '운동량이 많은 챌린지 — 운동 제한 시 제외. v0.3 MVP 대상 없음(ACT-05 삭제), 컬럼만 유지']
-  recommend_rule varchar [note: '추천 조건 ID (예: R-ACT)']
+  recommend_rule varchar(20) [note: '추천 조건 ID (예: R-ACT)']
   safety_exclusion_rules json [note: '안전 제외 조건 배열 (예: ["PROHIBITED", "SEATED_ONLY", "UNKNOWN"] — Exercise_restriction 값). 관리자 변경·해제 불가 (REQ-ADMIN-007)']
-  clinical_guideline_ref varchar [note: '근거 지침 (챌린지 설계서 11장 근거 ID, 예: G1)']
-  source_label varchar [note: '챌린지 안내서에 보여줄 출처 문구. 챌린지 화면·추천 카드에는 쓰지 않음 (챌린지 설계서 v0.3 1.2, REQ-CHAL-010 변경 요청·TBD-025). 연구 자료는 "참고:"로 시작']
-  verify_method varchar [note: '실천 확인 방식 목록 (예: CAMERA,TIMER,BUTTON). 버튼·직접 입력은 항상 포함. 집 운동은 카메라 게임 + 1분 타이머가 MVP (챌린지 설계서 v0.3 5.2.2·5.7)']
+  clinical_guideline_ref varchar(50) [note: '근거 지침 (챌린지 설계서 11장 근거 ID, 예: G1)']
+  source_label varchar(255) [note: '챌린지 안내서에 보여줄 출처 문구. 챌린지 화면·추천 카드에는 쓰지 않음 (챌린지 설계서 v0.3 1.2, REQ-CHAL-010 변경 요청·TBD-025). 연구 자료는 "참고:"로 시작']
+  verify_method varchar(50) [note: '실천 확인 방식 목록 (예: CAMERA,SENSOR,TIMER,BUTTON). 버튼·직접 입력은 항상 포함. 집 운동은 카메라 게임 + 1분 타이머가 MVP, ACT-12는 SENSOR,TIMER(주머니 속 휴대폰 움직임 센서로 횟수 세기, 센서 값은 저장·전송하지 않음) (챌린지 설계서 v0.3 5.2.2·5.7)']
   is_physical bool [not null, default: false, note: '몸을 움직이는 챌린지(ACT-11~13) — 운동 허용 범위·이상 혈압 안전 제한 대상 (챌린지 설계서 v0.3 4.3, SR-035)']
   is_active bool [not null, default: true, note: '노출 여부 (관리자 비활성화)']
   updated_by bigint [note: '마지막으로 수정한 관리자 id']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
     (challenge_id) [pk]
   }
-  Note: '챌린지 설계서 3장. 관리자는 노출 여부·안내 문구만 바꿀 수 있고 목표·추천·제외 조건은 설계서 개정으로만 변경 (REQ-ADMIN-007). MVP 초기 데이터(v0.3 5장): DIT-10 식단 사진 기록(DIET, DAILY_CHECKLIST 주 3·5·7일), ACT-11 제자리 걷기(ACTIVITY, WEEKLY_TOTAL 60·100·150분, LIGHT), ACT-12 스쿼트(ACTIVITY, WEEKLY_DAYS 1·2·3일, MODERATE), ACT-13 앉아서 팔 들기(ACTIVITY, WEEKLY_DAYS 3·5·5일, LIGHT), SMK-10 금연 연속 일수(SMOKING, STREAK, 단계 없음). P2 ACT-14 앉아서 박수치기·ACT-15 한 발 균형잡기(한 판 30초)는 목표·근거 확정 전까지 넣지 않음. v3.0 삭제: content, target_item. API v0.2 정합: challenge_cycle 복원, unit → level_targets.unit, exclude_rule → safety_exclusion_rules, evidence → clinical_guideline_ref'
+  Note: '챌린지 설계서 3장. 관리자는 노출 여부·안내 문구만 바꿀 수 있고 목표·추천·제외 조건은 설계서 개정으로만 변경 (REQ-ADMIN-007). MVP 초기 데이터(v0.3 5장): DIT-10 식단 사진 기록(DIET, DAILY_CHECKLIST 주 3·5·7일), ACT-11 제자리 걷기(ACTIVITY, WEEKLY_TOTAL 60·100·150분, LIGHT), ACT-12 의자에 앉았다 일어나기(ACTIVITY, WEEKLY_DAYS 1·2·3일, MODERATE), ACT-13 앉아서 팔 들기(ACTIVITY, WEEKLY_DAYS 3·5·5일, LIGHT), SMK-10 금연 연속 일수(SMOKING, STREAK, 단계 없음). P2 ACT-14 앉아서 박수치기·ACT-15 한 발 균형잡기(한 판 30초)는 목표·근거 확정 전까지 넣지 않음. v3.0 삭제: content, target_item. API v0.2 정합: challenge_cycle 복원, unit → level_targets.unit, exclude_rule → safety_exclusion_rules, evidence → clinical_guideline_ref'
 }
 
 Table user_categories {
+  id bigint [not null, note: 'user_categories TBL id']
   user_id bigint [not null, note: '사용자 id']
   category Challenge_category [not null, note: '추천·선택된 카테고리']
   priority integer [note: '추천 우선순위 (1이 먼저). 모델 예측값·SHAP은 쓰지 않음 (REQ-CHAL-001)']
   is_active bool [not null, default: true, note: '사용자가 켜고 끔']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
-    (user_id, category) [pk]
+    (id) [pk]
+    (user_id, category) [unique]
   }
 }
 
@@ -979,7 +1002,7 @@ Table user_challenges {
   best_streak_days integer [note: '연속 일수형 챌린지의 최고 연속 일수']
   streak_confirmed_until date [note: '실천 기록으로 확정된 마지막 날. 이후 수정 허용 기간(TBD-013) 동안의 연속은 임시 유지값. 연속 금연 배지(SMOKE_FREE_*)는 이 날짜까지의 연속만으로 판정']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
     (id) [pk]
@@ -997,7 +1020,7 @@ Table challenge_logs {
   exercise_log_id bigint [note: '운동 기록에서 자동 반영된 경우 운동 기록 id']
   checklist_closed_at timestamp [note: 'DAILY_CHECKLIST 「오늘 확인 마치기」 시각. null = 확인 전 → 그날 전체 미기록, 달성률 미계산·0%로 보지 않음 (챌린지 설계서 v0.3 5.1, REQ-CHAL-004)']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
     (id) [pk]
@@ -1007,19 +1030,22 @@ Table challenge_logs {
 }
 
 Table challenge_log_items {
+  id bigint [not null, note: 'challenge_log_items TBL id']
   challenge_log_id bigint [not null, note: '챌린지 기록 id (DIT-10 식단 사진 기록)']
   item_code varchar(6) [not null, note: '확인 항목 코드 DIT-01~06. 하루 달성률은 DIT-01·02·03·04·06 5개, DIT-05(등푸른 생선)는 하루 1회까지 기록하고 주간 횟수(주 2회)로만 표시 — 주간 달성률에도 넣지 않음 (v0.3 5.1)']
   result Checklist_result [not null, note: '항목 상태 — 확인 전에는 눌러 둔 KEPT만 있고, 「오늘 확인 마치기」 때 나머지 항목을 NOT_KEPT로 채움']
   was_suggested bool [not null, default: false, note: '식단 기록에서 체크를 제안한 항목인지 — 제안만으로 달성 확정 금지 (REQ-FOOD-003)']
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
-    (challenge_log_id, item_code) [pk]
+    (id) [pk]
+    (challenge_log_id, item_code) [unique]
   }
   Note: '챌린지 설계서 v0.3 5.1·9장 요청. 지난 날의 도시락 그림은 이 기록으로 다시 그림(사진·앨범 없음). 사진 인식 → 체크 제안 → 사용자 확인 항목만 저장(v0.3 제안, TBD-036)'
 }
 
 Table weekly_challenge_results {
+  id bigint [not null, note: 'weekly_challenge_results TBL id']
   user_challenge_id bigint [not null, note: '진행 챌린지 id']
   week_start date [not null, note: '주 시작 월요일 (한국 시간)']
   level integer [not null, note: '그 주에 적용한 단계']
@@ -1030,11 +1056,13 @@ Table weekly_challenge_results {
   computed_at timestamp [not null, note: '계산 시각 (월요일 배치, 과거 기록 수정 시 재계산)']
 
   indexes {
-    (user_challenge_id, week_start) [pk]
+    (id) [pk]
+    (user_challenge_id, week_start) [unique]
   }
 }
 
 Table weekly_summaries {
+  id bigint [not null, note: 'weekly_summaries TBL id']
   user_id bigint [not null, note: '사용자 id']
   week_start date [not null, note: '주 시작 월요일']
   overall_rate integer [note: '전체 주간 달성률 (ONCE·TOOL·미집계 제외 평균). 기록 없는 주는 null']
@@ -1044,21 +1072,24 @@ Table weekly_summaries {
   computed_at timestamp [not null]
 
   indexes {
-    (user_id, week_start) [pk]
+    (id) [pk]
+    (user_id, week_start) [unique]
   }
   Note: '주간 요약 알림·대시보드용 (REQ-NOTI-004, REQ-DASH-002). 건강지표 수치·예측 결과는 넣지 않음'
 }
 
 Table user_streaks {
+  id bigint [not null, note: 'user_streaks TBL id']
   user_id bigint [not null, note: '사용자 id']
   current_weeks integer [not null, default: 0, note: 'n주째 이어가는 중']
   best_weeks integer [not null, default: 0, note: '최고 연속 주 — 끊겨도 남김']
   current_days integer [not null, default: 0, note: '연속 기록일 (선택 표시, 주 1회 쉬어도 유지)']
   best_days integer [not null, default: 0, note: '최고 연속 기록일']
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
-    (user_id) [pk]
+    (id) [pk]
+    (user_id) [unique]
   }
   Note: 'REQ-GAME-001. 챌린지 실천 기록만 근거, TOOL 챌린지 제외'
 }
@@ -1095,7 +1126,7 @@ Table level_suggestions {
 
 Table exercise_types {
   id bigint [not null, note: 'exercise_types TBL id']
-  name varchar [unique, not null, note: '종목 이름 (예: 빠르게 걷기)']
+  name varchar(50) [unique, not null, note: '종목 이름 (예: 빠르게 걷기)']
   exercise_class Exercise_class [not null, note: '분류']
   default_intensity Intensity [not null, note: '기본 체감 강도']
   is_seated bool [not null, default: false, note: '앉아서 하는 운동 (SEATED_ONLY 사용자 허용 판정, ACT-13)']
@@ -1105,7 +1136,7 @@ Table exercise_types {
   indexes {
     (id) [pk]
   }
-  Note: '챌린지 설계서 v0.3 5.2·5.2.1. 집 운동 3종 초기 데이터: 제자리 걷기(AEROBIC, LIGHT, ACT-11), 스쿼트(STRENGTH, MODERATE, ACT-12), 앉아서 하는 운동(STRENGTH, LIGHT, is_seated — ACT-13 앉아서 팔 들기 타이머 포함). v0.2 ACT-14 스트레칭 타이머 종목은 뺌(스트레칭·체조는 운동 기록 종목으로만). 그 밖의 종목 목록은 5.2.1 초안(10장 팀 검토)'
+  Note: '챌린지 설계서 v0.3 5.2·5.2.1. 집 운동 3종 초기 데이터: 제자리 걷기(AEROBIC, LIGHT, ACT-11), 의자에 앉았다 일어나기(STRENGTH, MODERATE, ACT-12), 앉아서 하는 운동(STRENGTH, LIGHT, is_seated — ACT-13 앉아서 팔 들기 타이머 포함). v0.2 ACT-14 스트레칭 타이머 종목은 뺌(스트레칭·체조는 운동 기록 종목으로만). 그 밖의 종목 목록은 5.2.1 초안(10장 팀 검토). 목록에 없는 운동용 "기타" 행(AEROBIC, LIGHT) 추가 — 이 행을 고르면 exercise_logs.custom_name 필수 (마이그레이션 3_exercise_other, #137)'
 }
 
 Table exercise_logs {
@@ -1113,7 +1144,7 @@ Table exercise_logs {
   user_id bigint [not null, note: '사용자 id']
   log_date date [not null, note: '운동한 날 — 당일과 전날까지만 입력·수정']
   exercise_type_id bigint [not null, note: '종목 id']
-  custom_name varchar(30) [note: '기타 종목 직접 입력']
+  custom_name varchar(30) [note: '기타 종목 직접 입력 — exercise_type_id가 "기타" 행일 때만 필수, 그 밖에는 비움. exercise_type_id는 NOT NULL 유지 (#137)']
   minutes integer [not null, note: '실제 운동 시간 분 (1~300). TIMER는 판 수 × 1분으로 고정(쉰 시간 제외, 수정 불가 — 카메라로 타이머를 채운 기록이 1분부터 세는 근거, v0.3 5.2.2. 체감 강도·횟수만 수정, PR #99 리뷰 제안). 환산은 계산할 때만']
   intensity Intensity [not null, note: '사용자가 고른 체감 강도 — 판정 기준 (TIMER 기록은 설계 강도를 미리 선택, 사용자가 확인·변경)']
   source Exercise_log_source [not null, default: 'MANUAL', note: '기록 출처 — WEEKLY_TOTAL 합산 규칙이 출처마다 다름 (챌린지 설계서 v0.3 5.2·6.1)']
@@ -1121,7 +1152,7 @@ Table exercise_logs {
   sets integer [note: '세트 수 (선택, 0 이상) — 운동 기록 직접 입력용 (API 36). 집 운동 판 수는 rounds']
   reps integer [note: '횟수 (선택, 0 이상) — 직접 입력 (API 36). 달성 판정에는 쓰지 않음']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
     (id) [pk]
@@ -1141,7 +1172,7 @@ Table meal_logs {
   input_source Diet_input_source [not null, note: '직접 입력 / 사진 인식 후 확인 (IN-081)']
   feedback_content text [note: '일반 식습관 참고 안내 (API 52·53) — 금지어 검사 통과 문구만 저장. 칼로리·영양소 수치·식사 등급 없음 (REQ-FOOD-001, SR-018)']
   created_at timestamp [not null]
-  updated_at timestamp
+  updated_at timestamp [not null]
 
   indexes {
     (id) [pk]
@@ -1153,7 +1184,7 @@ Table meal_logs {
 Table meal_items {
   id bigint [not null, note: 'meal_items TBL id']
   meal_log_id bigint [not null, note: '식단 기록 id']
-  food_name varchar [not null, note: '음식명 (IN-082) — 인식 결과도 사용자가 확인·수정한 값']
+  food_name varchar(100) [not null, note: '음식명 (IN-082) — 인식 결과도 사용자가 확인·수정한 값']
 
   indexes {
     (id) [pk]
@@ -1220,7 +1251,7 @@ Table safety_alerts {
   id bigint [not null, note: 'safety_alerts TBL id']
   user_id bigint [not null, note: '사용자 id']
   alert_type Alert_type [not null, note: '안내 종류']
-  reason_code varchar [not null, note: '사유 코드 (예: BP_HIGH_180_120, BP_LOW_90_60, LDL_OVER_160, EMERGENCY_SYMPTOM). #148 새 구간 후보: BP_SEVERE_HIGH_220, BP_SEVERE_LOW_80, BP_HIGH_160_100, BP_HIGH_135_85. #179 동시 충족 후보: BP_MIXED, BP_MIXED_VERY_HIGH, BP_MIXED_SEVERE_HIGH — 이름은 bp_safety.py 후속 구현에서 확정']
+  reason_code varchar(50) [not null, note: '사유 코드 (예: BP_HIGH_180_120, BP_LOW_90_60, LDL_OVER_160, EMERGENCY_SYMPTOM). #148 새 구간 후보: BP_SEVERE_HIGH_220, BP_SEVERE_LOW_80, BP_HIGH_160_100, BP_HIGH_135_85. #179 동시 충족 후보: BP_MIXED, BP_MIXED_VERY_HIGH, BP_MIXED_SEVERE_HIGH — 이름은 bp_safety.py 후속 구현에서 확정']
   source Alert_source [not null, note: '어느 기록 경로에서 발생했는지']
   restricts_challenge bool [not null, default: false, note: '관련 챌린지 안전 제한 발생 여부 (true면 해당 user_challenges를 SAFETY_HOLD로 전환, 실천 독려 알림 중단)']
   cleared_at timestamp [note: '제한 해제 시각. 재측정하지 않거나 거절하면 null 유지 (SR-035)']
@@ -1254,8 +1285,8 @@ Table notifications {
   id bigint [not null, note: 'notifications TBL id (API notification_id) (웹 내부 알림함)']
   user_id bigint [not null, note: '사용자 id']
   ntf_type Notification_type [not null, note: '알림 종류']
-  template_code varchar [not null, note: '문구 템플릿 코드']
-  link_target varchar [note: '누르면 이동할 화면 (기록·챌린지·대시보드)']
+  template_code varchar(20) [not null, note: '문구 템플릿 코드. message_templates FK는 MVP 미적용 — 테이블 없이 코드 값만 저장 (#137)']
+  link_target varchar(255) [note: '누르면 이동할 화면 (기록·챌린지·대시보드)']
   is_read bool [not null, default: false, note: '읽음 여부']
   resolved_at timestamp [note: '해소 시각 (예: 당일 기록 완료 후 실천 독려)']
   created_at timestamp [not null]
@@ -1434,62 +1465,62 @@ Table system_error_logs {
 // ===== 관계 =====
 
 Ref: users.user_id < password_reset_tokens.user_id
-Ref: users.user_id < consents.user_id
-Ref: users.user_id < notification_settings.user_id
+Ref: users.user_id < consents.user_id [delete: cascade]
+Ref: users.user_id < notification_settings.user_id [delete: cascade]
 Ref: users.user_id < push_subscriptions.user_id
-Ref: users.user_id < questionnaires.user_id
-Ref: users.user_id < checkup_records.user_id
-Ref: users.user_id < record_change_logs.user_id
-Ref: users.user_id < health_logs.user_id
-Ref: users.user_id < blood_pressure_logs.user_id
-Ref: users.user_id < sleep_logs.user_id
-Ref: users.user_id < mrs_logs.user_id
+Ref: users.user_id < questionnaires.user_id [delete: cascade]
+Ref: users.user_id < checkup_records.user_id [delete: cascade]
+Ref: users.user_id < record_change_logs.user_id [delete: cascade]
+Ref: users.user_id < health_logs.user_id [delete: cascade]
+Ref: users.user_id < blood_pressure_logs.user_id [delete: cascade]
+Ref: users.user_id < sleep_logs.user_id [delete: cascade]
+Ref: users.user_id < mrs_logs.user_id [delete: cascade]
 Ref: users.user_id - user_care_plans.user_id
 
-Ref: users.user_id < model_determinations.user_id
-Ref: questionnaires.id < model_determinations.questionnaire_id
-Ref: checkup_records.id < model_determinations.checkup_record_id
-Ref: model_determinations.id < determination_reasons.determination_id
-Ref: model_determinations.id - risk_predictions.determination_id
-Ref: model_versions.model_version < risk_predictions.model_version
-Ref: model_versions.model_version < model_determinations.model_version
+Ref: users.user_id < model_determinations.user_id [delete: cascade]
+Ref: questionnaires.id < model_determinations.questionnaire_id [delete: cascade]
+Ref: checkup_records.id < model_determinations.checkup_record_id [delete: set null]
+Ref: model_determinations.id < determination_reasons.determination_id [delete: cascade]
+Ref: model_determinations.id - risk_predictions.determination_id [delete: cascade]
+Ref: model_versions.model_version < risk_predictions.model_version [delete: restrict]
+Ref: model_versions.model_version < model_determinations.model_version [delete: restrict]
 
-Ref: users.user_id < user_categories.user_id
-Ref: users.user_id < user_challenges.user_id
-Ref: challenges.challenge_id < user_challenges.challenge_id
-Ref: user_challenges.id < challenge_logs.user_challenge_id
-Ref: exercise_logs.id < challenge_logs.exercise_log_id
-Ref: challenge_logs.id < challenge_log_items.challenge_log_id
-Ref: user_challenges.id < weekly_challenge_results.user_challenge_id
-Ref: users.user_id < weekly_summaries.user_id
-Ref: users.user_id - user_streaks.user_id
+Ref: users.user_id < user_categories.user_id [delete: cascade]
+Ref: users.user_id < user_challenges.user_id [delete: cascade]
+Ref: challenges.challenge_id < user_challenges.challenge_id [delete: restrict]
+Ref: user_challenges.id < challenge_logs.user_challenge_id [delete: cascade]
+Ref: exercise_logs.id < challenge_logs.exercise_log_id [delete: set null]
+Ref: challenge_logs.id < challenge_log_items.challenge_log_id [delete: cascade]
+Ref: user_challenges.id < weekly_challenge_results.user_challenge_id [delete: cascade]
+Ref: users.user_id < weekly_summaries.user_id [delete: cascade]
+Ref: users.user_id - user_streaks.user_id [delete: cascade]
 Ref: users.user_id < user_badges.user_id
 Ref: user_challenges.id < level_suggestions.user_challenge_id
 Ref: challenges.challenge_id < level_suggestions.suggested_challenge_id
-Ref: users.user_id < challenges.updated_by
+Ref: users.user_id < challenges.updated_by [delete: set null]
 
-Ref: users.user_id < exercise_logs.user_id
-Ref: exercise_types.id < exercise_logs.exercise_type_id
+Ref: users.user_id < exercise_logs.user_id [delete: cascade]
+Ref: exercise_types.id < exercise_logs.exercise_type_id [delete: restrict]
 
-Ref: users.user_id < meal_logs.user_id
-Ref: meal_logs.id < meal_items.meal_log_id
+Ref: users.user_id < meal_logs.user_id [delete: cascade]
+Ref: meal_logs.id < meal_items.meal_log_id [delete: cascade]
 
-Ref: users.user_id < health_reports.user_id
-Ref: users.user_id < safety_alerts.user_id
-Ref: users.user_id < notifications.user_id
+Ref: users.user_id < health_reports.user_id [delete: cascade]
+Ref: users.user_id < safety_alerts.user_id [delete: cascade]
+Ref: users.user_id < notifications.user_id [delete: cascade]
 Ref: message_templates.template_code < notifications.template_code
 Ref: users.user_id < message_templates.updated_by
 
-Ref: users.user_id < community_posts.user_id
-Ref: community_posts.post_id < community_comments.post_id
-Ref: users.user_id < community_comments.user_id
-Ref: community_posts.post_id < community_likes.post_id
-Ref: users.user_id < community_likes.user_id
-Ref: users.user_id < community_reports.reporter_id
-Ref: community_posts.post_id < community_reports.post_id
-Ref: community_comments.comment_id < community_reports.comment_id
-Ref: users.user_id < user_blocks.blocker_id
-Ref: users.user_id < user_blocks.blocked_id
+Ref: users.user_id < community_posts.user_id [delete: cascade]
+Ref: community_posts.post_id < community_comments.post_id [delete: cascade]
+Ref: users.user_id < community_comments.user_id [delete: cascade]
+Ref: community_posts.post_id < community_likes.post_id [delete: cascade]
+Ref: users.user_id < community_likes.user_id [delete: cascade]
+Ref: users.user_id < community_reports.reporter_id [delete: cascade]
+Ref: community_posts.post_id < community_reports.post_id [delete: cascade]
+Ref: community_comments.comment_id < community_reports.comment_id [delete: cascade]
+Ref: users.user_id < user_blocks.blocker_id [delete: cascade]
+Ref: users.user_id < user_blocks.blocked_id [delete: cascade]
 
 Ref: users.user_id < wording_rules.updated_by
 Ref: users.user_id < admin_logs.admin_user_id
