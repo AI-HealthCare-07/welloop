@@ -139,7 +139,7 @@ export function ChallengeGuide() {
           {/* 게임·근거는 본문과 구분해 작은 상자에 이름표를 붙여 둔다 */}
           <div className="gmeta">
             {c.game && (
-              <div className="gmrow"><span className="gmtag">게임</span><span>{c.game.name} · {c.game.posture === "SEATED" ? "앉아서 (휴대폰은 두 손으로, 횟수는 소리로)" : c.game.posture === "CHAIR" ? "의자 (휴대폰은 주머니에, 횟수는 소리로)" : "서서 (휴대폰은 주머니에, 의자 잡기 허용)"} · 1분 한 판은 따라 하기 쉽게 정한 서비스 기준이에요</span></div>
+              <div className="gmrow"><span className="gmtag">게임</span><span>{c.game.name} · {c.game.posture === "SEATED" ? "앉아서 (휴대폰은 손에 쥐고, 횟수는 소리로)" : c.game.posture === "CHAIR" ? "의자 (휴대폰은 주머니에, 횟수는 소리로)" : "서서 (휴대폰은 주머니에, 의자 잡기 허용)"} · 1분 한 판은 따라 하기 쉽게 정한 서비스 기준이에요</span></div>
             )}
             <div className="gmrow"><span className="gmtag">근거</span><span>{c.evidence}</span></div>
           </div>
