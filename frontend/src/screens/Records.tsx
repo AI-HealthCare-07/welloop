@@ -11,6 +11,7 @@ import { ApiNotice, SafetyAlertNotice, useAsync } from "../components/apiNotice"
 import { TIMING_TO_DTO, measuredAt } from "../api/healthLogs";
 import type { BpLogSaved } from "../api/types";
 import { BpBand, HIGH_BP_SYMPTOMS, LOW_BP_SYMPTOMS, RemeasureTimer, SymptomChips } from "../components/bpViz";
+import { SleepCard } from "../components/sleepCard";
 
 // 기록 탭: 혈압·허리둘레·체중·증상(MRS)·LDL, 복약, 수면. 수면은 챌린지가 아닌 건강 기록이다.
 // 기록이 없는 지표는 목업 값 대신 "기록 없음"으로 보여 준다 (REQ-LOG-006, REQ-DASH-005).
@@ -81,17 +82,7 @@ export default function Records() {
         <ApiNotice error={med.error} />
         <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>지금 먹는지만 남겨요. 약을 바꾸거나 끊는 건 의료진과 상의해요.</p>
       </div>
-      <div className="card">
-        <div className="list-row" style={{ marginBottom: 10 }}>
-          <div className="ico">🕒</div>
-          <div><div className="t">수면·기상 시간</div><div className="d">기록 없음</div></div>
-        </div>
-        <div className="grid2">
-          <button className="ghost" disabled>잘게요</button>
-          <button className="ghost" disabled>일어났어요</button>
-        </div>
-        <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>수면 기록은 준비 중이에요. 챌린지가 아니라 건강 기록이에요.</p>
-      </div>
+      <SleepCard />
     </>
   );
 }

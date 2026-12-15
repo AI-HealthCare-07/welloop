@@ -76,7 +76,11 @@ export interface PracticeLogs {
   bpResumeConfirmedOn?: string | null; // "의료진에게 재개 확인했어요"를 누른 날 (판정·면책 근거 아님)
   waistLog?: Record<string, number>; // 허리둘레 실측 일상 기록 cm (REQ-LOG-002, §3.6)
   weightLog?: Record<string, number>; // 체중 일상 기록 kg (REQ-LOG-002, §3.6)
+  sleepLog?: Record<string, SleepEntry>; // 수면·기상 시간 건강 기록 (IN-067). 키는 일어난 날, logic/sleepLog.ts
 }
+
+/** 수면 한 줄. 시각은 ISO 문자열. "잘게요"만 누르면 woke_at이 null */
+export interface SleepEntry { slept_at: string | null; woke_at: string | null }
 
 /** 혈압 측정 시점 (§3.5): 방금 / 오늘 / 1~2일 전 / 3일 이상 전 */
 export type BpTiming = "NOW" | "TODAY" | "DAYS_1_2" | "DAYS_3_PLUS";
