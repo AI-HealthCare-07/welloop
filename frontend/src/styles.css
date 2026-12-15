@@ -1,5 +1,8 @@
 /* 데모 시안(복숭아·세이지) 색을 토큰으로 옮겼다. 디자인 확정 시 이 파일만 바꾸면 된다. */
 :root {
+  --ui-scale: 1.15;
+  /* 화면 틀은 배율과 관계없이 폰 크기(최대 420px)를 유지하고 안의 글자·버튼만 커지게: zoom으로 키우는 만큼 틀 너비를 미리 나눈다 */
+  --app-w: calc(min(420px, 100vw) / var(--ui-scale));
   --bg: #f1e4d8;
   --phone: #fbf3ec;
   --card: #fffaf6;
@@ -22,7 +25,8 @@ body { margin: 0; background: var(--bg); }
 button { font: inherit; color: inherit; cursor: pointer; }
 
 .phone {
-  max-width: 420px; min-height: 100dvh; margin: 0 auto; background: var(--phone);
+  max-width: var(--app-w); min-height: calc(100dvh / var(--ui-scale)); margin: 0 auto; background: var(--phone);
+  zoom: var(--ui-scale); /* 설정 > 글자 크기 (logic/fontScale.ts). 기본 1.15 */
   display: flex; flex-direction: column; position: relative;
 }
 .topbar { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
@@ -95,7 +99,7 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 10px; paddi
 .board h1 { margin: 0; color: #fff; }
 
 .bottom-nav {
-  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 420px;
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--app-w);
   display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: 1px solid var(--line);
   padding: 6px 0 calc(8px + env(safe-area-inset-bottom, 0px));
 }
@@ -123,7 +127,7 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 10px; paddi
 .check.on { background: var(--accent); border-color: var(--accent); }
 
 .sheet-bg { position: fixed; inset: 0; background: rgba(40, 25, 15, .35); display: flex; justify-content: center; align-items: flex-end; z-index: 10; }
-.sheet { width: 100%; max-width: 420px; background: var(--phone); border-radius: 18px 18px 0 0; padding: 16px; max-height: 80dvh; overflow-y: auto; }
+.sheet { width: 100%; max-width: var(--app-w); background: var(--phone); border-radius: 18px 18px 0 0; padding: 16px; max-height: 80dvh; overflow-y: auto; }
 
 .demo-banner { position: sticky; top: 0; z-index: 5; background: #2f2a26; color: #ffe9a8; text-align: center; font-size: 12px; font-weight: 700; padding: 8px; letter-spacing: .02em; }
 .big-num { font-size: 40px; font-family: Georgia, serif; }
@@ -276,8 +280,9 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .commfixed { display: flex; gap: 8px; align-items: baseline; margin: 0 0 2px; padding: 7px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: 12.5px; line-height: 1.45; }
 .commfixed > span { font-weight: 700; }
 /* 커뮤니티 게시판: 옛날 그림일기장 (글 목록 위, 글쓰기 칸 아래 고정). 갱지 색·글꼴은 챌린지 뉴트로(retro.css)와 맞췄다 */
-.feedtabs { flex-wrap: nowrap; overflow-x: auto; margin: 6px -16px 10px; padding: 0 16px; scrollbar-width: none; }
-.feedtabs .pill { flex: none; white-space: nowrap; font-family: "Gowun Dodum", sans-serif; background: #fffaf0; border-color: #cdbf9c; border-radius: 4px 4px 0 0; border-bottom-width: 2px; }
+/* 글자 배율(최대 1.3배)에서도 화면 안에 들어오게 넘치면 줄바꿈하고, 줄마다 너비를 나눠 채운다 */
+.feedtabs { margin: 6px 0 10px; }
+.feedtabs .pill { flex: 1 1 auto; white-space: nowrap; font-family: "Gowun Dodum", sans-serif; background: #fffaf0; border-color: #cdbf9c; border-radius: 4px 4px 0 0; border-bottom-width: 2px; }
 .feedtabs .pill.on { background: #6b5d48; border-color: #6b5d48; color: #fbf6e6; }
 /* 누렇게 바랜 공책 한 쪽: 두 줄 테두리 */
 .feed {
@@ -330,7 +335,7 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .comment p { font-family: "Nanum Pen Script", cursive; font-size: 20px; line-height: 1.25; }
 /* 하단 탭바(.bottom-nav, 약 59px) 바로 위에 붙인다 */
 .composer {
-  position: fixed; bottom: calc(59px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: 100%; max-width: 420px; z-index: 5;
+  position: fixed; bottom: calc(59px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--app-w); z-index: 5;
   background: #f6efdc; border-top: 2px solid #8a7a5a; padding: 8px 12px 6px; box-shadow: 0 -4px 12px rgba(59, 47, 34, .08);
 }
 .composer .notice { margin-bottom: 6px; }
@@ -351,7 +356,7 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .composer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-family: "Gowun Batang", serif; font-size: 14px; }
 /* 닫혀 있을 때: 탭바 위 오른쪽에 뜨는 '일기 쓰기' 버튼 (420px 폰 틀 안쪽에 맞춤) */
 .writebtn {
-  position: fixed; z-index: 5; bottom: calc(71px + env(safe-area-inset-bottom, 0px)); right: max(16px, calc(50% - 210px + 16px));
+  position: fixed; z-index: 5; bottom: calc(71px + env(safe-area-inset-bottom, 0px)); right: max(16px, calc(50% - var(--app-w) / 2 + 16px));
   border: 0; border-radius: 999px; padding: 12px 18px; background: #b83a2e; color: #fff; font-family: "Gowun Batang", serif; font-weight: 700; font-size: 15px;
   box-shadow: 0 3px 10px rgba(59, 47, 34, .25);
 }
@@ -359,3 +364,22 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.
 .comment-write textarea { width: 100%; resize: vertical; border: 1px solid #c9b991; border-radius: 4px; padding: 6px 8px; background: #fffdf6; color: #3b2f22; font-family: "Nanum Pen Script", cursive; font-size: 20px; }
 .comment-write div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .comment-write .primary { padding: 8px 16px; }
+
+/* 건강관리 리포트 인쇄·PDF로 저장 (REQ-RPT-003). 화면에서는 .print-only를 숨기고, 인쇄할 때는 .print-area만 남긴다. */
+.print-only { display: none; }
+@media print {
+  @page { size: A4; margin: 16mm; }
+  body { background: #fff; }
+  .phone { zoom: 1; } /* 설정 > 글자 크기 배율(#182)은 화면용. 인쇄는 A4 원래 크기로 */
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; color: #000; }
+  .print-area .no-print { display: none; }
+  .print-only { display: block; }
+  .print-head { border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 12px; }
+  .print-head strong { display: block; font-size: 18pt; }
+  .print-head span { font-size: 10pt; }
+  .print-area .card, .print-area .notice { background: #fff; border: 1px solid #999; }
+  .print-area .ledger { font-size: 11pt; }
+  .print-area .ledger td { border-bottom-color: #bbb; padding: 6px 4px; }
+}

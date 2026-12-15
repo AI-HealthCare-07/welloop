@@ -1,4 +1,5 @@
-import { weekStreak } from "../logic/notiStreak";
+import { hasHistoryBefore, weekStreak } from "../logic/notiStreak";
+import { todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
 
 // REQ-GAME-001 연속 주 (P1). 홈("오늘" 탭)에 "n주째 이어가는 중"으로 보여준다.
@@ -9,7 +10,9 @@ export function WeekStreak({ compact = false }: { compact?: boolean }) {
   // 서버 모드: GET /gamification/summary 의 연속 주
   const g = server.gamification?.challenge_streak;
   const { current, best } = live ? { current: g?.current_weeks ?? 0, best: g?.best_weeks ?? 0 } : weekStreak(selectedChallenges, logs);
-  const text = current > 0 ? `${current}주째 이어가는 중` : "이번 주 다시 시작해요";
+  // 이번 주에 막 시작한 사용자(지난 기록·최고 기록 없음)에게는 "다시"를 붙이지 않는다
+  const before = best > 0 || (!live && hasHistoryBefore(logs, weekKeys(todayKey())[0]));
+  const text = current > 0 ? `${current}주째 이어가는 중` : before ? "이번 주 다시 시작해요" : "이번 주 시작해요";
   const bestText = best > current ? ` · 최고 ${best}주` : "";
   if (compact) return <span className="chip">🔥 {text}{bestText}</span>;
   return (
