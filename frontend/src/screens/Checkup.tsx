@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
 import { checkBody, checkBpPair, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
-import { addDays, todayKey } from "../logic/dates";
+import { addDays, todayKey, weekKeys } from "../logic/dates";
+import { hasHistoryBefore } from "../logic/notiStreak";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
@@ -363,15 +364,17 @@ export function CheckupInput() {
 
 // 건강관리 리포트 (REQ-RPT-001·002). AI 예측 결과는 넣지 않는다. 미입력은 0·정상으로 쓰지 않는다.
 export function Report() {
-  const { assessment, live } = useApp();
+  const { assessment, live, logs } = useApp();
   const [period, setPeriod] = useState<"1M" | "3M" | "6M" | "1Y">("1Y");
+  const end = todayKey();
+  const periodLabel = { "1M": "1개월", "3M": "3개월", "6M": "6개월", "1Y": "1년" }[period];
   const c = assessment.checkup;
   const bp = bpSeries.filter((d) => d.sbp != null);
   const avg = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0) / xs.length);
   const rated = weeklyRates.filter((w) => w.rate != null);
-  const end = todayKey();
-  const periodLabel = { "1M": "1개월", "3M": "3개월", "6M": "6개월", "1Y": "1년" }[period];
 
+  // 예시 주간 달성률은 이번 주 전 기록이 있는 가짜 사용자에게만 (#198 hasHistoryBefore와 같은 기준). 새 사용자는 "기록 없음"
+  const weeks = hasHistoryBefore(logs, weekKeys(end)[0]) ? rated : [];
   return (
     <div className="print-area">
       <div className="print-only print-head">
@@ -392,7 +395,7 @@ export function Report() {
             <tr><td>허리둘레</td><td>{records.waist_cm} cm ({records.waist_delta > 0 ? "+" : ""}{records.waist_delta} cm)</td></tr>
             <tr><td>폐경 증상 (MRS)</td><td>{records.mrs_total} / 44</td></tr>
             <tr><td>콜레스테롤 약</td><td>{{ YES: "복용 중", NO: "복용 안 함", UNKNOWN: "모름" }[assessment.lipid_med]}</td></tr>
-            <tr><td>챌린지 (기록한 주)</td><td>{rated.length}주 · 평균 {avg(rated.map((w) => w.rate!))}%</td></tr>
+            <tr><td>챌린지 (기록한 주)</td><td>{weeks.length ? `${weeks.length}주 · 평균 ${avg(weeks.map((w) => w.rate!))}%` : "기록 없음"}</td></tr>
           </tbody>
         </table>
       </div>}
