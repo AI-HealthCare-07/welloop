@@ -1,6 +1,10 @@
 import { useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { BpHoldCard, EvidenceLink, challengeIcon, pausedText } from "./ChallengePicker";
+import { boardName } from "./challengeHeader";
+// 제목·뒤로가기는 challengeHeader.tsx로 옮겼다. ChallengePicker가 이 파일을 다시 가져오며 생기던 순환 import를 끊으려고.
+// 다른 화면의 import 경로는 그대로 두려고 여기서 다시 내보낸다.
+export { BackBar, BackToClass, BoardTitle, boardName } from "./challengeHeader";
 import { dietDayRate, glassDailyCap, type Code, type WeeklyProgress } from "../logic/challenges";
 import { todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
@@ -22,21 +26,6 @@ const route: Record<Code, string> = {
   "ACT-13": "/challenges/play/ACT-13",
 };
 
-/** 칠판에 쓰는 이름: 놀이 이름 + 작은 글씨로 실제 챌린지 이름 */
-export const boardName: Record<Code, [string, string]> = {
-  "DIT-10": ["양은 도시락", "식단사진기록"],
-  "SMK-10": ["금연 출석부", "금연연속일수"],
-  "ACT-11": ["연탄 부수기", "제자리 걷기"],
-  "ACT-12": ["딱지 치기", "의자 앉았다 일어나기"],
-  "ACT-13": ["칠판 지우기", "앉아서 팔 운동"],
-};
-
-/** 챌린지 화면 제목: 교실 칠판과 같은 이름 + 작은 글씨 */
-export function BoardTitle({ code }: { code: Code }) {
-  const [name, sub] = boardName[code];
-  return <>{name} <small className="titlesub">{sub}</small></>;
-}
-
 function BoardName({ code, icon }: { code: Code; icon: string }) {
   const [name, sub] = boardName[code];
   return <span className="cname">{icon} {name} <small className="cnamesub">{sub}</small></span>;
@@ -53,22 +42,6 @@ function useTodayStatus() {
     const n = logs.rounds[t]?.[code] ?? 0;
     return n ? `오늘 ${n}판` : "오늘 아직";
   };
-}
-
-/** 챌린지 화면 제목 앞 "←" 뒤로가기. 브라우저 기록과 상관없이 항상 교실(챌린지 탭 첫 화면)로 간다. */
-export function BackBar() {
-  const nav = useNavigate();
-  return (
-    <button className="backbtn" aria-label="교실로 돌아가기" onClick={() => nav("/challenges")}>
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-    </button>
-  );
-}
-
-/** 챌린지 화면 맨 아래 교실로 돌아가기 */
-export function BackToClass() {
-  const nav = useNavigate();
-  return <button className="link" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>;
 }
 
 /**

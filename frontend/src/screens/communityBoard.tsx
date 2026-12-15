@@ -172,19 +172,42 @@ function Emergency() {
   return <div className="notice warn" style={{ marginBottom: 8 }}><span>!</span><span>응급 의심 증상이 있으면 글을 남기지 말고 즉시 119에 연락하세요.</span></div>;
 }
 
-function NicknameForm({ onDone, error }: { onDone: (n: string) => void; error: string }) {
-  const [value, setValue] = useState("");
+function NicknameForm({ onDone, error, initial = "", title = "닉네임 정하기", submit = "시작하기", framed = true }: {
+  onDone: (n: string) => void; error: string; initial?: string; title?: string; submit?: string; framed?: boolean;
+}) {
+  const [value, setValue] = useState(initial);
   const [msg, setMsg] = useState(error);
+  const [done, setDone] = useState("");
   const save = async () => {
-    try { onDone((await api.putNickname(value.trim())).nickname); } catch (e) { setMsg(errorText(e)); }
+    setMsg(""); setDone("");
+    try { const n = (await api.putNickname(value.trim())).nickname; setDone(initial ? "닉네임을 바꿨어요. 이미 쓴 글·댓글에도 새 닉네임이 보여요." : ""); onDone(n); }
+    catch (e) { setMsg(errorText(e)); }
   };
+  const body = (
+    <>
+      <h2>{title}</h2>
+      <p className="sub" style={{ margin: "0 0 8px" }}>커뮤니티에서는 닉네임만 보여요. 이름·이메일·생년월일은 보이지 않아요. 한글·영문·숫자·_ 2~12자.</p>
+      <input value={value} maxLength={12} onChange={(e) => { setValue(e.target.value); setDone(""); }} aria-label="닉네임" style={{ width: "100%", boxSizing: "border-box", marginBottom: 8 }} />
+      {msg && <p className="sub" role="alert" style={{ margin: "0 0 8px", color: "#9b3b26" }}>{msg}</p>}
+      {done && <p className="sub" role="status" style={{ margin: "0 0 8px" }}>✓ {done}</p>}
+      <button className="primary" style={{ width: "100%" }} disabled={value.trim().length < 2 || value.trim() === initial} onClick={save}>{submit}</button>
+    </>
+  );
+  return framed ? <div className="card">{body}</div> : body;
+}
+
+/** 설정 > 커뮤니티 닉네임. 커뮤니티를 닫아 둔 환경(운영 SR-042 전)이면 카드를 보여 주지 않는다. */
+export function NicknameSetting() {
+  const [nickname, setNickname] = useState<string | null | undefined>(undefined);
+  const [closed, setClosed] = useState(false);
+  useEffect(() => { api.getCommunityMe().then((r) => setNickname(r.nickname)).catch(() => setClosed(true)); }, []);
+  if (closed) return null;
   return (
     <div className="card">
-      <h2>닉네임 정하기</h2>
-      <p className="sub" style={{ margin: "0 0 8px" }}>커뮤니티에서는 닉네임만 보여요. 이름·이메일·생년월일은 보이지 않아요. 한글·영문·숫자·_ 2~12자.</p>
-      <input value={value} maxLength={12} onChange={(e) => setValue(e.target.value)} aria-label="닉네임" style={{ width: "100%", boxSizing: "border-box", marginBottom: 8 }} />
-      {msg && <p className="sub" role="alert" style={{ margin: "0 0 8px", color: "#9b3b26" }}>{msg}</p>}
-      <button className="primary" style={{ width: "100%" }} disabled={value.trim().length < 2} onClick={save}>시작하기</button>
+      {nickname === undefined
+        ? <p className="sub" style={{ margin: 0 }}>닉네임 불러오는 중…</p>
+        : <NicknameForm framed={false} error="" initial={nickname ?? ""} onDone={setNickname}
+            title="커뮤니티 닉네임" submit={nickname ? "닉네임 바꾸기" : "닉네임 정하기"} />}
     </div>
   );
 }

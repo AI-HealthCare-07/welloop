@@ -6,7 +6,7 @@ import { useApp } from "../state/AppState";
 import { useBpHold, useChallengeViews } from "../state/views";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import { HoldFlow } from "../components/viz3";
-import { BackBar, BoardTitle } from "./Challenges";
+import { BackBar, BoardTitle } from "./challengeHeader";
 
 export const challengeIcon = { DIET: "🍱", ACTIVITY: "🏃", SMOKING: "🚭" } as const;
 
