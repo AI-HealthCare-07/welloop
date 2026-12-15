@@ -30,7 +30,6 @@ interface Persisted {
   selectedChallenges: Code[];
   logs: PracticeLogs;
   jar: { moved: number; balance: number }; // 항아리 (P2). moved는 주머니에서 옮긴 총수
-  cameraNoticeSeen: boolean;
   readNotifications: number[];
   notificationSettings: NotificationSettings;
   challengeNoticeSeen?: boolean; // REQ-CHAL-009 챌린지 첫 시작 안내를 확인함
@@ -107,7 +106,6 @@ interface AppState extends Persisted {
   setSelected: (codes: Code[]) => void;
   setLogs: (fn: (l: PracticeLogs) => PracticeLogs) => void;
   setJar: (j: Persisted["jar"]) => void;
-  markCameraNotice: () => void;
   markRead: (id: number) => void;
   setNotificationSettings: (s: NotificationSettings) => void;
   /** 프로토타입: 처음 상태로. blank면 가짜 기록·검진 값 없이 빈 새 사용자로 (시연에서 가입부터 보여 줄 때) */
@@ -130,7 +128,6 @@ const initial = (): Persisted => ({
   selectedChallenges: USE_MOCK ? ["DIT-10"] : [],
   logs: USE_MOCK ? seededLogs : emptyLogs(),
   jar: { moved: 0, balance: 0 },
-  cameraNoticeSeen: false,
   readNotifications: [],
   notificationSettings: { challenge: true, record: true, checkup: true, weekly: true },
 });
@@ -145,7 +142,7 @@ function load(): Persisted {
   if (!USE_MOCK) {
     try {
       const ui = JSON.parse(localStorage.getItem(LIVE_UI_KEY) ?? "{}");
-      return { ...initial(), cameraNoticeSeen: !!ui.cameraNoticeSeen, challengeNoticeSeen: !!ui.challengeNoticeSeen };
+      return { ...initial(), challengeNoticeSeen: !!ui.challengeNoticeSeen };
     } catch { return initial(); }
   }
   try {
@@ -171,7 +168,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       if (USE_MOCK) localStorage.setItem(KEY, JSON.stringify(s));
-      else localStorage.setItem(LIVE_UI_KEY, JSON.stringify({ cameraNoticeSeen: s.cameraNoticeSeen, challengeNoticeSeen: s.challengeNoticeSeen }));
+      else localStorage.setItem(LIVE_UI_KEY, JSON.stringify({ challengeNoticeSeen: s.challengeNoticeSeen }));
     } catch { /* 무시 */ }
   }, [s]);
 
@@ -180,7 +177,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const clearSession = useCallback(() => {
     authApi.logout();
     setServer(emptyServer());
-    setS((cur) => ({ ...initial(), cameraNoticeSeen: cur.cameraNoticeSeen, challengeNoticeSeen: cur.challengeNoticeSeen }));
+    setS((cur) => ({ ...initial(), challengeNoticeSeen: cur.challengeNoticeSeen }));
   }, []);
 
   // ── 서버에서 불러오기 (hydrate) ──
@@ -435,7 +432,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setSelected: (selectedChallenges) => patch({ selectedChallenges }),
     setLogs: (fn) => setS((cur) => ({ ...cur, logs: fn(cur.logs) })),
     setJar: (jar) => patch({ jar }),
-    markCameraNotice: () => patch({ cameraNoticeSeen: true }),
     markRead: (id) => {
       if (!USE_MOCK) { sv.readNotification(id).catch(() => { /* 읽음 표시는 실패해도 이동은 한다 */ }); return; }
       setS((cur) => ({ ...cur, readNotifications: [...new Set([...cur.readNotifications, id])] }));
