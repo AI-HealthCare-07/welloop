@@ -28,7 +28,7 @@ export const challenges: Challenge[] = [
   {
     code: "ACT-11", title: "제자리 걷기", category: "ACTIVITY", type: "WEEKLY_TOTAL", levels: [60, 100, 150], unit: "분",
     game: { name: "연탄재 밟아 부수기", prop: "⚫", posture: "STANDING" },
-    how: "휴대폰을 바지 주머니에 넣고 1분 동안 팔을 흔들며 제자리 걷기를 해요. 횟수는 소리로 알려 줘요. 의자 등받이를 잡아도 돼요.",
+    how: "휴대폰을 바지 주머니에 넣고 1분 동안 팔을 흔들며 제자리 걷기를 해요. 연탄재 밟는 소리와 응원으로 함께해요. 의자 등받이를 잡아도 돼요.",
     evidence: "G6·G7 신체활동 지침(주 150분 중강도 유산소)",
   },
   {

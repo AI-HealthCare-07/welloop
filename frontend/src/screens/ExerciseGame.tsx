@@ -32,7 +32,7 @@ const howMemo: Record<MotionCode, [string, string]> = {
 const START: Record<MotionCode, { title: string; lines: [string, string][] }> = {
   "ACT-11": {
     title: "📱 주머니에 넣고 한 판",
-    lines: [["①", "시작을 누르고 휴대폰을 바지 앞주머니에"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 걷기"], ["🔊", "횟수와 남은 시간은 소리로 알려 줘요"], ["🔒", "움직임 값은 저장·전송하지 않아요"], ["✋", "아프거나 어지러우면 바로 멈추고 쉬어요"]],
+    lines: [["①", "시작을 누르고 휴대폰을 바지 앞주머니에"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 걷기"], ["🔊", "연탄재 밟는 소리와 남은 시간을 들려줘요"], ["🔒", "움직임 값은 저장·전송하지 않아요"], ["✋", "아프거나 어지러우면 바로 멈추고 쉬어요"]],
   },
   "ACT-12": {
     title: "📱 주머니에 넣고 한 판",
@@ -44,9 +44,9 @@ const START: Record<MotionCode, { title: string; lines: [string, string][] }> = 
   },
 };
 
-/** 한 판 끝에 보여 주는 센 횟수 (게임 그림 단위, 재미용) */
-const repText: Record<MotionCode, (n: number) => string> = {
-  "ACT-11": (n) => `부순 연탄재 ${n}개`,
+/** 한 판 끝에 보여 주는 센 횟수 (게임 그림 단위, 재미용). 제자리 걷기는 세지 않는다 (설계서 5.2.2, 12/15) */
+const repText: Record<MotionCode, ((n: number) => string) | null> = {
+  "ACT-11": null,
   "ACT-12": (n) => `넘긴 딱지 ${n}번`,
   "ACT-13": (n) => `지운 칠판 ${n}번`,
 };
@@ -191,7 +191,7 @@ export default function ExerciseGame() {
           <div style={{ fontSize: 28 }}>{gotMarble ? "🔵" : "✅"}</div>
           <h2>{gotMarble ? "한 판 끝! 유리구슬 1개를 받았어요" : "한 판 끝! 오늘 구슬은 다 모았어요"}</h2>
           <p className="sub" style={{ margin: "0 0 10px" }}>
-            {reps != null && <>{repText[mc](reps)} (재미용, 기록에는 쓰지 않아요). </>}
+            {reps != null && repText[mc] && <>{repText[mc](reps)} (재미용, 기록에는 쓰지 않아요). </>}
             오늘 이 화면에서 {rounds}판 했어요. 오늘 구슬 {glassToday}/{cap}개
             {!gotMarble && " · 더 해도 챌린지 시간에는 들어가요"}. 판 사이에는 원하는 만큼 쉬어도 돼요.
           </p>

@@ -21,21 +21,26 @@ const SHARED = {
   smoothing: 0.15,
 } as const;
 
-export type MotionRule = typeof SHARED & {
+export type MotionRule = Omit<typeof SHARED, "smoothing"> & {
   /** 직전 쉬는 자세에서 이만큼(°) 넘게 기울면 동작 시작 */
   riseDeg: number;
   /** 이보다 짧은 흔들림은 무시 (ms) */
   minDownMs: number;
+  /** 중력 성분을 거르는 저역 통과 비율 */
+  smoothing: number;
+  /** 방금 센 동작과 이보다 가까우면 같은 동작의 흔들림으로 보고 안 센다 (ms, 0이면 안 씀) */
+  minGapMs: number;
 };
 
 /** 동작마다 다른 값 (아이폰 실측 2026-12-14·15, 설계서 5.2.2 표) */
 export const MOTION_RULES: Record<MotionCode, MotionRule> = {
-  // 주머니 쪽 다리를 들 때마다. 다리를 낮게 들면 21–29°라 20°. 걸음이 빨라 짧은 동작도 센다
-  "ACT-11": { ...SHARED, riseDeg: 20, minDownMs: 250 },
+  // 제자리 걷기는 걸음 수를 세지 않고 밟는 소리만 낸다 (설계서 5.2.2, 12/15 실측: 빠른 걸음은 20걸음에 5회).
+  // 빠른 걸음에도 소리가 나도록 짧은 흔들림·다듬기를 풀고, 소리끼리는 0.55초 띄운다. 다리를 낮게 들면 21–29°라 20°
+  "ACT-11": { ...SHARED, riseDeg: 20, minDownMs: 60, smoothing: 0.4, minGapMs: 550 },
   // 앉을 때 49–63°
-  "ACT-12": { ...SHARED, riseDeg: 30, minDownMs: 500 },
+  "ACT-12": { ...SHARED, riseDeg: 30, minDownMs: 500, minGapMs: 0 },
   // 무릎 위 → 어깨 높이에서 107–176°
-  "ACT-13": { ...SHARED, riseDeg: 40, minDownMs: 500 },
+  "ACT-13": { ...SHARED, riseDeg: 40, minDownMs: 500, minGapMs: 0 },
 };
 
 export type CounterEvent =
@@ -57,6 +62,7 @@ export function createMotionCounter(rule: MotionRule) {
   let movedAt = 0;
   let peak = 0;
   let recent: number[] = [];
+  let lastRepAt = -Infinity;
 
   const minRise = () => Math.max(rule.riseDeg, recent.length ? Math.max(...recent) * rule.smallRatio : 0);
 
@@ -64,7 +70,7 @@ export function createMotionCounter(rule: MotionRule) {
     /** 지금 자세를 "쉬는 자세"로 잡는다 (5초 준비가 끝날 때 호출) */
     resetRest() {
       rest = g ? [...g] as Vec3 : null;
-      far = null; moving = false; peak = 0; recent = [];
+      far = null; moving = false; peak = 0; recent = []; lastRepAt = -Infinity;
     },
     push(raw: Vec3, now: number): CounterEvent | null {
       g = g ? (g.map((x, i) => x * (1 - rule.smoothing) + raw[i] * rule.smoothing) as Vec3) : [...raw];
@@ -86,6 +92,8 @@ export function createMotionCounter(rule: MotionRule) {
         recent = recent.map((x) => x * rule.smallDecay);
         return { kind: "small", peakDeg: Math.round(peak) };
       }
+      if (now - lastRepAt < rule.minGapMs) return null;
+      lastRepAt = now;
       recent = [...recent, peak].slice(-3);
       return { kind: "rep", peakDeg: Math.round(peak) };
     },

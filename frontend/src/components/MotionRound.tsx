@@ -65,21 +65,24 @@ function tone(freq: number, sec: number, type: OscillatorType = "square", vol = 
   o.stop(audio.currentTime + sec);
 }
 
-/** 동작마다 다른 것: 준비 자세, 시작 말, 셀 때 소리 */
-const MOTION: Record<MotionCode, { ready: string; cue: string; hit: () => void }> = {
+/** 동작마다 다른 것: 준비 자세, 시작 말, 셀 때 소리, 숫자를 셀지 */
+const MOTION: Record<MotionCode, { ready: string; cue: string; hit: () => void; counts: boolean }> = {
   "ACT-11": {
     ready: "주머니에 넣고 바로 서 주세요",
     cue: "제자리에서 걸어 주세요",
+    counts: false, // 걸음 수는 세지 않고 밟는 소리와 응원 말만 (설계서 5.2.2, 12/15)
     hit: () => { tone(120, 0.08, "sawtooth", 0.35); setTimeout(() => tone(70, 0.12, "square", 0.3), 40); }, // 연탄재 "바삭"
   },
   "ACT-12": {
     ready: "주머니에 넣고 서 주세요",
     cue: "의자에 앉았다 일어나세요",
+    counts: true,
     hit: () => { tone(180, 0.12, "triangle", 0.5); setTimeout(() => tone(90, 0.1), 30); }, // 딱지 "딱"
   },
   "ACT-13": {
     ready: "휴대폰을 무릎 위에 두고 가만히 있어 주세요",
     cue: "팔을 올렸다 내려 주세요",
+    counts: true,
     hit: () => { tone(900, 0.1, "triangle", 0.15); setTimeout(() => tone(700, 0.12, "triangle", 0.12), 90); }, // 칠판 "쓱싹"
   },
 };
@@ -160,7 +163,7 @@ export function MotionRound({ code, roundSec, onFinish, onStop, onNoSensor }: Pr
       lastRep.current = performance.now();
       setReps(repsRef.current);
       m.hit();
-      speak(countWord(repsRef.current));
+      if (m.counts) speak(countWord(repsRef.current));
     };
     window.addEventListener("devicemotion", onMotion);
     return () => window.removeEventListener("devicemotion", onMotion);
@@ -200,12 +203,14 @@ export function MotionRound({ code, roundSec, onFinish, onStop, onNoSensor }: Pr
     if (left === 0) {
       playingRef.current = false;
       tone(523, 0.15); setTimeout(() => tone(784, 0.25), 160);
-      speak(repsRef.current ? `한 판 끝! ${countAdj(repsRef.current)} 번 하셨어요` : "한 판 끝! 수고하셨어요");
+      speak(m.counts && repsRef.current ? `한 판 끝! ${countAdj(repsRef.current)} 번 하셨어요` : "한 판 끝! 수고하셨어요");
       onFinish(repsRef.current);
       return;
     }
     if (left === 30 && roundSec > 30) speak("삼십 초 남았어요");
     else if (left === 10 && roundSec > 10) speak("십 초 남았어요");
+    else if (!m.counts && roundSec >= 60 && left === roundSec - 15) speak("잘하고 있어요"); // 숫자 대신 응원 (제자리 걷기)
+    else if (!m.counts && roundSec >= 60 && left === 20) speak("조금만 더 힘내요");
     else if (left > 3 && performance.now() - lastRep.current > IDLE_SEC * 1000) {
       lastRep.current = performance.now(); // 다음 안내까지 다시 기다린다
       speak("천천히 해도 괜찮아요"); // 못 셀 때 틀린 숫자 대신
@@ -235,8 +240,17 @@ export function MotionRound({ code, roundSec, onFinish, onStop, onNoSensor }: Pr
       <Prop code={code} reps={reps} />
       {playing ? (
         <>
-          <div className="motion-num" aria-live="polite">{reps}</div>
-          <div className="motion-left">{mm}:{ss} 남음</div>
+          {m.counts ? (
+            <>
+              <div className="motion-num" aria-live="polite">{reps}</div>
+              <div className="motion-left">{mm}:{ss} 남음</div>
+            </>
+          ) : (
+            <>
+              <div className="motion-num">{mm}:{ss}</div>
+              <div className="motion-left">남음</div>
+            </>
+          )}
         </>
       ) : (
         <>
