@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
 import { checkBody, checkBpPair, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
-import { addDays, todayKey } from "../logic/dates";
+import { addDays, todayKey, weekKeys } from "../logic/dates";
+import { hasHistoryBefore } from "../logic/notiStreak";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
@@ -11,6 +12,7 @@ import { GuideSlides, SheetHint } from "../components/guideSlides";
 import { ART, MethodBody, fileCardKeys } from "../components/checkupBig";
 import { tgFromDto } from "../api/assessment";
 import { createReport } from "../api/engagement";
+import { exportReportPdf } from "../logic/reportExport";
 import type { ReportDetail } from "../api/types";
 import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 
@@ -362,17 +364,27 @@ export function CheckupInput() {
 
 // 건강관리 리포트 (REQ-RPT-001·002). AI 예측 결과는 넣지 않는다. 미입력은 0·정상으로 쓰지 않는다.
 export function Report() {
-  const { assessment, live } = useApp();
+  const { assessment, live, logs } = useApp();
   const [period, setPeriod] = useState<"1M" | "3M" | "6M" | "1Y">("1Y");
+  const end = todayKey();
+  const periodLabel = { "1M": "1개월", "3M": "3개월", "6M": "6개월", "1Y": "1년" }[period];
   const c = assessment.checkup;
   const bp = bpSeries.filter((d) => d.sbp != null);
   const avg = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0) / xs.length);
   const rated = weeklyRates.filter((w) => w.rate != null);
 
+  // 예시 주간 달성률은 이번 주 전 기록이 있는 가짜 사용자에게만 (#198 hasHistoryBefore와 같은 기준). 새 사용자는 "기록 없음"
+  const weeks = hasHistoryBefore(logs, weekKeys(end)[0]) ? rated : [];
   return (
-    <>
-      <h1>건강관리 리포트</h1>
-      <Segmented options={[{ value: "1M", label: "1개월" }, { value: "3M", label: "3개월" }, { value: "6M", label: "6개월" }, { value: "1Y", label: "1년" }]} value={period} onChange={setPeriod} />
+    <div className="print-area">
+      <div className="print-only print-head">
+        <strong>WELLOOP 건강관리 리포트</strong>
+        <span>기간 {periodLabel} ({addDays(end, -PERIOD_DAYS[period])} ~ {end}) · 출력일 {end}</span>
+      </div>
+      <h1 className="no-print">건강관리 리포트</h1>
+      <div className="no-print">
+        <Segmented options={[{ value: "1M", label: "1개월" }, { value: "3M", label: "3개월" }, { value: "6M", label: "6개월" }, { value: "1Y", label: "1년" }]} value={period} onChange={setPeriod} />
+      </div>
       <div className="notice" style={{ marginTop: 10 }}><span>ⓘ</span><span>내가 기록한 내용을 모은 의료진 상담용 참고 자료예요. 진단이나 평가가 아니에요.</span></div>
       {live ? <LiveReport period={period} /> : <div className="card">
         <table className="ledger plain-table">
@@ -383,12 +395,15 @@ export function Report() {
             <tr><td>허리둘레</td><td>{records.waist_cm} cm ({records.waist_delta > 0 ? "+" : ""}{records.waist_delta} cm)</td></tr>
             <tr><td>폐경 증상 (MRS)</td><td>{records.mrs_total} / 44</td></tr>
             <tr><td>콜레스테롤 약</td><td>{{ YES: "복용 중", NO: "복용 안 함", UNKNOWN: "모름" }[assessment.lipid_med]}</td></tr>
-            <tr><td>챌린지 (기록한 주)</td><td>{rated.length}주 · 평균 {avg(rated.map((w) => w.rate!))}%</td></tr>
+            <tr><td>챌린지 (기록한 주)</td><td>{weeks.length ? `${weeks.length}주 · 평균 ${avg(weeks.map((w) => w.rate!))}%` : "기록 없음"}</td></tr>
           </tbody>
         </table>
       </div>}
-      <button className="ghost" style={{ width: "100%" }} disabled title="REQ-RPT-003 P2 · TBD-024">PDF로 받기 (P2, 준비 중)</button>
-    </>
+      <div className="no-print">
+        <button className="ghost" style={{ width: "100%" }} onClick={exportReportPdf}>PDF로 받기 · 인쇄하기</button>
+        <p className="sub" style={{ margin: "6px 2px 0" }}>인쇄 창이 열리면 프린터를 <b>'PDF로 저장'</b>으로 바꿔 저장해 주세요. 파일은 이 기기에만 저장돼요.</p>
+      </div>
+    </div>
   );
 }
 
