@@ -367,7 +367,7 @@ export function Report() {
   const c = assessment.checkup;
   const bp = bpSeries.filter((d) => d.sbp != null);
   const avg = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0) / xs.length);
-  const rated = weeklyRates.filter((w) => w.rate != null);
+  const rated = weeklyRates().filter((w) => w.rate != null);
 
   return (
     <>

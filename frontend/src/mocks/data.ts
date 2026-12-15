@@ -1,6 +1,6 @@
 // 백엔드 연결 전 가짜 데이터. 실제 사용자 데이터가 아니다.
 import type { Assessment, Challenge, PracticeLogs, Profile } from "../types";
-import { addDays, todayKey } from "../logic/dates";
+import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
 
 export const defaultProfile: Profile = { sex: "FEMALE", birth_date: "1975-03-15" };
 
@@ -59,13 +59,12 @@ export const dietItems = [
   { code: "DIT-06", label: "국물은 먹지 않거나 반만", rule: "국·찌개 국물 반 이하" },
 ];
 
-export const weeklyRates: { week: string; rate: number | null }[] = [
-  { week: "11/2", rate: 55 },
-  { week: "11/9", rate: null }, // 미기록은 0%가 아니다 (REQ-DASH-005)
-  { week: "11/16", rate: 72 },
-  { week: "11/23", rate: 100 },
-  { week: "11/30", rate: 80 },
-];
+/** 예시 주간 달성률. 라벨은 이번 주 월요일까지 5주 (마지막이 이번 주). 미기록은 0%가 아니다 (REQ-DASH-005) */
+const sampleRates = [55, null, 72, 100, 80];
+export function weeklyRates(base = todayKey()): { week: string; rate: number | null }[] {
+  const monday = weekKeys(base)[0];
+  return sampleRates.map((rate, i) => ({ week: shortLabel(addDays(monday, (i - (sampleRates.length - 1)) * 7)), rate }));
+}
 
 export const bpSeries: { date: string; sbp: number | null; dbp: number | null }[] = [
   { date: "11/21", sbp: null, dbp: null },

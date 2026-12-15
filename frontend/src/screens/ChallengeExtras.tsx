@@ -22,7 +22,7 @@ export function ReportCard() {
   // 서버 모드: 주간 달성률 이력은 대시보드(challenge_achievement_trends)에서, 단계 조정 제안은 GET /challenges/weekly-transition
   useEffect(() => { if (live && !server.dashboard) sv.loadDashboard().catch(() => { /* 없으면 빈칸 */ }); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   // 목업 예시 달성률은 지난 기록이 있는 가짜 사용자에게만. 새 사용자로 시작하면 같은 주들을 기록 없음(빈칸)으로 둔다
-  const rates = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? weeklyRates : weeklyRates.map((w) => ({ ...w, rate: null }));
+  const rates = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? weeklyRates() : weeklyRates().map((w) => ({ ...w, rate: null }));
   const recorded = rates.filter((w) => w.rate != null).length;
   const suggestions = (server.transition?.items ?? []).filter((i) => i.suggestion_type && i.suggestion_type !== "MAINTAIN");
 
