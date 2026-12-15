@@ -7,6 +7,7 @@ import { buildGuidance } from "../logic/guidance";
 import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
 import { weeklyRates as w0 } from "../mocks/data";
 import { useApp } from "../state/AppState";
+import { hasHistoryBefore } from "../logic/notiStreak";
 
 // 내 건강(대시보드, 4.7). 실측·기록 기반이며 예측 확률·추이는 표시하지 않는다 (REQ-DASH-001~005).
 // 혈압·허리둘레·LDL은 사용자가 남긴 기록에서만 보여 주고, 없으면 "기록 없음"으로 둔다 (목업 값 미사용, REQ-DASH-005).
@@ -18,7 +19,8 @@ export default function MyHealth() {
   useEffect(() => {
     if (live) sv.loadDashboard().catch((e) => setErr(e?.detail ?? "대시보드를 불러오지 못했어요."));
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
-  const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : w0;
+  // 목업 예시 달성률은 지난 기록이 있는 가짜 사용자에게만 (새 사용자로 시작하면 빈칸)
+  const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? w0 : [];
 
   const t = todayKey();
   // 기간 버튼: 2주·1달·3달 (2026-12-10 인터페이스 개선 1단계)
@@ -49,7 +51,7 @@ export default function MyHealth() {
       <div className="card">
         <h2>주간 달성률</h2>
         {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}
-        {live && !err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>기록 없음 · 챌린지를 시작하면 주마다 쌓여요.</p>}
+        {!err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>기록 없음 · 챌린지를 시작하면 주마다 쌓여요.</p>}
         <div className="bars">
           {weekly.map((w, i) => (
             <div key={w.week} className={`bar${i === weekly.length - 1 ? " now" : ""}`}>

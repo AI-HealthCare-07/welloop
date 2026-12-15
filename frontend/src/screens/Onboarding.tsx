@@ -13,7 +13,7 @@ import { ageOn, isValidBirth } from "../logic/dates";
 import { DateDigitsInput } from "../components/dateDigitsInput";
 import { checkBody, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
 import { useApp } from "../state/AppState";
-import type { Sex } from "../types";
+import type { Assessment, Sex } from "../types";
 import { ApiError } from "../api/client";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 
@@ -66,6 +66,12 @@ export default function Onboarding() {
   const body = summarize([checkRange("height", h), checkRange("weight", w), checkBody(h, w)]);
   const ck = validateDraft(draft, a.checkup?.exam_date ?? null, h);
   const skipQ = a.menstrual_confounder !== "NONE"; // Q0 해당·모름 → Q1·Q2 생략
+  // 문진 답은 미리 골라 두지 않는다: 읽지 않고 '다음'만 눌러 기본값(특히 운동 제한 "없어요")이 그대로 저장되지 않게 (2026-12-14 시연 흐름 점검).
+  // 고른 문항만 화면에 선택으로 보이고, 이번 단계 문항을 다 골라야 '다음'이 켜진다. 저장 값·서버 전송 형식은 그대로다.
+  type QKey = "menstrual_confounder" | "last_period" | "cycle_change" | "high_ldl_dx" | "lipid_med" | "smoking" | "exercise_restriction";
+  const [answered, setAnswered] = useState<ReadonlySet<QKey>>(() => new Set());
+  const pick = <K extends QKey>(k: K, v: Assessment[K]) => { setAnswered((s) => new Set(s).add(k)); update(k, v); };
+  const shown = <T extends string>(k: QKey, v: T): T => (answered.has(k) ? v : ("" as T));
   // 남성은 Q0~Q2를 묻지 않고 '해당 없음·월경 경험 없음'으로 채운다 (예측은 서버가 MALE로 제외)
   const isMale = sex === "MALE";
   const afterConsent = () => {
@@ -219,6 +225,7 @@ export default function Onboarding() {
       );
       break;
     case 2:
+      disabled = !answered.has("menstrual_confounder");
       body0 = (
         <div className="card">
           <h2>월경 주기에 영향을 줄 수 있는 다음 상황 중 하나라도 해당하나요?</h2>
@@ -227,14 +234,15 @@ export default function Onboarding() {
           <div style={{ height: 8 }} />
           <Choices
             options={[{ value: "NONE", label: "해당 없음" }, { value: "YES", label: "해당 있음" }, { value: "UNKNOWN", label: "잘 모르겠어요" }]}
-            value={a.menstrual_confounder}
-            onChange={(v) => update("menstrual_confounder", v)}
+            value={shown("menstrual_confounder", a.menstrual_confounder)}
+            onChange={(v) => pick("menstrual_confounder", v)}
           />
-          {skipQ && <p className="sub" style={{ margin: "10px 0 0" }}>이 경우 월경으로 폐경 단계를 알 수 없어 다음 두 질문은 건너뛰어요.</p>}
+          {skipQ && answered.has("menstrual_confounder") && <p className="sub" style={{ margin: "10px 0 0" }}>이 경우 월경으로 폐경 단계를 알 수 없어 다음 두 질문은 건너뛰어요.</p>}
         </div>
       );
       break;
     case 3:
+      disabled = !answered.has("last_period") || (a.last_period === "LT_3M" && !answered.has("cycle_change"));
       body0 = (
         <>
           <div className="card">
@@ -246,11 +254,11 @@ export default function Onboarding() {
                 { value: "GE_12M", label: "12개월 이상" },
                 { value: "NONE_OR_UNKNOWN", label: "월경 경험 없음 · 기억나지 않음" },
               ]}
-              value={a.last_period}
-              onChange={(v) => update("last_period", v)}
+              value={shown("last_period", a.last_period)}
+              onChange={(v) => pick("last_period", v)}
             />
           </div>
-          {a.last_period === "LT_3M" && (
+          {answered.has("last_period") && a.last_period === "LT_3M" && (
             <div className="card">
               <h2>최근 12개월 동안 평소와 비교해 월경 주기의 규칙성이나 간격이 달라졌나요?</h2>
               <Choices
@@ -259,8 +267,8 @@ export default function Onboarding() {
                   { value: "CHANGED", label: "변화 있음 (길어짐 · 짧아짐 · 불규칙 · 더 규칙적)" },
                   { value: "UNKNOWN", label: "잘 모르겠어요" },
                 ]}
-                value={a.cycle_change}
-                onChange={(v) => update("cycle_change", v)}
+                value={shown("cycle_change", a.cycle_change)}
+                onChange={(v) => pick("cycle_change", v)}
               />
             </div>
           )}
@@ -268,15 +276,16 @@ export default function Onboarding() {
       );
       break;
     case 4:
+      disabled = !answered.has("high_ldl_dx") || !answered.has("lipid_med");
       body0 = (
         <>
           <div className="card">
             <h2>고LDL콜레스테롤혈증 진단을 받았나요?</h2>
-            <Segmented options={yn} value={a.high_ldl_dx} onChange={(v) => update("high_ldl_dx", v)} />
+            <Segmented options={yn} value={shown("high_ldl_dx", a.high_ldl_dx)} onChange={(v) => pick("high_ldl_dx", v)} />
           </div>
           <div className="card">
             <h2>콜레스테롤 약을 지금 먹고 있나요?</h2>
-            <Segmented options={yn} value={a.lipid_med} onChange={(v) => update("lipid_med", v)} />
+            <Segmented options={yn} value={shown("lipid_med", a.lipid_med)} onChange={(v) => pick("lipid_med", v)} />
           </div>
         </>
       );
@@ -296,24 +305,24 @@ export default function Onboarding() {
       );
       break;
     case 6:
-      disabled = a.diet_restriction == null;
+      disabled = a.diet_restriction == null || !answered.has("smoking") || !answered.has("exercise_restriction");
       body0 = (
         <>
           <div className="card">
             <h2>담배를 피우시나요?</h2>
             <Segmented
               options={[{ value: "Y", label: "피워요" }, { value: "N", label: "안 피워요" }]}
-              value={a.smoking ? "Y" : "N"}
-              onChange={(v) => { update("smoking", v === "Y"); update("quit_intent", null); }}
+              value={shown("smoking", a.smoking ? "Y" : "N")}
+              onChange={(v) => { pick("smoking", v === "Y"); update("quit_intent", null); }}
             />
-            {a.smoking && <p className="sub" style={{ margin: "10px 0 0" }}>금연 챌린지를 시작할 때 금연 생각을 한 번 여쭤볼게요.</p>}
+            {answered.has("smoking") && a.smoking && <p className="sub" style={{ margin: "10px 0 0" }}>금연 챌린지를 시작할 때 금연 생각을 한 번 여쭤볼게요.</p>}
           </div>
           <div className="card">
             <h2>의료진이 운동을 제한했나요?</h2>
             <Pills
               options={[{ value: "NONE", label: "없어요" }, { value: "WALK_ONLY", label: "가벼운 걷기만" }, { value: "SEATED_ONLY", label: "앉아서만" }, { value: "PROHIBITED", label: "운동 금지" }, { value: "UNKNOWN", label: "모르겠어요" }]}
-              value={a.exercise_restriction}
-              onChange={(v) => update("exercise_restriction", v)}
+              value={shown("exercise_restriction", a.exercise_restriction)}
+              onChange={(v) => pick("exercise_restriction", v)}
             />
           </div>
           <div className="card">

@@ -5,7 +5,7 @@ import { challenges, notifications as templates, type NotiKind } from "../mocks/
 import type { Assessment, Challenge, PracticeLogs } from "../types";
 import { bpHoldInfo } from "./challenges";
 import { addDays, shortLabel, todayKey, weekKeys } from "./dates";
-import { hasAnyRecord, lastWeek, recordedDays, weekRate, weekStage, weekStreak } from "./notiStreak";
+import { hasAnyRecord, hasHistoryBefore, lastWeek, recordedDays, weekRate, weekStage, weekStreak } from "./notiStreak";
 
 /** 배너에서 글 대신 그림으로 보여 줄 값 (2026-12-10 인터페이스 개선). 없으면 text만 보여 준다(서버 모드 등). */
 export type NotiViz =
@@ -79,7 +79,17 @@ export function buildNotifications({ assessment, logs, selected, settings }: Ctx
       viz = { type: "checkup", exam: assessment.checkup!.exam_date!, due, today: t };
     }
 
+    if (tpl.kind === "RECORD") {
+      // 가정혈압 주 평균은 3일 이상 재야 보인다(MyHealth). 이번 주 잰 날 수로 문구를 채우고, 3일을 채우면 알림을 거둔다.
+      const measured = weekKeys(t).filter((d) => d <= t && logs.homeBp?.[d]).length;
+      if (measured >= 3) continue;
+      text = measured === 0 ? "이번 주 혈압을 3일 재면 평균을 볼 수 있어요." : `이번 주 혈압을 ${3 - measured}일 더 재면 평균을 볼 수 있어요.`;
+      at = "이번 주";
+    }
+
     if (tpl.kind === "WEEKLY") {
+      // 이번 주에 처음 시작했으면 요약할 지난주가 없다
+      if (!hasHistoryBefore(logs, weekKeys(t)[0])) continue;
       // 월요일 주간 요약: 직전 주 4단계 표시 · 연속 주 · 기록한 날 수 (REQ-NOTI-004). 수치 변화·예측은 넣지 않는다.
       const w = lastWeek(t);
       const judged = selected.length ? selected : (["DIT-10"] as Challenge["code"][]);
