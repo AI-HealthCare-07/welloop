@@ -20,7 +20,7 @@ export default function MyHealth() {
     if (live) sv.loadDashboard().catch((e) => setErr(e?.detail ?? "대시보드를 불러오지 못했어요."));
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   // 목업 예시 달성률은 지난 기록이 있는 가짜 사용자에게만 (새 사용자로 시작하면 빈칸)
-  const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? w0 : [];
+  const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? w0() : [];
 
   const t = todayKey();
   // 기간 버튼: 2주·1달·3달 (2026-12-10 인터페이스 개선 1단계)

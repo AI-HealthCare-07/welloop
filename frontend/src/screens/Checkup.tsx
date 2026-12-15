@@ -371,7 +371,7 @@ export function Report() {
   const c = assessment.checkup;
   const bp = bpSeries.filter((d) => d.sbp != null);
   const avg = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0) / xs.length);
-  const rated = weeklyRates.filter((w) => w.rate != null);
+  const rated = weeklyRates().filter((w) => w.rate != null);
 
   // 예시 주간 달성률은 이번 주 전 기록이 있는 가짜 사용자에게만 (#198 hasHistoryBefore와 같은 기준). 새 사용자는 "기록 없음"
   const weeks = hasHistoryBefore(logs, weekKeys(end)[0]) ? rated : [];
