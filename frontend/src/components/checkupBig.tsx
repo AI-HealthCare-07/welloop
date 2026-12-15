@@ -83,17 +83,3 @@ export function MethodBody({ art, title, desc, steps, badge }: { art: ReactNode;
     </>
   );
 }
-
-const STAGES = ["방법 고르기", "값 확인", "저장"];
-/** 맨 위 3단계 막대. at=3이면 저장까지 마친 상태(세 칸 모두 ✓) */
-export function StageBar({ at }: { at: 0 | 1 | 2 | 3 }) {
-  return (
-    <ol className="ck-stage" aria-label={at > 2 ? "검진 결과 넣기를 모두 마쳤어요" : `검진 결과 넣기 ${STAGES.length}단계 중 ${at + 1}단계: ${STAGES[at]}`}>
-      {STAGES.map((t, i) => (
-        <li key={t} className={i < at ? "done" : i === at ? "cur" : ""}>
-          <b>{i < at ? "✓" : i + 1}</b><span>{t}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}

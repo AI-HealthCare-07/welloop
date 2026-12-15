@@ -15,7 +15,7 @@ export function ReportCard() {
   const { selectedChallenges, live, server, sv } = useApp();
   const views = useChallengeViews().filter((v) => selectedChallenges.includes(v.code));
   const m = useMarbles();
-  const weeklyProgress = useBoardProgress(); // 교실 칠판과 같은 기준 (금연은 이번 주 출석일 ÷ 7일)
+  const weeklyProgress = useBoardProgress(); // 교실 칠판과 같은 기준 (금연은 이번 주 출석일 ÷ 기록한 날)
   const levelOf = (code: string) => server.active?.items.find((i) => i.code === code && i.status !== "ENDED")?.week_level ?? 1;
   const req = useAsync();
   // 서버 모드: 주간 달성률 이력은 대시보드(challenge_achievement_trends)에서, 단계 조정 제안은 GET /challenges/weekly-transition
@@ -85,7 +85,7 @@ export function ReportCard() {
             ))}
           </tr></tbody>
         </table>
-        <p className="tj-foot">지난 {rates.length}주 중 {recorded}주를 기록했어요. 기록하지 않은 주는 0점이 아니라 빈칸으로 남겨요.</p>
+        <p className="tj-foot">지난 {rates.length}주 중 {recorded}주를 기록했어요. 기록하지 않은 주는 빈칸으로 남겨요.</p>
       </div>
       {!live ? (
         <p className="sub">단계 조정(3단계 100% 4주 → 유지 모드 등)은 주간 판정 로직이 연결되면 여기에 보여요.</p>
@@ -137,7 +137,7 @@ export function ChallengeGuide() {
           {/* 게임·근거는 본문과 구분해 작은 상자에 이름표를 붙여 둔다 */}
           <div className="gmeta">
             {c.game && (
-              <div className="gmrow"><span className="gmtag">게임</span><span>{c.game.name} · {c.game.posture === "SEATED" ? "앉아서" : "서서 (의자 잡기 허용)"} · 1분 한 판은 따라 하기 쉽게 정한 서비스 기준이에요</span></div>
+              <div className="gmrow"><span className="gmtag">게임</span><span>{c.game.name} · {c.game.posture === "SEATED" ? "앉아서" : c.game.posture === "CHAIR" ? "의자 (휴대폰은 주머니에, 횟수는 소리로)" : "서서 (의자 잡기 허용)"} · 1분 한 판은 따라 하기 쉽게 정한 서비스 기준이에요</span></div>
             )}
             <div className="gmrow"><span className="gmtag">근거</span><span>{c.evidence}</span></div>
           </div>

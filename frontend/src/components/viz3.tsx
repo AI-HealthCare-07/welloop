@@ -50,7 +50,7 @@ export function HoldFlow({ emergency }: { emergency: boolean }) {
     { icon: unlock, text: "아래 버튼으로 다시 시작" },
   ] : [
     { icon: pause, text: "지금은 쉬는 중" },
-    { icon: redo, text: "1~2분 쉬고 '방금' 잰 값 기록" },
+    { icon: redo, text: "1~2분 쉬고 '다시 잰 값'으로 기록" },
     { icon: unlock, text: "다시 잰 값이 매우 높은 혈압·저혈압을 벗어나면 다시 열려요" },
   ]} />;
 }

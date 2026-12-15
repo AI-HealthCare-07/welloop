@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { ConfounderExamples } from "../components/confounderExamples";
 import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../components/ui";
 import { CheckupConfirm, CheckupFields, CheckupGuide, DraftChecks, toDraft, validateDraft, type CheckupDraft } from "./Checkup";
+import { SheetHint } from "../components/guideSlides";
 import { ageOn, isValidBirth } from "../logic/dates";
 import { DateDigitsInput } from "../components/dateDigitsInput";
 import { checkBody, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
@@ -343,7 +344,8 @@ export default function Onboarding() {
           </div>
           {hasCheckup && (
             <div className="card">
-              <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => (live ? submitLive("/checkup", null, bodyAck, false) : finish("/checkup"))}>결과지 사진·PDF로 넣기 (REQ-ASMT-008) ›</button>
+              <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => (live ? submitLive("/checkup", null, bodyAck, false) : finish("/checkup"))}>결과지 사진·PDF로 넣기 ›</button>
+              <SheetHint />
               <CheckupFields draft={draft} setDraft={setDraft} />
               {ckTried && <DraftChecks reject={ck.reject} confirm={ck.confirm} ack={ckAck} onAck={setCkAck} />}
             </div>

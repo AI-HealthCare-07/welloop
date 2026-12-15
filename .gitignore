@@ -24,6 +24,9 @@ data/*
 *.sav
 *.parquet
 
+# 안내 캡처 원본·편집기 작업 파일 (개인정보가 담길 수 있음, tools/welloop-guide-editor.html)
+tools/guide-work/
+
 # IDE
 .idea/
 .vscode/

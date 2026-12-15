@@ -56,7 +56,7 @@ export interface Challenge {
   type: ChallengeType;
   levels: number[] | null; // 1→2→3단계 목표. STREAK은 단계 없음
   unit: string;
-  game?: { name: string; prop: string; posture: "STANDING" | "SEATED" };
+  game?: { name: string; prop: string; posture: "STANDING" | "SEATED" | "CHAIR" };
   how: string;
   evidence: string;
 }
