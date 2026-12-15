@@ -184,7 +184,7 @@ export default function Onboarding() {
             <label className="field" style={{ marginTop: 12 }}>
               생년월일 (필수)
               <DateDigitsInput value={birth} onChange={setBirth} />
-              <span className="sub" style={{ display: "block", fontSize: 12, marginTop: 4 }}>숫자 8자리만 넣으면 돼요 (예: 19750315)</span>
+              <span className="sub" style={{ display: "block", fontSize: "var(--fs-xs)", marginTop: 4 }}>숫자 8자리만 넣으면 돼요 (예: 19750315)</span>
             </label>
             {tooYoung && <div className="notice warn" style={{ marginTop: 10 }}>만 19세 이상만 가입할 수 있어요.</div>}
             {invalidBirth && <div className="notice warn" style={{ marginTop: 10 }}>생년월일을 확인해 주세요. 달력에 있는 날짜를 연도 4자리·월 2자리·일 2자리로 넣어요 (예: 1975-03-15).</div>}

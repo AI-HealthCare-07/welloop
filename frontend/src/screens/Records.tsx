@@ -100,7 +100,7 @@ function Stat({ ico, k, v, u }: { ico: string; k: string; v: string; u: string }
     <div className="stat">
       <div className="ico" style={{ width: 30, height: 30, borderRadius: 8, background: "var(--accent-soft)", display: "grid", placeItems: "center", marginBottom: 6 }}>{ico}</div>
       <div className="k">{k}</div>
-      <div className="v" style={u ? undefined : { fontSize: 15, color: "var(--muted)" }}>{v}<span className="u">{u}</span></div>
+      <div className="v" style={u ? undefined : { fontSize: "var(--fs-md)", color: "var(--muted)" }}>{v}<span className="u">{u}</span></div>
     </div>
   );
 }

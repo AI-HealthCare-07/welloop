@@ -231,7 +231,7 @@ export default function ExerciseGame() {
 
       {phase === "between" && (
         <div className="card" style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 28 }}>{gotMarble ? "🔵" : "✅"}</div>
+          <div style={{ fontSize: "calc(28px * var(--ui-scale))" }}>{gotMarble ? "🔵" : "✅"}</div>
           <h2>{gotMarble ? "한 판 끝! 유리구슬 1개를 받았어요" : "한 판 끝! 오늘 구슬은 다 모았어요"}</h2>
           <p className="sub" style={{ margin: "0 0 10px" }}>
             {pocket && reps != null && <>넘긴 딱지 {reps}번 (재미용, 기록에는 쓰지 않아요). </>}

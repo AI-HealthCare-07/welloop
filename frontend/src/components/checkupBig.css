@@ -1,35 +1,35 @@
 /* 검진 입력 화면 — 큰 글자·큰 그림·단계 움직임 (checkupBig.tsx) */
-.ck-lead { font-size: 16px; line-height: 1.55; color: var(--ink); margin: 0 0 12px; }
+.ck-lead { font-size: var(--fs-base); line-height: 1.55; color: var(--ink); margin: 0 0 12px; }
 
-/* 방법 카드 */
+/* 방법 카드 (글자 크기는 styles.css --fs-* 단계. 화면 전체 배율과 겹쳐 커지지 않게 이 파일에서 따로 키우지 않는다) */
 .ck-methods { display: grid; gap: 10px; }
 /* 직접 적기 화면 위쪽 돌아가기 (40~60대가 찾기 쉽게 크게) */
-.ck-back { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 6px; padding: 4px 2px; border: 0; background: none; font: inherit; font-size: 17px; font-weight: 700; color: var(--accent); cursor: pointer; }
+.ck-back { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 6px; padding: 4px 2px; border: 0; background: none; font: inherit; font-size: var(--fs-base); font-weight: 700; color: var(--accent); cursor: pointer; }
 .ck-back:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 /* 검진 결과 저장 항목 안내 (화면 하단, 개인정보 보호 아이콘) */
 .ck-store { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .ck-store svg { flex: none; width: 28px; height: 28px; color: var(--accent); margin-top: 1px; }
-.ck-store b { display: block; font-size: 15px; margin-bottom: 4px; color: var(--ink); }
-.ck-store p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.ck-store b { display: block; font-size: var(--fs-md); margin-bottom: 4px; color: var(--ink); }
+.ck-store p { margin: 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--muted); }
 .ck-store p + p { margin-top: 4px; }
-.ck-method { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 16px 14px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); cursor: pointer; transition: border-color .15s, transform .1s, box-shadow .15s; }
+.ck-method { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 12px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); cursor: pointer; transition: border-color .15s, transform .1s, box-shadow .15s; }
 .ck-method:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgba(184, 90, 62, .12); }
 .ck-method:active { transform: scale(.99); }
 .ck-method:focus-within, .ck-method:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .ck-method.main { border-color: var(--accent); }
-.ck-art { flex: none; width: 72px; height: 72px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
-.ck-art svg { width: 54px; height: 54px; overflow: visible; }
+.ck-art { flex: none; width: 60px; height: 60px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.ck-art svg { width: 46px; height: 46px; overflow: visible; }
 .ck-art-fill { fill: var(--card); }
 .ck-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
-.ck-title { font-size: 19px; font-weight: 800; line-height: 1.3; }
-.ck-title em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
-.ck-desc { font-size: 15px; color: var(--muted); line-height: 1.45; }
-.ck-go { flex: none; font-size: 26px; color: var(--accent); font-weight: 300; }
+.ck-title { font-size: var(--fs-lg); font-weight: 800; line-height: 1.3; }
+.ck-title em { font-style: normal; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+.ck-desc { font-size: var(--fs-md); color: var(--muted); line-height: 1.45; }
+.ck-go { flex: none; font-size: var(--fs-xl); color: var(--accent); font-weight: 300; }
 
 /* 순서대로 켜지는 단계 */
 .ck-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-.ck-steps li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 4px; border-radius: 999px; font-size: 13px; background: var(--card); border: 1px solid var(--line); color: var(--muted); animation-iteration-count: 3; animation-timing-function: steps(1, end); animation-fill-mode: none; }
-.ck-steps li b { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--line); color: var(--muted); }
+.ck-steps li { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 3px; border-radius: 999px; font-size: var(--fs-xs); background: var(--card); border: 1px solid var(--line); color: var(--muted); animation-iteration-count: 3; animation-timing-function: steps(1, end); animation-fill-mode: none; }
+.ck-steps li b { width: 1.5em; height: 1.5em; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-2xs); background: var(--line); color: var(--muted); }
 /* 단계 수(n)마다 한 칸씩: 0~1/n 동안만 켜짐 */
 @keyframes ck-step-2 { 0% { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); } 50%, 100% { background: var(--card); border-color: var(--line); color: var(--muted); } }
 @keyframes ck-step-3 { 0% { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); } 33.3%, 100% { background: var(--card); border-color: var(--line); color: var(--muted); } }
@@ -49,21 +49,21 @@
 }
 
 /* 값 입력 칸도 크게 */
-.ck-big label.field { font-size: 15px; color: var(--ink); font-weight: 600; gap: 6px; }
+.ck-big label.field { font-size: var(--fs-md); color: var(--ink); font-weight: 600; gap: 6px; }
 .ck-big label.field input { font-weight: 400; }
-.ck-big input:not([type="file"]):not([type="checkbox"]), .ck-big select { font-size: 18px; min-height: 48px; }
-.ck-big .card .sub { font-size: 13.5px; }
-.ck-big h2 { font-size: 18px; }
-.ck-big .primary, .ck-big .ghost { font-size: 17px; min-height: 52px; }
+.ck-big input:not([type="file"]):not([type="checkbox"]), .ck-big select { font-size: var(--fs-base); min-height: 48px; }
+.ck-big .card .sub { font-size: var(--fs-sm); }
+.ck-big .primary, .ck-big .ghost { font-size: var(--fs-base); min-height: 48px; }
 .ck-big .grid2 { align-items: end; }
-.ck-big .seg button { font-size: 16px; min-height: 46px; }
-.ck-big table td { font-size: 15px; padding-top: 9px; padding-bottom: 9px; }
+.ck-big .seg button { font-size: var(--fs-md); min-height: 44px; }
+.ck-big table td { font-size: var(--fs-md); padding-top: 9px; padding-bottom: 9px; }
 
 /* 검진 결과 조회·PDF 받기 안내 슬라이드 (guideSlides.tsx, REQ-ASMT-010) */
-.gs { display: grid; gap: 10px; }
+/* 그림·글 두 칸 배치는 화면 너비가 아니라 이 상자 너비와 글자 크기(em)로 판단한다 (아래 @container) */
+.gs { display: grid; gap: 10px; container-type: inline-size; font-size: var(--fs-base); }
 .gs-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.gs-tabs button { border: 1.5px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 6px; font-size: 14px; font-weight: 700; line-height: 1.3; min-height: 56px; display: grid; gap: 2px; align-content: center; }
-.gs-tabs button small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.gs-tabs button { border: 1.5px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 6px; font-size: var(--fs-sm); font-weight: 700; line-height: 1.3; min-height: 56px; display: grid; gap: 2px; align-content: center; }
+.gs-tabs button small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
 .gs-tabs button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
 .gs-stage { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: start; animation: gs-in .3s ease-out both; }
 .gs-stage:has(.gs-frame.dev-browser) { grid-template-columns: 172px minmax(0, 1fr); }
@@ -83,43 +83,45 @@
 .gs-frame-wrap { display: grid; gap: 4px; justify-items: center; min-width: 0; }
 .gs-frame.zoomable { display: block; width: 100%; border: 0; cursor: zoom-in; text-align: left; font: inherit; }
 .gs-frame.zoomable:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.gs-zoom-hint { font-size: 12.5px; color: var(--muted); }
+.gs-zoom-hint { font-size: var(--fs-xs); color: var(--muted); }
 .gs-zoom { border: 0; padding: 0; background: transparent; max-width: min(96vw, 520px); max-height: 94dvh; }
 .gs-zoom::backdrop { background: rgba(30, 22, 18, .72); }
 .gs-zoom-body { display: grid; gap: 10px; }
 .gs-zoom-scroll { max-height: calc(94dvh - 70px); overflow: auto; border-radius: 12px; background: var(--card); }
-.gs-zoom-body .primary { min-height: 52px; font-size: 17px; }
-.gs-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 8px; text-align: center; font-size: 11px; color: var(--muted);
+.gs-zoom-body .primary { min-height: 48px; font-size: var(--fs-base); }
+.gs-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 8px; text-align: center; font-size: var(--fs-2xs); color: var(--muted);
   background: repeating-linear-gradient(135deg, var(--phone) 0 8px, var(--card) 8px 16px); }
-.gs-empty-n { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 18px; font-weight: 800; display: grid; place-items: center; }
+.gs-empty-n { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; font-size: var(--fs-lg); font-weight: 800; display: grid; place-items: center; }
 .gs-tap { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 3px solid var(--accent); background: rgba(184, 90, 62, .18); animation: gs-tap 1.2s ease-out 4; }
 @keyframes gs-tap { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.4); opacity: .35; } }
 /* 여러 강조 표시(step.marks): 위치·크기는 그림 기준 %. tools/welloop-guide-editor.html 미리보기와 같은 규칙이니 함께 고친다 */
 .gs-mark { position: absolute; box-sizing: border-box; border: 2px solid #2563EB; border-radius: 4px; box-shadow: 0 0 0 2px #fff, inset 0 0 0 1px #fff; pointer-events: none; animation: gs-mark-in .35s ease-out both; }
 .gs-mark.circle { border-radius: 50%; }
-.gs-mark-n { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; background: #2563EB; color: #fff; font-size: 10px; font-weight: 800; font-style: normal; line-height: 1; display: grid; place-items: center; }
+.gs-mark-n { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); box-sizing: border-box; width: 1.7em; height: 1.7em; border-radius: 50%; border: 2px solid #fff; background: #2563EB; color: #fff; font-size: var(--fs-2xs); font-weight: 800; font-style: normal; line-height: 1; display: grid; place-items: center; }
 /* 그림 가장자리에 붙은 표시는 번호가 잘리지 않게 안쪽에 둔다 */
 .gs-mark.edge .gs-mark-n { transform: none; left: 2px; top: 2px; }
 .gs-zoom-scroll .gs-mark { border-width: 3px; }
-.gs-zoom-scroll .gs-mark-n { width: 28px; height: 28px; font-size: 15px; }
+.gs-zoom-scroll .gs-mark-n { width: 28px; height: 28px; font-size: var(--fs-md); }
 @keyframes gs-mark-in { from { opacity: 0; } to { opacity: 1; } }
 .gs-copy { display: grid; gap: 10px; min-width: 0; }
 .gs-count { display: flex; gap: 4px; }
 .gs-count i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
 .gs-count i.done { background: var(--accent-soft); }
 .gs-count i.on { background: var(--accent); }
-.gs-text { margin: 0; font-size: 17px; line-height: 1.55; }
+.gs-text { margin: 0; font-size: var(--fs-base); line-height: 1.55; }
 .gs-text b { color: var(--accent); }
 .gs-path { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.gs-path-k { width: 100%; font-size: 12.5px; color: var(--muted); }
-.gs-chip { font-size: 14px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
+.gs-path-k { width: 100%; font-size: var(--fs-xs); color: var(--muted); }
+.gs-chip { font-size: var(--fs-sm); font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
 .gs-chip i { font-style: normal; color: var(--muted); margin-right: 4px; }
 .gs-chip.muted { background: var(--phone); color: var(--muted); font-weight: 500; border: 1px dashed var(--line); }
 .gs-nav { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
-.gs-nav button { min-height: 50px; font-size: 16px; }
+.gs-nav button { min-height: 48px; font-size: var(--fs-base); }
 /* 결과지에서 볼 칸 (나의건강기록 탭만, 접기·펼치기) */
 .gs-sheet { border-top: 1px dashed var(--line); padding-top: 8px; }
-.gs-sheet summary { cursor: pointer; padding: 10px 0; font-size: 15px; }
+.gs-sheet summary { cursor: pointer; padding: 10px 0; font-size: var(--fs-md); }
 .gs-sheet .sample-sheet { margin-top: 6px; }
-@media (max-width: 360px) { .gs-stage, .gs-stage:has(.gs-frame.dev-browser) { grid-template-columns: 1fr; } .gs-frame { max-width: 180px; margin: 0 auto; } }
+/* 글 칸이 한 줄 10자(약 10em)보다 좁아지면 그림 아래로 글을 내린다. em이라 글자 배율을 키우면 더 일찍 내려간다 */
+@container (max-width: 19em) { .gs-stage { grid-template-columns: 1fr; } .gs-frame-wrap { max-width: 180px; margin: 0 auto; } }
+@container (max-width: 21.5em) { .gs-stage:has(.gs-frame.dev-browser) { grid-template-columns: 1fr; } .gs-stage:has(.gs-frame.dev-browser) .gs-frame-wrap { max-width: 240px; margin: 0 auto; } }
 @media (prefers-reduced-motion: reduce) { .gs-stage, .gs-tap, .gs-mark { animation: none; } }

@@ -51,13 +51,13 @@ export function NotiBanner() {
       {items.map((n) => (
         <button key={n.id} className="list-row" style={{ width: "100%", textAlign: "left", background: "none", border: 0, padding: "4px 0" }} onClick={() => open(n, nav)} aria-label={n.text}>
           <div className="ico">{notiIcon(n.kind)}</div>
-          <div className="t" style={{ fontSize: 13, minWidth: 0, flex: 1 }}>{n.viz ? <BannerViz v={n.viz} /> : n.text}</div>
+          <div className="t" style={{ fontSize: "var(--fs-xs)", minWidth: 0, flex: 1 }}>{n.viz ? <BannerViz v={n.viz} /> : n.text}</div>
         </button>
       ))}
-      <button className="link" style={{ fontSize: 12 }} onClick={close}>
+      <button className="link" style={{ fontSize: "var(--fs-xs)" }} onClick={close}>
         배너 닫기
       </button>
-      <button className="link" style={{ fontSize: 12 }} onClick={() => setExpanded(false)}>접기</button>
+      <button className="link" style={{ fontSize: "var(--fs-xs)" }} onClick={() => setExpanded(false)}>접기</button>
     </div>
   );
 }

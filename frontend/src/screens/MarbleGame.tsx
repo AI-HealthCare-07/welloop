@@ -339,8 +339,8 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const collected = KINDS.reduce((s, k) => s + counts[k], 0);
   const cell = (label: string, value: string | number, on = false) => (
     <div style={{ background: "var(--card, #fff8ec)", borderRadius: 12, padding: "6px 10px", boxShadow: on ? "inset 0 0 0 3px #2a7de1" : undefined }}>
-      <span className="sub" style={{ display: "block", fontSize: 12 }}>{label}</span>
-      <b style={{ fontSize: 20 }}>{value}</b>
+      <span className="sub" style={{ display: "block", fontSize: "var(--fs-xs)" }}>{label}</span>
+      <b style={{ fontSize: "var(--fs-xl)" }}>{value}</b>
     </div>
   );
   const grid = { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 } as const;
@@ -372,7 +372,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
           </button>
         ))}
       </div>
-      <p style={{ textAlign: "center", margin: "0 0 4px", fontSize: 18 }}>
+      <p style={{ textAlign: "center", margin: "0 0 4px", fontSize: "var(--fs-lg)" }}>
         <span className="sub">이번 판 </span><b>나 {score.me}</b> : <b>컴퓨터 {score.com}</b>
       </p>
       <p style={{ textAlign: "center", margin: "0 0 8px", minHeight: 24 }} aria-live="polite">
@@ -405,7 +405,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
         {cell("이번 달 보낸 구슬", rec.monthOut)}
         {cell("누적 보낸 구슬", rec.allOut)}
       </div>
-      <p className="sub" style={{ margin: "8px 0 0", fontSize: 12 }}>
+      <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)" }}>
         하루 3번은 흰 구슬로 무료로 던지고, 다음은 보너스 구슬로, 그다음부터는 모은 유리·사이다·호박색 구슬 중 하나를 골라 1개씩 던져요. 구슬 종류는 색만 달라요. 챌린지 구슬을 써도 모은 구슬 수(누적 {collected}개)는 줄지 않아요.
         동그라미 안 구슬이 다 나가면 한 판이 끝나요. 컴퓨터보다 많이 보내면 보너스 구슬 1개를 받아 한 번 더 던질 수 있어요. 주간 기록은 월요일 0시, 월간 기록은 매월 1일 0시(한국 시간)에 초기화돼요. 기록은 이 기기에만 저장돼요.
       </p>

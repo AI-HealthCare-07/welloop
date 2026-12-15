@@ -47,12 +47,12 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
       {!embedded && <>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
         <span className="sub" style={{ margin: 0 }}>연구 모델 계산값</span>
-        <span className="big-num" style={{ fontSize: 28, fontVariantNumeric: "tabular-nums" }}>{shown.toFixed(1)}<span className="sub"> %</span></span>
+        <span className="big-num" style={{ fontSize: "calc(28px * var(--ui-scale))", fontVariantNumeric: "tabular-nums" }}>{shown.toFixed(1)}<span className="sub"> %</span></span>
       </div>
       <div style={{ height: 10, borderRadius: 5, background: "var(--accent-soft)", overflow: "hidden", marginTop: 6 }} aria-label={`연구 모델 계산값 ${p.toFixed(1)}%`}>
         <div className="grow-x" style={{ width: on ? `${Math.min(Math.max(p, 0), 100)}%` : 0, height: "100%", background: "var(--ink)", opacity: 0.55 }} />
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, opacity: 0.6, marginTop: 2 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--fs-2xs)", opacity: 0.6, marginTop: 2 }}>
         <span>0%</span><span>50%</span><span>100%</span>
       </div>
       {unstable && <p className="sub" style={{ margin: "6px 0 0" }}>⚠ 이 단계는 값이 크게 달라질 수 있어요.</p>}
@@ -70,7 +70,7 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
 
       {items.length > 0 && (
         <>
-          <h2 style={{ margin: "14px 0 4px", fontSize: 15 }}>무엇이 계산값을 움직였나요?</h2>
+          <h2 style={{ margin: "14px 0 4px", fontSize: "var(--fs-md)" }}>무엇이 계산값을 움직였나요?</h2>
           {items.map((it, i) => {
             const zero = isZero(it.value);
             const up = it.value > 0;
@@ -78,7 +78,7 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
             const w = zero ? 0 : Math.max(4, Math.round((Math.abs(it.value) / max) * 50)); // 가운데 기준 한쪽 최대 50%
             return (
               <div key={it.feature} style={{ margin: "8px 0" }}>
-                <div style={{ fontSize: 13 }}>
+                <div style={{ fontSize: "var(--fs-xs)" }}>
                   <b>{meta.name}</b> {zero ? <>계산값에 <b>영향을 주지 않았어요</b></> : <>계산값을 <b>{up ? "올렸어요 ▲" : "내렸어요 ▼"}</b></>}
                   {meta.fixed && <span className="sub" style={{ margin: 0 }}> · 생활습관으로 바뀌는 부분은 아니에요</span>}
                 </div>

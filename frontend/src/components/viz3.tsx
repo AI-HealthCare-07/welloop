@@ -68,8 +68,8 @@ function Ring({ value, max, label, sub }: { value: number; max: number; label: s
         <circle cx="28" cy="28" r="7" fill="#e8b25a" opacity=".9" />
       </svg>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontWeight: 700, fontSize: 13 }}>{label}</div>
-        <div className="sub" style={{ margin: 0, fontSize: 12 }}>{sub}</div>
+        <div style={{ fontWeight: 700, fontSize: "var(--fs-xs)" }}>{label}</div>
+        <div className="sub" style={{ margin: 0, fontSize: "var(--fs-xs)" }}>{sub}</div>
       </div>
     </div>
   );
@@ -102,7 +102,7 @@ export function TenMinBar({ minutes }: { minutes: number }) {
       <div className="v3-ten-label">
         <span style={{ left: `${(goal / max) * 100}%` }}>10분</span>
       </div>
-      <p className="sub" style={{ margin: "2px 0 0", fontSize: 12 }}>
+      <p className="sub" style={{ margin: "2px 0 0", fontSize: "var(--fs-xs)" }}>
         {ok ? `✓ ${minutes}분 · 주간 운동 시간에 더해져요` : "10분 이상 한 유산소 운동이 주간 운동 시간에 더해져요"}
       </p>
     </div>

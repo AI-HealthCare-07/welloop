@@ -96,11 +96,11 @@ export default function MyHealth() {
       <div className="stat-grid">
         <div className="stat">
           <div className="k">LDL{ck?.ldl != null && ck.exam_date ? ` · ${ck.exam_date.slice(2).split("-").join(".")}` : ""}</div>
-          {ck?.ldl != null ? <div className="v">{ck.ldl}<span className="u">mg/dL</span></div> : <div className="v" style={{ fontSize: 15, color: "var(--muted)" }}>기록 없음</div>}
+          {ck?.ldl != null ? <div className="v">{ck.ldl}<span className="u">mg/dL</span></div> : <div className="v" style={{ fontSize: "var(--fs-md)", color: "var(--muted)" }}>기록 없음</div>}
         </div>
         <div className="stat">
           <div className="k">허리둘레 (실측)</div>
-          {waistNow != null ? <div className="v">{waistNow}<span className="u">cm</span></div> : <div className="v" style={{ fontSize: 15, color: "var(--muted)" }}>기록 없음</div>}
+          {waistNow != null ? <div className="v">{waistNow}<span className="u">cm</span></div> : <div className="v" style={{ fontSize: "var(--fs-md)", color: "var(--muted)" }}>기록 없음</div>}
           {waistDelta != null && <div className="k">지난 기록보다 {waistDelta > 0 ? "+" : ""}{waistDelta} cm</div>}
         </div>
       </div>

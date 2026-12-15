@@ -27,7 +27,7 @@ export function ConfounderExamples() {
           </li>
         ))}
       </ul>
-      <p className="sub" style={{ margin: "8px 0 0", fontSize: 11.5 }}>자세한 사유는 묻지 않아요.</p>
+      <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)" }}>자세한 사유는 묻지 않아요.</p>
     </>
   );
 }
