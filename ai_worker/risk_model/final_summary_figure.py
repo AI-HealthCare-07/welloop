@@ -3,8 +3,10 @@
 왼쪽: 3년 확률 모델 보정 — 10구간 예측 평균 vs 실제 발생률
     SWAN 교차검증: model_audit/phase7_calibration_curve.csv (P0, S3, LR, calibration=none)
     CHARLS 외부 점검: WELLOOP_CHARLS_외부검증_결과.md 2.1절
-오른쪽: LDL-C 평균 흐름 모델 — 출발 LDL-C 구간별 3년 범위 포함률 (사전 기준 75~85%)
-    WELLOOP_LDL값예측_홀드아웃검증_결과.md 3.2절 (v0.1.1)
+오른쪽: LDL-C 평균 흐름 모델 — 3년 범위 포함률 (관측 쌍 기준)
+    전체 79.2%: 사전 판정 기준 75~85% (WELLOOP_LDL값예측_홀드아웃검증_결과.md 1절)
+    출발 LDL-C 구간별: 참고선 70~90% (같은 문서 3.2절, v0.1.1)
+왼쪽 두 점검은 3년 확률 모델 v0.1 기준이다(v0.2는 계수가 같고 백분위 표만 다름). 오른쪽은 ldl-forecast-v0.1.1.
 
 실행: uv run --with matplotlib python -m ai_worker.risk_model.final_summary_figure
 """
@@ -26,6 +28,7 @@ CHARLS_OBS = [2.1, 5.7, 10.0, 2.1, 5.7, 6.5, 7.9, 5.0, 9.3, 15.0]
 BANDS = ["25~100", "100~130", "130~145", "145~160"]
 COVER = [79.1, 80.8, 77.5, 75.2]
 PAIRS = [583, 677, 258, 125]
+ALL_COVER, ALL_PAIRS = 79.2, 1643
 
 BLUE, ORANGE, INK, MUTED, GRID = "#257de0", "#f47230", "#191919", "#666666", "#e5e5e5"
 
@@ -68,20 +71,28 @@ def main() -> None:
     )
     a.set(xlim=(0, 45), ylim=(0, 45), xlabel="예측 평균 (%)", ylabel="실제 발생률 (%)")
     a.set_title(
-        "3년 확률 모델: 같은 연구 안에서는 맞고, 다른 나라에서는 과대예측", loc="left", fontsize=10.5, color=INK
+        "3년 확률 모델 (v0.1 기준): 같은 연구 안에서는 맞고, 다른 나라에서는 과대예측",
+        loc="left",
+        fontsize=10.5,
+        color=INK,
     )
 
-    x = range(len(BANDS))
-    b.axhspan(75, 85, color=GRID, zorder=0)
-    b.text(3.45, 84, "사전 기준\n75~85%", color=MUTED, fontsize=9, va="top", ha="right")
-    b.plot(list(x), COVER, ls="none", marker="o", ms=9, color=BLUE, mec="white", mew=2, zorder=3)
-    for i, c in enumerate(COVER):
-        b.text(i, c + 1.0, f"{c:.1f}%", ha="center", color=INK, fontsize=9)
-    b.set_xticks(list(x), [f"{band}\n({n}쌍)" for band, n in zip(BANDS, PAIRS, strict=True)])
+    xs = [0, 1.4, 2.4, 3.4, 4.4]
+    b.axhspan(70, 90, xmin=0.22, xmax=1, color=GRID, zorder=0)
+    b.text(4.85, 89.4, "구간별 참고선 70~90%", color=MUTED, fontsize=8.5, va="top", ha="right")
+    b.plot([-0.28, 0.28], [75, 75], color=MUTED, lw=1.2)
+    b.plot([-0.28, 0.28], [85, 85], color=MUTED, lw=1.2)
+    b.text(0, 86, "사전 기준\n75~85%", color=MUTED, fontsize=8.5, ha="center", va="bottom")
+    b.axvline(0.7, color=GRID, lw=1)
+    b.plot(xs, [ALL_COVER, *COVER], ls="none", marker="o", ms=9, color=BLUE, mec="white", mew=2, zorder=3)
+    for xi, c in zip(xs, [ALL_COVER, *COVER], strict=True):
+        b.text(xi, c - 2.4, f"{c:.1f}%", ha="center", color=INK, fontsize=9)
+    labels = [f"전체\n({ALL_PAIRS}쌍)"] + [f"{band}\n({n}쌍)" for band, n in zip(BANDS, PAIRS, strict=True)]
+    b.set_xticks(xs, labels)
     b.set(
-        xlim=(-0.5, 3.5), ylim=(60, 90), xlabel="출발 LDL-C (mg/dL)", ylabel="3년 뒤 실제 값이 범위 띠 안에 든 비율 (%)"
+        xlim=(-0.6, 4.9), ylim=(60, 92), xlabel="출발 LDL-C (mg/dL)", ylabel="3년 뒤 실제 값이 범위 띠 안에 든 쌍 (%)"
     )
-    b.set_title("LDL-C 평균 흐름: 범위 띠 포함률 (SWAN 홀드아웃 692명)", loc="left", fontsize=10.5, color=INK)
+    b.set_title("LDL-C 평균 흐름: 범위 띠 포함률 (SWAN 홀드아웃, 관측 쌍 기준)", loc="left", fontsize=10.5, color=INK)
 
     for ax in (a, b):
         ax.spines[["top", "right"]].set_visible(False)

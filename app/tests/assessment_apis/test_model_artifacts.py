@@ -23,7 +23,8 @@ LDL_FORECAST_SHA256 = "4576be9585362760dcf4e2bbb8183c85d23c8526faa153bc3af87ccac
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    # 윈도우(core.autocrlf=true)에서 받으면 JSON 줄바꿈이 CRLF가 된다. git에 저장된 LF 기준으로 맞춰 비교한다(#206 리뷰).
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 @pytest.mark.parametrize("name", sorted(COPIES))
