@@ -18,7 +18,7 @@
 .calc-check { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
 .calc-check li { display: flex; gap: 8px; align-items: flex-start; opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
 .calc-check.on li { opacity: 1; transform: none; }
-.cc-mark { flex: 0 0 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-2xs); font-weight: 700; border: 1.5px solid var(--line); color: var(--muted); background: var(--card); }
+.cc-mark { flex: 0 0 1.7em; height: 1.7em; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-2xs); font-weight: 700; border: 1.5px solid var(--line); color: var(--muted); background: var(--card); }
 .calc-check li.ok .cc-mark { border-color: var(--accent); color: var(--accent); }
 .calc-check li.no .cc-mark { background: var(--ink); border-color: var(--ink); color: var(--card); }
 .calc-check li.unknown .cc-mark { border-style: dashed; border-color: var(--ink); color: var(--ink); }
