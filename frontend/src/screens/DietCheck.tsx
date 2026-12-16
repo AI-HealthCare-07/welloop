@@ -136,7 +136,7 @@ export default function DietCheck() {
       <ApiNotice error={req.error} />
       {day.done ? (
         <div className="card" style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 30 }}>🍱</div>
+          <div style={{ fontSize: "calc(30px * var(--ui-scale))" }}>🍱</div>
           <h2>오늘 확인한 항목 5개 중 {kept}개 지켰어요</h2>
           <p className="sub" style={{ margin: "0 0 10px" }}>초록 사이다 구슬 1개를 받았어요. 오늘 도시락에 담아 뒀어요.</p>
           {live ? <p className="sub" style={{ margin: 0 }}>확인을 마친 날은 고칠 수 없어요.</p> : <button className="link" onClick={() => setLogs((l) => ({ ...l, diet: { ...l.diet, [t]: { ...day, done: false } } }))}>오늘 기록 고치기</button>}
