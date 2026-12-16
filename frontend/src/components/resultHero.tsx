@@ -14,7 +14,7 @@ import { forecastLdl } from "../logic/ldlForecast";
 import { useCountUp } from "./motion";
 
 /**
- * 고정 안내(MSG-018, 설계서 6.2). 2026-12-16 오늘 화면 정리: 핵심 한 줄(연구용 참고값·진단 아님·한국인 검증 아님)은 숫자 바로 아래에 늘 보이고,
+ * 고정 안내(MSG-018, 설계서 6.2). 2026-12-16 오늘 화면 정리: 핵심 한 줄(연구용 참고값·진단 아님·한국인 검증 아님·검사일부터 3년)은 숫자 바로 아래에 늘 보이고,
  * 나머지 항목은 "주의 안내 ›"를 누르면 펼쳐진다. 항목은 줄이지 않았다:
  * 연구용·진단 아님·예방 효과 아님 / 높게 나올 수 있음 / CHARLS 기준 미달·한국인 검증 아님 / 검사일부터 3년 / 모델 버전.
  * MSG-018 "항상 표시"를 "핵심 한 줄 항상 + 펼치기"로 바꾸는 것이라 문구 담당(시윤님) 확인 대상 (PR 본문에 적음).
@@ -22,7 +22,8 @@ import { useCountUp } from "./motion";
 function FixedNotice({ examDate, modelVersion }: { examDate: string | null; modelVersion?: string }) {
   return (
     <details className="warn-fold hero-fold">
-      <summary>연구용 참고값 · 진단 아님 · 한국인 검증 아님 · <b>주의 안내 ›</b></summary>
+      {/* 검사일과 "검사일부터 3년(이용일 아님)"은 늘 보이는 줄에 둔다 (DR-030, #219 태은님 리뷰) */}
+      <summary>연구용 참고값 · 진단 아님 · 한국인 검증 아님 · 검사일{examDate ? ` ${examDate}` : ""}부터 3년(이용일 아님) · <b>주의 안내 ›</b></summary>
       <div className="warn-fold-body">
         검증되지 않은 연구용 모델이 계산한 값이에요 · 진단 아님 · 예방 효과 아님 · 높게 나올 수 있음 ·
         외부 점검(중국 CHARLS) 기준 미달 · 한국인 검증 아님
