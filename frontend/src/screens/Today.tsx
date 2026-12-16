@@ -187,6 +187,9 @@ function TodayPlan({ rate, started, onGo }: { rate: number | null; started: bool
   );
 }
 
+// 사용자가 답·검사 결과를 바꿔서 풀 수 있는 계산 제외 사유. 나머지(나이·진단·복약·LDL 160·TG 400 등)는 경고처럼 보이지 않게 회색 힌트 (#218 리뷰)
+const FIXABLE_REASONS: readonly string[] = ["LDL_MISSING", "LDL_EXPIRED", "TG_UNKNOWN", "DX_OR_MED_UNKNOWN", "STAGE_UNKNOWN"];
+
 // 연구 계산 영역 (new 배치): B는 접힌 카드, C는 "이번엔 보여 드리지 않아요" 한 줄 + 사유, A는 숨김(검사 넣기 카드가 대신).
 const NEW_REASON_TEXT: Partial<Record<string, string>> = {
   AGE_OUT_OF_RANGE: "이 계산은 만 42~56세 여성 자료로만 만들어서 이번엔 보여 드리지 않아요.",
@@ -206,9 +209,10 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
     }
     return <ResearchCalcCard r={j.result} stage={j.stage} examDate={j.examDate} age={j.age} onReport={onReport} />;
   }
+  const fixable = j.reasons.filter((r) => FIXABLE_REASONS.includes(r)).length;
   return (
     <details className="card fold">
-      <summary className="fold-sum"><h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2><span className="fold-hint warn">확인 필요 {j.reasons.length}</span></summary>
+      <summary className="fold-sum"><h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2>{fixable > 0 ? <span className="fold-hint warn">확인 필요 {fixable}</span> : <span className="fold-hint muted">이번엔 계산 안 해요</span>}</summary>
       {/* 2026-12-10: 사유 글머리표 → 계산 조건 목록. 사유 문구는 그대로, 바꿀 수 있는 답은 바로 고치러 가기 */}
       <p className="sub" style={{ margin: "0 0 6px" }}>아래 조건이 모두 맞을 때만 계산해요.</p>
       <CalcChecklist
