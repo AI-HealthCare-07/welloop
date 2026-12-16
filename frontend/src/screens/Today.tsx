@@ -18,6 +18,8 @@ import { ResultHero, ResultPreview } from "../components/resultHero";
 import { LdlTrajectory } from "../components/ldlTrajectory";
 import { FutureCard } from "../components/futureCard";
 import { canForecast } from "../logic/ldlForecast";
+import { overallWeekRate } from "../logic/notiStreak";
+import { todayKey, weekKeys } from "../logic/dates";
 
 const tgLabel = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" } as const;
 
@@ -33,7 +35,7 @@ const RESULT_LAYOUT: "new" | "old" = "new";
 // 확률은 등급·점수로 바꾸지 않는다(SR-012). 실제 출시 때는 PREDICTION_ENABLED=false로 B도 안내만 보여 준다(SR-040).
 export default function Today() {
   const nav = useNavigate();
-  const { profile, assessment, selectedChallenges, live, server } = useApp();
+  const { profile, assessment, selectedChallenges, live, server, logs } = useApp();
   const c = assessment.checkup;
   // 서버 모드: GET /determinations/latest (분기·확률·SHAP·사유 문구·안내). 판정이 아직 없으면(평가 전) 결과 카드를 숨긴다.
   const j = !assessment.consent_health_data ? null
@@ -47,7 +49,15 @@ export default function Today() {
     const expired = ldlExpired(j?.expired, examDate);
     const ageAtExam = profile.birth_date ? ageOn(profile.birth_date, examDate ? fromKey(examDate) : new Date()) : null;
     // 검사 결과 카드가 같은 내용(검사 기록·만료·160·190·TG 400 상담)을 보여 주므로 공통 안내에서는 뺀다
-    const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result"));
+    // 2026-12-16: "검사 결과가 없어도 챌린지·기록을 쓸 수 있어요"는 검진 넣기 카드·예시 카드에 같은 말이 있어 안내 목록에서는 뺀다
+    const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result") && g.kind !== "no_checkup");
+    // 이번 주 달성률 0~1, 미집계 null (REQ-DASH-005). 서버 모드는 GET /challenges/active 값(%)
+    const weekRate = !assessment.consent_health_data ? null : live
+      ? (server.active?.overall_weekly_rate == null ? null : Math.min(server.active.overall_weekly_rate / 100, 1))
+      : overallWeekRate(selectedChallenges, logs, weekKeys(todayKey()));
+    // 달성률이 쌓였으면 하는 챌린지가 있다 → 고르기 대신 하러 가기 (#218 리뷰 3)
+    const started = weekRate != null || selectedChallenges.length > 1;
+    const goChallenges = () => nav(started ? "/challenges" : "/challenges/pick");
     // 같은 나이 그래프는 국건영 표가 있는 여성 40~59세만 (그 밖은 기존 값 막대·점 그림)
     const female = profile.sex === "FEMALE";
     const heroOk = hasLdl && female && ageAtExam != null && ageAtExam >= 40 && ageAtExam <= 59;
@@ -70,9 +80,10 @@ export default function Today() {
     );
     return (
       <>
-        {/* 2026-12-11: 두 톤 제목 · 상태 알약 · 요일 띠 (참고 시안 기법, before·after 목업 승인) */}
-        <TodayHeader consent={assessment.consent_health_data} hasLdl={hasLdl} examDate={examDate} expired={expired} />
-        {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
+        {/* 머리: 날짜 · 한 줄 제목 · 연속 주 · 요일 띠 (2026-12-11 참고 시안, 12-16 알약 빼고 제목 한 줄) */}
+        <TodayHeader consent={assessment.consent_health_data} />
+        {/* 2026-12-16 오늘 화면 정리: 가장 먼저 할 행동(오늘 챌린지)을 맨 위로. 맨 아래 버튼·추이 카드 버튼은 이것과 겹쳐 뺐다 */}
+        <TodayPlan rate={weekRate} started={started} onGo={goChallenges} />
         {/* 2026-12-10 사용자 의견: 내 검사 결과를 맨 위에 크게, 같은 나이 그래프를 이 카드 안에 */}
         {hasLdl && (
           <LdlResultCard
@@ -93,10 +104,15 @@ export default function Today() {
             age={ageAtExam!}
             stage={j!.stage}
             ldl={c!.ldl!}
-            risk={riskHero(true)}
           />
         )}
-        {assessment.consent_health_data && !hasLdl && !previewOk && (
+        {/* 교육용 AI 연구 계산: 3년 그래프 바로 아래, 접힌 카드 하나 (2026-12-16 사용자 요청, #218 리뷰 1). LDL 추이 카드 안에 넣던 것(#178 4절)도 여기로.
+            B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
+        {showCalc
+          ? riskHero(false)
+          : j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
+        {/* 검사 결과 없음: 검진 넣기 카드는 늘 펼치고, A 분기 예시는 접어서 그 아래에 (#218 리뷰 2, 실제 결과보다 크게 보이지 않게) */}
+        {assessment.consent_health_data && !hasLdl && (
           <div className="card">
             <h2>검사 결과를 넣어 보세요</h2>
             <CheckupSteps />
@@ -104,16 +120,9 @@ export default function Today() {
             <button className="primary" style={{ width: "100%" }} onClick={() => nav("/checkup")}>검진 결과 넣기</button>
           </div>
         )}
-        <GuidanceCard items={guidance} />
-        {/* 교육용 AI 연구 계산: LDL 추이 카드가 있으면 그 안에 들어가 있어(#178 4절, 숫자 하나·접지 않음) 여기서 다시 보여 주지 않는다.
-            추이 카드가 없을 때만 B는 큰 숫자 카드를 여기(검사 결과·건강관리 안내 아래, 사용자 의견)에, C·실패는 기존 조건 목록 */}
-        {showCalc
-          ? !showFuture && riskHero(false)
-          : j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
+        {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
+        {guidance.length > 0 && <GuidanceCard items={guidance} />}
         <EmergencyInfoCard />
-        <button className="primary" style={{ width: "100%" }} onClick={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}>
-          {selectedChallenges.length > 1 ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
-        </button>
       </>
     );
   }
@@ -155,6 +164,32 @@ export default function Today() {
   );
 }
 
+// 오늘 할 일 (2026-12-16): 이번 주 달성률 링 + 챌린지 버튼 하나. 가장 먼저 할 행동을 맨 위에 둔다.
+// "실패"·점수 표현은 쓰지 않는다(설계서 6.3). 미집계는 0%로 그리지 않고 빈 링 + "—" (REQ-DASH-005).
+function TodayPlan({ rate, started, onGo }: { rate: number | null; started: boolean; onGo: () => void }) {
+  const R = 26, C = 2 * Math.PI * R;
+  const pct = rate == null ? null : Math.round(rate * 100);
+  return (
+    <div className="card" style={{ display: "flex", alignItems: "center", gap: 14 }}>
+      <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={pct == null ? "이번 주 기록 없음" : `이번 주 달성률 ${pct}%`} style={{ flex: "none" }}>
+        <circle cx="32" cy="32" r={R} fill="none" stroke="var(--accent-soft)" strokeWidth="8" />
+        {pct != null && <circle cx="32" cy="32" r={R} fill="none" stroke="var(--accent)" strokeWidth="8" strokeLinecap="round"
+          strokeDasharray={`${C * rate!} ${C}`} transform="rotate(-90 32 32)" />}
+        <text x="32" y="37" textAnchor="middle" style={{ fontSize: "var(--fs-md)" }} fontWeight="700" fill="var(--ink)">{pct == null ? "—" : `${pct}%`}</text>
+      </svg>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="sub" style={{ margin: "0 0 6px" }}>이번 주 달성률</div>
+        <button className="primary" style={{ width: "100%", fontSize: "var(--fs-base)" }} onClick={onGo}>
+          {started ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// 사용자가 답·검사 결과를 바꿔서 풀 수 있는 계산 제외 사유. 나머지(나이·진단·복약·LDL 160·TG 400 등)는 경고처럼 보이지 않게 회색 힌트 (#218 리뷰)
+const FIXABLE_REASONS: readonly string[] = ["LDL_MISSING", "LDL_EXPIRED", "TG_UNKNOWN", "DX_OR_MED_UNKNOWN", "STAGE_UNKNOWN"];
+
 // 연구 계산 영역 (new 배치): B는 접힌 카드, C는 "이번엔 보여 드리지 않아요" 한 줄 + 사유, A는 숨김(검사 넣기 카드가 대신).
 const NEW_REASON_TEXT: Partial<Record<string, string>> = {
   AGE_OUT_OF_RANGE: "이 계산은 만 42~56세 여성 자료로만 만들어서 이번엔 보여 드리지 않아요.",
@@ -174,9 +209,10 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
     }
     return <ResearchCalcCard r={j.result} stage={j.stage} examDate={j.examDate} age={j.age} onReport={onReport} />;
   }
+  const fixable = j.reasons.filter((r) => FIXABLE_REASONS.includes(r)).length;
   return (
-    <div className="card">
-      <h2 style={{ marginBottom: 6 }}>교육용 AI 연구 계산 (3년)</h2>
+    <details className="card fold">
+      <summary className="fold-sum"><h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2>{fixable > 0 ? <span className="fold-hint warn">확인 필요 {fixable}</span> : <span className="fold-hint muted">이번엔 계산 안 해요</span>}</summary>
       {/* 2026-12-10: 사유 글머리표 → 계산 조건 목록. 사유 문구는 그대로, 바꿀 수 있는 답은 바로 고치러 가기 */}
       <p className="sub" style={{ margin: "0 0 6px" }}>아래 조건이 모두 맞을 때만 계산해요.</p>
       <CalcChecklist
@@ -193,7 +229,7 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
           : null}
       />
       <p className="sub" style={{ margin: "10px 0 0" }}>검사 결과 기록, 챌린지, 건강 기록은 모두 그대로 쓸 수 있어요.</p>
-    </div>
+    </details>
   );
 }
 
