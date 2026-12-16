@@ -280,7 +280,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
       ) : (
         body && <p className="post-body">{body}</p>
       )}
-      {post.is_hidden && <p className="sub" style={{ margin: "0 0 8px", fontSize: 12 }}>신고가 쌓여 관리자 확인 전까지 다른 사람에게는 보이지 않아요. 고치거나 지울 수 있지만, 고쳐도 숨김은 그대로예요.</p>}
+      {post.is_hidden && <p className="sub" style={{ margin: "0 0 8px", fontSize: "var(--fs-xs)" }}>신고가 쌓여 관리자 확인 전까지 다른 사람에게는 보이지 않아요. 고치거나 지울 수 있지만, 고쳐도 숨김은 그대로예요.</p>}
       <div className="post-actions">
         {!post.is_deleted && !post.is_hidden && (
           <button className={post.liked_by_me ? "on" : ""} aria-pressed={post.liked_by_me} onClick={() => act(async () => onChanged({ post_id: post.post_id, ...(await api.likePost(post.post_id, !post.liked_by_me)) }))}>
@@ -305,8 +305,8 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
           {detail.comments.map((c) => (
             <div key={c.comment_id} className="comment">
               <div style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
-                <b style={{ fontSize: 13 }}>{c.nickname}</b>
-                <span className="sub" style={{ margin: 0, fontSize: 11 }}>{when(c.created_at)}{c.edited ? " · 수정됨" : ""}{c.is_hidden ? " · 신고로 숨겨짐(나에게만 보여요)" : ""}</span>
+                <b style={{ fontSize: "var(--fs-xs)" }}>{c.nickname}</b>
+                <span className="sub" style={{ margin: 0, fontSize: "var(--fs-xs)" }}>{when(c.created_at)}{c.edited ? " · 수정됨" : ""}{c.is_hidden ? " · 신고로 숨겨짐(나에게만 보여요)" : ""}</span>
                 <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
                   {c.is_mine
                     ? <button className="link" onClick={() => window.confirm("댓글을 지울까요?") && act(async () => { await api.deleteComment(c.comment_id); if (detail.is_deleted && detail.comments.length === 1) onGone(); else apply(await api.getPost(post.post_id)); })}>지우기</button>

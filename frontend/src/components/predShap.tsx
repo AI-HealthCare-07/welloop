@@ -20,7 +20,7 @@ export function PredShap({ items, consult }: { items: ShapItem[]; consult?: Reac
         const fixed = i > 0; // 0: LDL-C, 1: 나이, 2: 폐경 단계
         return (
           <div key={it.feature} style={{ marginBottom: 10 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "var(--fs-xs)" }}>
               <span>
                 <b>{it.feature}</b>{" "}
                 <span className={`chip ${fixed ? "" : "sage"}`}>{fixed ? "바꿀 수 없는 특성" : "실제 검사값"}</span>

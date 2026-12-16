@@ -134,7 +134,7 @@ export default function Today() {
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 10 }}>
             <span className="sub" style={{ margin: 0 }}>LDL 콜레스테롤</span>
-            <span><span className="big-num" style={{ fontSize: 28 }}>{c.ldl}</span><span className="sub"> mg/dL</span></span>
+            <span><span className="big-num" style={{ fontSize: "calc(28px * var(--ui-scale))" }}>{c.ldl}</span><span className="sub"> mg/dL</span></span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
             <span className="sub" style={{ margin: 0 }}>중성지방</span>

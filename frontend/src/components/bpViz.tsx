@@ -105,7 +105,7 @@ export function BpBand({ sbp, dbp }: { sbp: number; dbp: number }) {
     <div className="bp-band-box">
       <BandRow kind="sbp" value={sbp} on={on} />
       <BandRow kind="dbp" value={dbp} on={on} />
-      <p className="sub" style={{ margin: "6px 0 0", fontSize: 11.5 }}>앱의 혈압 안전 기준에서 어디쯤인지 보여 줘요. 진단이 아니에요.</p>
+      <p className="sub" style={{ margin: "6px 0 0", fontSize: "var(--fs-xs)" }}>앱의 혈압 안전 기준에서 어디쯤인지 보여 줘요. 진단이 아니에요.</p>
     </div>
   );
 }
@@ -133,10 +133,10 @@ export function RemeasureTimer() {
         <text x="22" y="26" textAnchor="middle" fontSize="11" fill="var(--ink)">{left == null ? "1분" : done ? "✓" : left}</text>
       </svg>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div aria-live="polite" style={{ fontSize: 13, fontWeight: 600 }}>
+        <div aria-live="polite" style={{ fontSize: "var(--fs-xs)", fontWeight: 600 }}>
           {left == null ? "편히 앉아 1~2분 쉬어요" : done ? "이제 다시 재 보세요" : `쉬는 중 · ${left}초`}
         </div>
-        <div className="sub" style={{ margin: 0, fontSize: 11.5 }}>다시 잰 값은 '방금'으로 넣어 주세요.</div>
+        <div className="sub" style={{ margin: 0, fontSize: "var(--fs-xs)" }}>다시 잰 값은 '방금'으로 넣어 주세요.</div>
       </div>
       <button className="ghost" style={{ flex: "0 0 auto" }} onClick={() => setLeft(WAIT)}>{left == null ? "타이머 시작" : "다시 세기"}</button>
     </div>

@@ -86,7 +86,7 @@ export default function DemoMode() {
 
         <div className="card">
           <h2>같은 나이 한국 여성과 비교 (모델 아님)</h2>
-          <div style={{ textAlign: "center", fontSize: 17, fontWeight: 700, margin: "4px 0 6px" }}>
+          <div style={{ textAlign: "center", fontSize: "var(--fs-base)", fontWeight: 700, margin: "4px 0 6px" }}>
             {r.ldlPercentile ? r.ldlPercentile.label : ldl == null ? "LDL-C 값이 없어요" : "이 나이는 기준표가 없어요 (40~59세)"}
           </div>
           {r.ldlPercentile && (
