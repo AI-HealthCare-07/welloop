@@ -163,6 +163,7 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 .dev-toggle { display: flex; gap: 6px; align-items: center; font-size: var(--fs-xs); color: var(--muted); margin: 8px 0; }
 .dev-toggle input { width: auto; }
 
+<<<<<<< HEAD
 .game-stage { position: relative; aspect-ratio: 3 / 4; max-width: 100%; background: #24312a; border: 6px solid var(--board-frame); border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
 .game-stage video { width: 100%; height: 100%; object-fit: cover; }
 .mirror { transform: scaleX(-1); }
@@ -172,6 +173,8 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 .game-center.big { font-size: calc(64px * var(--ui-scale)); font-family: Georgia, serif; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
 .game-timer { position: absolute; top: 40px; right: 12px; background: var(--accent); color: #fff; border-radius: 999px; padding: 4px 12px; font-weight: 700; }
 
+=======
+>>>>>>> origin/dev
 .diet-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
 .diet-row .t { font-size: var(--fs-xs); font-weight: 600; }
 .diet-row .d { font-size: var(--fs-xs); color: var(--muted); }
