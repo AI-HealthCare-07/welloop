@@ -144,7 +144,7 @@ export function Settings() {
     const ok = minor
       ? { warn: true, text: "생년월일을 바꿨어요. 만 19세 미만이라 개인 기능은 멈추고, 내 기록 보기·삭제, 동의 철회, 탈퇴, 로그아웃만 할 수 있어요." }
       : { warn: false, text: "생년월일을 바꿨어요. 나이가 바뀌어 연구용 계산 대상 여부를 오늘 화면에서 다시 판정해요." };
-    if (live) { setProfileMsg(null); breq.run(async () => { await sv.updateBirth(birth); setProfileMsg(ok); }); return; } // PATCH /users/me
+    if (live) { setProfileMsg(null); breq.run(async () => { await sv.updateProfile({ birth_date: birth }); setProfileMsg(ok); }); return; } // PATCH /users/me
     setProfile({ ...profile, birth_date: birth }); // 가짜 데이터: 만 19세 미만이면 restricted로 계산된다
     setProfileMsg(ok);
   };

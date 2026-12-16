@@ -299,6 +299,22 @@ class TestCheckupApis(TestCase):
 
 
 class TestDeterminationApis(TestCase):
+    async def test_profile_update_redetermines(self) -> None:
+        # 초기 평가 다시 하기 0단계에서 성별만 바꾸고 그만둬도 예전 B 예측이 남지 않는다 (#220 리뷰)
+        async with client() as c:
+            headers = await ready_user(c, "asmt_d_profile@example.com")
+            await c.post("/api/v1/checkups", json=checkup_body(), headers=headers)
+            before = (await c.get("/api/v1/determinations/latest", headers=headers)).json()
+            same = await c.patch("/api/v1/users/me", json={"sex": "FEMALE"}, headers=headers)
+            unchanged = (await c.get("/api/v1/determinations/latest", headers=headers)).json()
+            await c.patch("/api/v1/users/me", json={"sex": "MALE"}, headers=headers)
+            after = (await c.get("/api/v1/determinations/latest", headers=headers)).json()
+        assert before["branch"] == "B" and before["prediction"] is not None
+        assert same.status_code == status.HTTP_200_OK
+        assert unchanged["determination_id"] == before["determination_id"]  # 바뀐 게 없으면 재판정 안 함
+        assert after["trigger_type"] == "PROFILE_UPDATE"
+        assert after["branch"] == "C" and after["prediction"] is None
+
     async def test_b_prediction_matches_model_and_has_fixed_notices(self) -> None:
         async with client() as c:
             headers = await ready_user(c, "asmt_d_b@example.com")

@@ -110,6 +110,8 @@ export default function Onboarding() {
         if (!step0Ok) return;
         if (live) {
           if (needAccount) req.run(async () => { await sv.signUp(email, pw, { sex: sex as Sex, birth_date: birth }); setStep(1); }); // POST /auth/signup → /auth/login
+          // 이미 계정이 있으면(초기 평가 다시 하기) 바꾼 성별·생년월일을 서버에 저장한다. 안 하면 hydrate가 예전 값으로 되돌린다
+          else if (sex !== profile.sex || birth !== profile.birth_date) req.run(async () => { await sv.updateProfile({ sex: sex as Sex, birth_date: birth }); setStep(1); });
           else setStep(1);
           return;
         }

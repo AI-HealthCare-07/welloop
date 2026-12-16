@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Assessment, Challenge, Checkup, PracticeLogs, Profile, YesNoUnknown } from "../types";
+import type { Assessment, Challenge, Checkup, PracticeLogs, Profile, Sex, YesNoUnknown } from "../types";
 import { defaultAssessment, defaultProfile, seededLogs } from "../mocks/data";
 import { ApiError, USE_MOCK, getToken, setOnAuthLost, setOnRestricted } from "../api/client";
 import * as authApi from "../api/auth";
@@ -75,7 +75,8 @@ export interface ServerActions {
   decideTransition: (userChallengeId: number, accept: boolean) => Promise<void>;
   readNotification: (id: number) => Promise<void>;
   saveNotificationSettings: (s: NotificationSettings) => Promise<void>;
-  updateBirth: (birth: string) => Promise<void>;
+  /** PATCH /users/me. 초기 평가 다시 하기(성별·생년월일)와 계정 화면(생년월일)이 같이 쓴다 */
+  updateProfile: (body: { birth_date?: string; sex?: Sex }) => Promise<void>;
   /** 회원 탈퇴 (DELETE /users/me). 성공하면 세션·화면 상태를 비운다 */
   withdrawAccount: (password: string) => Promise<void>;
   loadDashboard: () => Promise<void>;
@@ -391,8 +392,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         throw e;
       }
     },
-    updateBirth: async (birth) => {
-      const u = await authApi.updateMe({ birth_date: birth });
+    updateProfile: async (body) => {
+      const u = await authApi.updateMe(body);
       setS((cur) => ({ ...cur, profile: authApi.profileFromUser(u) }));
       // RESTRICTED로 바뀌었으면 바로 제한 화면으로 (REQ-AUTH-004). 서버 안내 문구(restriction_notice)도 함께 보여 준다
       setServer((x) => ({ ...x, user: u, restrictedMsg: u.status === "RESTRICTED" ? (u.restriction_notice ?? x.restrictedMsg) : null }));
