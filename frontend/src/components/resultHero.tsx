@@ -37,8 +37,10 @@ export function ResultHero({ probability, examDate, modelVersion, unstable, deta
   const p = probability * 100;
   const shown = useCountUp(p);
   return (
-    <div className={embedded ? "hero-embedded" : "card"}>
-      {embedded ? <h3 style={{ margin: "0 0 4px" }}>교육용 AI 연구 계산 (3년)</h3> : <h2 style={{ margin: "0 0 6px" }}>교육용 AI 연구 계산 (3년)</h2>}
+    // 2026-12-16 사용자 요청: 제목만 보이게 접는다(처음엔 접힘). 숫자와 고정 안내(MSG-018)는 펼친 안에 늘 함께 있다.
+    // #178 4절 "접지 않음"과 다르므로 팀 확인 필요.
+    <details className={`${embedded ? "hero-embedded" : "card"} fold`}>
+      <summary className="fold-sum">{embedded ? <h3 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h3> : <h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2>}</summary>
       <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
       <p className="hero-say">
         검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
@@ -56,7 +58,7 @@ export function ResultHero({ probability, examDate, modelVersion, unstable, deta
           {details}
         </details>
       )}
-    </div>
+    </details>
   );
 }
 

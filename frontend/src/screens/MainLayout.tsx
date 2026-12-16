@@ -30,8 +30,8 @@ export default function MainLayout() {
           </>
         }
       />
-      {/* 뉴트로 테마는 챌린지 탭 화면에만 (설계서 v0.3 5.8, retro.css) */}
-      <div className={`content with-nav${pathname.startsWith("/challenges") ? " retro" : ""}`}>
+      {/* 뉴트로 테마는 챌린지 탭 화면과 오늘 화면에 (설계서 v0.3 5.8, retro.css · 오늘은 2026-12-16 추가) */}
+      <div className={`content with-nav${pathname.startsWith("/challenges") || pathname === "/today" ? " retro" : ""}${pathname === "/today" ? " today-page" : ""}`}>
         {bannerTabs.includes(pathname) && !restricted && <NotiBanner />}
         <Outlet />
       </div>

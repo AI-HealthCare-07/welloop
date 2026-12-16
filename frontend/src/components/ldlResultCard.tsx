@@ -62,7 +62,8 @@ export function LdlResultCard(props: {
           <span className="lr-ago">{elapsed(examDate)}</span>
         </div>
       )}
-      <p className="lr-then">검사 당시 값이에요. <b>지금 상태와 다를 수 있어요.</b></p>
+      {/* 2026-12-16: 경고 상자 문장 → 짧은 꼬리표 (뜻은 그대로, #142 리뷰) */}
+      <p className="lr-then">검사 당시 값 · 지금과 다를 수 있어요</p>
       <div className="lr-num" aria-label={`LDL 콜레스테롤 ${ldl} mg/dL`}>
         <span className="lr-k">LDL 콜레스테롤</span>
         <span className="lr-val"><b>{shown}</b><span>mg/dL</span></span>
@@ -89,9 +90,7 @@ export function LdlResultCard(props: {
         <>
         {/* 2026-12-10: 100명 문장을 점 100개로 (중립색, 판단 기준 아님은 아래 문장 그대로) */}
         {!compact && <PercentileDots rank={pd.rank} />}
-        <p className="lr-pct">
-          {pd.label}이에요. 정상·비정상을 판단하는 기준이 아니에요. <span style={{ opacity: 0.75 }}>({pctCitation} · 모델 아님)</span>
-        </p>
+        <p className="lr-pct">{pd.label}이에요 <span style={{ opacity: 0.75 }}>· 판단 기준 아님</span></p>
         </>
       )}
 
@@ -101,7 +100,12 @@ export function LdlResultCard(props: {
         {consult && <button className="primary" style={{ flex: 1 }} onClick={props.onReport}>상담할 때 쓸 리포트</button>}
         <button className="ghost" style={{ flex: consult ? "0 0 auto" : 1 }} onClick={props.onEdit}>검진 결과 고치기·새로 넣기</button>
       </div>
-      <p className="sub" style={{ margin: "8px 0 0", fontSize: 11, opacity: 0.7 }}>상담·진료 안내 기준(160·190): {GUIDE_SRC}. 진단이 아니고, 관리 목표는 의료진과 정해요.</p>
+      {/* 2026-12-16: 출처·해설 문장은 접어 둔다 */}
+      <details className="lr-src">
+        <summary>근거</summary>
+        <p>상담·진료 안내 기준(160·190): {GUIDE_SRC}. 진단이 아니고, 관리 목표는 의료진과 정해요.</p>
+        {pd && <p>같은 나이 비교: {pctCitation} · 모델 아님. 정상·비정상을 판단하는 기준이 아니에요.</p>}
+      </details>
     </div>
   );
 }
