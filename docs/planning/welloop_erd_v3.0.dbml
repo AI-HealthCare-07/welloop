@@ -263,6 +263,13 @@
 // 1. 위 #104 정합 7번의 "모델 1·2 기준 note 통합 모델 정합" 보류를 반영 완료로 표시(사유 코드·input_snapshot 메모가 이미 DR-030 기준, 최종 설계서 1.2 A/B/C 분기와 같음)
 // 2. model_versions.model_version 예시를 unified-pct-v0.2-candidate로. LDL-C 값 예측(DR-031)은 저장하지 않아 행을 만들지 않는다는 메모 추가
 //
+// ===== 챌린지 설계서 v0.3 집 운동 센서 방식(#208) 반영 (2026-12-15) =====
+// 스키마 변경 없음 — 메모만 수정
+// 1. challenges.verify_method: 집 운동 3개(ACT-11–13) 모두 SENSOR,TIMER. "카메라 게임 + 1분 타이머가 MVP" 문장 삭제, CAMERA는 MVP 뒤 예시로만 남김.
+//    ACT-11은 주머니에 넣고 걸음 수 대신 밟는 소리, ACT-13은 손에 쥐고 셈. 위 #137 후속 6번(ACT-12만 SENSOR)을 이어받음
+// 2. exercise_logs.minutes: TIMER 1분 근거 문구의 "카메라로" → "센서 게임으로"
+//    백엔드 초기 데이터(마이그레이션 2)·테스트·API 명세서의 CAMERA,TIMER,BUTTON 변경은 백엔드 후속(설계서 9장)
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -964,7 +971,7 @@ Table challenges {
   safety_exclusion_rules json [note: '안전 제외 조건 배열 (예: ["PROHIBITED", "SEATED_ONLY", "UNKNOWN"] — Exercise_restriction 값). 관리자 변경·해제 불가 (REQ-ADMIN-007)']
   clinical_guideline_ref varchar(50) [note: '근거 지침 (챌린지 설계서 11장 근거 ID, 예: G1)']
   source_label varchar(255) [note: '챌린지 안내서에 보여줄 출처 문구. 챌린지 화면·추천 카드에는 쓰지 않음 (챌린지 설계서 v0.3 1.2, REQ-CHAL-010 변경 요청·TBD-025). 연구 자료는 "참고:"로 시작']
-  verify_method varchar(50) [note: '실천 확인 방식 목록 (예: CAMERA,SENSOR,TIMER,BUTTON). 버튼·직접 입력은 항상 포함. 집 운동은 카메라 게임 + 1분 타이머가 MVP, ACT-12는 SENSOR,TIMER(주머니 속 휴대폰 움직임 센서로 횟수 세기, 센서 값은 저장·전송하지 않음) (챌린지 설계서 v0.3 5.2.2·5.7)']
+  verify_method varchar(50) [note: '실천 확인 방식 목록 (예: CAMERA,SENSOR,TIMER,BUTTON). 버튼·직접 입력은 항상 포함. CAMERA는 MVP 뒤 다시 넣을 때를 위한 예시. 집 운동 3개(ACT-11–13)는 SENSOR,TIMER — 휴대폰 움직임 센서 게임 + 1분 타이머(ACT-11·12는 바지 주머니, ACT-13은 손에 쥐고. ACT-11은 걸음 수를 세지 않고 밟는 소리만. 센서 값은 저장·전송하지 않음, 센서를 못 쓰면 운동 기록 직접 입력) (챌린지 설계서 v0.3 5.2.2·5.7)']
   is_physical bool [not null, default: false, note: '몸을 움직이는 챌린지(ACT-11~13) — 운동 허용 범위·이상 혈압 안전 제한 대상 (챌린지 설계서 v0.3 4.3, SR-035)']
   is_active bool [not null, default: true, note: '노출 여부 (관리자 비활성화)']
   updated_by bigint [note: '마지막으로 수정한 관리자 id']
@@ -1150,7 +1157,7 @@ Table exercise_logs {
   log_date date [not null, note: '운동한 날 — 당일과 전날까지만 입력·수정']
   exercise_type_id bigint [not null, note: '종목 id']
   custom_name varchar(30) [note: '기타 종목 직접 입력 — exercise_type_id가 "기타" 행일 때만 필수, 그 밖에는 비움. exercise_type_id는 NOT NULL 유지 (#137)']
-  minutes integer [not null, note: '실제 운동 시간 분 (1~300). TIMER는 판 수 × 1분으로 고정(쉰 시간 제외, 수정 불가 — 카메라로 타이머를 채운 기록이 1분부터 세는 근거, v0.3 5.2.2. 체감 강도·횟수만 수정, PR #99 리뷰 제안). 환산은 계산할 때만']
+  minutes integer [not null, note: '실제 운동 시간 분 (1~300). TIMER는 판 수 × 1분으로 고정(쉰 시간 제외, 수정 불가 — 센서 게임으로 타이머를 채운 기록이 1분부터 세는 근거, v0.3 5.2.2. 체감 강도·횟수만 수정, PR #99 리뷰 제안). 환산은 계산할 때만']
   intensity Intensity [not null, note: '사용자가 고른 체감 강도 — 판정 기준 (TIMER 기록은 설계 강도를 미리 선택, 사용자가 확인·변경)']
   source Exercise_log_source [not null, default: 'MANUAL', note: '기록 출처 — WEEKLY_TOTAL 합산 규칙이 출처마다 다름 (챌린지 설계서 v0.3 5.2·6.1)']
   rounds integer [note: '집 운동 판 수 (TIMER 기록만, 1 이상). 1분을 채운 판 수 — 유리구슬 계산 원본(하루 상한 적용, 챌린지 설계서 v0.3 5.2·6.6). MANUAL은 null. API 36 추가 요청']

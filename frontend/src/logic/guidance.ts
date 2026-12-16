@@ -38,7 +38,7 @@ export function buildGuidance(a: Assessment, sex?: Sex): GuidanceItem[] {
     items.push({ icon: "info", text: "콜레스테롤 약을 드시고 있어 약 복용은 의료진 안내를 따라 주세요. 생활습관 챌린지는 함께 할 수 있어요." });
   }
   if (!c || c.ldl == null) {
-    items.push({ icon: "info", text: "검사 결과가 없어도 생활습관 챌린지와 기록을 쓸 수 있어요. 정기 건강검진을 받으면 결과를 등록할 수 있어요." });
+    items.push({ icon: "info", text: "검사 결과가 없어도 생활습관 챌린지와 기록을 쓸 수 있어요. 정기 건강검진을 받으면 결과를 등록할 수 있어요.", kind: "no_checkup" });
   } else {
     const expired = !!c.exam_date && c.exam_date <= todayKey() && isExpired(c.exam_date);
     items.push({ icon: "check", text: "검사 결과를 기록했어요. 해석은 의료진과 상의해 주세요.", kind: "ldl_result" });
