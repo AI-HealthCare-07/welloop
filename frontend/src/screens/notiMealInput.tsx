@@ -72,7 +72,7 @@ export function MealInput() {
       <button className="primary" style={{ width: "100%", marginTop: 8 }} disabled={foods.length === 0 || req.busy} onClick={save}>
         {mealLabels[meal]} 기록하기
       </button>
-      <p className="sub" style={{ margin: "6px 0 0", fontSize: 12 }}>먹은 양은 적지 않아요. 지난 기록은 최근 7일까지 새로 남길 수 있어요. 적은 음식은 구슬·달성과 따로예요.</p>
+      <p className="sub" style={{ margin: "6px 0 0", fontSize: "var(--fs-xs)" }}>먹은 양은 적지 않아요. 지난 기록은 최근 7일까지 새로 남길 수 있어요. 적은 음식은 구슬·달성과 따로예요.</p>
       <ApiNotice error={req.error} />
       {recent.length > 0 && (
         <div style={{ marginTop: 8 }}>

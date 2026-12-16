@@ -77,11 +77,11 @@ export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
       <h2 style={{ margin: "0 0 2px" }}>검사 결과를 넣으면 이렇게 보여 드려요</h2>
       <p className="sub" style={{ margin: "0 0 8px" }}>건강검진 결과지의 LDL 콜레스테롤과 같은 검사의 중성지방(400 미만인지)이 있으면 돼요. 아래는 예시 화면이에요.</p>
       <div className="hero-num" aria-label={`예시 ${(SAMPLE_P * 100).toFixed(1)}%`}><b>{(SAMPLE_P * 100).toFixed(1)}</b><span>% · 예시</span></div>
-      <p className="hero-say" style={{ fontSize: 14 }}>검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 (예시 값)</p>
+      <p className="hero-say" style={{ fontSize: "var(--fs-sm)" }}>검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 (예시 값)</p>
       {/* 예시 확률에도 고정 안내를 붙인다 (MSG-018 항상 표시, BAN-D01) */}
       <FixedNotice examDate={null} />
       <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} forecast={forecastLdl(SAMPLE.age, "early", SAMPLE.ldl)} example />
-      <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: 16, padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
+      <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: "var(--fs-base)", padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
       <p className="sub" style={{ margin: "8px 0 0" }}>검사 결과를 넣어도 연구 계산 조건(검사 당시 만 42~56세, LDL 160 mg/dL 미만, 중성지방 400 미만 확인 등)을 모두 맞춰야 결과가 나와요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
     </div>
   );

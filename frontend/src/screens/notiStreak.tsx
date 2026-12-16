@@ -17,7 +17,7 @@ export function WeekStreak({ compact = false }: { compact?: boolean }) {
   if (compact) return <span className="chip">🔥 {text}{bestText}</span>;
   return (
     <div className="card" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      <span style={{ fontSize: 24 }}>🔥</span>
+      <span style={{ fontSize: "var(--fs-2xl)" }}>🔥</span>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontWeight: 700 }}>{text}</div>
         <div className="sub" style={{ margin: 0 }}>주간 달성률 60% 이상인 주를 이어서 세요{bestText}</div>
