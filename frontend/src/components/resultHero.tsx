@@ -37,8 +37,10 @@ export function ResultHero({ probability, examDate, modelVersion, unstable, deta
   const p = probability * 100;
   const shown = useCountUp(p);
   return (
-    <div className={embedded ? "hero-embedded" : "card"}>
-      {embedded ? <h3 style={{ margin: "0 0 4px" }}>교육용 AI 연구 계산 (3년)</h3> : <h2 style={{ margin: "0 0 6px" }}>교육용 AI 연구 계산 (3년)</h2>}
+    // 2026-12-16 사용자 요청: 제목만 보이게 접는다(처음엔 접힘). 숫자와 고정 안내(MSG-018)는 펼친 안에 늘 함께 있다.
+    // #178 4절 "접지 않음"과 다르므로 팀 확인 필요.
+    <details className={`${embedded ? "hero-embedded" : "card"} fold`}>
+      <summary className="fold-sum">{embedded ? <h3 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h3> : <h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2>}<span className="fold-hint">가능성 숫자</span></summary>
       <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
       <p className="hero-say">
         검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
@@ -56,7 +58,7 @@ export function ResultHero({ probability, examDate, modelVersion, unstable, deta
           {details}
         </details>
       )}
-    </div>
+    </details>
   );
 }
 
@@ -66,8 +68,9 @@ const SAMPLE_P = predictDemo({ age: SAMPLE.age, stage: "early", ldl: SAMPLE.ldl,
 
 export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
   return (
-    <div className="card hero-preview">
-      <h2 style={{ margin: "0 0 2px" }}>검사 결과를 넣으면 이렇게 보여 드려요</h2>
+    // 2026-12-16 (#218 리뷰 2): 실제 결과 카드처럼 접어 둔다. 예시 숫자와 고정 안내는 펼친 안에 함께 있다
+    <details className="card hero-preview fold">
+      <summary className="fold-sum"><h2 style={{ margin: 0 }}>검사 결과를 넣으면 이렇게 보여 드려요</h2><span className="fold-hint">예시</span></summary>
       <p className="sub" style={{ margin: "0 0 8px" }}>건강검진 결과지의 LDL 콜레스테롤과 같은 검사의 중성지방(400 미만인지)이 있으면 돼요. 아래는 예시 화면이에요.</p>
       <div className="hero-num" aria-label={`예시 ${(SAMPLE_P * 100).toFixed(1)}%`}><b>{(SAMPLE_P * 100).toFixed(1)}</b><span>% · 예시</span></div>
       <p className="hero-say" style={{ fontSize: "var(--fs-sm)" }}>검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 (예시 값)</p>
@@ -77,6 +80,6 @@ export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
       <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} forecast={forecastLdl(SAMPLE.age, "early", SAMPLE.ldl)} example />
       <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: "var(--fs-base)", padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
       <p className="sub" style={{ margin: "8px 0 0" }}>검사 결과를 넣어도 연구 계산 조건(검사 당시 만 42~56세, LDL 160 mg/dL 미만, 중성지방 400 미만 확인 등)을 모두 맞춰야 결과가 나와요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
-    </div>
+    </details>
   );
 }
