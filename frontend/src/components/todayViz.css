@@ -66,8 +66,6 @@
 .hero-num b { font-size: calc(46px * var(--ui-scale)); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); letter-spacing: -.02em; }
 .hero-num span { font-size: var(--fs-lg); color: var(--muted); font-weight: 700; }
 .hero-say { font-size: var(--fs-base); line-height: 1.5; margin: 6px 0 4px; color: var(--ink); }
-.hero-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 10px; }
-.hero-tags span { font-size: var(--fs-xs); padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--card); }
 .hero-preview { position: relative; }
 .hero-preview .ldl-traj, .hero-preview .hero-num { opacity: .7; }
 .hero-more > summary { list-style: none; cursor: pointer; font-size: var(--fs-sm); font-weight: 700; color: var(--accent); padding: 10px 0 2px; }
@@ -92,11 +90,11 @@
 @keyframes lr-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lr-val { animation: none; } }
 .hero-fixed { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-sm); line-height: 1.5; font-weight: 600; }
+.hero-fixed-sub { display: block; margin-top: 4px; font-weight: 400; font-size: .92em; }
 
 /* 내 LDL 콜레스테롤, 검사일부터 3년 (futureCard.tsx, 시안 v2) */
 .fu-line { margin: 6px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
-.fu-go { width: 100%; margin-top: 14px; font-size: var(--fs-base); padding: 14px 0; }
-.fu-note { margin: 10px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+.fu-note { margin: 4px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
 .fu-example .ldl-traj { opacity: .75; }
 /* 3년 확률(숫자 하나)을 LDL 추이 카드 안에 넣는다 (#178 4절) */
 .fu-risk { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }

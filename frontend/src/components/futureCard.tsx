@@ -11,7 +11,7 @@ import { LdlTrajectory } from "./ldlTrajectory";
 import type { Stage } from "../logic/demoPredict";
 import { FORECAST_VERSION, forecastLdl } from "../logic/ldlForecast";
 
-export function FutureCard({ age, stage, ldl, example = false, risk, onStart }: {
+export function FutureCard({ age, stage, ldl, example = false, risk }: {
   /** LDL-C 검사 당시 만 나이 */
   age: number;
   stage: Stage;
@@ -20,7 +20,6 @@ export function FutureCard({ age, stage, ldl, example = false, risk, onStart }: 
   example?: boolean;
   /** 3년 확률 카드 (ResultHero embedded). 화면의 위험 숫자는 이것 하나 */
   risk?: ReactNode;
-  onStart?: () => void;
 }) {
   const rows = forecastLdl(age, stage, ldl);
   if (!rows.length) return null;
@@ -37,13 +36,12 @@ export function FutureCard({ age, stage, ldl, example = false, risk, onStart }: 
         검사 때 {ldl} mg/dL (만 {age}세) · 비슷한 조건의 평균적인 흐름으로는 {years}년 뒤 약 {end.ldl} mg/dL (만 {end.age}세)
       </p>
 
-      {risk && <div className="fu-risk">{risk}</div>}
-
-      {onStart && <button className="primary fu-go" onClick={onStart}>오늘부터 관리 시작하기</button>}
+      {/* 평균 흐름 고정 안내(설계서 6.2, DR-031)는 그래프 바로 아래 한 줄로. 맨 아래 긴 글과 카드 안 챌린지 버튼(화면 맨 아래 버튼과 같음)은 뺐다 (2026-12-16) */}
       <p className="fu-note">
-        예측 선은 비슷한 조건 사람들의 평균적인 흐름이고, 개인별로 크게 다를 수 있어요. 띠는 연구 자료에서 비슷한 조건 사람들의 값이 대부분 들어왔던 참고 범위이고, 내 실제 값은 이 범위를 벗어날 수 있어요.
-        미국 여성 추적 자료(SWAN)로 만든 탐색 모델이고 한국인으로 검증하지 않았어요 · {FORECAST_VERSION}
+        평균적인 흐름이라 개인별로 크게 다를 수 있고, 띠는 참고 범위라 실제 값은 벗어날 수 있어요 · 미국 여성 자료(SWAN)로 만든 탐색 모델, 한국인 검증 아님 · {FORECAST_VERSION}
       </p>
+
+      {risk && <div className="fu-risk">{risk}</div>}
     </div>
   );
 }
