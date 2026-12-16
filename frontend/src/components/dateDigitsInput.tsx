@@ -57,7 +57,7 @@ export function DateDigitsInput({ value, onChange, placeholder = "예: 1975-03-1
       onBlur={() => { if (value && value.length < 10) setMsg("short"); }}
     />
     {msg && (
-      <span className="sub" role="alert" style={{ display: "block", margin: "4px 0 0", fontSize: 12.5, color: "var(--warn-ink)" }}>
+      <span className="sub" role="alert" style={{ display: "block", margin: "4px 0 0", fontSize: "var(--fs-xs)", color: "var(--warn-ink)" }}>
         {msg === "over"
           ? "붙여 넣은 숫자가 8자리보다 많아요. 생년월일 숫자 8자리만 넣어 주세요 (예: 19750315)."
           : "연도 4자리·월 2자리·일 2자리, 숫자 8자리로 넣어 주세요 (예: 19750315)."}

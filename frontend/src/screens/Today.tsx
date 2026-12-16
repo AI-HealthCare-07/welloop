@@ -142,7 +142,7 @@ export default function Today() {
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 10 }}>
             <span className="sub" style={{ margin: 0 }}>LDL 콜레스테롤</span>
-            <span><span className="big-num" style={{ fontSize: 28 }}>{c.ldl}</span><span className="sub"> mg/dL</span></span>
+            <span><span className="big-num" style={{ fontSize: "calc(28px * var(--ui-scale))" }}>{c.ldl}</span><span className="sub"> mg/dL</span></span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
             <span className="sub" style={{ margin: 0 }}>중성지방</span>
@@ -175,11 +175,11 @@ function TodayPlan({ rate, started, onGo }: { rate: number | null; started: bool
         <circle cx="32" cy="32" r={R} fill="none" stroke="var(--accent-soft)" strokeWidth="8" />
         {pct != null && <circle cx="32" cy="32" r={R} fill="none" stroke="var(--accent)" strokeWidth="8" strokeLinecap="round"
           strokeDasharray={`${C * rate!} ${C}`} transform="rotate(-90 32 32)" />}
-        <text x="32" y="37" textAnchor="middle" fontSize="15" fontWeight="700" fill="var(--ink)">{pct == null ? "—" : `${pct}%`}</text>
+        <text x="32" y="37" textAnchor="middle" style={{ fontSize: "var(--fs-md)" }} fontWeight="700" fill="var(--ink)">{pct == null ? "—" : `${pct}%`}</text>
       </svg>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="sub" style={{ margin: "0 0 6px" }}>이번 주 달성률</div>
-        <button className="primary" style={{ width: "100%", fontSize: 16 }} onClick={onGo}>
+        <button className="primary" style={{ width: "100%", fontSize: "var(--fs-base)" }} onClick={onGo}>
           {started ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
         </button>
       </div>

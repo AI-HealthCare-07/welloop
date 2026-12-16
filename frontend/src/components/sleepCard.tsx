@@ -56,7 +56,7 @@ export function SleepCard() {
         <button className="ghost" disabled={live} onClick={wakeNow}>일어났어요</button>
       </div>
       {!live && !manual && (
-        <button className="link" style={{ marginTop: 8, fontSize: 14, padding: "6px 0" }} onClick={() => { setErr(null); setManual(true); }}>버튼을 못 눌렀어요 · 시각 직접 넣기 ›</button>
+        <button className="link" style={{ marginTop: 8, fontSize: "var(--fs-sm)", padding: "6px 0" }} onClick={() => { setErr(null); setManual(true); }}>버튼을 못 눌렀어요 · 시각 직접 넣기 ›</button>
       )}
       {!live && manual && (
         <div style={{ marginTop: 10 }}>

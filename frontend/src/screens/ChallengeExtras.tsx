@@ -135,7 +135,7 @@ export function ChallengeGuide() {
             <div className="ico">{challengeIcon[c.category]}</div>
             <div><div className="t"><BoardTitle code={c.code} /></div><div className="d">{c.levels ? `주 ${c.levels.join(" → ")}${c.unit} (1→3단계)` : "단계 없음 · 매일"}</div></div>
           </div>
-          <p style={{ fontSize: 13, margin: "0 0 6px", lineHeight: 1.6 }}>{c.how}</p>
+          <p style={{ fontSize: "var(--fs-xs)", margin: "0 0 6px", lineHeight: 1.6 }}>{c.how}</p>
           {/* 게임·근거는 본문과 구분해 작은 상자에 이름표를 붙여 둔다 */}
           <div className="gmeta">
             {c.game && (
@@ -168,11 +168,11 @@ export function Emergency() {
   return (
     <>
       <div className="emergency">
-        <div style={{ fontSize: 42, fontWeight: 800 }}>119</div>
+        <div style={{ fontSize: "calc(42px * var(--ui-scale))", fontWeight: 800 }}>119</div>
         <h1 style={{ color: "inherit" }}>응급상황이 의심돼요. 지금 바로 119에 전화하세요</h1>
         <p style={{ margin: "0 0 14px" }}>하던 운동이나 일을 멈추고, 앉거나 누워 편한 자세로 쉬면서 도움을 요청하세요. 혈압을 다시 재거나 기다리지 않아도 돼요.</p>
         <a className="primary call" href="tel:119">119 전화하기</a>
-        <p style={{ fontSize: 12, marginTop: 8, opacity: .85 }}>전화 버튼이 동작하지 않으면 휴대폰에서 직접 119를 눌러 주세요.</p>
+        <p style={{ fontSize: "var(--fs-xs)", marginTop: 8, opacity: .85 }}>전화 버튼이 동작하지 않으면 휴대폰에서 직접 119를 눌러 주세요.</p>
       </div>
       <div className="card">
         <h2>이런 증상은 바로 119</h2>

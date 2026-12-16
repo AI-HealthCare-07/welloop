@@ -71,7 +71,7 @@ export function BpHoldCard() {
         !onRecords && <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/records?remeasure=1")}>혈압 다시 재서 기록하기</button>
       ) : asking ? (
         <>
-          <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: 13 }}>의료진에게 활동을 다시 해도 된다는 안내를 받으셨나요?</p>
+          <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: "var(--fs-xs)" }}>의료진에게 활동을 다시 해도 된다는 안내를 받으셨나요?</p>
           <div className="grid2">
             <button className="primary" onClick={resume}>네, 안내받았어요</button>
             <button className="ghost" onClick={() => setAsking(false)}>아직이에요</button>

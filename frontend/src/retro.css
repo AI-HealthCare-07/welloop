@@ -21,7 +21,7 @@
 .retro h1, .retro h2, .retro h3 { font-family: var(--serif); }
 .retro .card { box-shadow: 2px 3px 0 #e2d6b8; border-radius: 6px; }
 .retro .notice { background: #f3ead2; }
-.retro .primary { background: var(--board); color: var(--chalk); font-family: var(--serif); font-size: 15px; }
+.retro .primary { background: var(--board); color: var(--chalk); font-family: var(--serif); font-size: var(--fs-md); }
 .retro .ghost { background: #fbf6e9; border-color: #b9a77f; border-radius: 999px; }
 .retro .chip.solid { background: var(--board); color: var(--chalk); }
 
@@ -155,22 +155,22 @@
 
 /* 글이 많은 챌린지 화면(안내서·양은 도시락·맞춤 챌린지·생활통지표 아래 설명): 글꼴은 같은 명조(고운바탕).
    크기를 키우고, 진한 색 + 얇은 외곽선으로 획을 조금 두껍게 */
-.rpage.readable .card p { font-size: 15.5px !important; line-height: 1.7 !important; color: #2a241b; -webkit-text-stroke: .25px currentColor; }
-.rpage.readable .card .sub, .rpage.readable > .sub, .rpage.readable .tj-foot { font-size: 14.5px !important; line-height: 1.6 !important; color: #3d3326; -webkit-text-stroke: .2px currentColor; }
-.rpage.readable .t { font-size: 16px; font-weight: 700; color: #2a241b; }
-.rpage.guide .t { font-size: 17px; }
-.rpage.readable .d { font-size: 14px; color: #3d3326; -webkit-text-stroke: .2px currentColor; }
-.rpage.readable .notice span:last-child { font-size: 14px; line-height: 1.6; color: #2a241b; }
-.rpage.readable .dnote { font-size: 15px; color: #2a241b; -webkit-text-stroke: .2px currentColor; }
+.rpage.readable .card p { font-size: var(--fs-md) !important; line-height: 1.7 !important; color: #2a241b; -webkit-text-stroke: .25px currentColor; }
+.rpage.readable .card .sub, .rpage.readable > .sub, .rpage.readable .tj-foot { font-size: var(--fs-sm) !important; line-height: 1.6 !important; color: #3d3326; -webkit-text-stroke: .2px currentColor; }
+.rpage.readable .t { font-size: var(--fs-base); font-weight: 700; color: #2a241b; }
+.rpage.guide .t { font-size: var(--fs-base); }
+.rpage.readable .d { font-size: var(--fs-sm); color: #3d3326; -webkit-text-stroke: .2px currentColor; }
+.rpage.readable .notice span:last-child { font-size: var(--fs-sm); line-height: 1.6; color: #2a241b; }
+.rpage.readable .dnote { font-size: var(--fs-md); color: #2a241b; -webkit-text-stroke: .2px currentColor; }
 .rpage.guide .gmeta { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(120, 95, 55, .08); border: 1px dashed #cdbf9c; display: flex; flex-direction: column; gap: 6px; }
-.rpage.guide .gmrow { display: flex; gap: 8px; align-items: baseline; font-size: 13px; line-height: 1.5; color: #4a3e2e; }
-.rpage.guide .gmtag { flex: none; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--board); color: #f3efe2; }
+.rpage.guide .gmrow { display: flex; gap: 8px; align-items: baseline; font-size: var(--fs-xs); line-height: 1.5; color: #4a3e2e; }
+.rpage.guide .gmtag { flex: none; font-size: var(--fs-xs); font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--board); color: #f3efe2; }
 /* 생활통지표: 표 아래 설명 두 줄만 같은 방식으로 키운다 (표 안 손글씨는 그대로) */
-.rpage.rc .tj-foot, .rpage.rc > .sub { font-size: 14.5px; line-height: 1.6; color: #3d3326; -webkit-text-stroke: .2px currentColor; }
+.rpage.rc .tj-foot, .rpage.rc > .sub { font-size: var(--fs-sm); line-height: 1.6; color: #3d3326; -webkit-text-stroke: .2px currentColor; }
 /* 양은 도시락 확인 항목 ○/✕ (WELLOOP 로고 주황 #b85a3e): 누른 쪽만 또렷하게, 안 누른 쪽은 흐리게 */
 .retro .seg.ox button { display: flex; align-items: center; justify-content: center; line-height: 1; padding: 6px 12px; color: #b85a3e; }
 .retro .seg.ox:has(button.on) button:not(.on) { opacity: .35; }
 .retro .seg.ox button.on { background: #f9e1d7; color: #b85a3e; }
 /* 등푸른 생선 +1회: ○/✕ 버튼과 같은 모서리 둥근 네모 상자, 글자는 한 줄 */
-.retro .pill.fishbtn { flex: none; white-space: nowrap; border-radius: 10px; border: 1px solid var(--line); background: #fffaf0; color: #b85a3e; font-weight: 700; font-size: 14px; padding: 7px 14px; }
+.retro .pill.fishbtn { flex: none; white-space: nowrap; border-radius: 10px; border: 1px solid var(--line); background: #fffaf0; color: #b85a3e; font-weight: 700; font-size: var(--fs-sm); padding: 7px 14px; }
 .retro .pill.fishbtn.on { background: #f9e1d7; }

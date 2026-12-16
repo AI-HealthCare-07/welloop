@@ -75,7 +75,7 @@ export function LdlResultCard(props: {
         {TICKS.map((t) => (
           <div key={t} style={{ position: "absolute", left: pos(t), top: 6, transform: "translateX(-50%)", textAlign: "center" }}>
             <div style={{ width: 1, height: 16, background: "var(--ink)", opacity: 0.35, margin: "0 auto" }} />
-            <div style={{ fontSize: 10, color: "var(--ink)", opacity: 0.6 }}>{t}</div>
+            <div style={{ fontSize: "var(--fs-2xs)", color: "var(--ink)", opacity: 0.6 }}>{t}</div>
           </div>
         ))}
         <div style={{ position: "absolute", left: pos(ldl), top: 6, transform: "translateX(-50%)", width: 16, height: 16, borderRadius: 8, background: "var(--ink)", border: "3px solid #fff", boxShadow: "0 0 0 1px var(--ink)" }} />
@@ -101,7 +101,7 @@ export function LdlResultCard(props: {
         {consult && <button className="primary" style={{ flex: 1 }} onClick={props.onReport}>상담할 때 쓸 리포트</button>}
         <button className="ghost" style={{ flex: consult ? "0 0 auto" : 1 }} onClick={props.onEdit}>검진 결과 고치기·새로 넣기</button>
       </div>
-      <p className="sub" style={{ margin: "8px 0 0", fontSize: 11, opacity: 0.7 }}>상담·진료 안내 기준(160·190): {GUIDE_SRC}. 진단이 아니고, 관리 목표는 의료진과 정해요.</p>
+      <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)", opacity: 0.7 }}>상담·진료 안내 기준(160·190): {GUIDE_SRC}. 진단이 아니고, 관리 목표는 의료진과 정해요.</p>
     </div>
   );
 }

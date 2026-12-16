@@ -1,12 +1,12 @@
 /* 집 운동 센서 게임 잠금 화면 (설계서 5.2.2): 연탄재(ACT-11)·딱지(ACT-12)·칠판(ACT-13) */
 .motion-lock { position: fixed; inset: 0; z-index: 50; background: #1c1714; color: #f4ece0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; }
-.motion-pill { font-size: 13px; color: #cbbfae; border: 1px solid #4a3f37; border-radius: 99px; padding: 4px 12px; }
-.motion-num { font-size: 96px; font-weight: 800; line-height: 1; }
-.motion-left { font-size: 20px; }
-.motion-say { margin: 16px 0; background: #2c2420; border-radius: 12px; padding: 10px 14px; font-size: 15px; max-width: 90%; }
-.motion-hold { position: relative; overflow: hidden; width: min(85%, 340px); min-height: 60px; border: 2px solid #f4ece0; border-radius: 14px; background: transparent; color: #f4ece0; font-weight: 700; font-size: 16px; }
+.motion-pill { font-size: var(--fs-xs); color: #cbbfae; border: 1px solid #4a3f37; border-radius: 99px; padding: 4px 12px; }
+.motion-num { font-size: calc(96px * var(--ui-scale)); font-weight: 800; line-height: 1; }
+.motion-left { font-size: var(--fs-xl); }
+.motion-say { margin: 16px 0; background: #2c2420; border-radius: 12px; padding: 10px 14px; font-size: var(--fs-md); max-width: 90%; }
+.motion-hold { position: relative; overflow: hidden; width: min(85%, 340px); min-height: 60px; border: 2px solid #f4ece0; border-radius: 14px; background: transparent; color: #f4ece0; font-weight: 700; font-size: var(--fs-base); }
 .motion-hold i { position: absolute; inset: 0 auto 0 0; background: #f4ece033; }
-.motion-tip { font-size: 12px; color: #9e9284; margin-top: 4px; }
+.motion-tip { font-size: var(--fs-xs); color: #9e9284; margin-top: 4px; }
 
 /* 딱지: 셀 때마다 뒤집힌다 */
 .prop-ddakji { width: 120px; aspect-ratio: 1; background: #2747a8; border: 5px solid #f4ece0; display: grid; place-items: center; transform: rotate(-8deg); margin: 18px 0 6px; transition: transform .25s, background .25s; }
