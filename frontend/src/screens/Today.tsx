@@ -94,7 +94,6 @@ export default function Today() {
             stage={j!.stage}
             ldl={c!.ldl!}
             risk={riskHero(true)}
-            onStart={() => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick")}
           />
         )}
         {assessment.consent_health_data && !hasLdl && !previewOk && (

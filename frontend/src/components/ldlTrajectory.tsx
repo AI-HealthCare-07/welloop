@@ -106,9 +106,9 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
       </svg>
       <figcaption className="lt-legend">
         <span><i className="lt-sw lt-sw-me" />{example ? "예시 검사 값" : "내 검사 값"}</span>
-        <span><i className="lt-sw lt-sw-band" />같은 나이 한국 여성 가운데 50%·80%</span>
+        <span><i className="lt-sw lt-sw-band" />같은 나이 한국 여성 50%·80%</span>
         <span><i className="lt-sw lt-sw-med" />중앙값</span>
-        {fc.length > 0 && <span><i className="lt-sw lt-sw-fc" />{example ? "예시 흐름" : "비슷한 조건의 평균 흐름 (연구 모델)"}</span>}
+        {fc.length > 0 && <span><i className="lt-sw lt-sw-fc" />{example ? "예시 흐름" : "평균 흐름 (연구 모델)"}</span>}
       </figcaption>
     </figure>
   );
