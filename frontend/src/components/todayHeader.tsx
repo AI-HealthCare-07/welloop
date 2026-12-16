@@ -1,5 +1,5 @@
 // 오늘 화면 머리 (2026-12-11 참고 시안 기법 적용, before·after 목업 승인).
-// - 두 톤 제목: 진한 줄 + 회색 줄. 회색도 큰 글씨라 대비 3:1 이상(--muted).
+// - 제목은 한 줄 (2026-12-16 #218 리뷰 6, 첫 화면에 숙제 카드·검사 결과가 들어오게).
 // - 검사 시점("언제 검사한 값인지", #142 리뷰)은 검사 결과 카드 검사일 줄이 보여 준다. 머리 상태 알약은 겹쳐서 뺐다(2026-12-16).
 // - 요일 띠: 이번 주 월~일, 오늘은 진하게, 기록(챌린지·운동·식단·금연, hasAnyRecord)이 있는 날은 점. 연속 주(REQ-GAME-001)는 제목 아래 칩으로 그대로.
 import { useApp } from "../state/AppState";
@@ -21,7 +21,7 @@ export function TodayHeader({ consent }: {
   return (
     <header className="th">
       <p className="th-date">{t.getMonth() + 1}월 {t.getDate()}일 {DOW[t.getDay()]}요일</p>
-      <h1 className="th-title">오늘의 건강,<br /><span>한눈에 봐요.</span></h1>
+      <h1 className="th-title">오늘의 건강</h1>
       {consent && (
         <>
           <div className="th-row">

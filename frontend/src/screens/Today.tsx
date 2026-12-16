@@ -51,11 +51,13 @@ export default function Today() {
     // 검사 결과 카드가 같은 내용(검사 기록·만료·160·190·TG 400 상담)을 보여 주므로 공통 안내에서는 뺀다
     // 2026-12-16: "검사 결과가 없어도 챌린지·기록을 쓸 수 있어요"는 검진 넣기 카드·예시 카드에 같은 말이 있어 안내 목록에서는 뺀다
     const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result") && g.kind !== "no_checkup");
-    const goChallenges = () => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick");
     // 이번 주 달성률 0~1, 미집계 null (REQ-DASH-005). 서버 모드는 GET /challenges/active 값(%)
-    const weekRate = live
+    const weekRate = !assessment.consent_health_data ? null : live
       ? (server.active?.overall_weekly_rate == null ? null : Math.min(server.active.overall_weekly_rate / 100, 1))
       : overallWeekRate(selectedChallenges, logs, weekKeys(todayKey()));
+    // 달성률이 쌓였으면 하는 챌린지가 있다 → 고르기 대신 하러 가기 (#218 리뷰 3)
+    const started = weekRate != null || selectedChallenges.length > 1;
+    const goChallenges = () => nav(started ? "/challenges" : "/challenges/pick");
     // 같은 나이 그래프는 국건영 표가 있는 여성 40~59세만 (그 밖은 기존 값 막대·점 그림)
     const female = profile.sex === "FEMALE";
     const heroOk = hasLdl && female && ageAtExam != null && ageAtExam >= 40 && ageAtExam <= 59;
@@ -78,11 +80,10 @@ export default function Today() {
     );
     return (
       <>
-        {/* 2026-12-11: 두 톤 제목 · 상태 알약 · 요일 띠 (참고 시안 기법, before·after 목업 승인) */}
+        {/* 머리: 날짜 · 한 줄 제목 · 연속 주 · 요일 띠 (2026-12-11 참고 시안, 12-16 알약 빼고 제목 한 줄) */}
         <TodayHeader consent={assessment.consent_health_data} />
         {/* 2026-12-16 오늘 화면 정리: 가장 먼저 할 행동(오늘 챌린지)을 맨 위로. 맨 아래 버튼·추이 카드 버튼은 이것과 겹쳐 뺐다 */}
-        <TodayPlan rate={assessment.consent_health_data ? weekRate : null} started={selectedChallenges.length > 1} onGo={goChallenges} />
-        {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
+        <TodayPlan rate={weekRate} started={started} onGo={goChallenges} />
         {/* 2026-12-10 사용자 의견: 내 검사 결과를 맨 위에 크게, 같은 나이 그래프를 이 카드 안에 */}
         {hasLdl && (
           <LdlResultCard
@@ -105,7 +106,13 @@ export default function Today() {
             ldl={c!.ldl!}
           />
         )}
-        {assessment.consent_health_data && !hasLdl && !previewOk && (
+        {/* 교육용 AI 연구 계산: 3년 그래프 바로 아래, 접힌 카드 하나 (2026-12-16 사용자 요청, #218 리뷰 1). LDL 추이 카드 안에 넣던 것(#178 4절)도 여기로.
+            B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
+        {showCalc
+          ? riskHero(false)
+          : j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
+        {/* 검사 결과 없음: 검진 넣기 카드는 늘 펼치고, A 분기 예시는 접어서 그 아래에 (#218 리뷰 2, 실제 결과보다 크게 보이지 않게) */}
+        {assessment.consent_health_data && !hasLdl && (
           <div className="card">
             <h2>검사 결과를 넣어 보세요</h2>
             <CheckupSteps />
@@ -113,13 +120,9 @@ export default function Today() {
             <button className="primary" style={{ width: "100%" }} onClick={() => nav("/checkup")}>검진 결과 넣기</button>
           </div>
         )}
+        {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
         {guidance.length > 0 && <GuidanceCard items={guidance} />}
         <EmergencyInfoCard />
-        {/* 교육용 AI 연구 계산 (2026-12-16 사용자 요청): 화면 맨 아래, 접힌 카드 하나. LDL 추이 카드 안에 넣던 것(#178 4절)도 여기로 옮겼다.
-            B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
-        {showCalc
-          ? riskHero(false)
-          : j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
       </>
     );
   }
@@ -205,7 +208,7 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
   }
   return (
     <details className="card fold">
-      <summary className="fold-sum"><h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2></summary>
+      <summary className="fold-sum"><h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2><span className="fold-hint warn">확인 필요 {j.reasons.length}</span></summary>
       {/* 2026-12-10: 사유 글머리표 → 계산 조건 목록. 사유 문구는 그대로, 바꿀 수 있는 답은 바로 고치러 가기 */}
       <p className="sub" style={{ margin: "0 0 6px" }}>아래 조건이 모두 맞을 때만 계산해요.</p>
       <CalcChecklist

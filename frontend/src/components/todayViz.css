@@ -103,8 +103,11 @@
 .fu-risk h3 { font-size: 15px; color: var(--ink); }
 
 /* 교육용 AI 연구 계산 접기 (2026-12-16) */
-.fold > .fold-sum { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+/* 119 카드처럼 왼쪽 ▶ (#218 리뷰 5). 제목 옆 힌트는 접힌 채로도 뭐가 들었는지 보이게 (리뷰 1·4). 글자는 em이라 글자 크기 단계를 따라간다 */
+.fold > .fold-sum { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 32px; }
 .fold > .fold-sum::-webkit-details-marker { display: none; }
-.fold > .fold-sum::after { content: "펼치기 ▾"; flex: none; font-size: 13px; font-weight: 700; color: var(--accent); }
-.fold[open] > .fold-sum::after { content: "접기 ▴"; }
+.fold > .fold-sum::before { content: "▶"; flex: none; font-size: .7em; color: var(--muted); transition: transform .15s; }
+.fold[open] > .fold-sum::before { transform: rotate(90deg); }
 .fold[open] > .fold-sum { margin-bottom: 8px; }
+.fold-hint { font-size: .8em; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.fold-hint.warn { background: var(--warn-bg); color: var(--warn-ink); }
