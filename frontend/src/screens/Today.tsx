@@ -49,8 +49,8 @@ export default function Today() {
     const expired = ldlExpired(j?.expired, examDate);
     const ageAtExam = profile.birth_date ? ageOn(profile.birth_date, examDate ? fromKey(examDate) : new Date()) : null;
     // 검사 결과 카드가 같은 내용(검사 기록·만료·160·190·TG 400 상담)을 보여 주므로 공통 안내에서는 뺀다
-    // 2026-12-16: 검사 결과가 없을 때의 "없어도 챌린지·기록을 쓸 수 있어요"는 검진 넣기 카드와 겹쳐 뺀다
-    const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result") && !(!hasLdl && g.text.startsWith("검사 결과가 없어도")));
+    // 2026-12-16: "검사 결과가 없어도 챌린지·기록을 쓸 수 있어요"는 검진 넣기 카드·예시 카드에 같은 말이 있어 안내 목록에서는 뺀다
+    const guidance = buildGuidance(assessment, profile.sex).filter((g) => !(hasLdl && g.kind === "ldl_result") && g.kind !== "no_checkup");
     const goChallenges = () => nav(selectedChallenges.length > 1 ? "/challenges" : "/challenges/pick");
     // 이번 주 달성률 0~1, 미집계 null (REQ-DASH-005). 서버 모드는 GET /challenges/active 값(%)
     const weekRate = live
@@ -109,6 +109,7 @@ export default function Today() {
           <div className="card">
             <h2>검사 결과를 넣어 보세요</h2>
             <CheckupSteps />
+            <p className="sub" style={{ margin: "0 0 10px" }}>검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
             <button className="primary" style={{ width: "100%" }} onClick={() => nav("/checkup")}>검진 결과 넣기</button>
           </div>
         )}
@@ -160,25 +161,25 @@ export default function Today() {
   );
 }
 
-// 오늘 할 일 (2026-12-16): 이번 주 달성률 = 작은 칠판 + 나무 자 위 연필(달성률만큼 길어짐) + 챌린지 버튼 하나.
-// 칠판 질감은 챌린지 탭 우리 반 교실과 같다. "실패"·점수 표현은 쓰지 않는다(설계서 6.3).
-// 미집계는 0%·빈 자로 그리지 않고 "—"만 (REQ-DASH-005).
+// 오늘 할 일 (2026-12-16): 이번 주 달성률 링 + 챌린지 버튼 하나. 가장 먼저 할 행동을 맨 위에 둔다.
+// "실패"·점수 표현은 쓰지 않는다(설계서 6.3). 미집계는 0%로 그리지 않고 빈 링 + "—" (REQ-DASH-005).
 function TodayPlan({ rate, started, onGo }: { rate: number | null; started: boolean; onGo: () => void }) {
+  const R = 26, C = 2 * Math.PI * R;
   const pct = rate == null ? null : Math.round(rate * 100);
   return (
-    <div className="card tp">
-      <div className="tp-top">
-        <span className="tp-label">이번 주 숙제</span>
-        <span className="tp-score" aria-label={pct == null ? "이번 주 기록 없음" : `이번 주 달성률 ${pct}%`}>{pct == null ? "—" : `${pct}%`}</span>
+    <div className="card" style={{ display: "flex", alignItems: "center", gap: 14 }}>
+      <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={pct == null ? "이번 주 기록 없음" : `이번 주 달성률 ${pct}%`} style={{ flex: "none" }}>
+        <circle cx="32" cy="32" r={R} fill="none" stroke="var(--accent-soft)" strokeWidth="8" />
+        {pct != null && <circle cx="32" cy="32" r={R} fill="none" stroke="var(--accent)" strokeWidth="8" strokeLinecap="round"
+          strokeDasharray={`${C * rate!} ${C}`} transform="rotate(-90 32 32)" />}
+        <text x="32" y="37" textAnchor="middle" fontSize="15" fontWeight="700" fill="var(--ink)">{pct == null ? "—" : `${pct}%`}</text>
+      </svg>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="sub" style={{ margin: "0 0 6px" }}>이번 주 달성률</div>
+        <button className="primary" style={{ width: "100%", fontSize: 16 }} onClick={onGo}>
+          {started ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
+        </button>
       </div>
-      {pct != null && (
-        <div className="tp-ruler" aria-hidden="true">
-          <div className="tp-pencil" style={{ width: `${pct}%` }} />
-        </div>
-      )}
-      <button className="primary tp-go" onClick={onGo}>
-        {started ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
-      </button>
     </div>
   );
 }

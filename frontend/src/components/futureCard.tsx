@@ -40,13 +40,10 @@ export function FutureCard({ age, stage, ldl, example = false, risk, onStart }: 
       {risk && <div className="fu-risk">{risk}</div>}
 
       {onStart && <button className="primary fu-go" onClick={onStart}>오늘부터 관리 시작하기</button>}
-      <details className="lr-src">
-        <summary>그래프 읽는 법·근거</summary>
-        <p>
+      <p className="fu-note">
         예측 선은 비슷한 조건 사람들의 평균적인 흐름이고, 개인별로 크게 다를 수 있어요. 띠는 연구 자료에서 비슷한 조건 사람들의 값이 대부분 들어왔던 참고 범위이고, 내 실제 값은 이 범위를 벗어날 수 있어요.
         미국 여성 추적 자료(SWAN)로 만든 탐색 모델이고 한국인으로 검증하지 않았어요 · {FORECAST_VERSION}
-        </p>
-      </details>
+      </p>
     </div>
   );
 }

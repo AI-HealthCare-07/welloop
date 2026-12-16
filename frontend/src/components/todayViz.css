@@ -81,10 +81,7 @@
 .lr-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .lr-date b { font-size: 19px; color: var(--ink); }
 .lr-ago { font-size: 13px; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
-.lr-then { display: inline-block; margin: 8px 0 0; padding: 3px 10px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 13px; font-weight: 600; }
-.lr-src { margin-top: 8px; font-size: 12px; color: var(--muted); }
-.lr-src summary { cursor: pointer; padding: 6px 0; }
-.lr-src p { margin: 4px 0 0; line-height: 1.5; }
+.lr-then { margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); font-size: 15.5px; line-height: 1.45; }
 .lr-num { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 6px; }
 .lr-val { display: inline-flex; align-items: baseline; gap: 6px; animation: lr-rise .7s ease-out both; }
 .lr-val b { font-size: 56px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--ink); }
@@ -99,6 +96,7 @@
 /* 내 LDL 콜레스테롤, 검사일부터 3년 (futureCard.tsx, 시안 v2) */
 .fu-line { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .fu-go { width: 100%; margin-top: 14px; font-size: 16px; padding: 14px 0; }
+.fu-note { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .fu-example .ldl-traj { opacity: .75; }
 /* 3년 확률(숫자 하나)을 LDL 추이 카드 안에 넣는다 (#178 4절) */
 .fu-risk { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }

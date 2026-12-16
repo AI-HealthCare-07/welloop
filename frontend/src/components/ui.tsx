@@ -70,21 +70,18 @@ export function Pills<T extends string>({ options, value, onChange }: {
 
 const icons = { check: "✓", info: "ⓘ", diet: "🍴", warn: "!" } as const;
 
-// 2026-12-16 시인성: 주의(warn)를 맨 위로, 항목마다 큰 아이콘 배지 + 큰 글씨. 문구는 그대로다.
+// 2026-12-16: 주의(warn) 항목을 맨 위로 (같은 종류 안에서는 원래 순서). 누를 수 없던 장식 칩은 뺐다.
 export function GuidanceCard({ items }: { items: GuidanceItem[] }) {
   const sorted = [...items].sort((a, b) => Number(b.icon === "warn") - Number(a.icon === "warn"));
-  const warns = items.filter((g) => g.icon === "warn").length;
   return (
-    <div className="card guide">
-      <h2 className="guide-h">건강관리 안내{warns > 0 && <span className="guide-count">확인 {warns}</span>}</h2>
-      <ul className="guide-list">
-        {sorted.map((g, i) => (
-          <li key={i} className={`guide-${g.icon}`}>
-            <span className="guide-ico" aria-hidden="true">{icons[g.icon]}</span>
-            <span>{g.text}</span>
-          </li>
-        ))}
-      </ul>
+    <div className="card">
+      <h2>건강관리 안내</h2>
+      {sorted.map((g, i) => (
+        <div key={i} className={`notice ${g.icon === "warn" ? "warn" : ""}`}>
+          <span>{icons[g.icon]}</span>
+          <span>{g.text}</span>
+        </div>
+      ))}
     </div>
   );
 }
