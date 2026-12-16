@@ -1,7 +1,7 @@
 // 내 LDL 콜레스테롤, 검사일부터 3년 — 개인 미래 추이 카드 (2026-12-11 시안 v2, 2026-12-14 채택 권고안 #178 4절 반영).
 // - 예측 값: ldl-forecast-v0.1.1-candidate (탐색 후보, #172·#183). 검사 당시 값에서 3년 뒤까지 그린다.
 //   홀드아웃 결과(#188)는 집단 수준 점검이라 화면 문구의 근거로 쓰지 않는다 (결과 문서 6.2).
-// - 그래프는 태은님 LdlTrajectory의 forecast 자리를 쓴다 (#170). 같은 나이 한국 여성 범위 위에 예측 선·범위 띠.
+// - 그래프는 태은님 LdlTrajectory의 forecast 자리를 쓴다 (#170). 2026-12-16부터 yearAxis(시안 B): '검사 때 · 1년 뒤…' 축, 나 주황 공·평균 파랑 선.
 // - 병행 규칙 (#178 2절): 화면의 위험 숫자는 3년 확률 모델(unified-pct-v0.2-candidate) 하나뿐이다.
 //   값 예측에서 계산한 "10명 중 N명"은 쓰지 않고, 확률 카드를 이 카드 안에 넣는다(risk).
 // - 값 예측은 그래프의 선·띠로만 보여 준다 (#178 2절, #189 시윤님 리뷰 1). 큰 숫자·증감 배지·정상/경계/높음 색 구분과
@@ -31,15 +31,19 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
       <h2 style={{ margin: "0 0 2px" }}>내 LDL 콜레스테롤, 검사일부터 {years}년</h2>
       <p className="sub" style={{ margin: 0 }}>{example ? "예시 화면 · 실제 계산 아님" : "검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름 (연구 모델)"}</p>
 
-      <LdlTrajectory points={[{ age, ldl }]} forecast={rows} example={example} span={[Math.max(40, age - 1), Math.min(59, end.age + 1)]} />
+      <LdlTrajectory points={[{ age, ldl }]} forecast={rows} example={example} yearAxis span={[age, end.age]} />
       <p className="fu-line">
         검사 때 {ldl} mg/dL (만 {age}세) · 비슷한 조건의 평균적인 흐름으로는 {years}년 뒤 약 {end.ldl} mg/dL (만 {end.age}세)
       </p>
 
-      {/* 평균 흐름 고정 안내(설계서 6.2, DR-031)는 그래프 바로 아래 한 줄로. 맨 아래 긴 글과 카드 안 챌린지 버튼(화면 맨 아래 버튼과 같음)은 뺐다 (2026-12-16) */}
-      <p className="fu-note">
-        평균적인 흐름이라 개인별로 크게 다를 수 있고, 띠는 참고 범위라 실제 값은 벗어날 수 있어요 · 미국 여성 자료(SWAN)로 만든 탐색 모델, 한국인 검증 아님 · {FORECAST_VERSION}
-      </p>
+      {/* 평균 흐름 고정 안내(설계서 6.2, DR-031): 핵심 한 줄은 늘 보이고 나머지는 '주의 안내 ›' 안에 (2026-12-16 시안 B와 함께) */}
+      <details className="warn-fold">
+        <summary>평균적인 흐름이라 개인별로 크게 다를 수 있어요 · 한국인 검증 아님 · <b>주의 안내 ›</b></summary>
+        <div className="warn-fold-body">
+          띠는 참고 범위라 실제 값은 벗어날 수 있어요 · 미국 여성 자료(SWAN)로 만든 탐색 모델이에요 · 한국인 검증 아님
+          <small>모델 {FORECAST_VERSION}</small>
+        </div>
+      </details>
 
       {risk && <div className="fu-risk">{risk}</div>}
     </div>

@@ -1,6 +1,6 @@
 // 오늘 화면 맨 위 결과 카드 (2026-12-10 멘토링 반영).
 // - 큰 숫자 하나 + 쉬운 말 한 줄 + 내 LDL 흐름 그래프. 넣은 값·SHAP·긴 안내는 아래 "자세히 보기"로 접는다.
-// - 항상 붙는 안내(MSG-018)는 숫자 바로 아래 한 상자(FixedNotice)로 둔다(2026-12-16 꼬리표 줄과 합침). 원문 안내 상자는 자세히 보기 안에 그대로 있다.
+// - 항상 붙는 안내(MSG-018)는 숫자 바로 아래 핵심 한 줄 + '주의 안내 ›' 펼치기(FixedNotice, 2026-12-16). 원문 안내 상자는 자세히 보기 안에 그대로 있다.
 // - 확률은 등급·점수·색 구간으로 바꾸지 않는다(SR-012). "100명 중 ○명" 같은 빈도 문장은 실제 발생으로 읽힐 수 있어 쓰지 않는다
 //   (#170 명석님 리뷰, 쓰려면 SR-012 담당 확인 뒤).
 // - MSG-018(결과 화면 항상 표시) 항목을 모두 보인다: 검사일·모델 버전·외부 점검 기준 미달 포함 (#170 명석님 리뷰).
@@ -14,18 +14,23 @@ import { forecastLdl } from "../logic/ldlForecast";
 import { useCountUp } from "./motion";
 
 /**
- * 늘 보이는 고정 안내(MSG-018, 설계서 6.2) — 노란 문장 상자와 꼬리표 줄로 두 번 보이던 것을 한 상자로 합쳤다 (2026-12-16, 오늘 화면 정리).
- * 항목은 그대로 모두 보인다: 연구용·진단 아님·예방 효과 아님 / 높게 나올 수 있음 / CHARLS 기준 미달·한국인 검증 아님 / 검사일부터 3년 / 모델 버전.
+ * 고정 안내(MSG-018, 설계서 6.2). 2026-12-16 오늘 화면 정리: 핵심 한 줄(연구용 참고값·진단 아님·한국인 검증 아님)은 숫자 바로 아래에 늘 보이고,
+ * 나머지 항목은 "주의 안내 ›"를 누르면 펼쳐진다. 항목은 줄이지 않았다:
+ * 연구용·진단 아님·예방 효과 아님 / 높게 나올 수 있음 / CHARLS 기준 미달·한국인 검증 아님 / 검사일부터 3년 / 모델 버전.
+ * MSG-018 "항상 표시"를 "핵심 한 줄 항상 + 펼치기"로 바꾸는 것이라 문구 담당(시윤님) 확인 대상 (PR 본문에 적음).
  */
 function FixedNotice({ examDate, modelVersion }: { examDate: string | null; modelVersion?: string }) {
   return (
-    <div className="hero-fixed">
-      검증되지 않은 연구용 모델이 계산한 값이에요 · 진단 아님 · 예방 효과 아님 · 높게 나올 수 있음 ·
-      외부 점검(중국 CHARLS) 기준 미달 · 한국인 검증 아님
-      <span className="hero-fixed-sub">
-        3년은 앱을 쓴 날이 아니라 검사일{examDate ? ` ${examDate}` : ""}부터 세요{modelVersion ? ` · 모델 ${modelVersion}` : ""}
-      </span>
-    </div>
+    <details className="warn-fold hero-fold">
+      <summary>연구용 참고값 · 진단 아님 · 한국인 검증 아님 · <b>주의 안내 ›</b></summary>
+      <div className="warn-fold-body">
+        검증되지 않은 연구용 모델이 계산한 값이에요 · 진단 아님 · 예방 효과 아님 · 높게 나올 수 있음 ·
+        외부 점검(중국 CHARLS) 기준 미달 · 한국인 검증 아님
+        <small>
+          3년은 앱을 쓴 날이 아니라 검사일{examDate ? ` ${examDate}` : ""}부터 세요{modelVersion ? ` · 모델 ${modelVersion}` : ""}
+        </small>
+      </div>
+    </details>
   );
 }
 
@@ -71,6 +76,8 @@ export function ResultHero({ probability, examDate, modelVersion, unstable, deta
 const SAMPLE = { age: 48, ldl: 137 };
 const SAMPLE_P = predictDemo({ age: SAMPLE.age, stage: "early", ldl: SAMPLE.ldl, tgStatus: "lt400" }).probability ?? 0;
 
+const SAMPLE_FC = forecastLdl(SAMPLE.age, "early", SAMPLE.ldl);
+
 export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
   return (
     <div className="card hero-preview">
@@ -80,7 +87,7 @@ export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
       <p className="hero-say" style={{ fontSize: 14 }}>검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 (예시 값)</p>
       {/* 예시 확률에도 고정 안내를 붙인다 (MSG-018 항상 표시, BAN-D01) */}
       <FixedNotice examDate={null} />
-      <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} forecast={forecastLdl(SAMPLE.age, "early", SAMPLE.ldl)} example />
+      <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} forecast={SAMPLE_FC} example yearAxis span={[SAMPLE.age, SAMPLE.age + SAMPLE_FC.length]} />
       <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: 16, padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
       <p className="sub" style={{ margin: "8px 0 0" }}>검사 결과를 넣어도 연구 계산 조건(검사 당시 만 42~56세, LDL 160 mg/dL 미만, 중성지방 400 미만 확인 등)을 모두 맞춰야 결과가 나와요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
     </div>
