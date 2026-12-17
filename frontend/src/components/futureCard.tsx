@@ -29,7 +29,8 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
   return (
     <div className={`card fu${example ? " fu-example" : ""}`}>
       <h2 style={{ margin: "0 0 2px" }}>내 LDL 콜레스테롤, 검사일부터 {years}년</h2>
-      <p className="sub" style={{ margin: 0 }}>{example ? "예시 화면 · 실제 계산 아님" : "검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름 (연구 모델)"}</p>
+      {/* 2026-12-17 오늘 화면 간소화: 그래프를 바로 보이게 부제는 예시 표시만 남기고, 모델 설명은 '주의 안내 ›' 안으로 */}
+      {example && <p className="sub" style={{ margin: 0 }}>예시 화면 · 실제 계산 아님</p>}
 
       <LdlTrajectory points={[{ age, ldl }]} forecast={rows} example={example} yearAxis span={[age, end.age]} />
       <p className="fu-line">
@@ -40,7 +41,7 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
       <details className="warn-fold">
         <summary>평균적인 흐름이라 개인별로 크게 다를 수 있어요 · 한국인 검증 아님 · <b>주의 안내 ›</b></summary>
         <div className="warn-fold-body">
-          띠는 참고 범위라 실제 값은 벗어날 수 있어요 · 미국 여성 자료(SWAN)로 만든 탐색 모델이에요 · 한국인 검증 아님
+          검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름(연구 모델)이에요 · 띠는 참고 범위라 실제 값은 벗어날 수 있어요 · 미국 여성 자료(SWAN)로 만든 탐색 모델이에요 · 한국인 검증 아님
           <small>모델 {FORECAST_VERSION}</small>
         </div>
       </details>

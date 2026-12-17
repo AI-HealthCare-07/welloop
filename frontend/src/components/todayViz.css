@@ -93,11 +93,19 @@
 .lr-card { padding: 18px 16px; }
 .lr-title { font-size: var(--fs-xl); margin: 0 0 10px; }
 .lr-k { font-size: var(--fs-md); color: var(--muted); }
-.lr-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.lr-date b { font-size: var(--fs-xl); color: var(--ink); }
-.lr-ago { font-size: var(--fs-xs); padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
-.lr-then { margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-md); line-height: 1.45; }
-.lr-num { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 6px; }
+.lr-ago { font-size: var(--fs-xs); padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; white-space: nowrap; }
+.lr-then { margin: 4px 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-md); line-height: 1.5; }
+.lr-num { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
+/* 값 위치 막대 (2026-12-17 간소화): 굵은 막대 + 큰 눈금 글자 + 큰 내 점. 색은 중립 */
+.lr-bar { position: relative; height: 50px; margin: 12px 6px 6px; }
+.lr-bar-track { position: absolute; top: 12px; left: 0; right: 0; height: 12px; border-radius: 6px; background: var(--accent-soft); }
+.lr-bar-tick { position: absolute; top: 6px; transform: translateX(-50%); text-align: center; }
+.lr-bar-tick > div { width: 2px; height: 24px; margin: 0 auto; background: var(--ink); opacity: .35; }
+.lr-bar-tick > span { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); opacity: .7; }
+.lr-bar-me { position: absolute; top: 5px; transform: translateX(-50%); width: 26px; height: 26px; border-radius: 13px; background: var(--ink); border: 4px solid #fff; box-shadow: 0 0 0 1px var(--ink); }
+.lr-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.lr-foot .link { padding: 8px 0; min-height: 44px; font-size: var(--fs-base); font-weight: 700; color: var(--accent); }
+.lr-more { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
 .lr-val { display: inline-flex; align-items: baseline; gap: 6px; animation: lr-rise .7s ease-out both; }
 .lr-val b { font-size: calc(56px * var(--ui-scale)); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--ink); }
 .lr-val span { font-size: var(--fs-base); color: var(--muted); font-weight: 700; }
