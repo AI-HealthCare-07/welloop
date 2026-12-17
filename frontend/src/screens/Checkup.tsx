@@ -15,7 +15,6 @@ import { ApiError, errorText } from "../api/client";
 import { createReport } from "../api/engagement";
 import { exportReportPdf } from "../logic/reportExport";
 import type { CheckupParseField, CheckupParseResponse, ReportDetail } from "../api/types";
-import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 
 // TG 상태 표시는 입력·확인·리포트 모두 '미확인'으로 맞춘다 (IN-032)
 const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
@@ -104,27 +103,58 @@ export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heig
   return { ...r, value };
 }
 
+/** "결과지가 없거나 모르는 경우" 버튼: 누르면 조회 방법 화면으로 (검진 결과 넣기·초기 평가 공통) */
+export function NoSheetLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="ck-nosheet" onClick={onClick}>
+      <span className="ck-nosheet-t">결과지가 없거나 모르는 경우</span>
+      <span className="ck-nosheet-d">건강검진 결과 조회하는 방법을 알려 드려요</span>
+      <span className="ck-nosheet-go" aria-hidden="true">›</span>
+    </button>
+  );
+}
+
+/** 직접 적기 맨 위 안내 (2026-12-17: 공통 안내 + 선택 칸 안내. 자세한 설명은 ? 를 누르면 펼침) */
+export function CheckupLead() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="ck-lead-box">
+      <p className="ck-lead" style={{ fontSize: "var(--fs-md)", margin: 0 }}>해당 <b>검진 날짜</b>의 결과지 수치만 그대로 옮겨 적어요.</p>
+      <p className="ck-lead-sub">
+        허리둘레·혈압은 선택이에요.
+        <button type="button" className="help-q" aria-label={`허리둘레·혈압 설명 ${open ? "닫기" : "보기"}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>?</button>
+      </p>
+      {open && <p className="help-tip" role="note">결과지에 있을 때만 넣고, 혈압은 두 값을 함께 넣어요. 검사일에 잰 값으로 저장해요.</p>}
+    </div>
+  );
+}
+
 export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDraft: (d: CheckupDraft) => void }) {
   return (
     <>
+      {/* 2026-12-17: 종이 결과지 위에서 아래 순서(검사일·허리둘레 → 혈압 → 중성지방 → LDL)로. "결과지에서 볼 칸" 그림과 같은 순서 */}
       <div className="grid2">
-        <label className="field">LDL 콜레스테롤 (mg/dL)<input inputMode="numeric" value={draft.ldl} onChange={(e) => setDraft({ ...draft, ldl: e.target.value })} /></label>
         <label className="field">검사일{draft.ldl.trim() ? " (필수)" : ""}<input type="date" max={todayKey()} value={draft.exam_date} onChange={(e) => setDraft({ ...draft, exam_date: e.target.value })} /></label>
-      </div>
-      <p className="sub" style={{ margin: "12px 0 6px" }}>같은 검사의 중성지방</p>
-      <Segmented<TgStatus>
-        options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
-        value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
-      />
-      <div className="grid2" style={{ marginTop: 12 }}>
         <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist} onChange={(e) => setDraft({ ...draft, waist: e.target.value })} /></label>
       </div>
       {/* 검진 혈압: 선택이지만 넣으면 두 값 모두, 검사일을 측정일로 저장 (IN-064, REQ-ASMT-004) */}
       <div className="grid2" style={{ marginTop: 12 }}>
-        <label className="field">수축기 혈압 (위, mmHg)<input inputMode="numeric" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
-        <label className="field">이완기 혈압 (아래, mmHg)<input inputMode="numeric" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
+        <label className="field">수축기 혈압<input inputMode="numeric" placeholder="예: 120" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
+        <label className="field">이완기 혈압<input inputMode="numeric" placeholder="예: 80" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
       </div>
-      <p className="sub" style={{ margin: "6px 0 0" }}>혈압은 결과지에 있을 때만, 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>
+      {/* 2026-12-17: "같은 날" 설명은 카드 맨 위 공통 문장(검사일과 그날 수치만)으로. 중성지방은 숫자 대신 고른다는 짧은 문구만 */}
+      <div className="ck-pair" role="group" aria-label="중성지방과 LDL 콜레스테롤">
+        <div className="field">
+          <span>중성지방 <span className="field-note">숫자는 적지 않고, 아래에서 골라요</span></span>
+          <Segmented<TgStatus>
+            options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
+            value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
+          />
+        </div>
+        <div className="grid2" style={{ marginTop: 12 }}>
+          <label className="field">LDL 콜레스테롤 (mg/dL)<input inputMode="numeric" value={draft.ldl} onChange={(e) => setDraft({ ...draft, ldl: e.target.value })} /></label>
+        </div>
+      </div>
     </>
   );
 }
@@ -155,7 +185,7 @@ export function CheckupConfirm({ value, onSave, onEdit }: { value: Checkup; onSa
         <tbody>
           <tr><td>LDL 콜레스테롤</td><td>{value.ldl != null ? `${value.ldl} mg/dL` : "입력 안 함"}</td></tr>
           <tr><td>검사일</td><td>{value.exam_date ?? "입력 안 함"}</td></tr>
-          <tr><td>같은 검사의 중성지방</td><td>{TG_LABEL[value.tg_status]}</td></tr>
+          <tr><td>중성지방</td><td>{TG_LABEL[value.tg_status]}</td></tr>
           <tr><td>허리둘레</td><td>{value.waist_cm != null ? `${value.waist_cm} cm` : "입력 안 함"}</td></tr>
           <tr><td>검진 혈압</td><td>{value.sbp != null && value.dbp != null ? `${value.sbp}/${value.dbp} mmHg` : "입력 안 함"}</td></tr>
         </tbody>
@@ -196,7 +226,7 @@ function StoreScope() {
 export function CheckupGuide() {
   return (
     <div className="card" style={{ marginTop: 12 }}>
-      <h2>결과지가 없나요?</h2>
+      <h2>결과지가 없는 경우</h2>
       <p className="sub" style={{ margin: "0 0 8px", lineHeight: 1.6 }}>
         아래 중 편한 곳에서 조회해요. 검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
       </p>
@@ -212,7 +242,7 @@ export function CheckupGuide() {
 // 검진 결과 입력 (REQ-ASMT-004·008·009·010, REQ-LOG-003·004, 시윤님 PoC #91).
 // - 서버 모드: PDF는 POST /api/v1/checkups/parse(16-1, #223)로 읽어 칸을 채운다. 비밀번호 오류면 비밀번호 단계에 머물고,
 //   그 밖의 실패(사진 인식 준비 중 501 포함)는 안내와 함께 빈 칸 직접 입력으로 넘어간다. 고른 파일은 메모리에만 두고 끝나면 버린다.
-// - 가짜 데이터 모드: 인식 연결 전처럼 직접 입력으로 넘어간다(예시 결과지로 흐름을 볼 수 있다).
+// - 가짜 데이터 모드: 인식 연결 전처럼 직접 입력으로 넘어간다.
 // - 인식 값을 확인해 새로 저장하면 input_source = OCR_CONFIRMED (17번).
 // - 인식 결과든 직접 입력이든 검증(§3.6)과 확인 화면을 거친 뒤에만 저장한다. 원본 파일은 보관하지 않는다.
 // - 새 검사일로 저장하면 이전 검사는 이력으로 남긴다(REQ-LOG-003).
@@ -222,9 +252,8 @@ export function CheckupInput() {
   const { assessment, update, setAssessment, live, sv, server } = useApp();
   const req = useAsync();
   const [saved, setSaved] = useState<string | null>(null);
-  const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "sample" | "form" | "confirm">("pick");
+  const [step, setStep] = useState<"pick" | "guide" | "imgconsent" | "pdfpw" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
-  const [fromUpload, setFromUpload] = useState(false);
   const [pdfPw, setPdfPw] = useState("");
   const pdfFile = useRef<File | null>(null); // 고른 결과지. 상태·저장소에 두지 않는다
   const [parsing, setParsing] = useState(false);
@@ -241,7 +270,6 @@ export function CheckupInput() {
     setNote(`${kind === "photo" ? "사진" : "PDF"} 인식은 아직 연결 전이에요. 값을 직접 넣어 주세요. 올린 파일은 저장하지 않았어요.`);
     // 이전 검진 값을 미리 채워 두면 올린 결과지를 잘못 읽은 것처럼 보인다. 빈 칸에서 시작한다.
     setDraft(toDraft(null));
-    setFromUpload(true);
     setStep("form");
   };
   /** 읽지 못했을 때: 안내와 함께 빈 칸 직접 입력으로 */
@@ -250,7 +278,6 @@ export function CheckupInput() {
     setNote(`${msg} 올린 파일은 저장하지 않았어요.`);
     setDraft(toDraft(null));
     setSource("DIRECT");
-    setFromUpload(true);
     setStep("form");
   };
   /** 서버 모드 인식 (16-1). 비밀번호는 이 호출에만 쓰고 들고 있지 않는다 */
@@ -264,7 +291,6 @@ export function CheckupInput() {
       setDraft(draftFromParse(r));
       setSource("OCR_CONFIRMED");
       setNote(parseNote(r));
-      setFromUpload(true);
       setTried(false);
       setStep("form");
     } catch (e) {
@@ -325,6 +351,8 @@ export function CheckupInput() {
         <>
           {/* 2026-12-10 멘토링: 50·60대가 보기 쉽게 큰 그림 카드 + 순서대로 켜지는 단계. 흐름·저장은 그대로 */}
           <p className="ck-lead">건강검진 결과를 등록해 주세요.<br />편한 방법을 선택해 주세요.</p>
+          {/* 2026-12-17: 조회 안내는 아래에 길게 두지 않고, 눌러서 따로 보는 화면으로 */}
+          <NoSheetLink onClick={() => { setStep("guide"); window.scrollTo(0, 0); }} />
           <div className="ck-methods">
             {assessment.consent_image_processing ? (
               <>
@@ -341,8 +369,8 @@ export function CheckupInput() {
                   }} />
                 </label>
                 <label className="ck-method" {...fileCardKeys}>
-                  <MethodBody art={ART.photo} title="결과지 사진 찍기" desc="종이 결과지를 찍거나 사진을 올려요" steps={["결과지 촬영", "결과 확인", "등록"]} />
-                  <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => {
+                  <MethodBody art={ART.photo} title="결과지 사진 올리기" desc="종이 결과지를 찍거나, 찍어 둔 사진을 골라요" steps={["사진 찍기·고르기", "결과 확인", "등록"]} />
+                  <input type="file" accept="image/*" hidden onChange={(e) => {
                     const f = e.target.files?.[0];
                     e.target.value = "";
                     if (!f) return;
@@ -359,20 +387,13 @@ export function CheckupInput() {
             <button className="ck-method" onClick={() => { setSource("DIRECT"); setStep("form"); }}>
               <MethodBody art={ART.type} title="직접 적기" desc="결과지를 보면서 숫자를 칸에 적어요" steps={["수치 입력", "결과 확인", "등록"]} />
             </button>
-            {/* 시연용: 결과지 인식 연결 전에도 흐름을 보여 준다. 가짜 데이터 모드에서만 보인다. */}
-            {!live && (
-              <button className="ck-method" onClick={() => setStep("sample")}>
-                <MethodBody art={ART.sample} title="예시 결과지로 해 보기" badge="시연용" desc="가상 결과지로 어떻게 읽는지 미리 봐요" steps={["예시 보기", "결과 확인", "등록"]} />
-              </button>
-            )}
           </div>
-          {/* 2026-12-14 간소화: 읽는 범위 칩은 빼고, 조회 방법 안내를 등록 방법 카드 바로 아래에 둔다. 저장 범위는 화면 아래 StoreScope */}
-          <CheckupGuide />
           {live ? (
             server.checkupItems.length > 0 && (
               // 서버 모드: 등록한 검사 전부 (최신 포함). 잘못 넣은 기록은 지울 수 있다 (DELETE /checkups/{id}, 변경 이력은 서버가 남김)
-              <div className="card">
-                <h2>등록한 검사 기록</h2>
+              // 2026-12-17: 직접 적기와 띄우고, 접어 두었다가 눌러서 본다
+              <details className="card ck-history">
+                <summary><b>등록한 검사 기록</b> <span className="ck-history-n">{server.checkupItems.length}건</span></summary>
                 {server.checkupItems.map((r) => (
                   <div key={r.record_id} className="diet-row">
                     <div className="t">{r.checkup_date} · LDL {r.ldl_cholesterol ?? "-"} mg/dL · 중성지방 {TG_LABEL[tgFromDto(r.tg_status)]}</div>
@@ -380,36 +401,27 @@ export function CheckupInput() {
                   </div>
                 ))}
                 <ApiNotice error={req.error} />
-              </div>
+              </details>
             )
           ) : (assessment.checkup_history?.length ?? 0) > 0 && (
-            <div className="card">
-              <h2>이전 검사 기록</h2>
-              <ul className="plain" style={{ margin: 0 }}>
+            <details className="card ck-history">
+              <summary><b>이전 검사 기록</b> <span className="ck-history-n">{assessment.checkup_history!.length}건</span></summary>
+              <ul className="plain" style={{ margin: "4px 0 0" }}>
                 {assessment.checkup_history!.map((h) => (
                   <li key={h.exam_date ?? ""}>{h.exam_date} · LDL {h.ldl} mg/dL · 중성지방 {TG_LABEL[h.tg_status]}</li>
                 ))}
               </ul>
-            </div>
+            </details>
           )}
           <StoreScope />
         </>
       )}
 
-      {step === "sample" && (
-        <div className="card">
-          <h2>예시 결과지로 해 보기</h2>
-          <p className="sub" style={{ margin: "0 0 8px" }}>결과지를 올리면 이렇게 필요한 칸만 읽어요. 그림과 수치는 모두 가상이에요.</p>
-          <SampleSheet />
-          <div className="grid2" style={{ marginTop: 10 }}>
-            <button className="primary" onClick={() => {
-              setDraft({ ...draft, ...SAMPLE_SHEET });
-              setNote("예시 결과지에서 읽은 값이에요(가상). 실제 결과지라면 여기서 값이 맞는지 확인해요.");
-              setStep("form");
-            }}>읽은 값 채우기</button>
-            <button className="ghost" onClick={() => setStep("pick")}>돌아가기</button>
-          </div>
-        </div>
+      {step === "guide" && (
+        <>
+          <button type="button" className="ck-back" onClick={() => setStep("pick")}>‹ 등록 방법 고르기</button>
+          <CheckupGuide />
+        </>
       )}
 
       {step === "imgconsent" && (
@@ -449,16 +461,11 @@ export function CheckupInput() {
       {step === "form" && (
         <>
         {/* 2026-12-14: 다른 방법 고르기를 위로, 크게 */}
-        <button type="button" className="ck-back" onClick={() => { setNote(null); setFromUpload(false); setTried(false); setSource("DIRECT"); setStep("pick"); }}>‹ 다른 방법 고르기</button>
+        <button type="button" className="ck-back" onClick={() => { setNote(null); setTried(false); setSource("DIRECT"); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
-          <p className="ck-lead" style={{ fontSize: "var(--fs-md)" }}>결과지의 <b>LDL 콜레스테롤</b>과 같은 검사의 <b>중성지방</b>이 400 mg/dL 미만인지 확인해서 넣어 주세요.</p>
+          <CheckupLead />
           <SheetHint />
-          {fromUpload && !live && (
-            <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => { setNote(null); setFromUpload(false); setStep("sample"); }}>
-              결과지를 읽는 모습은 예시 결과지로 볼 수 있어요 ›
-            </button>
-          )}
           <CheckupFields draft={draft} setDraft={setDraft} />
           {tried && <DraftChecks reject={v.reject} confirm={v.confirm} ack={ack} onAck={setAck} />}
           <button className="primary" style={{ width: "100%", marginTop: 12 }} onClick={toConfirm}>확인하기</button>

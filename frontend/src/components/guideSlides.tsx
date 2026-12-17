@@ -1,7 +1,8 @@
 // 검진 결과 조회·PDF 받기 안내 슬라이드 (REQ-ASMT-010, 2026-12-10 멘토링: "50대 엄마가 보자마자 따라 할 수 있게").
-// - 한 화면에 한 단계: 실제 화면 캡처(휴대폰·브라우저 틀) + 누를 곳 동그라미 + 메뉴 경로 + 큰 글씨 한 문장.
+// - 한 화면에 한 단계: 실제 화면 캡처(휴대폰·브라우저 틀) + 누를 곳 표시 + 메뉴 경로 + 큰 글씨 한 문장.
+// - 그림이나 "크게 보며 따라 하기"를 누르면 전체 화면 안내(GuideFull), 탭마다 홈페이지 열기·앱 설치 바로 가기.
 // - 내용은 data/checkupGuide.ts, 캡처는 src/assets/guide/<서비스 id>-<단계>.webp(png·jpg도 됨). 캡처가 없으면 틀만 보이는 자리 표시를 그린다.
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { GUIDE_SERVICES, type GuideMark, type GuideService } from "../data/checkupGuide";
 import { ResultSheetHint } from "./checkupViz";
 import "./checkupBig.css";
@@ -46,9 +47,9 @@ function Shot({ src, alt, step }: { src: string; alt: string; step: Step }) {
   );
 }
 
-function Frame({ svc, n, step }: { svc: GuideService; n: number; step: Step }) {
+// 작은 틀: 누르면 전체 화면 안내(GuideFull)를 연다 (2026-12-17 사용자 시험: "눌러서 크게 보기"를 몰라서)
+function Frame({ svc, n, step, onOpen }: { svc: GuideService; n: number; step: Step; onOpen: () => void }) {
   const src = shotFor(svc.id, n);
-  const zoom = useRef<HTMLDialogElement>(null);
   const alt = `${svc.name} ${n}단계 화면`;
   const chrome = svc.device === "browser"
     ? <div className="gs-bar"><i /><i /><i /><span>{svc.name}</span></div>
@@ -68,21 +69,81 @@ function Frame({ svc, n, step }: { svc: GuideService; n: number; step: Step }) {
     );
   }
   return (
-    <div className="gs-frame-wrap">
-      {/* 작은 틀에서는 글자가 작을 수 있어 누르면 화면 가득 크게 본다 */}
-      <button type="button" className={`gs-frame dev-${svc.device} zoomable`} onClick={() => zoom.current?.showModal()} aria-label={`${alt} 크게 보기`}>
-        {chrome}
-        <span className="gs-screen has-img"><Shot src={src} alt={alt} step={step} /></span>
-      </button>
-      <span className="gs-zoom-hint" aria-hidden="true">눌러서 크게 보기</span>
-      <dialog ref={zoom} className="gs-zoom" aria-label={`${alt} 크게 보기`} onClick={(e) => { if (e.target === e.currentTarget) zoom.current?.close(); }}>
-        <div className="gs-zoom-body">
-          {/* 스크롤은 바깥 상자에만: 동그라미 %가 보이는 상자가 아니라 그림 전체 기준이 되게 (#173 은지님 리뷰) */}
-          <div className="gs-zoom-scroll"><Shot src={src} alt={alt} step={step} /></div>
-          <button type="button" className="primary" onClick={() => zoom.current?.close()}>닫기</button>
-        </div>
-      </dialog>
+    <button type="button" className={`gs-frame dev-${svc.device} zoomable`} onClick={onOpen} aria-label={`${alt} 크게 보며 따라 하기`}>
+      {chrome}
+      <span className="gs-screen has-img"><Shot src={src} alt={alt} step={step} /></span>
+      <span className="gs-zoom-badge" aria-hidden="true"><Magnifier />크게</span>
+    </button>
+  );
+}
+
+function Magnifier() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+      <circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6" />
+    </svg>
+  );
+}
+
+// 바로 가기: 홈페이지는 열기, 앱은 설치 (새 창)
+function ServiceLinks({ svc }: { svc: GuideService }) {
+  const { web, android, ios } = svc.links;
+  if (!web && !android && !ios) return null;
+  return (
+    <div className="gs-links">
+      {web && <a className="gs-link" href={web} target="_blank" rel="noopener noreferrer">{svc.name} 열기<span aria-hidden="true"> ↗</span></a>}
+      {(android || ios) && (
+        <>
+          <span className="gs-links-k">앱이 없으면 먼저 설치해요</span>
+          <div className="gs-links-row">
+            {android && <a className="gs-link" href={android} target="_blank" rel="noopener noreferrer">갤럭시 · 구글 플레이<span aria-hidden="true"> ↗</span></a>}
+            {ios && <a className="gs-link" href={ios} target="_blank" rel="noopener noreferrer">아이폰 · 앱 스토어<span aria-hidden="true"> ↗</span></a>}
+          </div>
+        </>
+      )}
     </div>
+  );
+}
+
+// 전체 화면 안내: 큰 그림 + 큰 글씨 + 이전·다음. 단계 번호는 작은 안내와 함께 움직인다
+function GuideFull({ svc, k, go, onClose }: { svc: GuideService; k: number; go: (d: number) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  const step = svc.steps[k];
+  const src = shotFor(svc.id, k + 1);
+  const last = k === svc.steps.length - 1;
+  const onKey = (e: KeyboardEvent<HTMLDialogElement>) => {
+    // dialog가 바깥 .gs 안에 있어서, 막지 않으면 바깥 onKeyDown도 go를 한 번 더 불러 두 단계씩 넘어간다 (#229 리뷰)
+    e.stopPropagation();
+    if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+  };
+  return (
+    <dialog ref={ref} className="gs-full" aria-label={`${svc.name} 안내 크게 보기`} onClose={onClose} onKeyDown={onKey}>
+      <header className="gs-full-head">
+        <span><b>{svc.name}</b><small>{k + 1}단계 / {svc.steps.length}</small></span>
+        <button type="button" className="gs-full-x" onClick={() => ref.current?.close()} aria-label="닫기">✕</button>
+      </header>
+      <div className="gs-count gs-full-count" aria-hidden="true">
+        {svc.steps.map((_, i) => <i key={i} className={i === k ? "on" : i < k ? "done" : ""} />)}
+      </div>
+      <div className="gs-full-body" key={k}>
+        <p className="gs-full-text" aria-live="polite">{step.text}</p>
+        {!!step.path?.length && (
+          <div className="gs-path">
+            <span className="gs-path-k">누를 메뉴</span>
+            {step.path.map((p, i) => <span key={p} className="gs-chip">{i > 0 && <i aria-hidden="true">›</i>}{p}</span>)}
+          </div>
+        )}
+        {src
+          ? <div className={`gs-full-shot dev-${svc.device}`}><Shot src={src} alt={`${svc.name} ${k + 1}단계 화면`} step={step} /></div>
+          : <div className="gs-full-empty">실제 화면 캡처가 들어갈 자리</div>}
+      </div>
+      <div className="gs-nav gs-full-nav">
+        <button type="button" className="ghost" onClick={() => go(-1)} disabled={k === 0}>‹ 이전</button>
+        <button type="button" className="primary" onClick={() => (last ? ref.current?.close() : go(1))}>{last ? "다 봤어요 · 닫기" : "다음 ›"}</button>
+      </div>
+    </dialog>
   );
 }
 
@@ -113,6 +174,7 @@ function UploadHelp() {
 export function GuideSlides({ services = GUIDE_SERVICES }: { services?: GuideService[] }) {
   const [si, setSi] = useState(0);
   const [k, setK] = useState(0);
+  const [full, setFull] = useState(false);
   const svc = services[si];
   // 서비스를 바꾸면 1단계부터 (단계 수가 달라 이전 번호가 없을 수 있다)
   const step = svc.steps[Math.min(k, svc.steps.length - 1)];
@@ -135,8 +197,10 @@ export function GuideSlides({ services = GUIDE_SERVICES }: { services?: GuideSer
         ))}
       </div>
 
+      <ServiceLinks svc={svc} />
+
       <div className="gs-stage" key={`${svc.id}-${k}`}>
-        <Frame svc={svc} n={k + 1} step={step} />
+        <Frame svc={svc} n={k + 1} step={step} onOpen={() => setFull(true)} />
         <div className="gs-copy">
           <div className="gs-count" aria-hidden="true">
             {svc.steps.map((_, i) => <i key={i} className={i === k ? "on" : i < k ? "done" : ""} />)}
@@ -153,10 +217,12 @@ export function GuideSlides({ services = GUIDE_SERVICES }: { services?: GuideSer
         </div>
       </div>
 
+      <button type="button" className="gs-big" onClick={() => setFull(true)}><Magnifier />크게 보며 따라 하기</button>
       <div className="gs-nav">
         <button className="ghost" onClick={() => go(-1)} disabled={k === 0}>‹ 이전</button>
         <button className="primary" onClick={() => (last ? setK(0) : go(1))}>{last ? "처음부터 다시 보기" : "다음 ›"}</button>
       </div>
+      {full && <GuideFull svc={svc} k={Math.min(k, svc.steps.length - 1)} go={go} onClose={() => setFull(false)} />}
       {svc.sheetHint && <SheetHint key={svc.id} />}
       {svc.pdf && <UploadHelp key={`up-${svc.id}`} />}
     </div>
