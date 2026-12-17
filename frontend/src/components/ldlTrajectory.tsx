@@ -1,6 +1,6 @@
 // 내 LDL 흐름 그래프 — 오늘 화면 맨 위 카드의 중심 (2026-12-10 멘토링: "이 화면이 앱의 95%").
 // - 회색 띠: 같은 나이 한국 여성의 LDL-C 범위 (국민건강영양조사 표, 모델 아님). 진한 띠 25~75번째, 옅은 띠 10~90번째, 점선 중앙값.
-// - 진한 점: 내 검사 값 (검사 당시 나이 위치). 검사가 여러 번이면 선으로 잇는다.
+// - 주황 공 + "나 142" 말풍선: 내 검사 값 (검사 당시 나이 위치). 검사가 여러 번이면 선으로 잇고 마지막 값에만 말풍선. 3년 카드(yearAxis)와 같은 모양.
 // - forecast: LDL 값 예측(ldl-forecast, DR-031)의 평균 흐름 선과 참고 범위 띠를 점선으로 그린다. 실제 결과는 FutureCard가,
 //   입력 전 미리보기는 "예시" 표시와 함께 쓴다. 백분위를 그대로 이은 선을 예측처럼 그리지 않는다(멘토 지적).
 // - 160은 기존 상담 안내 기준선. 색은 판정처럼 보이지 않게 중립색과 앱 강조색만.
@@ -73,30 +73,44 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
     ? `나이별 LDL-C 그래프(mg/dL). 같은 나이 한국 여성 범위 위에 내 검사 값 ${pts.map((p) => `만 ${p.age}세 ${p.ldl}`).join(", ")}${fc.length ? `, 예측 선 만 ${fc[fc.length - 1].age}세 ${fc[fc.length - 1].ldl}` : ""}. 160 mg/dL 상담 안내 기준선.`
     : "같은 나이 한국 여성의 나이별 LDL-C 범위 그래프";
 
+  // 말풍선: 점 위에 두고, 위쪽 여백이 모자라면 아래로 (글자 수에 맞춰 폭을 잡는다). 두 그래프가 같이 쓴다
+  const bubble = (cx: number, cy: number, text: string, kind: "me" | "fc", side: "right" | "left", prefer: "above" | "below") => {
+    const w = 14 + text.length * 7.6, h = 22;
+    const fitsAbove = cy - h - 12 >= PAD.t - 6, fitsBelow = cy + h + 14 <= H - PAD.b;
+    const above = prefer === "above" ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
+    const bx = side === "right" ? Math.min(cx + 4, W - PAD.r - w) : Math.max(PAD.l, cx - w + 8);
+    const by = above ? cy - h - 10 : cy + 12;
+    const tipX = Math.min(Math.max(cx, bx + 10), bx + w - 10);
+    const tip = above ? `M${tipX - 5},${by + h} L${tipX},${by + h + 6} L${tipX + 5},${by + h} Z` : `M${tipX - 5},${by} L${tipX},${by - 6} L${tipX + 5},${by} Z`;
+    return (
+      <g className={`lt-bub lt-bub-${kind}`}>
+        <rect x={bx} y={by} width={w} height={h} rx={11} />
+        <path d={tip} />
+        <text x={bx + w / 2} y={by + 15} textAnchor="middle">{text}</text>
+      </g>
+    );
+  };
+  // 나 = 주황 공 (두 그래프 공통). 같은 화면에서 같은 값을 다른 모양으로 그리지 않는다 (2026-12-17)
+  const meDefs = (
+    <>
+      <radialGradient id={`ltMeBall${uid}`} cx=".35" cy=".3" r=".75">
+        <stop offset="0" stopColor="#ffb27f" />
+        <stop offset=".6" stopColor="#f47230" />
+        <stop offset="1" stopColor="#c9521a" />
+      </radialGradient>
+      <filter id={`ltShadow${uid}`} x="-40%" y="-40%" width="180%" height="180%">
+        <feDropShadow dx="0" dy="2" stdDeviation="2.2" floodColor="#000" floodOpacity=".2" />
+      </filter>
+    </>
+  );
+
   if (yearAxis) {
     const end = fc[fc.length - 1];
     const me = pts[0];
     const yrAria = me
       ? `검사일부터 ${A1 - A0}년 LDL-C 그래프(mg/dL). 검사 때 내 값 ${me.ldl}${end ? `, 비슷한 사람들의 평균 흐름으로 ${end.age - A0}년 뒤 약 ${end.ldl}` : ""}. 띠는 참고 범위, 160 mg/dL 상담 안내 기준선.`
       : label;
-    // 말풍선: 점 위에 두고, 위쪽 여백이 모자라면 아래로 (글자 수에 맞춰 폭을 잡는다)
     // 평균 말풍선은 점 아래(160 기준선 이름표와 겹치지 않게), 내 값 말풍선은 점 위가 기본
-    const bubble = (cx: number, cy: number, text: string, kind: "me" | "fc", side: "right" | "left", prefer: "above" | "below") => {
-      const w = 14 + text.length * 7.6, h = 22;
-      const fitsAbove = cy - h - 12 >= PAD.t - 6, fitsBelow = cy + h + 14 <= H - PAD.b;
-      const above = prefer === "above" ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
-      const bx = side === "right" ? Math.min(cx + 4, W - PAD.r - w) : Math.max(PAD.l, cx - w + 8);
-      const by = above ? cy - h - 10 : cy + 12;
-      const tipX = Math.min(Math.max(cx, bx + 10), bx + w - 10);
-      const tip = above ? `M${tipX - 5},${by + h} L${tipX},${by + h + 6} L${tipX + 5},${by + h} Z` : `M${tipX - 5},${by} L${tipX},${by - 6} L${tipX + 5},${by} Z`;
-      return (
-        <g className={`lt-bub lt-bub-${kind}`}>
-          <rect x={bx} y={by} width={w} height={h} rx={11} />
-          <path d={tip} />
-          <text x={bx + w / 2} y={by + 15} textAnchor="middle">{text}</text>
-        </g>
-      );
-    };
     return (
       <figure className={`ldl-traj ldl-traj-yr${on ? " on" : ""}`} style={{ margin: 0 }}>
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={yrAria}>
@@ -105,19 +119,12 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
               <stop offset="0" stopColor="#5aa0ef" stopOpacity=".35" />
               <stop offset="1" stopColor="#257de0" stopOpacity=".08" />
             </linearGradient>
-            <radialGradient id={`ltMeBall${uid}`} cx=".35" cy=".3" r=".75">
-              <stop offset="0" stopColor="#ffb27f" />
-              <stop offset=".6" stopColor="#f47230" />
-              <stop offset="1" stopColor="#c9521a" />
-            </radialGradient>
+            {meDefs}
             <radialGradient id={`ltFcBall${uid}`} cx=".35" cy=".3" r=".75">
               <stop offset="0" stopColor="#8cc0f7" />
               <stop offset=".6" stopColor="#257de0" />
               <stop offset="1" stopColor="#175aa8" />
             </radialGradient>
-            <filter id={`ltShadow${uid}`} x="-40%" y="-40%" width="180%" height="180%">
-              <feDropShadow dx="0" dy="2" stdDeviation="2.2" floodColor="#000" floodOpacity=".2" />
-            </filter>
             <filter id={`ltGlow${uid}`} x="-10%" y="-40%" width="120%" height="180%">
               <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#257de0" floodOpacity=".3" />
             </filter>
@@ -164,6 +171,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
   return (
     <figure className={`ldl-traj${on ? " on" : ""}`} style={{ margin: 0 }}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={label}>
+        <defs>{meDefs}</defs>
         <text x={PAD.l - 6} y={10} textAnchor="end" className="lt-tick">mg/dL</text>
         {ticks.map((v) => (
           <g key={v}>
@@ -188,20 +196,21 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
         )}
 
         {pts.length > 1 && <path d={linePath(pts.map((p) => ({ age: p.age, v: p.ldl })))} className="lt-me-line" />}
-        {pts.map((p, i) => (
-          <g key={`${p.age}-${i}`} className="lt-me">
-            <circle cx={x(p.age)} cy={y(p.ldl)} r={6} />
-            {i === pts.length - 1 && (
-              <text x={x(p.age) + (x(p.age) > W - 90 ? -10 : 10)} y={y(p.ldl) + (fc.length || y(p.ldl) < PAD.t + 20 || (p.ldl < 160 && y(p.ldl) - y(160) < 28) ? 18 : -10)} textAnchor={x(p.age) > W - 90 ? "end" : "start"} className="lt-me-label">
-                {example ? "예시" : "내 검사"} {p.ldl}
-              </text>
-            )}
-          </g>
-        ))}
+        {pts.map((p, i) => {
+          const isLast = i === pts.length - 1;
+          // 말풍선은 점 위가 기본. 평균 흐름 이름표가 있거나 160 기준선 이름표 바로 아래면 점 아래로 (이름표끼리 겹치지 않게)
+          const below = fc.length > 0 || (p.ldl < 160 && y(p.ldl) - y(160) < 28);
+          return (
+            <g key={`${p.age}-${i}`} className="lt-me">
+              <circle cx={x(p.age)} cy={y(p.ldl)} r={isLast ? 9 : 6} fill={`url(#ltMeBall${uid})`} filter={`url(#ltShadow${uid})`} />
+              {isLast && bubble(x(p.age), y(p.ldl), `${example ? "예시" : "나"} ${p.ldl}`, "me", x(p.age) > W - 90 ? "left" : "right", below ? "below" : "above")}
+            </g>
+          );
+        })}
         {example && <text x={PAD.l + 6} y={PAD.t + 12} className="lt-example">예시 화면 · 실제 계산 아님</text>}
       </svg>
       <figcaption className="lt-legend">
-        <span><i className="lt-sw lt-sw-me" />{example ? "예시 검사 값" : "내 검사 값"}</span>
+        <span><i className="lt-sw lt-sw-ball" />{example ? "예시 검사 값" : "나 (검사 값)"}</span>
         <span><i className="lt-sw lt-sw-band" />같은 나이 여성 가운데 50%·80%</span>
         <span><i className="lt-sw lt-sw-med" />중앙값</span>
         {fc.length > 0 && <span><i className="lt-sw lt-sw-fc" />{example ? "예시 흐름" : "평균 흐름 (연구 모델)"}</span>}
