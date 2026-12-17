@@ -35,7 +35,7 @@
 }
 
 /* 값 입력 칸도 크게 */
-.ck-big label.field { font-size: var(--fs-md); color: var(--ink); font-weight: 600; gap: 6px; }
+.ck-big label.field, .ck-big div.field { font-size: var(--fs-md); color: var(--ink); font-weight: 600; gap: 6px; }
 .ck-big label.field input { font-weight: 400; }
 .ck-big input:not([type="file"]):not([type="checkbox"]), .ck-big select { font-size: var(--fs-base); min-height: 48px; }
 .ck-big .card .sub { font-size: var(--fs-sm); }

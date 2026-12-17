@@ -79,7 +79,17 @@ export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heig
   return { ...r, value };
 }
 
+/** 칸 이름 옆 동그라미 물음표: 누르면 설명을 펼친다 (2026-12-17: 설명 문장은 처음부터 보이지 않게) */
+function HelpQ({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className="help-q" aria-label={`${label} 설명 ${open ? "닫기" : "보기"}`} aria-expanded={open}
+      onClick={(e) => { e.preventDefault(); onToggle(); }}>?</button>
+  );
+}
+
 export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDraft: (d: CheckupDraft) => void }) {
+  const [help, setHelp] = useState<"bp" | "tg" | null>(null);
+  const toggle = (k: "bp" | "tg") => setHelp((v) => (v === k ? null : k));
   return (
     <>
       {/* 2026-12-17: 종이 결과지 위에서 아래 순서(검사일·허리둘레 → 혈압 → 중성지방 → LDL)로. "결과지에서 볼 칸" 그림과 같은 순서 */}
@@ -89,15 +99,18 @@ export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDra
       </div>
       {/* 검진 혈압: 선택이지만 넣으면 두 값 모두, 검사일을 측정일로 저장 (IN-064, REQ-ASMT-004) */}
       <div className="grid2" style={{ marginTop: 12 }}>
-        <label className="field">수축기 혈압<input inputMode="numeric" placeholder="예: 120" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
+        <label className="field"><span className="field-k">수축기 혈압<HelpQ label="혈압" open={help === "bp"} onToggle={() => toggle("bp")} /></span><input inputMode="numeric" placeholder="예: 120" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
         <label className="field">이완기 혈압<input inputMode="numeric" placeholder="예: 80" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
       </div>
-      <p className="sub" style={{ margin: "6px 0 0" }}>혈압(mmHg)은 결과지에 있을 때만, 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>
-      <p className="sub" style={{ margin: "12px 0 6px" }}>같은 검사의 중성지방</p>
+      {help === "bp" && <p className="help-tip" role="note">혈압(mmHg)은 결과지에 있을 때만, 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>}
+      <div className="field" role="group" aria-label="중성지방" style={{ marginTop: 12 }}>
+        <span className="field-k">중성지방<HelpQ label="중성지방" open={help === "tg"} onToggle={() => toggle("tg")} /></span>
+        {help === "tg" && <p className="help-tip" role="note">LDL 콜레스테롤과 같은 날 검사한 중성지방이 400 mg/dL 미만인지 골라요. 결과지에 없거나 모르겠으면 "미확인"을 골라요.</p>}
       <Segmented<TgStatus>
         options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
         value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
       />
+      </div>
       <div className="grid2" style={{ marginTop: 12 }}>
         <label className="field">LDL 콜레스테롤 (mg/dL)<input inputMode="numeric" value={draft.ldl} onChange={(e) => setDraft({ ...draft, ldl: e.target.value })} /></label>
       </div>
@@ -131,7 +144,7 @@ export function CheckupConfirm({ value, onSave, onEdit }: { value: Checkup; onSa
         <tbody>
           <tr><td>LDL 콜레스테롤</td><td>{value.ldl != null ? `${value.ldl} mg/dL` : "입력 안 함"}</td></tr>
           <tr><td>검사일</td><td>{value.exam_date ?? "입력 안 함"}</td></tr>
-          <tr><td>같은 검사의 중성지방</td><td>{TG_LABEL[value.tg_status]}</td></tr>
+          <tr><td>중성지방</td><td>{TG_LABEL[value.tg_status]}</td></tr>
           <tr><td>허리둘레</td><td>{value.waist_cm != null ? `${value.waist_cm} cm` : "입력 안 함"}</td></tr>
           <tr><td>검진 혈압</td><td>{value.sbp != null && value.dbp != null ? `${value.sbp}/${value.dbp} mmHg` : "입력 안 함"}</td></tr>
         </tbody>
