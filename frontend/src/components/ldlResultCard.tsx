@@ -90,7 +90,6 @@ export function LdlResultCard(props: {
         <button type="button" className="link" aria-expanded={more} onClick={() => setMore(!more)}>
           {more ? "간단히 보기 ‹" : "자세히 보기 ›"}
         </button>
-        <button type="button" className="link" onClick={props.onEdit}>검진 결과 수정·추가 ›</button>
       </div>
 
       {more && (
@@ -109,6 +108,9 @@ export function LdlResultCard(props: {
           <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)", opacity: 0.7 }}>상담·진료 안내 기준(160·190): {GUIDE_SRC}. 진단이 아니고, 관리 목표는 의료진과 정해요.</p>
         </div>
       )}
+
+      {/* 2026-12-17: 검진 결과 수정·추가는 링크 대신 따로 큰 버튼으로 (시윤님 사용 테스트) */}
+      <button type="button" className="primary lr-edit" onClick={props.onEdit}>검진 결과 수정·추가</button>
     </div>
   );
 }

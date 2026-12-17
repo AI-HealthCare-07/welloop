@@ -154,3 +154,6 @@
 .fold-hint { font-size: .8em; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .fold-hint.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .fold-hint.muted { background: var(--line); color: var(--muted); }
+
+/* 2026-12-17: 검진 결과 수정·추가 버튼 (카드 맨 아래, 가로 꽉) */
+.lr-edit { display: block; width: 100%; margin-top: 12px; font-size: var(--fs-base); }
