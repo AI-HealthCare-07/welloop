@@ -58,12 +58,14 @@ echo ""
 echo "${COLOR_BLUE}배포 전 빌드 & 푸시할 이미지를 선택하세요(복수선택 가능, 띄어쓰기로 구분)${COLOR_NC}"
 echo "1) fastapi"
 echo "2) ai_worker"
+echo "3) frontend (내 PC에서 빌드해 EC2로 올려요)"
 read -p "선택 (예: 1 2): " selections
 echo ""
 
 
 # ---------- Docker Image Build & Push ----------
 DEPLOY_SERVICES=()
+DEPLOY_FRONTEND=""
 
 for choice in $selections; do
   case $choice in
@@ -78,6 +80,15 @@ for choice in $selections; do
       read -p "AI-worker 앱 버젼: " ai_version
       build_and_push ${docker_user} ${docker_repo} "AI Worker" ${ai_version} "ai_worker/Dockerfile" "."
       DEPLOY_SERVICES+=("ai-worker")
+      ;;
+    3)
+      echo "${COLOR_BLUE}Frontend Build Start.${COLOR_NC}"
+      # 실제 서버 모드로 빌드해요. 값을 비워 두면 각자의 frontend/.env.local(시연 계정 등)이 운영 빌드에 섞이지 않아요.
+      (cd frontend && npm ci && VITE_USE_MOCK=false VITE_ROUTER= VITE_DEMO_EMAILS= npm run build)
+      echo "${COLOR_GREEN}Frontend Done.${COLOR_NC}"
+      echo ""
+      DEPLOY_FRONTEND="1"
+      DEPLOY_SERVICES+=("nginx")
       ;;
     *)
       echo "${COLOR_RED}잘못된 선택입니다: $choice${COLOR_NC}"
@@ -108,17 +119,32 @@ echo ""
 # ---------- EC2 내에 배포 준비 파일 복사  ----------
 scp -i ~/.ssh/${ssh_key_file} envs/.prod.env ubuntu@${ec2_ip}:~/project/.env
 scp -i ~/.ssh/${ssh_key_file} infra/docker/docker-compose.prod.yml ubuntu@${ec2_ip}:~/project/docker-compose.yml
+# nginx 설정은 임시 파일에 채워서 올려요. 레포 파일을 고치지 않아서 배포 뒤 되돌릴 필요가 없어요(sed -i는 Mac·Windows 문법이 달라요).
+nginx_conf=$(mktemp)
 if [[ "$is_https" == "1" ]] ; then
   # ---------- prod_http.conf 파일의 server_name 자동 수정 ----------
-  sed -i '' "s/server_name .*/server_name ${ec2_ip};/g" infra/nginx/prod_http.conf
-  scp -i ~/.ssh/${ssh_key_file} infra/nginx/prod_http.conf ubuntu@${ec2_ip}:~/project/nginx/default.conf
+  sed "s/server_name .*/server_name ${ec2_ip};/g" infra/nginx/prod_http.conf > "$nginx_conf"
 else
   echo "${COLOR_BLUE} 사용중인 도메인을 입력하세요. (ex. api.ozcoding.site)${COLOR_NC}"
   read -p "Domain: " domain
   # ---------- prod_https.conf 파일의 server_name, ssl_certificate 자동 수정 ----------
-  sed -i '' "s/server_name .*/server_name ${domain};/g" infra/nginx/prod_https.conf
-  sed -i '' "s|/etc/letsencrypt/live/[^/]*|/etc/letsencrypt/live/${domain}|g" infra/nginx/prod_https.conf
-  scp -i ~/.ssh/${ssh_key_file} infra/nginx/prod_https.conf ubuntu@${ec2_ip}:~/project/nginx/default.conf
+  sed -e "s/server_name .*/server_name ${domain};/g" \
+      -e "s|/etc/letsencrypt/live/[^/]*|/etc/letsencrypt/live/${domain}|g" \
+      infra/nginx/prod_https.conf > "$nginx_conf"
+fi
+scp -i ~/.ssh/${ssh_key_file} "$nginx_conf" ubuntu@${ec2_ip}:~/project/nginx/default.conf
+rm -f "$nginx_conf"
+
+# ---------- 프론트 빌드 결과 업로드 ----------
+if [[ -n "$DEPLOY_FRONTEND" ]] ; then
+  echo "${COLOR_BLUE}Frontend Upload Start.${COLOR_NC}"
+  # 폴더는 지우지 않고 내용만 바꿔요. 폴더를 새로 만들면 nginx 컨테이너가 예전 폴더를 계속 바라봐요.
+  # chown: compose가 먼저 폴더를 만들면 root 소유가 되어 올릴 수 없어서요.
+  tar -C frontend/dist -cf - . | ssh -i ~/.ssh/${ssh_key_file} ubuntu@${ec2_ip} \
+    "mkdir -p ~/project/frontend && sudo chown ubuntu:ubuntu ~/project/frontend \
+     && find ~/project/frontend -mindepth 1 -delete && tar -xf - -C ~/project/frontend"
+  echo "${COLOR_GREEN}Frontend Upload Done.${COLOR_NC}"
+  echo ""
 fi
 
 # ---------- EC2 배포 자동화  ----------

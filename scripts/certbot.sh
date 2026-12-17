@@ -25,11 +25,11 @@ echo "${COLOR_BLUE}EC2 인스턴스의 IP를 입력하세요.${COLOR_NC}"
 read -p "EC2-IP: " ec2_ip
 echo ""
 
-# ---------- default.conf 파일의 server_name 자동 수정 ----------
-sed -i '' "s/server_name .*/server_name ${domain};/g" infra/nginx/prod_http.conf
-
-# ---------- 수정된 prod_http.conf 파일을 EC2 인스턴스 내로 복사 ----------
-scp -i ~/.ssh/${ssh_key_file} infra/nginx/prod_http.conf ubuntu@${ec2_ip}:~/project/nginx/default.conf
+# ---------- default.conf 파일의 server_name을 채워 EC2 인스턴스 내로 복사 ----------
+# 임시 파일에 채워요. 레포 파일을 고치지 않고, sed -i의 Mac·Windows 문법 차이도 피해요.
+nginx_conf=$(mktemp)
+sed "s/server_name .*/server_name ${domain};/g" infra/nginx/prod_http.conf > "$nginx_conf"
+scp -i ~/.ssh/${ssh_key_file} "$nginx_conf" ubuntu@${ec2_ip}:~/project/nginx/default.conf
 
 # ---------- EC2 접속 후 도메인 인증 및 SSL 발급 ----------
 echo "${COLOR_BLUE}EC2 인스턴스에 SSH 접속을 시도합니다.${COLOR_NC}"
@@ -64,11 +64,12 @@ apply_https=$(echo "$apply_https" | tr '[:upper:]' '[:lower:]')
 
 if [[ "$apply_https" == "y" || "$apply_https" == "yes" ]]; then
   # ---------- prod_https.conf 파일의 server_name, ssl_certificate 자동 수정 ----------
-  sed -i '' "s/server_name .*/server_name ${domain};/g" infra/nginx/prod_https.conf
-  sed -i '' "s|/etc/letsencrypt/live/[^/]*|/etc/letsencrypt/live/${domain}|g" infra/nginx/prod_https.conf
+  sed -e "s/server_name .*/server_name ${domain};/g" \
+      -e "s|/etc/letsencrypt/live/[^/]*|/etc/letsencrypt/live/${domain}|g" \
+      infra/nginx/prod_https.conf > "$nginx_conf"
 
-  # ---------- 수정된 prod_http.conf 파일을 EC2 인스턴스 내로 복사 ----------
-  scp -i ~/.ssh/${ssh_key_file} infra/nginx/prod_https.conf ubuntu@${ec2_ip}:~/project/nginx/default.conf
+  # ---------- 채운 prod_https.conf 파일을 EC2 인스턴스 내로 복사 ----------
+  scp -i ~/.ssh/${ssh_key_file} "$nginx_conf" ubuntu@${ec2_ip}:~/project/nginx/default.conf
 
   # ---------- EC2 접속 후 SSL 인증서를 적용하여 Nginx를 실행 및 certbot 재발급 서비스 실행 ----------
   ssh -i ~/.ssh/${ssh_key_file} ubuntu@${ec2_ip} \
