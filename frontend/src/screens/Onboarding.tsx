@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ConfounderExamples } from "../components/confounderExamples";
 import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../components/ui";
-import { CheckupConfirm, CheckupFields, CheckupGuide, CheckupLead, DraftChecks, toDraft, validateDraft, type CheckupDraft } from "./Checkup";
+import { CheckupConfirm, CheckupFields, CheckupGuide, CheckupLead, NoSheetLink, DraftChecks, toDraft, validateDraft, type CheckupDraft } from "./Checkup";
 import { SheetHint } from "../components/guideSlides";
 import { ageOn, isValidBirth } from "../logic/dates";
 import { DateDigitsInput } from "../components/dateDigitsInput";
@@ -52,6 +52,7 @@ export default function Onboarding() {
   const [ckAck, setCkAck] = useState(false);
   const [ckTried, setCkTried] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false); // 2026-12-17: 결과지가 없거나 모르는 경우 → 조회 방법을 따로 보는 화면
   const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setCkAck(false); };
 
   // 연도 5자리·미래 날짜 등 잘못된 값이면 "확인해 주세요" 하나만 보여 주고, 나이 판정은 올바른 값일 때만
@@ -339,9 +340,14 @@ export default function Onboarding() {
       );
       break;
     default:
-      primary = reviewing ? "" : hasCheckup ? "입력한 값 확인하기" : "완료";
+      primary = reviewing || guideOpen ? "" : hasCheckup ? "입력한 값 확인하기" : "완료";
       body0 = reviewing ? (
         <CheckupConfirm value={ck.value} onSave={saveCheckup} onEdit={() => setReviewing(false)} />
+      ) : guideOpen ? (
+        <div className="ck-big">
+          <button type="button" className="ck-back" onClick={() => setGuideOpen(false)}>‹ 검진 결과 넣기로 돌아가기</button>
+          <CheckupGuide />
+        </div>
       ) : (
         <>
           <div className="card">
@@ -355,6 +361,7 @@ export default function Onboarding() {
           </div>
           {/* 2026-12-17: 검진 결과 넣기 화면과 같은 큰 글씨(ck-big)로 */}
           <div className="ck-big">
+          <NoSheetLink onClick={() => { setGuideOpen(true); window.scrollTo(0, 0); }} />
           {hasCheckup && (
             <div className="card">
               <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => (live ? submitLive("/checkup", null, bodyAck, false) : finish("/checkup"))}>결과지 사진·PDF 올리기 ›</button>
@@ -364,7 +371,6 @@ export default function Onboarding() {
               {ckTried && <DraftChecks reject={ck.reject} confirm={ck.confirm} ack={ckAck} onAck={setCkAck} />}
             </div>
           )}
-          <CheckupGuide />
           </div>
         </>
       );

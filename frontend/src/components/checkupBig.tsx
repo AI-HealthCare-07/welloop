@@ -7,7 +7,7 @@ import "./checkupBig.css";
 
 const S = { fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
-export const ART: Record<"photo" | "pdf" | "type" | "sample", ReactNode> = {
+export const ART: Record<"photo" | "pdf" | "type", ReactNode> = {
   photo: (
     <svg viewBox="0 0 64 64" aria-hidden="true">
       <rect x="18" y="6" width="28" height="52" rx="5" {...S} />
@@ -33,15 +33,6 @@ export const ART: Record<"photo" | "pdf" | "type" | "sample", ReactNode> = {
       {[0, 1, 2, 3, 4].map((i) => <rect key={`b${i}`} x={12 + i * 9} y="33" width="6" height="6" rx="1.5" className="ck-art-fill" />)}
       <path d="M22 43h20" {...S} />
       <path d="M32 6v8" {...S} />
-    </svg>
-  ),
-  sample: (
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M12 6h28l10 10v42H12z" {...S} />
-      <path d="M18 20h16M18 27h22M18 34h14" {...S} strokeWidth={1.8} />
-      <circle cx="40" cy="42" r="9" className="ck-art-fill" />
-      <circle cx="40" cy="42" r="9" {...S} />
-      <path d="M47 49l7 7" {...S} strokeWidth={3} />
     </svg>
   ),
 };

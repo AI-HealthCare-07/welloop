@@ -15,7 +15,6 @@ import { ApiError, errorText } from "../api/client";
 import { createReport } from "../api/engagement";
 import { exportReportPdf } from "../logic/reportExport";
 import type { CheckupParseField, CheckupParseResponse, ReportDetail } from "../api/types";
-import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 
 // TG 상태 표시는 입력·확인·리포트 모두 '미확인'으로 맞춘다 (IN-032)
 const TG_LABEL: Record<TgStatus, string> = { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" };
@@ -77,6 +76,17 @@ export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heig
   ]);
   const value: Checkup = { ldl, exam_date: d.exam_date || null, tg_status: d.tg_status, waist_cm: waist, sbp, dbp };
   return { ...r, value };
+}
+
+/** "결과지가 없거나 모르는 경우" 버튼: 누르면 조회 방법 화면으로 (검진 결과 넣기·초기 평가 공통) */
+export function NoSheetLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="ck-nosheet" onClick={onClick}>
+      <span className="ck-nosheet-t">결과지가 없거나 모르는 경우</span>
+      <span className="ck-nosheet-d">건강검진 결과 조회하는 방법을 알려 드려요</span>
+      <span className="ck-nosheet-go" aria-hidden="true">›</span>
+    </button>
+  );
 }
 
 /** 직접 적기 맨 위 안내 (2026-12-17: 공통 안내 + 선택 칸 안내. 물음표 설명은 없앰) */
@@ -207,7 +217,7 @@ export function CheckupGuide() {
 // 검진 결과 입력 (REQ-ASMT-004·008·009·010, REQ-LOG-003·004, 시윤님 PoC #91).
 // - 서버 모드: PDF는 POST /api/v1/checkups/parse(16-1, #223)로 읽어 칸을 채운다. 비밀번호 오류면 비밀번호 단계에 머물고,
 //   그 밖의 실패(사진 인식 준비 중 501 포함)는 안내와 함께 빈 칸 직접 입력으로 넘어간다. 고른 파일은 메모리에만 두고 끝나면 버린다.
-// - 가짜 데이터 모드: 인식 연결 전처럼 직접 입력으로 넘어간다(예시 결과지로 흐름을 볼 수 있다).
+// - 가짜 데이터 모드: 인식 연결 전처럼 직접 입력으로 넘어간다.
 // - 인식 값을 확인해 새로 저장하면 input_source = OCR_CONFIRMED (17번).
 // - 인식 결과든 직접 입력이든 검증(§3.6)과 확인 화면을 거친 뒤에만 저장한다. 원본 파일은 보관하지 않는다.
 // - 새 검사일로 저장하면 이전 검사는 이력으로 남긴다(REQ-LOG-003).
@@ -217,9 +227,8 @@ export function CheckupInput() {
   const { assessment, update, setAssessment, live, sv, server } = useApp();
   const req = useAsync();
   const [saved, setSaved] = useState<string | null>(null);
-  const [step, setStep] = useState<"pick" | "imgconsent" | "pdfpw" | "sample" | "form" | "confirm">("pick");
+  const [step, setStep] = useState<"pick" | "guide" | "imgconsent" | "pdfpw" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
-  const [fromUpload, setFromUpload] = useState(false);
   const [pdfPw, setPdfPw] = useState("");
   const pdfFile = useRef<File | null>(null); // 고른 결과지. 상태·저장소에 두지 않는다
   const [parsing, setParsing] = useState(false);
@@ -236,7 +245,6 @@ export function CheckupInput() {
     setNote(`${kind === "photo" ? "사진" : "PDF"} 인식은 아직 연결 전이에요. 값을 직접 넣어 주세요. 올린 파일은 저장하지 않았어요.`);
     // 이전 검진 값을 미리 채워 두면 올린 결과지를 잘못 읽은 것처럼 보인다. 빈 칸에서 시작한다.
     setDraft(toDraft(null));
-    setFromUpload(true);
     setStep("form");
   };
   /** 읽지 못했을 때: 안내와 함께 빈 칸 직접 입력으로 */
@@ -245,7 +253,6 @@ export function CheckupInput() {
     setNote(`${msg} 올린 파일은 저장하지 않았어요.`);
     setDraft(toDraft(null));
     setSource("DIRECT");
-    setFromUpload(true);
     setStep("form");
   };
   /** 서버 모드 인식 (16-1). 비밀번호는 이 호출에만 쓰고 들고 있지 않는다 */
@@ -259,7 +266,6 @@ export function CheckupInput() {
       setDraft(draftFromParse(r));
       setSource("OCR_CONFIRMED");
       setNote(parseNote(r));
-      setFromUpload(true);
       setTried(false);
       setStep("form");
     } catch (e) {
@@ -320,6 +326,8 @@ export function CheckupInput() {
         <>
           {/* 2026-12-10 멘토링: 50·60대가 보기 쉽게 큰 그림 카드 + 순서대로 켜지는 단계. 흐름·저장은 그대로 */}
           <p className="ck-lead">건강검진 결과를 등록해 주세요.<br />편한 방법을 선택해 주세요.</p>
+          {/* 2026-12-17: 조회 안내는 아래에 길게 두지 않고, 눌러서 따로 보는 화면으로 */}
+          <NoSheetLink onClick={() => { setStep("guide"); window.scrollTo(0, 0); }} />
           <div className="ck-methods">
             {assessment.consent_image_processing ? (
               <>
@@ -354,15 +362,7 @@ export function CheckupInput() {
             <button className="ck-method" onClick={() => { setSource("DIRECT"); setStep("form"); }}>
               <MethodBody art={ART.type} title="직접 적기" desc="결과지를 보면서 숫자를 칸에 적어요" steps={["수치 입력", "결과 확인", "등록"]} />
             </button>
-            {/* 시연용: 결과지 인식 연결 전에도 흐름을 보여 준다. 가짜 데이터 모드에서만 보인다. */}
-            {!live && (
-              <button className="ck-method" onClick={() => setStep("sample")}>
-                <MethodBody art={ART.sample} title="예시 결과지로 해 보기" badge="시연용" desc="가상 결과지로 어떻게 읽는지 미리 봐요" steps={["예시 보기", "결과 확인", "등록"]} />
-              </button>
-            )}
           </div>
-          {/* 2026-12-14 간소화: 읽는 범위 칩은 빼고, 조회 방법 안내를 등록 방법 카드 바로 아래에 둔다. 저장 범위는 화면 아래 StoreScope */}
-          <CheckupGuide />
           {live ? (
             server.checkupItems.length > 0 && (
               // 서버 모드: 등록한 검사 전부 (최신 포함). 잘못 넣은 기록은 지울 수 있다 (DELETE /checkups/{id}, 변경 이력은 서버가 남김)
@@ -391,20 +391,11 @@ export function CheckupInput() {
         </>
       )}
 
-      {step === "sample" && (
-        <div className="card">
-          <h2>예시 결과지로 해 보기</h2>
-          <p className="sub" style={{ margin: "0 0 8px" }}>결과지를 올리면 이렇게 필요한 칸만 읽어요. 그림과 수치는 모두 가상이에요.</p>
-          <SampleSheet />
-          <div className="grid2" style={{ marginTop: 10 }}>
-            <button className="primary" onClick={() => {
-              setDraft({ ...draft, ...SAMPLE_SHEET });
-              setNote("예시 결과지에서 읽은 값이에요(가상). 실제 결과지라면 여기서 값이 맞는지 확인해요.");
-              setStep("form");
-            }}>읽은 값 채우기</button>
-            <button className="ghost" onClick={() => setStep("pick")}>돌아가기</button>
-          </div>
-        </div>
+      {step === "guide" && (
+        <>
+          <button type="button" className="ck-back" onClick={() => setStep("pick")}>‹ 등록 방법 고르기</button>
+          <CheckupGuide />
+        </>
       )}
 
       {step === "imgconsent" && (
@@ -444,16 +435,11 @@ export function CheckupInput() {
       {step === "form" && (
         <>
         {/* 2026-12-14: 다른 방법 고르기를 위로, 크게 */}
-        <button type="button" className="ck-back" onClick={() => { setNote(null); setFromUpload(false); setTried(false); setSource("DIRECT"); setStep("pick"); }}>‹ 다른 방법 고르기</button>
+        <button type="button" className="ck-back" onClick={() => { setNote(null); setTried(false); setSource("DIRECT"); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
           <CheckupLead />
           <SheetHint />
-          {fromUpload && !live && (
-            <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => { setNote(null); setFromUpload(false); setStep("sample"); }}>
-              결과지를 읽는 모습은 예시 결과지로 볼 수 있어요 ›
-            </button>
-          )}
           <CheckupFields draft={draft} setDraft={setDraft} />
           {tried && <DraftChecks reject={v.reject} confirm={v.confirm} ack={ack} onAck={setAck} />}
           <button className="primary" style={{ width: "100%", marginTop: 12 }} onClick={toConfirm}>확인하기</button>
