@@ -5,6 +5,7 @@
 // - 2026-12-17 시윤님 피드백: 오늘 화면 맨 위 카드의 "자세히 보기"(embedded) 안에서는 겹치는 설명을 뺀다.
 //   결과 정의 문단은 큰 숫자 아래 문장과 같고, 안내 상자는 숫자 아래 "주의 안내 ›"(FixedNotice, MSG-018 전 항목)와 같다.
 //   따로 보이는 카드(embedded 아님)는 위 카드가 없으므로 그대로 둔다.
+//   #224 리뷰(시윤님): 넣은 값 소개는 "계산에 사용된 정보"로, "왜 이런 안내가 붙나요?"는 "주의 안내 ›" 한 곳으로 합친다.
 // - 결과 정의는 정확한 표현 그대로: "LDL-C 160 mg/dL 이상 또는 지질강하제 시작".
 // - SHAP은 방향만 쉬운 문장으로(SR-027: 원인·예방 효과 아님).
 // - 막대는 처음 보일 때 한 번 차오른다(움직임 줄이기 설정이면 바로 표시). SHAP은 가운데 0에서 양쪽으로 뻗는 회색 막대로,
@@ -12,6 +13,7 @@
 import type { DemoResult, Stage } from "../logic/demoPredict";
 import { STAGE_KO } from "../logic/demoPredict";
 import { useCountUp, useReveal } from "./motion";
+import { WHY_NOTICE } from "./resultHero";
 
 // 모델 입력 3개 그대로 (z = LDL-C 나이별 백분위, 검사 당시 나이, 현재 폐경 단계)
 const SHAP_TEXT: Record<number, { name: string; fixed: boolean }> = {
@@ -37,7 +39,7 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
     <div className={embedded ? undefined : "card"}>
       {!embedded && <h2 style={{ marginBottom: 4 }}>교육용 AI 연구 계산 ({r.horizonYears}년)</h2>}
       {embedded ? (
-        <p className="sub" style={{ margin: "0 0 6px" }}>미국 SWAN 자료로 만든 연구 모델에 넣은 값 세 가지예요.</p>
+        <p className="sub" style={{ margin: "0 0 6px" }}>계산에 사용된 정보</p>
       ) : (
         <p className="sub" style={{ margin: "0 0 6px" }}>
           검사일 {examDate ?? "-"}부터 3년 안에 <b>LDL-C 160 mg/dL 이상 또는 지질강하제 시작</b>이 나타날 가능성을
@@ -104,14 +106,13 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
         </>
       )}
 
-      <details style={{ marginTop: 10 }}>
-        <summary className="sub" style={{ cursor: "pointer" }}>왜 이런 안내가 붙나요? ›</summary>
-        <p className="sub" style={{ lineHeight: 1.6 }}>
-          이 모델은 미국 SWAN 자료로 만들었어요. 이전 버전(v0.1)을 중국 CHARLS 자료로 점검했을 때 맞히는 힘(AUROC)이 미리 정한 기준 0.75에 못 미쳤고,
-          LDL 수치 하나만 본 것과 비슷했으며, 계산값이 높은 쪽은 실제보다 약 3배 높게 나왔어요. 현행 v0.2는 백분위 표만 바꾼 버전이고 따로 외부 검증을 하지 않았어요.
-          그래서 교육용으로만 보여 드리고, 실제 서비스에서는 이 계산을 빼요.
-        </p>
-      </details>
+      {/* embedded면 위 카드 "주의 안내 ›" 안에 같은 설명이 있다 (#224 시윤님 리뷰: 한 곳으로 합침) */}
+      {!embedded && (
+        <details style={{ marginTop: 10 }}>
+          <summary className="sub" style={{ cursor: "pointer" }}>왜 이런 안내가 붙나요? ›</summary>
+          <p className="sub" style={{ lineHeight: 1.6 }}>{WHY_NOTICE}</p>
+        </details>
+      )}
     </div>
   );
 }
