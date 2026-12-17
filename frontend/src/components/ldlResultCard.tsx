@@ -90,7 +90,7 @@ export function LdlResultCard(props: {
         <button type="button" className="link" aria-expanded={more} onClick={() => setMore(!more)}>
           {more ? "간단히 보기 ‹" : "자세히 보기 ›"}
         </button>
-        <button type="button" className="link" onClick={props.onEdit}>검진 결과 고치기 ›</button>
+        <button type="button" className="link" onClick={props.onEdit}>검진 결과 수정·추가 ›</button>
       </div>
 
       {more && (
