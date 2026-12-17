@@ -68,7 +68,8 @@ export function parseNote(r: CheckupParseResponse): string {
   const missed = others.filter((k) => st[k] === "not_found" || st[k] === "invalid_value");
   const skipped = others.filter((k) => st[k] === "not_performed" || st[k] === "not_applicable");
   const parts = [r.notice];
-  if (missed.length) parts.push(`${joinLabels(missed)} 읽지 못했어요. 결과지를 보고 넣어 주세요.`);
+  // 비워 둬도 되는 칸(허리둘레·혈압)이 필수처럼 읽히지 않게 (#228 명석님·시윤님 리뷰). 검사일은 LDL을 넣으면 확인 단계에서 따로 묻는다
+  if (missed.length) parts.push(`${joinLabels(missed)} 읽지 못했어요. 결과지를 확인해 입력해 주세요. 확인할 수 없는 항목은 비워 두셔도 돼요.`);
   if (skipped.length) parts.push(`${joinLabels(skipped)} 결과지에 검사하지 않은 항목으로 나와 있어 비워 두었어요.`);
   if (st.tg_status === "not_performed" || st.tg_status === "not_applicable") {
     parts.push("중성지방은 결과지에 검사하지 않은 항목으로 나와 있어 '미확인'으로 두었어요.");
