@@ -113,6 +113,8 @@ function GuideFull({ svc, k, go, onClose }: { svc: GuideService; k: number; go: 
   const src = shotFor(svc.id, k + 1);
   const last = k === svc.steps.length - 1;
   const onKey = (e: KeyboardEvent<HTMLDialogElement>) => {
+    // dialog가 바깥 .gs 안에 있어서, 막지 않으면 바깥 onKeyDown도 go를 한 번 더 불러 두 단계씩 넘어간다 (#229 리뷰)
+    e.stopPropagation();
     if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
     if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
   };

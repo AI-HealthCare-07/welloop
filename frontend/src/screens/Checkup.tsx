@@ -89,7 +89,7 @@ export function NoSheetLink({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** 직접 적기 맨 위 안내 (2026-12-17: 공통 안내 + 선택 칸 안내. 물음표 설명은 없앰) */
+/** 직접 적기 맨 위 안내 (2026-12-17: 공통 안내 + 선택 칸 안내. 자세한 설명은 ? 를 누르면 펼침) */
 export function CheckupLead() {
   const [open, setOpen] = useState(false);
   return (

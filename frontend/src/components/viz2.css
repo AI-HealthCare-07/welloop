@@ -45,7 +45,7 @@ details[open] > .em-summary .em-peek { display: none; }
   .bp-mark, .rm-ring { transition: none; }
 }
 
-/* 예시 결과지 (sampleSheet.tsx) */
+/* 결과지 그림 (checkupViz.tsx "결과지에서 볼 칸") */
 .sample-sheet { width: 100%; max-width: 360px; display: block; margin: 0 auto; }
 .sample-sheet .read { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
 .sample-sheet .row { opacity: .25; transition: opacity .35s; }

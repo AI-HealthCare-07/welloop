@@ -145,6 +145,7 @@ export default function Onboarding() {
   };
   const prev = () => {
     if (reviewing) return setReviewing(false);
+    if (guideOpen) return setGuideOpen(false); // 조회 안내를 연 채 "이전"이면 안내만 닫는다 (#229 리뷰)
     setStep(step === 4 && isMale ? 1 : step === 4 && skipQ ? 2 : Math.max(0, step - 1));
   };
   const saveCheckup = () => {
