@@ -395,7 +395,14 @@ export function DirectMethodCard({ onClick }: { onClick: () => void }) {
 // - 인식 결과든 직접 입력이든 검증(§3.6)과 확인 화면을 거친 뒤에만 저장한다. 원본 파일은 보관하지 않는다.
 // - 새 검사일로 저장하면 이전 검사는 이력으로 남긴다(REQ-LOG-003).
 // - PDF 비밀번호는 요청 본문으로만 보낸다 (쿼리스트링 금지).
-export function CheckupInput() {
+/** 초기 평가 마지막 단계에서 쓸 때 (2026-12-17: 같은 화면을 그대로 쓰고 저장·건너뛰기만 초기 평가가 맡는다) */
+export type OnboardingCheckupProps = {
+  onSave: (value: Checkup, confirm: boolean, source: "DIRECT" | "OCR_CONFIRMED") => void;
+  onSkip: () => void;
+  busy?: boolean;
+};
+
+export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupProps } = {}) {
   const nav = useNavigate();
   const { assessment, setAssessment, live, sv, server } = useApp();
   const req = useAsync();
@@ -419,6 +426,7 @@ export function CheckupInput() {
     setStep("confirm");
   };
   const save = (confirm = ack) => {
+    if (onboarding) return onboarding.onSave(v.value, confirm, source); // 초기 평가: 문진과 함께 저장
     if (live) {
       // POST /checkups(새 검사일) 또는 PATCH /checkups/{id}(같은 검사일). 서버 검증 문구·재확인을 그대로 보여 준다.
       req.run(async () => {
@@ -436,7 +444,7 @@ export function CheckupInput() {
     nav("/today");
   };
 
-  if (!assessment.consent_health_data) {
+  if (!onboarding && !assessment.consent_health_data) {
     return (
       <>
         <h1>검진 결과 넣기</h1>
@@ -461,7 +469,14 @@ export function CheckupInput() {
             {up.cards}
             <DirectMethodCard onClick={() => { setSource("DIRECT"); setStep("form"); }} />
           </div>
-          {live ? (
+          {onboarding && (
+            <>
+              <button className="ghost" style={{ width: "100%", marginTop: 4 }} disabled={onboarding.busy} onClick={onboarding.onSkip}>검사 결과 없이 평가 마치기</button>
+              <p className="sub" style={{ margin: "6px 2px 0" }}>없어도 평가를 마칠 수 있어요. 나중에 오늘 화면에서 넣을 수 있어요.</p>
+            </>
+          )}
+          {/* 초기 평가에서는 기록 목록을 보여 주지 않는다 (지우기가 서버 값을 다시 불러와 아직 안 보낸 답을 덮을 수 있음) */}
+          {onboarding ? null : live ? (
             server.checkupItems.length > 0 && (
               // 서버 모드: 등록한 검사 전부 (최신 포함). 잘못 넣은 기록은 지울 수 있다 (DELETE /checkups/{id}, 변경 이력은 서버가 남김)
               // 2026-12-17: 직접 적기와 띄우고, 접어 두었다가 눌러서 본다
