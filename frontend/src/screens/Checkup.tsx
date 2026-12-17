@@ -82,17 +82,17 @@ export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heig
 export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDraft: (d: CheckupDraft) => void }) {
   return (
     <>
-      {/* 2026-12-17: 종이 결과지 위에서 아래 순서(검사일 → 허리둘레 → 혈압 → 중성지방 → LDL)로. "결과지에서 볼 칸" 그림과 같은 순서 */}
-      <label className="field">검사일{draft.ldl.trim() ? " (필수)" : ""}<input type="date" max={todayKey()} value={draft.exam_date} onChange={(e) => setDraft({ ...draft, exam_date: e.target.value })} /></label>
-      <div className="grid2" style={{ marginTop: 12 }}>
+      {/* 2026-12-17: 종이 결과지 위에서 아래 순서(검사일·허리둘레 → 혈압 → 중성지방 → LDL)로. "결과지에서 볼 칸" 그림과 같은 순서 */}
+      <div className="grid2">
+        <label className="field">검사일{draft.ldl.trim() ? " (필수)" : ""}<input type="date" max={todayKey()} value={draft.exam_date} onChange={(e) => setDraft({ ...draft, exam_date: e.target.value })} /></label>
         <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist} onChange={(e) => setDraft({ ...draft, waist: e.target.value })} /></label>
       </div>
       {/* 검진 혈압: 선택이지만 넣으면 두 값 모두, 검사일을 측정일로 저장 (IN-064, REQ-ASMT-004) */}
       <div className="grid2" style={{ marginTop: 12 }}>
-        <label className="field">수축기 혈압 (위, mmHg)<input inputMode="numeric" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
-        <label className="field">이완기 혈압 (아래, mmHg)<input inputMode="numeric" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
+        <label className="field">수축기 혈압<input inputMode="numeric" placeholder="예: 120" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
+        <label className="field">이완기 혈압<input inputMode="numeric" placeholder="예: 80" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
       </div>
-      <p className="sub" style={{ margin: "6px 0 0" }}>혈압은 결과지에 있을 때만, 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>
+      <p className="sub" style={{ margin: "6px 0 0" }}>혈압(mmHg)은 결과지에 있을 때만, 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>
       <p className="sub" style={{ margin: "12px 0 6px" }}>같은 검사의 중성지방</p>
       <Segmented<TgStatus>
         options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
