@@ -88,8 +88,8 @@ function HelpQ({ label, open, onToggle }: { label: string; open: boolean; onTogg
 }
 
 export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDraft: (d: CheckupDraft) => void }) {
-  const [help, setHelp] = useState<"bp" | "lipid" | null>(null);
-  const toggle = (k: "bp" | "lipid") => setHelp((v) => (v === k ? null : k));
+  const [help, setHelp] = useState<"bp" | null>(null);
+  const toggle = (k: "bp") => setHelp((v) => (v === k ? null : k));
   return (
     <>
       {/* 2026-12-17: 종이 결과지 위에서 아래 순서(검사일·허리둘레 → 혈압 → 중성지방 → LDL)로. "결과지에서 볼 칸" 그림과 같은 순서 */}
@@ -103,12 +103,10 @@ export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDra
         <label className="field">이완기 혈압<input inputMode="numeric" placeholder="예: 80" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
       </div>
       {help === "bp" && <p className="help-tip" role="note">혈압은 선택이에요. 결과지에 있을 때만 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>}
-      {/* 2026-12-17: 중성지방·LDL은 한 쌍(같은 날 검사)이라 묶고 설명도 하나만. 필수는 검사일·LDL·중성지방, 허리둘레·혈압은 선택 */}
-      <div className="ck-pair" role="group" aria-label="LDL 콜레스테롤과 중성지방">
-        <span className="field-k ck-pair-h">LDL 콜레스테롤 · 중성지방<HelpQ label="LDL 콜레스테롤과 중성지방" open={help === "lipid"} onToggle={() => toggle("lipid")} /></span>
-        {help === "lipid" && <p className="help-tip" role="note">검사일·중성지방·LDL 콜레스테롤은 결과지에서 같은 날 검사한 값으로 넣어요. 중성지방은 400 mg/dL 미만인지만 고르면 돼요(400 이상이면 LDL 값을 그대로 쓰기 어려워요). 결과지에 없거나 모르겠으면 "미확인"을 골라요.</p>}
-        <div className="field" style={{ marginTop: 8 }}>
-          중성지방
+      {/* 2026-12-17: "같은 날" 설명은 카드 맨 위 공통 문장(검사일과 그날 수치만)으로. 중성지방은 숫자 대신 고른다는 짧은 문구만 */}
+      <div className="ck-pair" role="group" aria-label="중성지방과 LDL 콜레스테롤">
+        <div className="field">
+          <span>중성지방 <span className="field-note">숫자는 적지 않고, 아래에서 골라요</span></span>
           <Segmented<TgStatus>
             options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
             value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
@@ -445,7 +443,7 @@ export function CheckupInput() {
         <button type="button" className="ck-back" onClick={() => { setNote(null); setFromUpload(false); setTried(false); setSource("DIRECT"); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
-          <p className="ck-lead" style={{ fontSize: "var(--fs-md)" }}>결과지의 <b>LDL 콜레스테롤</b>과 같은 검사의 <b>중성지방</b>이 400 mg/dL 미만인지 확인해서 넣어 주세요.</p>
+          <p className="ck-lead" style={{ fontSize: "var(--fs-md)" }}>결과지 한 장에서 <b>검사일</b>과 <b>그날 수치</b>만 그대로 옮겨 적어요.</p>
           <SheetHint />
           {fromUpload && !live && (
             <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => { setNote(null); setFromUpload(false); setStep("sample"); }}>

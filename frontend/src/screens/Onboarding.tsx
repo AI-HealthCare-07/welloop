@@ -356,6 +356,7 @@ export default function Onboarding() {
           {hasCheckup && (
             <div className="card">
               <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => (live ? submitLive("/checkup", null, bodyAck, false) : finish("/checkup"))}>결과지 사진·PDF로 넣기 ›</button>
+              <p className="ck-lead" style={{ fontSize: "var(--fs-md)" }}>결과지 한 장에서 <b>검사일</b>과 <b>그날 수치</b>만 그대로 옮겨 적어요.</p>
               <SheetHint />
               <CheckupFields draft={draft} setDraft={setDraft} />
               {ckTried && <DraftChecks reject={ck.reject} confirm={ck.confirm} ack={ckAck} onAck={setCkAck} />}
