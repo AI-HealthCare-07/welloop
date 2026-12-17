@@ -77,7 +77,7 @@ export function GuidanceCard({ items }: { items: GuidanceItem[] }) {
     <div className="card">
       <h2>건강관리 안내</h2>
       {sorted.map((g, i) => (
-        <div key={i} className={`notice ${g.icon === "warn" ? "warn" : ""}`}>
+        <div key={i} className={`notice ${g.icon === "warn" ? "alert" : ""}`}>
           <span>{icons[g.icon]}</span>
           <span>{g.text}</span>
         </div>
