@@ -28,22 +28,31 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
 
   return (
     <div className={`card fu${example ? " fu-example" : ""}`}>
-      <h2 style={{ margin: "0 0 2px" }}>내 LDL 콜레스테롤, 검사일부터 {years}년</h2>
-      <p className="sub" style={{ margin: 0 }}>{example ? "예시 화면 · 실제 계산 아님" : "검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름 (연구 모델)"}</p>
+      {/* 제목 크기는 '내 검사 결과'(lr-title)와 같게 (2026-12-17) */}
+      <h2 className="lr-title">내 LDL 콜레스테롤, 검사일부터 {years}년</h2>
+      {/* 2026-12-17 오늘 화면 간소화: 그래프를 바로 보이게 부제는 예시 표시만 남기고, 모델 설명은 '주의 안내 ›' 안으로 */}
+      {example && <p className="sub" style={{ margin: 0 }}>예시 화면 · 실제 계산 아님</p>}
 
       <LdlTrajectory points={[{ age, ldl }]} forecast={rows} example={example} yearAxis span={[age, end.age]} />
-      <p className="fu-line">
-        검사 때 {ldl} mg/dL (만 {age}세) · 비슷한 조건의 평균적인 흐름으로는 {years}년 뒤 약 {end.ldl} mg/dL (만 {end.age}세)
-      </p>
+      {/* 출발 값·3년 뒤 평균 흐름 값은 작은 글씨 한 줄로만 (DR-031). 2026-12-17 간소화: 나이를 빼 짧게.
+          화살표(→)는 내 값이 그렇게 된다는 뜻으로 읽힐 수 있어 쓰지 않고, 범례와 같은 "비슷한 사람들 평균"으로 적는다 */}
+      {/* 2026-12-17: 값 한 줄과 고정 안내를 네모 칸 하나에. 값이 낮아도 늘 경고색이면 숫자가 주의 대상처럼 읽혀서(SR-012, #189) 중립 상자(notice)로 (#227 태은님 리뷰) */}
+      <div className="notice fu-box">
+        <div>
+          <p className="fu-line">
+            검사 때 {ldl} · 비슷한 사람들 {years}년 뒤 평균 약 {end.ldl} mg/dL
+          </p>
 
-      {/* 평균 흐름 고정 안내(설계서 6.2, DR-031): 핵심 한 줄은 늘 보이고 나머지는 '주의 안내 ›' 안에 (2026-12-16 시안 B와 함께) */}
-      <details className="warn-fold">
-        <summary>평균적인 흐름이라 개인별로 크게 다를 수 있어요 · 한국인 검증 아님 · <b>주의 안내 ›</b></summary>
-        <div className="warn-fold-body">
-          띠는 참고 범위라 실제 값은 벗어날 수 있어요 · 미국 여성 자료(SWAN)로 만든 탐색 모델이에요 · 한국인 검증 아님
-          <small>모델 {FORECAST_VERSION}</small>
+          {/* 평균 흐름 고정 안내(설계서 6.2, DR-031): 핵심 한 줄은 늘 보이고 나머지는 '주의 안내 ›' 안에 (2026-12-16 시안 B와 함께) */}
+          <details className="warn-fold">
+            <summary>평균적인 흐름이라 개인별로 크게 다를 수 있어요 · 한국인 검증 아님 · <b>주의 안내 ›</b></summary>
+            <div className="warn-fold-body">
+              검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름(연구 모델)이에요 · 띠는 참고 범위라 실제 값은 벗어날 수 있어요 · 미국 여성 자료(SWAN)로 만든 탐색 모델이에요 · 한국인 검증 아님
+              <small>모델 {FORECAST_VERSION}</small>
+            </div>
+          </details>
         </div>
-      </details>
+      </div>
 
       {risk && <div className="fu-risk">{risk}</div>}
     </div>

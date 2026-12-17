@@ -5,7 +5,7 @@
 // - 같은 나이 비교는 국건영 표(모델 아님)가 있는 여성 40~59세만 보여 준다(서비스 핵심 대상 범위 유지, #142 리뷰).
 import { ldlPercentile, percentileDisplay, pctCitation } from "../logic/demoPredict";
 import { fromKey, todayKey } from "../logic/dates";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ExamWindow, PercentileDots } from "./todayViz";
 import { useCountUp } from "./motion";
 
@@ -50,58 +50,65 @@ export function LdlResultCard(props: {
   const consult = consultText(ldl);
   const pct = female && ageAtExam != null ? ldlPercentile(ldl, ageAtExam) : null;
   const pd = pct ? percentileDisplay(pct.pct, pct.table) : null;
+  // 2026-12-17 오늘 화면 간소화: 숫자·검사일·값 막대(또는 같은 나이 그래프)와 상담 안내만 늘 보이고,
+  // 같은 나이 비교(점 100개·백분위)·2년 막대·기준 출처는 "자세히 보기" 안으로 접는다.
+  const [more, setMore] = useState(false);
 
   return (
     <div className="card lr-card">
-      {/* 2026-12-10 사용자 의견: 어른들이 보기 쉽게 큼직하게. 검사일·"검사 당시 값"을 먼저, 숫자는 천천히 올라오게 */}
+      {/* 2026-12-10 사용자 의견: 어른들이 보기 쉽게 큼직하게. 숫자는 천천히 올라오게 */}
       <h2 className="lr-title">내 검사 결과</h2>
-      {examDate && (
-        <div className="lr-date">
-          <span className="lr-k">검사일</span>
-          <b>{examDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, d) => `${y}년 ${Number(m)}월 ${Number(d)}일`)}</b>
-          <span className="lr-ago">{elapsed(examDate)}</span>
-        </div>
-      )}
-      <p className="lr-then">검사 당시 값이에요. <b>지금 상태와 다를 수 있어요.</b></p>
       <div className="lr-num" aria-label={`LDL 콜레스테롤 ${ldl} mg/dL`}>
         <span className="lr-k">LDL 콜레스테롤</span>
         <span className="lr-val"><b>{shown}</b><span>mg/dL</span></span>
       </div>
+      {/* 검사일·경과 기간과 "검사 당시 값"은 늘 보인다 (#142 리뷰: 지금 상태로 단정하지 않음) */}
+      <p className="lr-then">
+        {examDate && <><b>{examDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, d) => `${y}년 ${Number(m)}월 ${Number(d)}일`)} 검사</b> <span className="lr-ago">{elapsed(examDate)}</span><br /></>}
+        검사 당시 값이라 지금과 다를 수 있어요.
+      </p>
       {chart}
 
-      {/* 값 위치 막대: 중립 색, 눈금은 기존 상담·진료 안내 기준(160·190)만 */}
-      {!compact && <div style={{ position: "relative", height: 34, margin: "10px 4px 4px" }} aria-label={`LDL ${ldl}, 상담 안내 기준선 160·190`}>
-        <div style={{ position: "absolute", top: 10, left: 0, right: 0, height: 8, borderRadius: 4, background: "var(--accent-soft)" }} />
+      {/* 값 위치 막대: 중립 색, 눈금은 기존 상담·진료 안내 기준(160·190)만. 50~60대가 보기 쉽게 굵고 크게 */}
+      {!compact && <div className="lr-bar" aria-label={`LDL ${ldl}, 상담 안내 기준선 160·190`}>
+        <div className="lr-bar-track" />
         {TICKS.map((t) => (
-          <div key={t} style={{ position: "absolute", left: pos(t), top: 6, transform: "translateX(-50%)", textAlign: "center" }}>
-            <div style={{ width: 1, height: 16, background: "var(--ink)", opacity: 0.35, margin: "0 auto" }} />
-            <div style={{ fontSize: "var(--fs-2xs)", color: "var(--ink)", opacity: 0.6 }}>{t}</div>
+          <div key={t} className="lr-bar-tick" style={{ left: pos(t) }}>
+            <div />
+            <span>{t}</span>
           </div>
         ))}
-        <div style={{ position: "absolute", left: pos(ldl), top: 6, transform: "translateX(-50%)", width: 16, height: 16, borderRadius: 8, background: "var(--ink)", border: "3px solid #fff", boxShadow: "0 0 0 1px var(--ink)" }} />
+        <div className="lr-bar-me" style={{ left: pos(ldl) }} />
       </div>}
 
       {consult && <div className="notice warn" style={{ marginTop: 6 }}><span>!</span><span>{consult}</span></div>}
       {tgOver400 && <div className="notice warn"><span>!</span><span>중성지방이 400 이상이라 의료진 상담을 먼저 권해요.</span></div>}
       {expired && <div className="notice"><span>ⓘ</span><span>등록한 검사가 검사일로부터 2년이 지났어요. 새 검사 결과가 있으면 등록해 주세요.</span></div>}
+      {consult && <button className="primary" style={{ width: "100%", marginTop: 8 }} onClick={props.onReport}>상담할 때 쓸 리포트</button>}
 
-      {pd && (
-        <>
-        {/* 2026-12-10: 100명 문장을 점 100개로 (중립색, 판단 기준 아님은 아래 문장 그대로) */}
-        {!compact && <PercentileDots rank={pd.rank} />}
-        <p className="lr-pct">
-          {pd.label}이에요. 정상·비정상을 판단하는 기준이 아니에요. <span style={{ opacity: 0.75 }}>({pctCitation} · 모델 아님)</span>
-        </p>
-        </>
-      )}
-
-      {/* 검사일부터 2년(연구 계산용 검사 활용 기한, IN-033) 중 지금 어디쯤인지. 계산하는 사용자(B)나 2년이 지난 경우에만 (#166 리뷰) */}
-      {examDate && showWindow && <ExamWindow examDate={examDate} />}
-      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-        {consult && <button className="primary" style={{ flex: 1 }} onClick={props.onReport}>상담할 때 쓸 리포트</button>}
-        <button className="ghost" style={{ flex: consult ? "0 0 auto" : 1 }} onClick={props.onEdit}>검진 결과 고치기·새로 넣기</button>
+      <div className="lr-foot">
+        <button type="button" className="link" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? "간단히 보기 ‹" : "자세히 보기 ›"}
+        </button>
+        <button type="button" className="link" onClick={props.onEdit}>검진 결과 수정·추가 ›</button>
       </div>
-      <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)", opacity: 0.7 }}>상담·진료 안내 기준(160·190): {GUIDE_SRC}. 진단이 아니고, 관리 목표는 의료진과 정해요.</p>
+
+      {more && (
+        <div className="lr-more">
+          {pd && (
+            <>
+            {/* 2026-12-10: 100명 문장을 점 100개로 (중립색, 판단 기준 아님은 아래 문장 그대로) */}
+            {!compact && <PercentileDots rank={pd.rank} />}
+            <p className="lr-pct">
+              {pd.label}이에요. 정상·비정상을 판단하는 기준이 아니에요. <span style={{ opacity: 0.75 }}>({pctCitation} · 모델 아님)</span>
+            </p>
+            </>
+          )}
+          {/* 검사일부터 2년(연구 계산용 검사 활용 기한, IN-033) 중 지금 어디쯤인지. 계산하는 사용자(B)나 2년이 지난 경우에만 (#166 리뷰) */}
+          {examDate && showWindow && <ExamWindow examDate={examDate} />}
+          <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)", opacity: 0.7 }}>상담·진료 안내 기준(160·190): {GUIDE_SRC}. 진단이 아니고, 관리 목표는 의료진과 정해요.</p>
+        </div>
+      )}
     </div>
   );
 }
