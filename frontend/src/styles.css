@@ -60,6 +60,8 @@ h2 { font-size: var(--fs-base); margin: 0 0 10px; } /* 카드 제목: 본문(14~
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
 .notice { display: flex; gap: 8px; background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; font-size: var(--fs-xs); line-height: 1.5; margin-bottom: 8px; }
 .notice.warn { background: var(--warn-bg); color: var(--warn-ink); }
+/* 건강관리 안내의 주의 항목: 붉은색. 주황(warn)은 '주의 안내' 상자 등 시인성용으로 남긴다 (2026-12-17) */
+.notice.alert { background: var(--accent-soft); color: #8a3a24; font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
 /* 접속 배너: 한 줄로 접은 쪽지. 누르면 펼친다 (notiBanner.tsx) */
 .noti-slip { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 6px 8px 6px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
 .noti-slip-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; text-align: left; font-size: var(--fs-xs); color: var(--ink); }
