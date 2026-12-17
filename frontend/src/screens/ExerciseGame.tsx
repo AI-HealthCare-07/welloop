@@ -170,7 +170,8 @@ export default function ExerciseGame() {
         </div>
       )}
 
-      {(phase === "notice" || phase === "manual" || phase === "between") && (
+      {/* 개발용: 가짜 데이터 모드에서만 보인다 (#222 리뷰) */}
+      {!live && (phase === "notice" || phase === "manual" || phase === "between") && (
         <label className="dev-toggle">
           <input type="checkbox" checked={roundSec === 10} onChange={(e) => setRoundSec(e.target.checked ? 10 : 60)} /> 개발용: 한 판을 10초로 줄여 보기
         </label>
