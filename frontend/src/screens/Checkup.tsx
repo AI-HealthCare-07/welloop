@@ -79,17 +79,17 @@ export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heig
   return { ...r, value };
 }
 
-/** 칸 이름 옆 동그라미 물음표: 누르면 설명을 펼친다 (2026-12-17: 설명 문장은 처음부터 보이지 않게) */
-function HelpQ({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+/** 직접 적기 맨 위 안내 (2026-12-17: 공통 안내 + 선택 칸 안내. 물음표 설명은 없앰) */
+export function CheckupLead() {
   return (
-    <button type="button" className="help-q" aria-label={`${label} 설명 ${open ? "닫기" : "보기"}`} aria-expanded={open}
-      onClick={(e) => { e.preventDefault(); onToggle(); }}>?</button>
+    <div className="ck-lead-box">
+      <p className="ck-lead" style={{ fontSize: "var(--fs-md)", margin: 0 }}>해당 <b>검진 날짜</b>의 결과지 수치만 그대로 옮겨 적어요.</p>
+      <p className="ck-lead-sub">허리둘레·혈압은 선택이에요. 결과지에 있을 때만 넣고, 혈압은 두 값을 함께 넣어요. 검사일에 잰 값으로 저장해요.</p>
+    </div>
   );
 }
 
 export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDraft: (d: CheckupDraft) => void }) {
-  const [help, setHelp] = useState<"bp" | null>(null);
-  const toggle = (k: "bp") => setHelp((v) => (v === k ? null : k));
   return (
     <>
       {/* 2026-12-17: 종이 결과지 위에서 아래 순서(검사일·허리둘레 → 혈압 → 중성지방 → LDL)로. "결과지에서 볼 칸" 그림과 같은 순서 */}
@@ -99,10 +99,9 @@ export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDra
       </div>
       {/* 검진 혈압: 선택이지만 넣으면 두 값 모두, 검사일을 측정일로 저장 (IN-064, REQ-ASMT-004) */}
       <div className="grid2" style={{ marginTop: 12 }}>
-        <label className="field"><span className="field-k">수축기 혈압<HelpQ label="혈압" open={help === "bp"} onToggle={() => toggle("bp")} /></span><input inputMode="numeric" placeholder="예: 120" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
+        <label className="field">수축기 혈압<input inputMode="numeric" placeholder="예: 120" value={draft.sbp} onChange={(e) => setDraft({ ...draft, sbp: e.target.value })} /></label>
         <label className="field">이완기 혈압<input inputMode="numeric" placeholder="예: 80" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
       </div>
-      {help === "bp" && <p className="help-tip" role="note">혈압은 선택이에요. 결과지에 있을 때만 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>}
       {/* 2026-12-17: "같은 날" 설명은 카드 맨 위 공통 문장(검사일과 그날 수치만)으로. 중성지방은 숫자 대신 고른다는 짧은 문구만 */}
       <div className="ck-pair" role="group" aria-label="중성지방과 LDL 콜레스테롤">
         <div className="field">
@@ -443,7 +442,7 @@ export function CheckupInput() {
         <button type="button" className="ck-back" onClick={() => { setNote(null); setFromUpload(false); setTried(false); setSource("DIRECT"); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
-          <p className="ck-lead" style={{ fontSize: "var(--fs-md)" }}>결과지 한 장에서 <b>검사일</b>과 <b>그날 수치</b>만 그대로 옮겨 적어요.</p>
+          <CheckupLead />
           <SheetHint />
           {fromUpload && !live && (
             <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => { setNote(null); setFromUpload(false); setStep("sample"); }}>
