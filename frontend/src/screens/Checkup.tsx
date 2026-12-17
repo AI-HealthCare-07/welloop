@@ -47,12 +47,37 @@ const PARSE_LABEL: Record<CheckupParseField, string> = {
   waist_size: "허리둘레", pressure_systolic: "수축기 혈압", pressure_diastolic: "이완기 혈압",
 };
 
-/** 인식 결과 안내: 서버 고정 문구 + 읽지 못한 칸 + TG 재확인 권고 */
+/** 마지막 글자 받침에 맞춰 은/는 */
+const eunNeun = (word: string) => {
+  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  return c >= 0 && c <= 11171 && c % 28 !== 0 ? "은" : "는";
+};
+const joinLabels = (keys: CheckupParseField[]) => {
+  const s = keys.map((k) => PARSE_LABEL[k]).join("·");
+  return `${s}${eunNeun(s)}`;
+};
+
+/**
+ * 인식 결과 안내: 서버 고정 문구 + 칸별 상태.
+ * - 못 읽음(not_found·invalid_value)과 결과지에 검사 안 함·해당 없음(not_performed·not_applicable)을 나눠 말한다 (#225 명석님 리뷰).
+ * - 중성지방은 따로 한 줄. 서버의 tg_confirm_recommended는 TG를 못 읽었을 때(UNKNOWN) 켜지므로 같은 말을 두 번 하지 않는다 (#225 도엽님 리뷰).
+ */
 export function parseNote(r: CheckupParseResponse): string {
-  const missed = (Object.keys(PARSE_LABEL) as CheckupParseField[]).filter((k) => r.extraction_statuses[k] !== "extracted");
+  const st = r.extraction_statuses;
+  const others = (Object.keys(PARSE_LABEL) as CheckupParseField[]).filter((k) => k !== "tg_status");
+  const missed = others.filter((k) => st[k] === "not_found" || st[k] === "invalid_value");
+  const skipped = others.filter((k) => st[k] === "not_performed" || st[k] === "not_applicable");
   const parts = [r.notice];
-  if (missed.length) parts.push(`${missed.map((k) => PARSE_LABEL[k]).join("·")}은(는) 읽지 못했어요. 결과지를 보고 넣거나 비워 두세요.`);
-  if (r.tg_confirm_recommended) parts.push("중성지방이 400 mg/dL 미만인지 결과지에서 한 번 더 확인해 주세요.");
+  // 비워 둬도 되는 칸(허리둘레·혈압)이 필수처럼 읽히지 않게 (#228 명석님·시윤님 리뷰). 검사일은 LDL을 넣으면 확인 단계에서 따로 묻는다
+  if (missed.length) parts.push(`${joinLabels(missed)} 읽지 못했어요. 결과지를 확인해 입력해 주세요. 확인할 수 없는 항목은 비워 두셔도 돼요.`);
+  if (skipped.length) parts.push(`${joinLabels(skipped)} 결과지에 검사하지 않은 항목으로 나와 있어 비워 두었어요.`);
+  if (st.tg_status === "not_performed" || st.tg_status === "not_applicable") {
+    parts.push("중성지방은 결과지에 검사하지 않은 항목으로 나와 있어 '미확인'으로 두었어요.");
+  } else if (st.tg_status !== "extracted") {
+    parts.push("중성지방은 읽지 못해 '미확인'으로 두었어요. 결과지에서 400 mg/dL 미만인지 확인해 골라 주세요.");
+  } else if (r.tg_confirm_recommended) {
+    parts.push("중성지방이 400 mg/dL 미만인지 결과지에서 한 번 더 확인해 주세요.");
+  }
   return parts.join(" ");
 }
 
