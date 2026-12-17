@@ -63,7 +63,7 @@ export interface ServerActions {
   saveConsents: (privacy: boolean, health: boolean) => Promise<void>;
   setConsent: (type: ConsentType, agreed: boolean) => Promise<void>;
   submitAssessment: (a: Assessment, confirm: boolean) => Promise<void>;
-  saveCheckup: (c: Checkup, confirm: boolean) => Promise<CheckupSaveResponse>;
+  saveCheckup: (c: Checkup, confirm: boolean, source?: "DIRECT" | "OCR_CONFIRMED") => Promise<CheckupSaveResponse>;
   deleteCheckup: (recordId: number) => Promise<void>;
   setMedication: (v: YesNoUnknown) => Promise<void>;
   addBp: (body: BpLogRequest) => Promise<BpLogSaved>;
@@ -297,10 +297,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       await asmtApi.postQuestionnaire(asmtApi.questionnaireFromAssessment(a, confirm));
       await hydrate();
     },
-    saveCheckup: async (c, confirm) => {
+    saveCheckup: async (c, confirm, source) => {
       // 같은 검사일 기록이 있으면 고치고(PATCH), 새 검사일이면 쌓는다(POST, REQ-LOG-003)
       const same = serverRef.current.checkupItems.find((r) => r.checkup_date === c.exam_date);
-      const r = same ? await asmtApi.updateCheckup(same.record_id, c, confirm) : await asmtApi.createCheckup(c, confirm);
+      const r = same ? await asmtApi.updateCheckup(same.record_id, c, confirm) : await asmtApi.createCheckup(c, confirm, source);
       await hydrate();
       return r;
     },

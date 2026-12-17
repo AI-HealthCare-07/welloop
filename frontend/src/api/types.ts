@@ -54,6 +54,20 @@ export interface CheckupSaveResponse extends CheckupItem {
 }
 export interface Page<T> { items: T[]; total: number; page: number; size: number }
 
+// ── 검진 결과지 자동 인식 (16-1, #223). DB에 저장하지 않는다 ──
+export type ExtractionStatus = "extracted" | "not_applicable" | "not_performed" | "not_found" | "invalid_value";
+export type CheckupParseField = "checkup_date" | "ldl_cholesterol" | "tg_status" | "waist_size" | "pressure_systolic" | "pressure_diastolic";
+export interface CheckupParseResponse {
+  input_source: "OCR_CONFIRMED";
+  extracted: {
+    checkup_date: string | null; ldl_cholesterol: number | null; tg_status: TgStatusDto;
+    waist_size: number | null; pressure_systolic: number | null; pressure_diastolic: number | null;
+  };
+  extraction_statuses: Record<CheckupParseField, ExtractionStatus>;
+  tg_confirm_recommended: boolean;
+  notice: string;
+}
+
 export interface MedicationStatus {
   lipid_lowering_med: YN | null; updated_at: string; disclaimer: string;
   branch_recheck_triggered?: boolean | null; determination?: DeterminationSummary | null;

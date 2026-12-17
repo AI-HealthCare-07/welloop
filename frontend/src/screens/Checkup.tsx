@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
@@ -10,10 +10,11 @@ import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import { GuideSlides, SheetHint } from "../components/guideSlides";
 import { ART, MethodBody, fileCardKeys } from "../components/checkupBig";
-import { tgFromDto } from "../api/assessment";
+import { parseCheckup, tgFromDto } from "../api/assessment";
+import { ApiError, errorText } from "../api/client";
 import { createReport } from "../api/engagement";
 import { exportReportPdf } from "../logic/reportExport";
-import type { ReportDetail } from "../api/types";
+import type { CheckupParseField, CheckupParseResponse, ReportDetail } from "../api/types";
 import { SAMPLE_SHEET, SampleSheet } from "../components/sampleSheet";
 
 // TG 상태 표시는 입력·확인·리포트 모두 '미확인'으로 맞춘다 (IN-032)
@@ -30,6 +31,33 @@ export const toDraft = (c: Checkup | null): CheckupDraft => ({
   sbp: c?.sbp != null ? String(c.sbp) : "",
   dbp: c?.dbp != null ? String(c.dbp) : "",
 });
+
+/** 결과지 인식(16-1) 응답 → 입력 칸. 읽지 못한 칸은 비워 둔다(TG는 '미확인'). 저장은 사용자가 확인한 뒤에만 (REQ-ASMT-009) */
+export function draftFromParse(r: CheckupParseResponse): CheckupDraft {
+  const e = r.extracted;
+  const str = (n: number | null) => (n != null ? String(n) : "");
+  return {
+    ldl: str(e.ldl_cholesterol), exam_date: e.checkup_date ?? "", tg_status: tgFromDto(e.tg_status),
+    waist: str(e.waist_size), sbp: str(e.pressure_systolic), dbp: str(e.pressure_diastolic),
+  };
+}
+
+const PARSE_LABEL: Record<CheckupParseField, string> = {
+  checkup_date: "검사일", ldl_cholesterol: "LDL 콜레스테롤", tg_status: "중성지방",
+  waist_size: "허리둘레", pressure_systolic: "수축기 혈압", pressure_diastolic: "이완기 혈압",
+};
+
+/** 인식 결과 안내: 서버 고정 문구 + 읽지 못한 칸 + TG 재확인 권고 */
+export function parseNote(r: CheckupParseResponse): string {
+  const missed = (Object.keys(PARSE_LABEL) as CheckupParseField[]).filter((k) => r.extraction_statuses[k] !== "extracted");
+  const parts = [r.notice];
+  if (missed.length) parts.push(`${missed.map((k) => PARSE_LABEL[k]).join("·")}은(는) 읽지 못했어요. 결과지를 보고 넣거나 비워 두세요.`);
+  if (r.tg_confirm_recommended) parts.push("중성지방이 400 mg/dL 미만인지 결과지에서 한 번 더 확인해 주세요.");
+  return parts.join(" ");
+}
+
+/** 결과지 파일 상한 (API 16-1). 서버·nginx에 닿기 전에 막아 큰 파일을 보내지 않는다 */
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 /** §3.6·IN-033 검증. reject가 있으면 확인 화면으로 못 간다. confirm은 사용자가 '맞아요'를 눌러야 넘어간다. */
 export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heightCm?: number | null) {
@@ -157,7 +185,10 @@ export function CheckupGuide() {
 }
 
 // 검진 결과 입력 (REQ-ASMT-004·008·009·010, REQ-LOG-003·004, 시윤님 PoC #91).
-// - 사진·PDF 인식은 POST /api/v1/checkups/ocr-extract 연결 전. 인식 실패 시처럼 직접 입력으로 넘어간다.
+// - 서버 모드: PDF는 POST /api/v1/checkups/parse(16-1, #223)로 읽어 칸을 채운다. 비밀번호 오류면 비밀번호 단계에 머물고,
+//   그 밖의 실패(사진 인식 준비 중 501 포함)는 안내와 함께 빈 칸 직접 입력으로 넘어간다. 고른 파일은 메모리에만 두고 끝나면 버린다.
+// - 가짜 데이터 모드: 인식 연결 전처럼 직접 입력으로 넘어간다(예시 결과지로 흐름을 볼 수 있다).
+// - 인식 값을 확인해 새로 저장하면 input_source = OCR_CONFIRMED (17번).
 // - 인식 결과든 직접 입력이든 검증(§3.6)과 확인 화면을 거친 뒤에만 저장한다. 원본 파일은 보관하지 않는다.
 // - 새 검사일로 저장하면 이전 검사는 이력으로 남긴다(REQ-LOG-003).
 // - PDF 비밀번호는 요청 본문으로만 보낸다 (쿼리스트링 금지).
@@ -170,6 +201,10 @@ export function CheckupInput() {
   const [note, setNote] = useState<string | null>(null);
   const [fromUpload, setFromUpload] = useState(false);
   const [pdfPw, setPdfPw] = useState("");
+  const pdfFile = useRef<File | null>(null); // 고른 결과지. 상태·저장소에 두지 않는다
+  const [parsing, setParsing] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [source, setSource] = useState<"DIRECT" | "OCR_CONFIRMED">("DIRECT");
   const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(assessment.checkup));
   const [ack, setAck] = useState(false);
   const [tried, setTried] = useState(false);
@@ -184,6 +219,47 @@ export function CheckupInput() {
     setFromUpload(true);
     setStep("form");
   };
+  /** 읽지 못했을 때: 안내와 함께 빈 칸 직접 입력으로 */
+  const failToForm = (msg: string) => {
+    pdfFile.current = null;
+    setNote(`${msg} 올린 파일은 저장하지 않았어요.`);
+    setDraft(toDraft(null));
+    setSource("DIRECT");
+    setFromUpload(true);
+    setStep("form");
+  };
+  /** 서버 모드 인식 (16-1). 비밀번호는 이 호출에만 쓰고 들고 있지 않는다 */
+  const readLive = async (file: File, password?: string) => {
+    if (file.size > MAX_UPLOAD_BYTES) { failToForm("파일 크기는 10MB 이하여야 해요. 결과지를 보고 직접 넣어 주세요."); return; }
+    setParsing(true);
+    setPwError(null);
+    try {
+      const r = await parseCheckup(file, password);
+      pdfFile.current = null;
+      setDraft(draftFromParse(r));
+      setSource("OCR_CONFIRMED");
+      setNote(parseNote(r));
+      setFromUpload(true);
+      setTried(false);
+      setStep("form");
+    } catch (e) {
+      if (e instanceof ApiError && (e.code === "PDF_PASSWORD_REQUIRED" || e.code === "PDF_INVALID_PASSWORD")) {
+        setPwError(e.detail); // 파일은 그대로 두고 비밀번호만 다시 받는다
+        setStep("pdfpw");
+        return;
+      }
+      // nginx 업로드 상한(413)은 JSON이 아니라서 문구를 따로 둔다
+      failToForm(e instanceof ApiError && e.status === 413 ? "파일 크기가 너무 커요. 결과지를 보고 직접 넣어 주세요." : errorText(e));
+    } finally {
+      setParsing(false);
+    }
+  };
+  const readPdf = (withPw: boolean) => {
+    const pw = withPw ? pdfPw : "";
+    setPdfPw("");
+    if (live && pdfFile.current) readLive(pdfFile.current, pw || undefined);
+    else recognize("pdf");
+  };
   const toConfirm = () => {
     setTried(true);
     if (v.reject.length || (v.confirm.length && !ack)) return;
@@ -193,7 +269,7 @@ export function CheckupInput() {
     if (live) {
       // POST /checkups(새 검사일) 또는 PATCH /checkups/{id}(같은 검사일). 서버 검증 문구·재확인을 그대로 보여 준다.
       req.run(async () => {
-        const r = await sv.saveCheckup(v.value, confirm);
+        const r = await sv.saveCheckup(v.value, confirm, source);
         if (r.safety_alert?.message) setSaved(r.safety_alert.message); // 의료기관 상담 안내(SR-014)를 먼저 보여 준다
         else nav("/today");
       });
@@ -230,11 +306,24 @@ export function CheckupInput() {
                 {/* 2026-12-14: PDF 올리기를 맨 위(강조)로 */}
                 <label className="ck-method main" {...fileCardKeys}>
                   <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={["PDF 선택", "비밀번호 입력", "결과 확인", "등록"]} />
-                  <input type="file" accept="application/pdf" hidden onChange={(e) => { if (e.target.files?.length) setStep("pdfpw"); e.target.value = ""; }} />
+                  <input type="file" accept="application/pdf" hidden onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return;
+                    pdfFile.current = f;
+                    setPwError(null);
+                    setStep("pdfpw");
+                  }} />
                 </label>
                 <label className="ck-method" {...fileCardKeys}>
                   <MethodBody art={ART.photo} title="결과지 사진 찍기" desc="종이 결과지를 찍거나 사진을 올려요" steps={["결과지 촬영", "결과 확인", "등록"]} />
-                  <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { if (e.target.files?.length) recognize("photo"); e.target.value = ""; }} />
+                  <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return;
+                    // 서버 모드: 서버가 사진 인식 준비 중(501)이면 그 안내로 직접 입력에 넘어간다
+                    if (live) readLive(f); else recognize("photo");
+                  }} />
                 </label>
               </>
             ) : (
@@ -242,7 +331,7 @@ export function CheckupInput() {
                 <MethodBody art={ART.photo} title="사진·PDF로 넣기" desc="결과지를 찍거나 PDF를 올리면 자동으로 읽어요" steps={["파일 선택", "결과 확인", "등록"]} />
               </button>
             )}
-            <button className="ck-method" onClick={() => setStep("form")}>
+            <button className="ck-method" onClick={() => { setSource("DIRECT"); setStep("form"); }}>
               <MethodBody art={ART.type} title="직접 적기" desc="결과지를 보면서 숫자를 칸에 적어요" steps={["수치 입력", "결과 확인", "등록"]} />
             </button>
             {/* 시연용: 결과지 인식 연결 전에도 흐름을 보여 준다. 가짜 데이터 모드에서만 보인다. */}
@@ -322,18 +411,20 @@ export function CheckupInput() {
           <h2>PDF에 비밀번호가 있나요?</h2>
           <p className="sub" style={{ margin: "0 0 8px" }}>공단에서 받은 PDF는 보통 생년월일 6자리예요. 비밀번호는 파일을 여는 데만 쓰고 저장하지 않아요.</p>
           <PasswordInput inputMode="numeric" value={pdfPw} onChange={setPdfPw} aria-label="PDF 비밀번호" />
+          {pwError && <div className="notice warn" style={{ marginTop: 8 }} role="alert"><span>!</span><span>{pwError}</span></div>}
           <div className="grid2" style={{ marginTop: 10 }}>
-            <button className="primary" onClick={() => { setPdfPw(""); recognize("pdf"); }}>읽기</button>
-            <button className="ghost" onClick={() => { setPdfPw(""); recognize("pdf"); }}>비밀번호 없음</button>
+            <button className="primary" disabled={parsing} onClick={() => readPdf(true)}>{parsing ? "읽는 중이에요…" : "읽기"}</button>
+            <button className="ghost" disabled={parsing} onClick={() => readPdf(false)}>비밀번호 없음</button>
           </div>
-          <button className="link" style={{ marginTop: 10 }} onClick={() => { setPdfPw(""); setStep("pick"); }}>‹ 다른 방법 고르기</button>
+          {pwError && <button className="link" style={{ marginTop: 10 }} disabled={parsing} onClick={() => failToForm("PDF를 열지 못했어요. 결과지를 보고 직접 넣어 주세요.")}>결과지를 보고 직접 넣을게요 ›</button>}
+          <button className="link" style={{ marginTop: 10, display: "block" }} disabled={parsing} onClick={() => { setPdfPw(""); setPwError(null); pdfFile.current = null; setStep("pick"); }}>‹ 다른 방법 고르기</button>
         </div>
       )}
 
       {step === "form" && (
         <>
         {/* 2026-12-14: 다른 방법 고르기를 위로, 크게 */}
-        <button type="button" className="ck-back" onClick={() => { setNote(null); setFromUpload(false); setTried(false); setStep("pick"); }}>‹ 다른 방법 고르기</button>
+        <button type="button" className="ck-back" onClick={() => { setNote(null); setFromUpload(false); setTried(false); setSource("DIRECT"); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         <div className="card">
           {note && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{note}</span></div>}
           <p className="ck-lead" style={{ fontSize: "var(--fs-md)" }}>결과지의 <b>LDL 콜레스테롤</b>과 같은 검사의 <b>중성지방</b>이 400 mg/dL 미만인지 확인해서 넣어 주세요.</p>

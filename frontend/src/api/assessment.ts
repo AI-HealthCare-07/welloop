@@ -1,7 +1,7 @@
 // 동의(8·9), 초기 건강 평가(14~16), 검사 결과(17~19), 판정·예측(20~22), 복약(40·41) + 화면 타입 매퍼.
 import { http } from "./client";
 import type {
-  CheckupItem, CheckupSaveResponse, ConsentList, ConsentType, Determination, MedicationStatus, MenopauseStatus,
+  CheckupItem, CheckupParseResponse, CheckupSaveResponse, ConsentList, ConsentType, Determination, MedicationStatus, MenopauseStatus,
   Page, Questionnaire, QuestionnaireRequest, QuestionnaireSaveResponse, TgStatusDto, YN,
 } from "./types";
 import type { Assessment, Checkup, ExerciseRestriction, Profile, TgStatus, YesNoUnknown } from "../types";
@@ -21,8 +21,17 @@ export const getLatestQuestionnaire = () => http.get<Questionnaire>("/questionna
 export const postQuestionnaire = (body: QuestionnaireRequest) => http.post<QuestionnaireSaveResponse>("/questionnaires", body);
 
 export const listCheckups = () => http.get<Page<CheckupItem>>("/checkups", { size: 100 });
-export const createCheckup = (c: Checkup, confirm: boolean) =>
-  http.post<CheckupSaveResponse>("/checkups", { input_source: "DIRECT", is_user_confirmed: true, confirm_extreme_value: confirm, ...checkupToDto(c) });
+/** source: 결과지 인식 값을 사용자가 확인·수정해 저장하면 OCR_CONFIRMED (17번). 수정(PATCH)에는 출처 필드가 없다 */
+export const createCheckup = (c: Checkup, confirm: boolean, source: CheckupItem["input_source"] = "DIRECT") =>
+  http.post<CheckupSaveResponse>("/checkups", { input_source: source, is_user_confirmed: true, confirm_extreme_value: confirm, ...checkupToDto(c) });
+
+/** 검진 결과지 PDF·사진 인식 (16-1). 미저장 · 비밀번호는 multipart 본문으로만 (쿼리스트링 금지, SR-039) */
+export const parseCheckup = (file: File, password?: string) => {
+  const form = new FormData();
+  form.append("file", file);
+  if (password) form.append("password", password);
+  return http.postForm<CheckupParseResponse>("/checkups/parse", form);
+};
 export const updateCheckup = (id: number, c: Checkup, confirm: boolean) =>
   http.patch<CheckupSaveResponse>(`/checkups/${id}`, { is_user_confirmed: true, confirm_extreme_value: confirm, ...checkupToDto(c) });
 export const deleteCheckup = (id: number) => http.del(`/checkups/${id}`);

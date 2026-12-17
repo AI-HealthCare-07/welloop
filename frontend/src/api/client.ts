@@ -118,13 +118,14 @@ export async function request<T>(method: Method, path: string, opts: { body?: un
   const url = `${BASE}${path}${qs ? `?${qs}` : ""}`;
   const send = () => {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const form = body instanceof FormData; // 파일 업로드: Content-Type(경계 포함)은 브라우저가 붙인다
+    if (body !== undefined && !form) headers["Content-Type"] = "application/json";
     if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
     return fetch(url, {
       method,
       headers,
       credentials: "include", // refresh_token 쿠키
-      body: body !== undefined ? JSON.stringify(body) : undefined, // 비밀번호는 본문으로만 보낸다
+      body: form ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined, // 비밀번호는 본문으로만 보낸다
     });
   };
   let res: Response;
@@ -157,6 +158,8 @@ export async function request<T>(method: Method, path: string, opts: { body?: un
 export const http = {
   get: <T>(path: string, query?: Query) => request<T>("GET", path, { query }),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, { body: body ?? {} }),
+  /** multipart/form-data (결과지 인식 16-1). 파일·비밀번호는 본문으로만 보낸다 */
+  postForm: <T>(path: string, form: FormData) => request<T>("POST", path, { body: form }),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, { body: body ?? {} }),
   patch: <T>(path: string, body?: unknown, query?: Query) => request<T>("PATCH", path, { body: body ?? {}, query }),
   del: (path: string, query?: Query) => request<void>("DELETE", path, { query }),
