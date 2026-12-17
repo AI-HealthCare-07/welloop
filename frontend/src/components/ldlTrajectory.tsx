@@ -6,7 +6,8 @@
 // - 160은 기존 상담 안내 기준선. 색은 판정처럼 보이지 않게 중립색과 앱 강조색만.
 // - yearAxis(검사일부터 3년 카드, 2026-12-16 시안 B): 가로축을 "검사 때 · 1년 뒤 · 2년 뒤 · 3년 뒤"로 바꾸고, 색은 무엇인지만 구분한다
 //   (나 = 주황 공, 비슷한 사람들 평균 = 파랑 선·점, 참고 범위 = 연한 파랑 띠). 값에 따라 색을 바꾸지 않는다(SR-012, #189).
-//   같은 나이 범위는 옅은 배경 띠(25~75번째) 하나만 남기고 중앙값 선은 뺀다. 이름표는 말풍선 두 개(처음 값·3년 뒤 평균)만.
+//   이름표는 말풍선 두 개(처음 값·3년 뒤 평균)만. 2026-12-17 간소화: 같은 나이 범위 띠는 빼고(나·평균 흐름·참고 범위 세 가지),
+//   글자·이름표를 50~60대가 읽기 쉽게 키웠다(높이 244).
 // - 세로축은 기본 70~210 mg/dL이고, 내 값·예측 범위가 벗어나면 그만큼 넓힌다 (끝에 붙여 그리면 실제 값과 위치가 어긋남, #170 시윤님 리뷰).
 import pctTables from "../data/ldl_pct_by_age_v2.json";
 import { useId } from "react";
@@ -41,6 +42,8 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
   yearAxis?: boolean;
 }) {
   const [A0, A1] = span;
+  // 검사일부터 3년 그래프는 50~60대가 읽기 쉽게 글자·이름표를 키우고 높이도 조금 늘린다 (2026-12-17 오늘 화면 간소화)
+  const HT = yearAxis ? 244 : H;
   const x = (age: number) => PAD.l + ((age - A0) / (A1 - A0)) * (W - PAD.l - PAD.r);
   const ages = AGES.filter((a) => a >= A0 && a <= A1);
   const ageTicks = A1 - A0 > 10 ? [40, 45, 50, 55, 59].filter((a) => a >= A0 && a <= A1) : ages;
@@ -53,7 +56,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
   // 예측 범위 띠: 마지막 검사 점(폭 0)에서 시작해 예측 점의 lo~hi로 벌어진다
   const fcPts: ForecastPoint[] = last ? [{ age: last.age, ldl: last.ldl, lo: last.ldl, hi: last.ldl }, ...fc] : [];
   const [Y0, Y1] = yRange([...pts.map((p) => p.ldl), ...fc.flatMap((p) => [p.ldl, p.lo ?? p.ldl, p.hi ?? p.ldl])]);
-  const y = (v: number) => PAD.t + (1 - (Math.min(Math.max(v, Y0), Y1) - Y0) / (Y1 - Y0)) * (H - PAD.t - PAD.b);
+  const y = (v: number) => PAD.t + (1 - (Math.min(Math.max(v, Y0), Y1) - Y0) / (Y1 - Y0)) * (HT - PAD.t - PAD.b);
   // 범위 띠는 y(세로축)를 정한 뒤에 만든다 (전에는 y보다 먼저 불러 forecast에 lo·hi를 주면 화면이 멈췄다)
   const fcBand = fc.length && fc.every((p) => p.lo != null && p.hi != null)
     ? `M${fcPts.map((p) => `${x(p.age).toFixed(1)},${y(p.hi!).toFixed(1)}`).join("L")}L${fcPts.slice().reverse().map((p) => `${x(p.age).toFixed(1)},${y(p.lo!).toFixed(1)}`).join("L")}Z`
@@ -75,8 +78,11 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
 
   // 말풍선: 점 위에 두고, 위쪽 여백이 모자라면 아래로 (글자 수에 맞춰 폭을 잡는다). 두 그래프가 같이 쓴다
   const bubble = (cx: number, cy: number, text: string, kind: "me" | "fc", side: "right" | "left", prefer: "above" | "below") => {
-    const w = 14 + text.length * 7.6, h = 22;
-    const fitsAbove = cy - h - 12 >= PAD.t - 6, fitsBelow = cy + h + 14 <= H - PAD.b;
+    // 3년 그래프는 큰 이름표(글자 16): 한글은 글자 폭 1em, 숫자·공백은 약 0.62em으로 폭을 잡는다
+    const fs = yearAxis ? 16 : 12.5;
+    const w = yearAxis ? 18 + [...text].reduce((s, ch) => s + (/[가-힣]/.test(ch) ? fs : fs * 0.62), 0) : 14 + text.length * 7.6;
+    const h = yearAxis ? 30 : 22;
+    const fitsAbove = cy - h - 12 >= PAD.t - 6, fitsBelow = cy + h + 14 <= HT - PAD.b;
     const above = prefer === "above" ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
     const bx = side === "right" ? Math.min(cx + 4, W - PAD.r - w) : Math.max(PAD.l, cx - w + 8);
     const by = above ? cy - h - 10 : cy + 12;
@@ -84,9 +90,9 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
     const tip = above ? `M${tipX - 5},${by + h} L${tipX},${by + h + 6} L${tipX + 5},${by + h} Z` : `M${tipX - 5},${by} L${tipX},${by - 6} L${tipX + 5},${by} Z`;
     return (
       <g className={`lt-bub lt-bub-${kind}`}>
-        <rect x={bx} y={by} width={w} height={h} rx={11} />
+        <rect x={bx} y={by} width={w} height={h} rx={h / 2} />
         <path d={tip} />
-        <text x={bx + w / 2} y={by + 15} textAnchor="middle">{text}</text>
+        <text x={bx + w / 2} y={by + h / 2 + fs * 0.36} textAnchor="middle">{text}</text>
       </g>
     );
   };
@@ -113,7 +119,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
     // 평균 말풍선은 점 아래(160 기준선 이름표와 겹치지 않게), 내 값 말풍선은 점 위가 기본
     return (
       <figure className={`ldl-traj ldl-traj-yr${on ? " on" : ""}`} style={{ margin: 0 }}>
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={yrAria}>
+        <svg viewBox={`0 0 ${W} ${HT}`} width="100%" role="img" aria-label={yrAria}>
           <defs>
             <linearGradient id={`ltFcBand${uid}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#5aa0ef" stopOpacity=".35" />
@@ -129,18 +135,18 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
               <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#257de0" floodOpacity=".3" />
             </filter>
           </defs>
-          <text x={PAD.l - 6} y={10} textAnchor="end" className="lt-tick">mg/dL</text>
+          <text x={PAD.l - 6} y={10} textAnchor="end" className="lt-tick lt-unit">mg/dL</text>
           {ticks.map((v) => (
             <g key={v}>
               {v !== 160 && <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} className="lt-grid" />}
-              <text x={PAD.l - 6} y={y(v) + 3.5} textAnchor="end" className="lt-tick">{v}</text>
+              <text x={PAD.l - 6} y={y(v) + 5} textAnchor="end" className="lt-tick">{v}</text>
             </g>
           ))}
-          <path d={bandPath(25, 75)} className="lt-band-inner" />
+          {/* 2026-12-17 간소화: 같은 나이 범위 배경 띠는 뺐다(나·평균 흐름·참고 범위 세 가지만). 같은 나이 비교는 검사 결과 카드 '자세히 보기' */}
           <line x1={PAD.l} x2={W - PAD.r} y1={y(160)} y2={y(160)} className="lt-ref-yr" />
           <text x={W - PAD.r} y={y(160) - 5} textAnchor="end" className="lt-ref-label">160 상담 안내 기준</text>
           {ages.map((a) => (
-            <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className={`lt-tick lt-yr${a === A0 || a === A1 ? " lt-yr-end" : ""}`}>{yrLabel(a)}</text>
+            <text key={a} x={x(a)} y={HT - 8} textAnchor="middle" className={`lt-tick lt-yr${a === A0 || a === A1 ? " lt-yr-end" : ""}`}>{yrLabel(a)}</text>
           ))}
 
           {fcBand && <path d={fcBand} className="lt-fc-band-yr" fill={`url(#ltFcBand${uid})`} />}
@@ -162,7 +168,6 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
           <span><i className="lt-sw lt-sw-ball" />{example ? "예시 검사 값" : "나 (검사 값)"}</span>
           {fc.length > 0 && <span><i className="lt-sw lt-sw-fcyr" />비슷한 사람들 평균</span>}
           {fcBand && <span><i className="lt-sw lt-sw-fcband" />참고 범위</span>}
-          <span><i className="lt-sw lt-sw-band" />같은 나이 여성 가운데 50%</span>
         </figcaption>
       </figure>
     );
@@ -170,7 +175,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
 
   return (
     <figure className={`ldl-traj${on ? " on" : ""}`} style={{ margin: 0 }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={label}>
+      <svg viewBox={`0 0 ${W} ${HT}`} width="100%" role="img" aria-label={label}>
         <defs>{meDefs}</defs>
         <text x={PAD.l - 6} y={10} textAnchor="end" className="lt-tick">mg/dL</text>
         {ticks.map((v) => (
@@ -184,7 +189,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
         <path d={bandPath(25, 75)} className="lt-band-inner" />
         <path d={linePath(ages.map((a) => ({ age: a, v: cut(a, 50) })))} className="lt-median" />
         {ageTicks.map((a) => (
-          <text key={a} x={x(a)} y={H - 8} textAnchor="middle" className="lt-tick">{a}세</text>
+          <text key={a} x={x(a)} y={HT - 8} textAnchor="middle" className="lt-tick">{a}세</text>
         ))}
 
         {fcBand && <path d={fcBand} className="lt-fc-band" />}
