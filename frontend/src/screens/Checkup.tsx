@@ -81,10 +81,15 @@ export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heig
 
 /** 직접 적기 맨 위 안내 (2026-12-17: 공통 안내 + 선택 칸 안내. 물음표 설명은 없앰) */
 export function CheckupLead() {
+  const [open, setOpen] = useState(false);
   return (
     <div className="ck-lead-box">
       <p className="ck-lead" style={{ fontSize: "var(--fs-md)", margin: 0 }}>해당 <b>검진 날짜</b>의 결과지 수치만 그대로 옮겨 적어요.</p>
-      <p className="ck-lead-sub">허리둘레·혈압은 선택이에요. 결과지에 있을 때만 넣고, 혈압은 두 값을 함께 넣어요. 검사일에 잰 값으로 저장해요.</p>
+      <p className="ck-lead-sub">
+        허리둘레·혈압은 선택이에요.
+        <button type="button" className="help-q" aria-label={`허리둘레·혈압 설명 ${open ? "닫기" : "보기"}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>?</button>
+      </p>
+      {open && <p className="help-tip" role="note">결과지에 있을 때만 넣고, 혈압은 두 값을 함께 넣어요. 검사일에 잰 값으로 저장해요.</p>}
     </div>
   );
 }
