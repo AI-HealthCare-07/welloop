@@ -126,6 +126,11 @@
 
 /* 내 LDL 콜레스테롤, 검사일부터 3년 (futureCard.tsx, 시안 v2) */
 .fu-line { margin: 6px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+/* 값 한 줄 + 고정 안내를 주의 상자 하나에 (2026-12-17). 상자 안에서는 상자 글자색을 따르고, 펼친 내용은 상자를 겹치지 않게 */
+.fu-box { margin: 10px 0 0; }
+.fu-box .fu-line { margin: 0 0 4px; color: inherit; font-weight: 700; }
+.fu-box .warn-fold { margin: 0; color: inherit; }
+.fu-box .warn-fold-body { margin: 6px 0 0; padding: 6px 0 0; border-radius: 0; background: none; border-top: 1px solid rgba(0, 0, 0, .1); }
 .fu-note { margin: 4px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
 /* 경고문 핵심 한 줄 + '주의 안내 ›' 펼치기 (2026-12-16) */
 .warn-fold { margin: 4px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
