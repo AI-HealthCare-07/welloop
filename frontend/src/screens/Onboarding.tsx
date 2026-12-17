@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ConfounderExamples } from "../components/confounderExamples";
 import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../components/ui";
-import { CheckupConfirm, CheckupFields, CheckupGuide, CheckupLead, NoSheetLink, DraftChecks, toDraft, validateDraft, type CheckupDraft } from "./Checkup";
+import { CheckupConfirm, CheckupFields, CheckupGuide, CheckupLead, DirectMethodCard, NoSheetLink, DraftChecks, toDraft, useCheckupUpload, validateDraft, type CheckupDraft } from "./Checkup";
 import { SheetHint } from "../components/guideSlides";
 import { ageOn, isValidBirth } from "../logic/dates";
 import { DateDigitsInput } from "../components/dateDigitsInput";
@@ -54,6 +54,14 @@ export default function Onboarding() {
   const [reviewing, setReviewing] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false); // 2026-12-17: 결과지가 없거나 모르는 경우 → 조회 방법을 따로 보는 화면
   const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setCkAck(false); };
+  // 2026-12-17: 검진 결과 넣기 화면과 같은 방법 카드(PDF·사진·직접 적기). 이미 넣은 값이 있으면 입력 칸부터
+  const [ckMode, setCkMode] = useState<"pick" | "form">(a.checkup ? "form" : "pick");
+  const [ckNote, setCkNote] = useState<string | null>(null);
+  const [ckSource, setCkSource] = useState<"DIRECT" | "OCR_CONFIRMED">("DIRECT");
+  const up = useCheckupUpload(
+    (r) => { setDraft(r.draft); setCkNote(r.note); setCkSource(r.source); setCkTried(false); setCkMode("form"); window.scrollTo(0, 0); },
+    () => { setCkSource("DIRECT"); setCkMode("form"); },
+  );
 
   // 연도 5자리·미래 날짜 등 잘못된 값이면 "확인해 주세요" 하나만 보여 주고, 나이 판정은 올바른 값일 때만
   // 8자리를 다 넣었는데 달력에 없는 날짜·미래·1900년 전이면 확인 안내 (쓰는 중에는 안 띄움)
@@ -96,9 +104,9 @@ export default function Onboarding() {
       }
       if (checkup) {
         try {
-          await sv.saveCheckup(checkup, confirmCk);
+          await sv.saveCheckup(checkup, confirmCk, ckSource);
         } catch (e) {
-          if (e instanceof ApiError && e.needsConfirm) setRetry(() => () => req.run(async () => { await sv.saveCheckup(checkup, true); finish(to); }));
+          if (e instanceof ApiError && e.needsConfirm) setRetry(() => () => req.run(async () => { await sv.saveCheckup(checkup, true, ckSource); finish(to); }));
           throw e;
         }
       }
@@ -146,6 +154,7 @@ export default function Onboarding() {
   const prev = () => {
     if (reviewing) return setReviewing(false);
     if (guideOpen) return setGuideOpen(false); // 조회 안내를 연 채 "이전"이면 안내만 닫는다 (#229 리뷰)
+    if (up.stage !== "idle") return up.reset(); // 동의·PDF 비밀번호 화면이면 방법 고르기로
     setStep(step === 4 && isMale ? 1 : step === 4 && skipQ ? 2 : Math.max(0, step - 1));
   };
   const saveCheckup = () => {
@@ -341,9 +350,12 @@ export default function Onboarding() {
       );
       break;
     default:
-      primary = reviewing || guideOpen ? "" : hasCheckup ? "입력한 값 확인하기" : "완료";
+      // 방법을 고르는 중(동의·비밀번호 화면 포함)에는 주 버튼을 숨긴다. 직접 적기·인식 뒤 입력 칸에서만 "입력한 값 확인하기"
+      primary = reviewing || guideOpen || up.stage !== "idle" || (hasCheckup && ckMode === "pick") ? "" : hasCheckup ? "입력한 값 확인하기" : "완료";
       body0 = reviewing ? (
         <CheckupConfirm value={ck.value} onSave={saveCheckup} onEdit={() => setReviewing(false)} />
+      ) : up.panel ? (
+        <div className="ck-big">{up.panel}</div>
       ) : guideOpen ? (
         <div className="ck-big">
           <button type="button" className="ck-back" onClick={() => setGuideOpen(false)}>‹ 검진 결과 넣기로 돌아가기</button>
@@ -362,15 +374,24 @@ export default function Onboarding() {
           </div>
           {/* 2026-12-17: 검진 결과 넣기 화면과 같은 큰 글씨(ck-big)로 */}
           <div className="ck-big">
-          <NoSheetLink onClick={() => { setGuideOpen(true); window.scrollTo(0, 0); }} />
-          {hasCheckup && (
+          {!(hasCheckup && ckMode === "form") && <NoSheetLink onClick={() => { setGuideOpen(true); window.scrollTo(0, 0); }} />}
+          {hasCheckup && ckMode === "pick" && (
+            <div className="ck-methods">
+              {up.cards}
+              <DirectMethodCard onClick={() => { setCkSource("DIRECT"); setCkMode("form"); }} />
+            </div>
+          )}
+          {hasCheckup && ckMode === "form" && (
+            <>
+            <button type="button" className="ck-back" onClick={() => { setCkNote(null); setCkTried(false); setCkSource("DIRECT"); setCkMode("pick"); }}>‹ 다른 방법 고르기</button>
             <div className="card">
-              <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => (live ? submitLive("/checkup", null, bodyAck, false) : finish("/checkup"))}>결과지 사진·PDF 올리기 ›</button>
+              {ckNote && <div className="notice" style={{ marginBottom: 10 }}><span>ⓘ</span><span>{ckNote}</span></div>}
               <CheckupLead />
               <SheetHint />
               <CheckupFields draft={draft} setDraft={setDraft} />
               {ckTried && <DraftChecks reject={ck.reject} confirm={ck.confirm} ack={ckAck} onAck={setCkAck} />}
             </div>
+            </>
           )}
           </div>
         </>

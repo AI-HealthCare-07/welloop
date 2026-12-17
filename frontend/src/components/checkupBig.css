@@ -147,3 +147,7 @@
 .ck-history summary { cursor: pointer; padding: 2px 0; font-size: var(--fs-md); }
 .ck-history[open] summary { margin-bottom: 8px; }
 .ck-history-n { margin-left: 4px; font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+
+/* 2026-12-17: 동의 화면의 "동의하고 … 고르기"는 파일 고르기 label이라 버튼처럼 보이게 */
+.ck-consent-go { display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
+.ck-consent-go:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
