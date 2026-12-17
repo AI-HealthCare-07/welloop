@@ -82,15 +82,8 @@ export function validateDraft(d: CheckupDraft, prevExamDate: string | null, heig
 export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDraft: (d: CheckupDraft) => void }) {
   return (
     <>
-      <div className="grid2">
-        <label className="field">LDL 콜레스테롤 (mg/dL)<input inputMode="numeric" value={draft.ldl} onChange={(e) => setDraft({ ...draft, ldl: e.target.value })} /></label>
-        <label className="field">검사일{draft.ldl.trim() ? " (필수)" : ""}<input type="date" max={todayKey()} value={draft.exam_date} onChange={(e) => setDraft({ ...draft, exam_date: e.target.value })} /></label>
-      </div>
-      <p className="sub" style={{ margin: "12px 0 6px" }}>같은 검사의 중성지방</p>
-      <Segmented<TgStatus>
-        options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
-        value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
-      />
+      {/* 2026-12-17: 종이 결과지 위에서 아래 순서(검사일 → 허리둘레 → 혈압 → 중성지방 → LDL)로. "결과지에서 볼 칸" 그림과 같은 순서 */}
+      <label className="field">검사일{draft.ldl.trim() ? " (필수)" : ""}<input type="date" max={todayKey()} value={draft.exam_date} onChange={(e) => setDraft({ ...draft, exam_date: e.target.value })} /></label>
       <div className="grid2" style={{ marginTop: 12 }}>
         <label className="field">허리둘레 (cm)<input inputMode="decimal" value={draft.waist} onChange={(e) => setDraft({ ...draft, waist: e.target.value })} /></label>
       </div>
@@ -100,6 +93,14 @@ export function CheckupFields({ draft, setDraft }: { draft: CheckupDraft; setDra
         <label className="field">이완기 혈압 (아래, mmHg)<input inputMode="numeric" value={draft.dbp} onChange={(e) => setDraft({ ...draft, dbp: e.target.value })} /></label>
       </div>
       <p className="sub" style={{ margin: "6px 0 0" }}>혈압은 결과지에 있을 때만, 두 값을 함께 넣어요. 검사일을 잰 날로 저장해요.</p>
+      <p className="sub" style={{ margin: "12px 0 6px" }}>같은 검사의 중성지방</p>
+      <Segmented<TgStatus>
+        options={[{ value: "LT_400", label: TG_LABEL.LT_400 }, { value: "GE_400", label: TG_LABEL.GE_400 }, { value: "UNKNOWN", label: TG_LABEL.UNKNOWN }]}
+        value={draft.tg_status} onChange={(v) => setDraft({ ...draft, tg_status: v })}
+      />
+      <div className="grid2" style={{ marginTop: 12 }}>
+        <label className="field">LDL 콜레스테롤 (mg/dL)<input inputMode="numeric" value={draft.ldl} onChange={(e) => setDraft({ ...draft, ldl: e.target.value })} /></label>
+      </div>
     </>
   );
 }
@@ -316,8 +317,8 @@ export function CheckupInput() {
                   }} />
                 </label>
                 <label className="ck-method" {...fileCardKeys}>
-                  <MethodBody art={ART.photo} title="결과지 사진 찍기" desc="종이 결과지를 찍거나 사진을 올려요" steps={["결과지 촬영", "결과 확인", "등록"]} />
-                  <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => {
+                  <MethodBody art={ART.photo} title="결과지 사진 올리기" desc="종이 결과지를 찍거나, 찍어 둔 사진을 골라요" steps={["사진 찍기·고르기", "결과 확인", "등록"]} />
+                  <input type="file" accept="image/*" hidden onChange={(e) => {
                     const f = e.target.files?.[0];
                     e.target.value = "";
                     if (!f) return;

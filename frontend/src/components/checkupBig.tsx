@@ -14,7 +14,7 @@ export const ART: Record<"photo" | "pdf" | "type" | "sample", ReactNode> = {
       <rect x="23" y="16" width="18" height="22" rx="2" className="ck-art-fill" />
       <path d="M26 22h12M26 27h12M26 32h8" {...S} strokeWidth={1.8} />
       <circle cx="32" cy="48" r="4" {...S} />
-      <path className="ck-art-flash" d="M50 12l4-4M52 20h5M50 28l4 4" {...S} strokeWidth={2} />
+      <path d="M50 12l4-4M52 20h5M50 28l4 4" {...S} strokeWidth={2} />
     </svg>
   ),
   pdf: (
@@ -23,7 +23,7 @@ export const ART: Record<"photo" | "pdf" | "type" | "sample", ReactNode> = {
       <path d="M38 6v12h12" {...S} />
       <rect x="20" y="28" width="26" height="12" rx="2" className="ck-art-fill" />
       <text x="33" y="37.5" textAnchor="middle" fontSize="9" fontWeight="800" fill="currentColor">PDF</text>
-      <path className="ck-art-up" d="M33 54V45M29 49l4-4 4 4" {...S} strokeWidth={2} />
+      <path d="M33 54V45M29 49l4-4 4 4" {...S} strokeWidth={2} />
     </svg>
   ),
   type: (
@@ -32,7 +32,7 @@ export const ART: Record<"photo" | "pdf" | "type" | "sample", ReactNode> = {
       {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={12 + i * 9} y="24" width="6" height="6" rx="1.5" className="ck-art-fill" />)}
       {[0, 1, 2, 3, 4].map((i) => <rect key={`b${i}`} x={12 + i * 9} y="33" width="6" height="6" rx="1.5" className="ck-art-fill" />)}
       <path d="M22 43h20" {...S} />
-      <path className="ck-art-cursor" d="M32 6v8" {...S} />
+      <path d="M32 6v8" {...S} />
     </svg>
   ),
   sample: (
@@ -46,13 +46,12 @@ export const ART: Record<"photo" | "pdf" | "type" | "sample", ReactNode> = {
   ),
 };
 
-/** 순서대로 하나씩 켜지는 단계 (예: 찍기 → 자동 인식 → 확인) */
+/** 방법 카드의 단계 (예: PDF 선택 → 비밀번호 입력 → 결과 확인 → 등록). 2026-12-17: 정신없다는 사용자 의견으로 움직임 없이 */
 export function LoopSteps({ steps }: { steps: string[] }) {
-  const per = 1.1; // 단계당 초
   return (
     <ol className="ck-steps" aria-label={`순서: ${steps.join(", ")}`}>
       {steps.map((t, i) => (
-        <li key={t} style={{ animationName: `ck-step-${Math.min(Math.max(steps.length, 2), 4)}`, animationDuration: `${per * steps.length}s`, animationDelay: `${per * i}s` }}>
+        <li key={t}>
           <b>{i + 1}</b><span>{t}</span>
         </li>
       ))}
