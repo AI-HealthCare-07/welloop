@@ -2,6 +2,11 @@
 // - 확률은 0~100% 중립 막대로만 시각화한다. 기준선·색 구간·등급·점수로 바꾸지 않는다(SR-012).
 // - MSG-018 고정 안내 4개(연구용·진단 아님·예방 효과 아님 / CHARLS 기준 미달·한국인 검증 아님 / 높게 잡힐 수 있음 /
 //   검사일부터 3년)를 한 상자에 담는다. CHARLS 점검은 v0.1 기준이고 현행 v0.2는 독립 외부 검증을 하지 않았음을 밝힌다.
+// - 2026-12-17 시윤님 피드백: 오늘 화면 맨 위 카드의 "자세히 보기"(embedded) 안에서는 겹치는 설명을 뺀다.
+//   결과 정의 문단은 큰 숫자 아래 문장과 같고, 안내 상자는 숫자 아래 "주의 안내 ›"(FixedNotice, MSG-018 전 항목)와 같다.
+//   따로 보이는 카드(embedded 아님)는 위 카드가 없으므로 그대로 둔다.
+//   넣은 값 이름은 REQ-PRED-009 그대로(검사 당시 / 현재, #224 명석님 리뷰).
+//   #224 리뷰(시윤님): 넣은 값 소개는 "계산에 사용된 정보"로, "왜 이런 안내가 붙나요?"는 "주의 안내 ›" 한 곳으로 합친다.
 // - 결과 정의는 정확한 표현 그대로: "LDL-C 160 mg/dL 이상 또는 지질강하제 시작".
 // - SHAP은 방향만 쉬운 문장으로(SR-027: 원인·예방 효과 아님).
 // - 막대는 처음 보일 때 한 번 차오른다(움직임 줄이기 설정이면 바로 표시). SHAP은 가운데 0에서 양쪽으로 뻗는 회색 막대로,
@@ -9,6 +14,7 @@
 import type { DemoResult, Stage } from "../logic/demoPredict";
 import { STAGE_KO } from "../logic/demoPredict";
 import { useCountUp, useReveal } from "./motion";
+import { WHY_NOTICE } from "./resultHero";
 
 // 모델 입력 3개 그대로 (z = LDL-C 나이별 백분위, 검사 당시 나이, 현재 폐경 단계)
 const SHAP_TEXT: Record<number, { name: string; fixed: boolean }> = {
@@ -33,12 +39,16 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
   return (
     <div className={embedded ? undefined : "card"}>
       {!embedded && <h2 style={{ marginBottom: 4 }}>교육용 AI 연구 계산 ({r.horizonYears}년)</h2>}
-      <p className="sub" style={{ margin: "0 0 6px" }}>
-        검사일 {examDate ?? "-"}부터 3년 안에 <b>LDL-C 160 mg/dL 이상 또는 지질강하제 시작</b>이 나타날 가능성을
-        미국 SWAN 자료로 만든 연구 모델이 계산한 값이에요. 모델에 넣은 값은 세 가지예요.
-      </p>
+      {embedded ? (
+        <p className="sub" style={{ margin: "0 0 6px" }}>계산에 사용된 정보</p>
+      ) : (
+        <p className="sub" style={{ margin: "0 0 6px" }}>
+          검사일 {examDate ?? "-"}부터 3년 안에 <b>LDL-C 160 mg/dL 이상 또는 지질강하제 시작</b>이 나타날 가능성을
+          미국 SWAN 자료로 만든 연구 모델이 계산한 값이에요. 모델에 넣은 값은 세 가지예요.
+        </p>
+      )}
       <ul className="sub" style={{ margin: "0 0 10px", paddingLeft: 18, lineHeight: 1.6 }}>
-        <li><b>LDL-C 백분위</b>: 검사 당시 같은 나이 한국 여성 중 내 LDL-C의 위치 (국민건강영양조사 표)</li>
+        <li><b>LDL-C 백분위</b>: 검사 당시 같은 나이 한국 여성 중 내 위치</li>
         <li><b>검사 당시 나이</b>: 만 {age ?? "-"}세</li>
         <li><b>현재 폐경 단계</b>: 문진으로 본 {STAGE_KO[stage]} (진단 아님)</li>
       </ul>
@@ -58,7 +68,8 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
       {unstable && <p className="sub" style={{ margin: "6px 0 0" }}>⚠ 이 단계는 값이 크게 달라질 수 있어요.</p>}
       </>}
 
-      <div className="notice" style={{ marginTop: 10 }}>
+      {/* 안내 상자(MSG-018 원문)는 따로 보이는 카드에서만. embedded면 위 카드의 "주의 안내 ›"에 같은 항목이 다 있다. */}
+      {!embedded && <div className="notice" style={{ marginTop: 10 }}>
         <span>ⓘ</span>
         <span>
           검증되지 않은 연구용 모델이 계산한 값 · 진단 아님 · 예방 효과 아님.
@@ -66,7 +77,7 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
           확률이 실제보다 높게 잡혀 있을 수 있어요.
           <br /><b>LDL-C 검사일부터 3년 기준</b>(이용일부터 아님) · 모델 {r.modelVersion}
         </span>
-      </div>
+      </div>}
 
       {items.length > 0 && (
         <>
@@ -96,14 +107,13 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
         </>
       )}
 
-      <details style={{ marginTop: 10 }}>
-        <summary className="sub" style={{ cursor: "pointer" }}>왜 이런 안내가 붙나요? ›</summary>
-        <p className="sub" style={{ lineHeight: 1.6 }}>
-          이 모델은 미국 SWAN 자료로 만들었어요. 이전 버전(v0.1)을 중국 CHARLS 자료로 점검했을 때 맞히는 힘(AUROC)이 미리 정한 기준 0.75에 못 미쳤고,
-          LDL 수치 하나만 본 것과 비슷했으며, 계산값이 높은 쪽은 실제보다 약 3배 높게 나왔어요. 현행 v0.2는 백분위 표만 바꾼 버전이고 따로 외부 검증을 하지 않았어요.
-          그래서 교육용으로만 보여 드리고, 실제 서비스에서는 이 계산을 빼요.
-        </p>
-      </details>
+      {/* embedded면 위 카드 "주의 안내 ›" 안에 같은 설명이 있다 (#224 시윤님 리뷰: 한 곳으로 합침) */}
+      {!embedded && (
+        <details style={{ marginTop: 10 }}>
+          <summary className="sub" style={{ cursor: "pointer" }}>왜 이런 안내가 붙나요? ›</summary>
+          <p className="sub" style={{ lineHeight: 1.6 }}>{WHY_NOTICE}</p>
+        </details>
+      )}
     </div>
   );
 }

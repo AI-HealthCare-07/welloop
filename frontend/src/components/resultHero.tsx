@@ -1,6 +1,6 @@
 // 오늘 화면 맨 위 결과 카드 (2026-12-10 멘토링 반영).
 // - 큰 숫자 하나 + 쉬운 말 한 줄 + 내 LDL 흐름 그래프. 넣은 값·SHAP·긴 안내는 아래 "자세히 보기"로 접는다.
-// - 항상 붙는 안내(MSG-018)는 숫자 바로 아래 핵심 한 줄 + '주의 안내 ›' 펼치기(FixedNotice, 2026-12-16). 원문 안내 상자는 자세히 보기 안에 그대로 있다.
+// - 항상 붙는 안내(MSG-018)는 숫자 바로 아래 핵심 한 줄 + '주의 안내 ›' 펼치기(FixedNotice, 2026-12-16). 자세히 보기 안의 같은 안내 상자는 겹쳐서 뺐다(2026-12-17 시윤님 피드백, 항목은 '주의 안내 ›'에 모두 있음).
 // - 확률은 등급·점수·색 구간으로 바꾸지 않는다(SR-012). "100명 중 ○명" 같은 빈도 문장은 실제 발생으로 읽힐 수 있어 쓰지 않는다
 //   (#170 명석님 리뷰, 쓰려면 SR-012 담당 확인 뒤).
 // - MSG-018(결과 화면 항상 표시) 항목을 모두 보인다: 검사일·모델 버전·외부 점검 기준 미달 포함 (#170 명석님 리뷰).
@@ -19,7 +19,13 @@ import { useCountUp } from "./motion";
  * 연구용·진단 아님·예방 효과 아님 / 높게 나올 수 있음 / CHARLS 기준 미달·한국인 검증 아님 / 검사일부터 3년 / 모델 버전.
  * MSG-018 "항상 표시"를 "핵심 한 줄 항상 + 펼치기"로 바꾸는 것이라 문구 담당(시윤님) 확인 대상 (PR 본문에 적음).
  */
-function FixedNotice({ examDate, modelVersion }: { examDate: string | null; modelVersion?: string }) {
+// 왜 이런 안내가 붙는지: 예전엔 "자세히 보기" 안에 따로 있었는데, 2026-12-17 시윤님 리뷰(#224)로 "주의 안내" 한 곳에 합쳤다.
+export const WHY_NOTICE =
+  "이 모델은 미국 SWAN 자료로 만들었어요. 이전 버전(v0.1)을 중국 CHARLS 자료로 점검했을 때 맞히는 힘(AUROC)이 미리 정한 기준 0.75에 못 미쳤고, " +
+  "LDL 수치 하나만 본 것과 비슷했으며, 계산값이 높은 쪽은 실제보다 약 3배 높게 나왔어요. 현행 v0.2는 백분위 표만 바꾼 버전이고 따로 외부 검증을 하지 않았어요. " +
+  "그래서 교육용으로만 보여 드리고, 실제 서비스에서는 이 계산을 빼요.";
+
+function FixedNotice({ examDate, modelVersion, why = false }: { examDate: string | null; modelVersion?: string; why?: boolean }) {
   return (
     <details className="warn-fold hero-fold">
       {/* 검사일과 "검사일부터 3년(이용일 아님)"은 늘 보이는 줄에 둔다 (DR-030, #219 태은님 리뷰) */}
@@ -30,6 +36,7 @@ function FixedNotice({ examDate, modelVersion }: { examDate: string | null; mode
         <small>
           3년은 앱을 쓴 날이 아니라 검사일{examDate ? ` ${examDate}` : ""}부터 세요{modelVersion ? ` · 모델 ${modelVersion}` : ""}
         </small>
+        {why && <small><b>왜 이런 안내가 붙나요?</b> {WHY_NOTICE}</small>}
       </div>
     </details>
   );
@@ -63,7 +70,7 @@ export function ResultHero({ probability, examDate, modelVersion, unstable, deta
       <p className="hero-say">
         검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
       </p>
-      <FixedNotice examDate={examDate} modelVersion={modelVersion} />
+      <FixedNotice examDate={examDate} modelVersion={modelVersion} why />
       {unstable && <p className="sub" style={{ margin: "-4px 0 8px" }}>⚠ 지금 폐경 단계에서는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</p>}
       {details && (
         <details className="hero-more">
