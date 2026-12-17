@@ -48,6 +48,8 @@ export type GuideService = {
   checkedOn?: string;
   /** 안내 아래에 "결과지에서 볼 칸"을 접힌 상태로 보여 줄지 (PDF 없이 값을 보고 직접 적는 경로만) */
   sheetHint?: boolean;
+  /** 바로 가기 링크. 홈페이지는 web, 앱은 설치 링크(android: 구글 플레이, ios: 앱 스토어) */
+  links: { web?: string; android?: string; ios?: string };
   steps: GuideStep[];
 };
 
@@ -58,6 +60,7 @@ export const GUIDE_SERVICES: GuideService[] = [
     device: "browser",
     pdf: true,
     checkedOn: "2026-12-14",
+    links: { web: "https://www.nhis.or.kr" },
     // 캡처: nhis-web-1.webp ~ nhis-web-8.webp (tools/welloop-guide-editor.html로 표시)
     steps: [
       {
@@ -132,6 +135,11 @@ export const GUIDE_SERVICES: GuideService[] = [
     device: "phone",
     pdf: true,
     checkedOn: "2026-12-14",
+    // 앱 스토어 id375279377은 The건강보험이 이름을 바꾼 같은 앱. 구글 플레이 패키지 이름은 확인 전이라 검색 결과로 연다
+    links: {
+      android: "https://play.google.com/store/search?q=%EA%B1%B4%EA%B0%95%EB%B3%B4%ED%97%9825%EC%8B%9C&c=apps",
+      ios: "https://apps.apple.com/kr/app/id375279377",
+    },
     // 캡처: nhis-app-1.webp ~ nhis-app-6.webp (5는 홈페이지 7번과 같은 WELLOOP 화면) (앱은 화면 캡처가 막혀 있어 사진을 보고 다시 그린 그림, tools/welloop-guide-editor.html로 표시)
     steps: [
       {
@@ -188,6 +196,11 @@ export const GUIDE_SERVICES: GuideService[] = [
     pdf: false,
     checkedOn: "2026-12-14",
     sheetHint: true,
+    // 구글 플레이 패키지 이름은 보건복지부 출시 보도자료(2021-02) 기준
+    links: {
+      android: "https://play.google.com/store/apps/details?id=or.kr.khis.phr",
+      ios: "https://apps.apple.com/kr/app/id1580017428",
+    },
     // 캡처: myhealth-app-1.webp ~ myhealth-app-2.webp (앱은 화면 캡처가 막혀 있어 사진을 보고 다시 그린 그림, tools/welloop-guide-editor.html로 표시)
     steps: [
       {

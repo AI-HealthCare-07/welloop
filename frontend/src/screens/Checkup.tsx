@@ -171,7 +171,7 @@ function StoreScope() {
 export function CheckupGuide() {
   return (
     <div className="card" style={{ marginTop: 12 }}>
-      <h2>결과지가 없나요?</h2>
+      <h2>결과지가 없는 경우</h2>
       <p className="sub" style={{ margin: "0 0 8px", lineHeight: 1.6 }}>
         아래 중 편한 곳에서 조회해요. 검사 결과가 없어도 챌린지와 기록은 모두 쓸 수 있어요.
       </p>
