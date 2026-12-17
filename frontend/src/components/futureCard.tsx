@@ -36,9 +36,8 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
       <LdlTrajectory points={[{ age, ldl }]} forecast={rows} example={example} yearAxis span={[age, end.age]} />
       {/* 출발 값·3년 뒤 평균 흐름 값은 작은 글씨 한 줄로만 (DR-031). 2026-12-17 간소화: 나이를 빼 짧게.
           화살표(→)는 내 값이 그렇게 된다는 뜻으로 읽힐 수 있어 쓰지 않고, 범례와 같은 "비슷한 사람들 평균"으로 적는다 */}
-      {/* 2026-12-17: 값 한 줄과 고정 안내를 '건강관리 안내'의 주의 상자(notice warn)와 같은 네모 칸 하나에 */}
+      {/* 2026-12-17: 값 한 줄과 고정 안내를 '건강관리 안내'의 주의 상자(notice warn)와 같은 네모 칸 하나에. 앞의 ! 표시는 뺐다 */}
       <div className="notice warn fu-box">
-        <span>!</span>
         <div>
           <p className="fu-line">
             검사 때 {ldl} · 비슷한 사람들 {years}년 뒤 평균 약 {end.ldl} mg/dL
