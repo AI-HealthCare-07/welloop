@@ -366,8 +366,9 @@ export function CheckupInput() {
           {live ? (
             server.checkupItems.length > 0 && (
               // 서버 모드: 등록한 검사 전부 (최신 포함). 잘못 넣은 기록은 지울 수 있다 (DELETE /checkups/{id}, 변경 이력은 서버가 남김)
-              <div className="card">
-                <h2>등록한 검사 기록</h2>
+              // 2026-12-17: 직접 적기와 띄우고, 접어 두었다가 눌러서 본다
+              <details className="card ck-history">
+                <summary><b>등록한 검사 기록</b> <span className="ck-history-n">{server.checkupItems.length}건</span></summary>
                 {server.checkupItems.map((r) => (
                   <div key={r.record_id} className="diet-row">
                     <div className="t">{r.checkup_date} · LDL {r.ldl_cholesterol ?? "-"} mg/dL · 중성지방 {TG_LABEL[tgFromDto(r.tg_status)]}</div>
@@ -375,17 +376,17 @@ export function CheckupInput() {
                   </div>
                 ))}
                 <ApiNotice error={req.error} />
-              </div>
+              </details>
             )
           ) : (assessment.checkup_history?.length ?? 0) > 0 && (
-            <div className="card">
-              <h2>이전 검사 기록</h2>
-              <ul className="plain" style={{ margin: 0 }}>
+            <details className="card ck-history">
+              <summary><b>이전 검사 기록</b> <span className="ck-history-n">{assessment.checkup_history!.length}건</span></summary>
+              <ul className="plain" style={{ margin: "4px 0 0" }}>
                 {assessment.checkup_history!.map((h) => (
                   <li key={h.exam_date ?? ""}>{h.exam_date} · LDL {h.ldl} mg/dL · 중성지방 {TG_LABEL[h.tg_status]}</li>
                 ))}
               </ul>
-            </div>
+            </details>
           )}
           <StoreScope />
         </>

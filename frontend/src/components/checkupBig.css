@@ -141,3 +141,9 @@
 .ck-nosheet-go { grid-column: 2; grid-row: 1 / span 2; font-size: 26px; line-height: 1; color: var(--accent); }
 .ck-nosheet:hover { background: var(--accent-soft); }
 .ck-nosheet:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* 2026-12-17: 이전 검사 기록은 등록 방법 카드와 띄우고, 접어 둔다 */
+.ck-big .ck-history { margin-top: 24px; }
+.ck-history summary { cursor: pointer; padding: 2px 0; font-size: var(--fs-md); }
+.ck-history[open] summary { margin-bottom: 8px; }
+.ck-history-n { margin-left: 4px; font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
