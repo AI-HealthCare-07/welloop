@@ -292,10 +292,18 @@ class TestCheckupApis(TestCase):
         assert again.status_code == status.HTTP_404_NOT_FOUND
 
     async def test_parse_not_ready(self) -> None:
+        # PDF 인식은 6-3에서 연결했고(test_checkup_parse_api.py), 사진 인식은 아직 501
         async with client() as c:
             headers = await ready_user(c, "asmt_c_parse@example.com")
-            resp = await c.post("/api/v1/checkups/parse", headers=headers)
+            await c.post(
+                "/api/v1/consents",
+                json={"consents": [{"consent_type": "IMAGE_PROCESSING", "document_version": "v3.0", "agreed": True}]},
+                headers=headers,
+            )
+            png = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
+            resp = await c.post("/api/v1/checkups/parse", files={"file": ("x.png", png, "image/png")}, headers=headers)
         assert resp.status_code == status.HTTP_501_NOT_IMPLEMENTED
+        assert resp.headers["X-Error-Code"] == "OCR_UNAVAILABLE"
 
 
 class TestDeterminationApis(TestCase):

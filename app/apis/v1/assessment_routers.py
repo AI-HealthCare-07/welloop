@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi import Response as EmptyResponse
 from fastapi.responses import ORJSONResponse as Response
 from pydantic import BaseModel
@@ -12,6 +12,7 @@ from app.dependencies.security import get_request_user
 from app.dtos.assessment import (
     CheckupCreateRequest,
     CheckupListResponse,
+    CheckupParseResponse,
     CheckupSaveResponse,
     CheckupUpdateRequest,
     ConsentCreateRequest,
@@ -30,8 +31,9 @@ from app.models.predictions import DeterminationStatus, DeterminationTrigger
 from app.models.users import User
 from app.services.assessment_checkups import CheckupService
 from app.services.assessment_consent import ConsentService, require_health_access
-from app.services.assessment_errors import AssessmentApiError, validation_error
+from app.services.assessment_errors import validation_error
 from app.services.assessment_questionnaires import QuestionnaireService
+from app.services.checkup_recognition import recognize_checkup
 from app.services.prediction_determinations import DeterminationService
 
 assessment_router = APIRouter(tags=["assessment"])
@@ -97,15 +99,42 @@ async def get_latest_questionnaire(
 # ---------- 검사 결과 (16-1~19번) ----------
 
 
-@assessment_router.post("/checkups/parse", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def parse_checkup(user: CurrentUser) -> Response:
-    """검진 결과지 자동 인식 — OCR 미연결 (SR-041·042 검토 전). 직접 입력(17번)을 안내한다."""
-    await require_health_access(user)
-    raise AssessmentApiError(
-        status.HTTP_501_NOT_IMPLEMENTED,
-        "OCR_UNAVAILABLE",
-        "검진 결과지 자동 인식은 준비 중이에요. 결과지를 보고 직접 입력해 주세요.",
-    )
+CHECKUP_PARSE_REQUEST_BODY = {  # 문서용 스키마. 실제 수신은 Request 기반(File·Form 인자 없음)
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["file"],
+                    "properties": {
+                        "file": {
+                            "type": "string",
+                            "format": "binary",
+                            "description": "검진 결과지 PDF(최대 10MB). 사진은 미구현(501).",
+                        },
+                        "password": {
+                            "type": "string",
+                            "description": "암호화 PDF 비밀번호(선택, 쿼리스트링 전달 금지).",
+                        },
+                    },
+                }
+            }
+        },
+    }
+}
+
+
+@assessment_router.post(
+    "/checkups/parse", response_model=CheckupParseResponse, openapi_extra=CHECKUP_PARSE_REQUEST_BODY
+)
+async def parse_checkup(user: CurrentUser, request: Request) -> Response:
+    """검진 결과지 PDF 자동 인식 (미저장). 사진 인식은 미구현(501 OCR_UNAVAILABLE).
+
+    본문(multipart: file 필수, password 선택)은 동의 확인 뒤 서비스에서 메모리로만 읽는다.
+    File·Form 인자를 두지 않는 이유: FastAPI가 동의 확인 전에 본문을 파싱하고 1MB 초과 파일을 디스크 임시 파일로 쓰기 때문이다.
+    """
+    return _json(await recognize_checkup(user, request))
 
 
 @assessment_router.post("/checkups", response_model=CheckupSaveResponse, status_code=status.HTTP_201_CREATED)
