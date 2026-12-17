@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
@@ -79,6 +79,9 @@ export function parseNote(r: CheckupParseResponse): string {
   }
   return parts.join(" ");
 }
+
+const PDF_STEPS = ["PDF 선택", "비밀번호 입력", "결과 확인", "등록"];
+const PHOTO_STEPS = ["사진 찍기·고르기", "결과 확인", "등록"];
 
 /** 결과지 파일 상한 (API 16-1). 서버·nginx에 닿기 전에 막아 큰 파일을 보내지 않는다 */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -259,6 +262,9 @@ export function CheckupInput() {
   const [parsing, setParsing] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
   const [source, setSource] = useState<"DIRECT" | "OCR_CONFIRMED">("DIRECT");
+  const [consentFor, setConsentFor] = useState<"pdf" | "photo">("pdf");
+  const [consentErr, setConsentErr] = useState<string | null>(null);
+  const consentReq = useRef<Promise<void> | null>(null); // 서버 모드: 동의 저장이 끝난 뒤에 파일을 넘긴다
   const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(assessment.checkup));
   const [ack, setAck] = useState(false);
   const [tried, setTried] = useState(false);
@@ -304,6 +310,29 @@ export function CheckupInput() {
     } finally {
       setParsing(false);
     }
+  };
+  const consented = !!assessment.consent_image_processing;
+  /** 동의 전: 고른 방법(PDF·사진)을 기억하고 동의 화면으로 */
+  const askConsent = (kind: "pdf" | "photo") => { setConsentFor(kind); setConsentErr(null); setStep("imgconsent"); };
+  /** "동의하고 … 고르기"를 누른 순간 동의를 저장한다. 파일 창은 같은 클릭으로 열린다 */
+  const grantConsent = () => {
+    if (consented || consentReq.current) return;
+    setConsentErr(null);
+    if (live) consentReq.current = sv.setConsent("IMAGE_PROCESSING", true);
+    else update("consent_image_processing", true);
+  };
+  /** 고른 파일 처리 (첫 화면 카드·동의 화면 공통). PDF는 비밀번호 단계로, 사진은 바로 읽기 */
+  const takeFile = async (e: ChangeEvent<HTMLInputElement>, kind: "pdf" | "photo") => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (consentReq.current) {
+      try { await consentReq.current; } catch (err) { consentReq.current = null; setConsentErr(errorText(err)); return; }
+      consentReq.current = null;
+    }
+    if (kind === "pdf") { pdfFile.current = f; setPwError(null); setStep("pdfpw"); return; }
+    // 서버 모드: 서버가 사진 인식 준비 중(501)이면 그 안내로 직접 입력에 넘어간다
+    if (live) readLive(f); else recognize("photo");
   };
   const readPdf = (withPw: boolean) => {
     const pw = withPw ? pdfPw : "";
@@ -354,35 +383,27 @@ export function CheckupInput() {
           {/* 2026-12-17: 조회 안내는 아래에 길게 두지 않고, 눌러서 따로 보는 화면으로 */}
           <NoSheetLink onClick={() => { setStep("guide"); window.scrollTo(0, 0); }} />
           <div className="ck-methods">
-            {assessment.consent_image_processing ? (
+            {/* 2026-12-17: 동의 여부와 상관없이 같은 카드. 동의 전이면 동의 화면을 거쳐 그 자리에서 바로 파일을 고른다(첫 화면으로 돌아오지 않음) */}
+            {consented ? (
               <>
-                {/* 2026-12-14: PDF 올리기를 맨 위(강조)로 */}
                 <label className="ck-method main" {...fileCardKeys}>
-                  <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={["PDF 선택", "비밀번호 입력", "결과 확인", "등록"]} />
-                  <input type="file" accept="application/pdf" hidden onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!f) return;
-                    pdfFile.current = f;
-                    setPwError(null);
-                    setStep("pdfpw");
-                  }} />
+                  <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={PDF_STEPS} />
+                  <input type="file" accept="application/pdf" hidden onChange={(e) => takeFile(e, "pdf")} />
                 </label>
                 <label className="ck-method" {...fileCardKeys}>
-                  <MethodBody art={ART.photo} title="결과지 사진 올리기" desc="종이 결과지를 찍거나, 찍어 둔 사진을 골라요" steps={["사진 찍기·고르기", "결과 확인", "등록"]} />
-                  <input type="file" accept="image/*" hidden onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!f) return;
-                    // 서버 모드: 서버가 사진 인식 준비 중(501)이면 그 안내로 직접 입력에 넘어간다
-                    if (live) readLive(f); else recognize("photo");
-                  }} />
+                  <MethodBody art={ART.photo} title="결과지 사진 올리기" desc="종이 결과지를 찍거나, 찍어 둔 사진을 골라요" steps={PHOTO_STEPS} />
+                  <input type="file" accept="image/*" hidden onChange={(e) => takeFile(e, "photo")} />
                 </label>
               </>
             ) : (
-              <button className="ck-method main" onClick={() => setStep("imgconsent")}>
-                <MethodBody art={ART.photo} title="사진·PDF로 넣기" desc="결과지를 찍거나 PDF를 올리면 자동으로 읽어요" steps={["파일 선택", "결과 확인", "등록"]} />
-              </button>
+              <>
+                <button className="ck-method main" onClick={() => askConsent("pdf")}>
+                  <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={PDF_STEPS} />
+                </button>
+                <button className="ck-method" onClick={() => askConsent("photo")}>
+                  <MethodBody art={ART.photo} title="결과지 사진 올리기" desc="종이 결과지를 찍거나, 찍어 둔 사진을 골라요" steps={PHOTO_STEPS} />
+                </button>
+              </>
             )}
             <button className="ck-method" onClick={() => { setSource("DIRECT"); setStep("form"); }}>
               <MethodBody art={ART.type} title="직접 적기" desc="결과지를 보면서 숫자를 칸에 적어요" steps={["수치 입력", "결과 확인", "등록"]} />
@@ -433,13 +454,16 @@ export function CheckupInput() {
             <li>원본 파일은 값을 확인하거나 취소하면 바로 지우고 보관하지 않아요.</li>
           </ul>
           <p className="sub" style={{ margin: "0 0 10px" }}>동의하지 않아도 직접 입력은 쓸 수 있어요. 설정 › 동의 관리에서 철회할 수 있어요.</p>
-          <div className="grid2">
-            <button className="primary" onClick={() => {
-              if (live) { req.run(async () => { await sv.setConsent("IMAGE_PROCESSING", true); setStep("pick"); }); return; }
-              update("consent_image_processing", true); setStep("pick");
-            }}>동의하고 올리기</button>
+          {consentErr && <div className="notice warn" style={{ marginBottom: 10 }} role="alert"><span>!</span><span>{consentErr}</span></div>}
+          <div style={{ display: "grid", gap: 10 }}>
+            {/* 이 버튼이 곧 파일 고르기: 누르면 동의를 저장하고 파일 창이 바로 열린다 (IN-005 동의는 따로, 화면은 한 번만) */}
+            <label className="primary ck-consent-go" {...fileCardKeys} onClick={grantConsent}>
+              {consentFor === "pdf" ? "동의하고 PDF 고르기" : "동의하고 사진 고르기"}
+              <input type="file" accept={consentFor === "pdf" ? "application/pdf" : "image/*"} hidden onChange={(e) => takeFile(e, consentFor)} />
+            </label>
             <button className="ghost" onClick={() => setStep("form")}>직접 입력할게요</button>
           </div>
+          <button className="link" style={{ marginTop: 10, display: "block" }} onClick={() => { setConsentErr(null); setStep("pick"); }}>‹ 다른 방법 고르기</button>
         </div>
       )}
 
