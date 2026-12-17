@@ -5,7 +5,7 @@
 """
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -102,6 +102,36 @@ class QuestionnaireSaveResponse(QuestionnaireResponse):
 
 
 # ---------- 검사 결과 (16-1·17~19번) ----------
+
+ExtractionStatusValue = Literal["extracted", "not_applicable", "not_performed", "not_found", "invalid_value"]
+
+
+class CheckupParseExtracted(BaseModel):
+    """16-1 인식 값. 인식하지 못한 항목은 null, TG는 확인하지 못하면 UNKNOWN."""
+
+    checkup_date: date | None
+    ldl_cholesterol: int | None
+    tg_status: TgStatus
+    waist_size: float | None
+    pressure_systolic: int | None
+    pressure_diastolic: int | None
+
+
+class CheckupParseStatuses(BaseModel):
+    checkup_date: ExtractionStatusValue
+    ldl_cholesterol: ExtractionStatusValue
+    tg_status: ExtractionStatusValue
+    waist_size: ExtractionStatusValue
+    pressure_systolic: ExtractionStatusValue
+    pressure_diastolic: ExtractionStatusValue
+
+
+class CheckupParseResponse(BaseModel):
+    input_source: CheckupInputSource
+    extracted: CheckupParseExtracted
+    extraction_statuses: CheckupParseStatuses
+    tg_confirm_recommended: bool
+    notice: str
 
 
 class CheckupCreateRequest(BaseModel):
