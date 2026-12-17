@@ -353,9 +353,11 @@ export default function Onboarding() {
             />
             <p className="sub" style={{ margin: "8px 0 0" }}>없어도 평가를 마칠 수 있어요.</p>
           </div>
+          {/* 2026-12-17: 검진 결과 넣기 화면과 같은 큰 글씨(ck-big)로 */}
+          <div className="ck-big">
           {hasCheckup && (
             <div className="card">
-              <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => (live ? submitLive("/checkup", null, bodyAck, false) : finish("/checkup"))}>결과지 사진·PDF로 넣기 ›</button>
+              <button className="link" style={{ padding: 0, marginBottom: 10, color: "var(--accent)" }} onClick={() => (live ? submitLive("/checkup", null, bodyAck, false) : finish("/checkup"))}>결과지 사진·PDF 올리기 ›</button>
               <CheckupLead />
               <SheetHint />
               <CheckupFields draft={draft} setDraft={setDraft} />
@@ -363,6 +365,7 @@ export default function Onboarding() {
             </div>
           )}
           <CheckupGuide />
+          </div>
         </>
       );
   }
