@@ -12,6 +12,7 @@ import { LossKeep } from "../components/viz3";
 import { isValidBirth } from "../logic/dates";
 import { DateDigitsInput } from "../components/dateDigitsInput";
 import { startSocialLogin, takeOAuthState, type SocialProvider } from "../api/auth";
+import { WHY_NOTICE } from "../components/resultHero";
 
 // 탈퇴 완료처럼 로그인 화면으로 돌아가며 한 번만 보여 줄 안내 (세션이 비워진 뒤라 상태 대신 sessionStorage에 둔다)
 const FLASH_KEY = "welloop-flash";
@@ -138,6 +139,12 @@ const labels: Record<keyof NotificationSettings, string> = {
 // 설정: 알림, 동의 관리, 계정 (REQ-NOTI, REQ-AUTH, 동의 철회)
 export function Settings() {
   const nav = useNavigate();
+  // 오늘 화면 "주의 안내" 링크(#ai-notice)로 들어오면 AI 예측 안내를 펼치고 그 자리로 (2026-12-18)
+  const { hash } = useLocation();
+  const aiOpen = hash === "#ai-notice";
+  useEffect(() => {
+    if (aiOpen) document.getElementById("ai-notice")?.scrollIntoView({ block: "start" });
+  }, [aiOpen]);
   const { auth, logout, assessment, update, setAssessment, setLogs, setSelected, setJar, profile, setProfile, notificationSettings: ns, setNotificationSettings, resetAll, live, sv, restricted, server } = useApp();
   const [confirm, setConfirm] = useState<"withdraw" | "reset" | "blank" | null>(null);
   const [fontScale, setFontScale] = useState(loadFontScale);
@@ -333,6 +340,23 @@ export function Settings() {
         <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>
           건강정보 동의를 철회하면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없어요. 사진 처리 동의를 철회해도 직접 입력은 계속 쓸 수 있어요.
         </p>
+      </div>
+      {/* 2026-12-18 멘토링: 오늘 화면에 다 보일 필요는 없는 AI 계산 설명을 여기로 모았다. 오늘 화면 "주의 안내" 안의 링크로 들어온다 */}
+      <div className="card" id="ai-notice">
+        <h2>AI 예측 안내</h2>
+        <p className="sub" style={{ margin: "0 0 6px" }}>오늘 화면의 교육용 AI 연구 계산과 LDL 흐름 그래프에 대한 설명이에요.</p>
+        <details className="ck-history" open={aiOpen}>
+          <summary><b>3년 가능성 숫자 (교육용 AI 연구 계산)</b></summary>
+          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>{WHY_NOTICE}</p>
+          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>3년은 앱을 쓴 날이 아니라 LDL 콜레스테롤 검사일부터 세요.</p>
+        </details>
+        <details className="ck-history" open={aiOpen}>
+          <summary><b>LDL 흐름 그래프</b></summary>
+          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
+            검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름(연구 모델)이에요. 띠는 참고 범위라 실제 값은 벗어날 수 있어요.
+            미국 여성 자료(SWAN)로 만든 탐색 모델이고, 한국인 자료로는 검증하지 않았어요.
+          </p>
+        </details>
       </div>
       <div className="choices">
         <button className="ghost" onClick={() => nav("/demo")}>교육용 AI 예측 시연 모드</button>

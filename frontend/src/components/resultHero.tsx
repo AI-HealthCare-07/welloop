@@ -8,6 +8,7 @@
 //   예시 확률도 실제 모델(predictDemo)로 계산해 화면과 모델이 어긋나지 않게 한다 (#170 리뷰).
 // - 예측 선(forecast): 미리보기는 예시 값에 LDL-C 값 예측(ldl-forecast-v0.1.1, 탐색 후보)을 붙인다. 실제 결과는 futureCard.tsx (2026-12-11).
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { LdlTrajectory } from "./ldlTrajectory";
 import { predictDemo } from "../logic/demoPredict";
 import { forecastLdl } from "../logic/ldlForecast";
@@ -30,13 +31,12 @@ function FixedNotice({ examDate, modelVersion, why = false }: { examDate: string
     <details className="warn-fold hero-fold">
       {/* 검사일과 "검사일부터 3년(이용일 아님)"은 늘 보이는 줄에 둔다 (DR-030, #219 태은님 리뷰) */}
       <summary>연구용 참고값 · 진단 아님 · 한국인 검증 아님 · 검사일{examDate ? ` ${examDate}` : ""}부터 3년(이용일 아님) · <b>주의 안내 ›</b></summary>
+      {/* 2026-12-18 멘토링: 펼친 안에는 MSG-018 항목 중 위 줄에 없는 것만(예방 효과 아님·높게 나올 수 있음·CHARLS 기준 미달·모델 버전).
+          진단 아님·한국인 검증 아님·검사일부터 3년은 위 줄과 겹쳐 뺐고, 긴 "왜 이런 안내가 붙나요?"는 설정 > AI 예측 안내로 옮겼다 */}
       <div className="warn-fold-body">
-        검증되지 않은 연구용 모델이 계산한 값이에요 · 진단 아님 · 예방 효과 아님 · 높게 나올 수 있음 ·
-        외부 점검(중국 CHARLS) 기준 미달 · 한국인 검증 아님
-        <small>
-          3년은 앱을 쓴 날이 아니라 검사일{examDate ? ` ${examDate}` : ""}부터 세요{modelVersion ? ` · 모델 ${modelVersion}` : ""}
-        </small>
-        {why && <small><b>왜 이런 안내가 붙나요?</b> {WHY_NOTICE}</small>}
+        검증되지 않은 연구용 모델이 계산한 값이에요 · 예방 효과 아님 · 높게 나올 수 있음 · 외부 점검(중국 CHARLS) 기준 미달
+        {modelVersion && <small>모델 {modelVersion}</small>}
+        {why && <Link className="warn-fold-more" to="/settings#ai-notice">왜 이런 안내가 붙나요? ›</Link>}
       </div>
     </details>
   );

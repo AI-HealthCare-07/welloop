@@ -157,3 +157,6 @@
 
 /* 2026-12-17: 검진 결과 수정·추가 버튼 (카드 맨 아래, 가로 꽉) */
 .lr-edit { display: block; width: 100%; margin-top: 12px; font-size: var(--fs-base); }
+
+/* 2026-12-18: 주의 안내 안의 "설정 > AI 예측 안내" 링크 */
+.warn-fold-more { display: inline-block; margin-top: 6px; font-weight: 700; color: var(--accent); text-decoration: none; }
