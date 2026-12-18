@@ -142,12 +142,6 @@ const labels: Record<keyof NotificationSettings, string> = {
 // 설정: 알림, 동의 관리, 계정 (REQ-NOTI, REQ-AUTH, 동의 철회)
 export function Settings() {
   const nav = useNavigate();
-  // 주소에 #ai-notice가 붙어 들어오면 AI 예측 안내를 펼치고 그 자리로 (2026-12-18)
-  const { hash } = useLocation();
-  const aiOpen = hash === "#ai-notice";
-  useEffect(() => {
-    if (aiOpen) document.getElementById("ai-notice")?.scrollIntoView({ block: "start" });
-  }, [aiOpen]);
   const { auth, logout, assessment, update, setAssessment, setLogs, setSelected, setJar, profile, setProfile, notificationSettings: ns, setNotificationSettings, resetAll, live, sv, restricted, server } = useApp();
   const [confirm, setConfirm] = useState<"withdraw" | "reset" | "blank" | null>(null);
   const [fontScale, setFontScale] = useState(loadFontScale);
@@ -345,60 +339,15 @@ export function Settings() {
         </p>
       </div>
       {/* 2026-12-18 멘토링: 오늘 화면에 다 보일 필요는 없는 AI 계산 설명을 여기로 모았다. 오늘 화면 "주의 안내" 안의 링크로 들어온다 */}
-      <div className="card" id="ai-notice">
-        <h2>AI 예측 안내</h2>
-        <p className="sub" style={{ margin: "0 0 6px" }}>오늘 화면의 교육용 AI 연구 계산과 LDL 흐름 그래프에 대한 안내예요.</p>
-        {/* MSG-018 항목 전부 (REQ-PRED-006, 2026-12-18 개정: 결과 카드 대신 여기에 모아 보여 준다) */}
-        <details className="ck-history" open={aiOpen}>
-          <summary><b>3년 가능성 숫자 (교육용 AI 연구 계산)</b></summary>
-          {/* 오늘 화면 "계산에 사용된 정보"를 옮겨 왔다 (2026-12-18 멘토링). 내 값은 오늘 화면 "자세히 보기"의 "무엇이 계산값을 움직였나요?"에서 */}
-          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
-            LDL 콜레스테롤 검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성을, 아래 세 가지 정보로 계산해요.
-          </p>
-          <ul className="plain ai-notice-list">
-            <li><b>LDL-C 백분위</b>: 검사 당시 같은 나이 한국 여성 중 내 LDL이 어디쯤인지</li>
-            <li><b>검사 당시 나이</b>: 검사를 받은 날의 만 나이</li>
-            <li><b>현재 폐경 단계</b>: 문진 답으로 본 지금의 단계 (진단 아님)</li>
-          </ul>
-          <p className="sub" style={{ margin: "10px 0 0" }}><b>이 숫자를 볼 때 알아 둘 점</b></p>
-          <ul className="plain ai-notice-list">
-            <li>연구용 참고값이에요. 진단이 아니고, 예방 효과를 뜻하지도 않아요.</li>
-            <li>검증되지 않은 연구용 모델이 계산한 값이라 실제보다 높게 나올 수 있어요.</li>
-            <li>외부 자료(중국 CHARLS) 점검에서 기준에 못 미쳤고, 한국인 자료로는 검증하지 않았어요.</li>
-            <li>3년은 앱을 쓴 날이 아니라 LDL 콜레스테롤 검사일부터 세요. 검사일은 오늘 화면 '내 검사 결과'에 있어요.</li>
-            <li>모델 {PREDICT_VERSION}</li>
-          </ul>
-          <p className="sub" style={{ margin: "8px 0 0", lineHeight: 1.6 }}><b>왜 이런 안내가 붙나요?</b> {WHY_NOTICE}</p>
-        </details>
-        {/* DR-031 ③ 항목 전부 */}
-        <details className="ck-history" open={aiOpen}>
-          <summary><b>LDL 흐름 그래프</b></summary>
-          <ul className="plain ai-notice-list">
-            <li>검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름이라, 개인별로 크게 다를 수 있어요.</li>
-            <li>띠는 연구 자료로 만든 참고 범위라 실제 값은 벗어날 수 있어요.</li>
-            <li>미국 여성 추적 자료(SWAN)로 만든 탐색 모델이고, 한국인 자료로는 검증하지 않았어요.</li>
-            <li>모델 {FORECAST_VERSION}</li>
-          </ul>
-        </details>
-      </div>
-      {/* 오늘 화면 '내 검사 결과 > 자세히 보기'의 출처·기준 설명을 옮겨 왔다 (2026-12-18 멘토링). AI 모델이 아닌 공개 자료·진료지침 */}
-      <div className="card" id="checkup-basis">
-        <h2>검사 결과 비교 기준</h2>
-        <details className="ck-history">
-          <summary><b>같은 나이 비교 (점 100개)</b></summary>
-          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
-            내 LDL을 검사 당시 같은 나이 한국 여성 100명과 견줘 본 그림이에요. AI 모델이 아니라 공개 통계로 만든 표를 썼어요.
-            정상·비정상을 판단하는 기준은 아니에요.
-          </p>
-          <p className="sub" style={{ margin: "6px 0 0" }}>출처: {pctCitation}</p>
-        </details>
-        <details className="ck-history">
-          <summary><b>LDL 160·190 상담 안내 기준</b></summary>
-          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
-            LDL이 160 mg/dL 이상이면 상담을, 190 mg/dL 이상이면 진료를 권하는 기준이에요. 진단이 아니고, 관리 목표는 의료진과 정해요.
-          </p>
-          <p className="sub" style={{ margin: "6px 0 0" }}>출처: {GUIDE_SRC}</p>
-        </details>
+      {/* 2026-12-18 멘토링: 오늘 화면에서 옮긴 설명. 누르면 각 화면으로 들어가서 본다 */}
+      <div className="card">
+        <h2>안내</h2>
+        <button type="button" className="set-row" onClick={() => nav("/settings/ai-notice")}>
+          <span><b>AI 예측 안내</b><small>교육용 AI 연구 계산과 LDL 흐름 그래프</small></span><span aria-hidden="true">›</span>
+        </button>
+        <button type="button" className="set-row" onClick={() => nav("/settings/checkup-basis")}>
+          <span><b>검사 결과 비교 기준</b><small>같은 나이 비교와 LDL 160·190 상담 기준</small></span><span aria-hidden="true">›</span>
+        </button>
       </div>
       <div className="choices">
         <button className="ghost" onClick={() => nav("/demo")}>교육용 AI 예측 시연 모드</button>
@@ -459,6 +408,80 @@ export function Notifications() {
           </button>
         );
       })}
+    </>
+  );
+}
+
+/** 설정 > AI 예측 안내 (2026-12-18 멘토링: 오늘 화면의 고정 안내 MSG-018·DR-031 ③을 옮겨 온 화면) */
+export function AiNoticePage() {
+  const nav = useNavigate();
+  return (
+    <>
+      <button type="button" className="ck-back" onClick={() => nav("/settings")}>‹ 설정</button>
+      <h1>AI 예측 안내</h1>
+      <div className="card">
+        <p className="sub" style={{ margin: "0 0 6px" }}>오늘 화면의 교육용 AI 연구 계산과 LDL 흐름 그래프에 대한 안내예요.</p>
+        {/* MSG-018 항목 전부 (REQ-PRED-006, 2026-12-18 개정: 결과 카드 대신 여기에 모아 보여 준다) */}
+        <section className="set-sec">
+          <h3>3년 가능성 숫자 (교육용 AI 연구 계산)</h3>
+          {/* 오늘 화면 "계산에 사용된 정보"를 옮겨 왔다 (2026-12-18 멘토링). 내 값은 오늘 화면 "자세히 보기"의 "무엇이 계산값을 움직였나요?"에서 */}
+          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
+            LDL 콜레스테롤 검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성을, 아래 세 가지 정보로 계산해요.
+          </p>
+          <ul className="plain ai-notice-list">
+            <li><b>LDL-C 백분위</b>: 검사 당시 같은 나이 한국 여성 중 내 LDL이 어디쯤인지</li>
+            <li><b>검사 당시 나이</b>: 검사를 받은 날의 만 나이</li>
+            <li><b>현재 폐경 단계</b>: 문진 답으로 본 지금의 단계 (진단 아님)</li>
+          </ul>
+          <p className="sub" style={{ margin: "10px 0 0" }}><b>이 숫자를 볼 때 알아 둘 점</b></p>
+          <ul className="plain ai-notice-list">
+            <li>연구용 참고값이에요. 진단이 아니고, 예방 효과를 뜻하지도 않아요.</li>
+            <li>검증되지 않은 연구용 모델이 계산한 값이라 실제보다 높게 나올 수 있어요.</li>
+            <li>외부 자료(중국 CHARLS) 점검에서 기준에 못 미쳤고, 한국인 자료로는 검증하지 않았어요.</li>
+            <li>3년은 앱을 쓴 날이 아니라 LDL 콜레스테롤 검사일부터 세요. 검사일은 오늘 화면 '내 검사 결과'에 있어요.</li>
+            <li>모델 {PREDICT_VERSION}</li>
+          </ul>
+          <p className="sub" style={{ margin: "8px 0 0", lineHeight: 1.6 }}><b>왜 이런 안내가 붙나요?</b> {WHY_NOTICE}</p>
+        </section>
+        {/* DR-031 ③ 항목 전부 */}
+        <section className="set-sec">
+          <h3>LDL 흐름 그래프</h3>
+          <ul className="plain ai-notice-list">
+            <li>검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름이라, 개인별로 크게 다를 수 있어요.</li>
+            <li>띠는 연구 자료로 만든 참고 범위라 실제 값은 벗어날 수 있어요.</li>
+            <li>미국 여성 추적 자료(SWAN)로 만든 탐색 모델이고, 한국인 자료로는 검증하지 않았어요.</li>
+            <li>모델 {FORECAST_VERSION}</li>
+          </ul>
+        </section>
+      </div>
+    </>
+  );
+}
+
+/** 설정 > 검사 결과 비교 기준 (2026-12-18 멘토링: 오늘 화면 '내 검사 결과 > 자세히 보기'의 출처·기준 설명) */
+export function CheckupBasisPage() {
+  const nav = useNavigate();
+  return (
+    <>
+      <button type="button" className="ck-back" onClick={() => nav("/settings")}>‹ 설정</button>
+      <h1>검사 결과 비교 기준</h1>
+      <div className="card">
+        <section className="set-sec">
+          <h3>같은 나이 비교 (점 100개)</h3>
+          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
+            내 LDL을 검사 당시 같은 나이 한국 여성 100명과 견줘 본 그림이에요. AI 모델이 아니라 공개 통계로 만든 표를 썼어요.
+            정상·비정상을 판단하는 기준은 아니에요.
+          </p>
+          <p className="sub" style={{ margin: "6px 0 0" }}>출처: {pctCitation}</p>
+        </section>
+        <section className="set-sec">
+          <h3>LDL 160·190 상담 안내 기준</h3>
+          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
+            LDL이 160 mg/dL 이상이면 상담을, 190 mg/dL 이상이면 진료를 권하는 기준이에요. 진단이 아니고, 관리 목표는 의료진과 정해요.
+          </p>
+          <p className="sub" style={{ margin: "6px 0 0" }}>출처: {GUIDE_SRC}</p>
+        </section>
+      </div>
     </>
   );
 }
