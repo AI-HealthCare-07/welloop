@@ -34,6 +34,8 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
       {example && <p className="sub" style={{ margin: 0 }}>예시 화면 · 실제 계산 아님</p>}
 
       <LdlTrajectory points={[{ age, ldl }]} forecast={rows} example={example} yearAxis span={[age, end.age]} />
+      {/* 연구 모델 그림임을 알 수 있게 3년 숫자 카드와 같은 한 줄, 그래프 바로 밑·값 상자 위 (#246 도엽님 리뷰) */}
+      <p className="hero-note" style={{ margin: "4px 0 8px" }}>연구용 참고값 · 진단 아님</p>
       {/* 출발 값·3년 뒤 평균 흐름 값은 작은 글씨 한 줄로만 (DR-031). 2026-12-17 간소화: 나이를 빼 짧게.
           화살표(→)는 내 값이 그렇게 된다는 뜻으로 읽힐 수 있어 쓰지 않고, 범례와 같은 "비슷한 사람들 평균"으로 적는다 */}
       {/* 2026-12-17: 값 한 줄과 고정 안내를 네모 칸 하나에. 붉은색은 건강관리 안내의 주의 항목 몫이라, 이 상자는 시인성용 주황(warn)으로 */}
@@ -46,8 +48,6 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
           {/* 평균 흐름 고정 안내(DR-031 ③)는 2026-12-18 멘토링으로 설정 > AI 예측 안내로 옮겼다 */}
         </div>
       </div>
-      {/* 연구 모델 그림임을 알 수 있게 3년 숫자 카드와 같은 한 줄 (#246 도엽님 리뷰) */}
-      <p className="hero-note" style={{ margin: "8px 0 0" }}>연구용 참고값 · 진단 아님</p>
 
       {risk && <div className="fu-risk">{risk}</div>}
     </div>
