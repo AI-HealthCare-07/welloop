@@ -55,6 +55,8 @@ export const STAGE_KO: Record<Stage, string> = {
 };
 /** 국건영 이용지침 제8조 7호: 결과물 공표 시 출처 표기 */
 export const pctCitation: string = pctTables.citation;
+/** 통합 모델 버전 (설정 > AI 예측 안내에 표시, DR-013) */
+export const PREDICT_VERSION: string = model.version;
 const PCT_FLOOR = 1.0;
 const PCT_CEIL = 99.0; // 표는 2~98 백분위만 저장, 밖은 1·99로 묶는다
 const LDL_MIN = 25;

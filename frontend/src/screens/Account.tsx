@@ -13,6 +13,8 @@ import { isValidBirth } from "../logic/dates";
 import { DateDigitsInput } from "../components/dateDigitsInput";
 import { startSocialLogin, takeOAuthState, type SocialProvider } from "../api/auth";
 import { WHY_NOTICE } from "../components/resultHero";
+import { PREDICT_VERSION } from "../logic/demoPredict";
+import { FORECAST_VERSION } from "../logic/ldlForecast";
 
 // 탈퇴 완료처럼 로그인 화면으로 돌아가며 한 번만 보여 줄 안내 (세션이 비워진 뒤라 상태 대신 sessionStorage에 둔다)
 const FLASH_KEY = "welloop-flash";
@@ -344,18 +346,28 @@ export function Settings() {
       {/* 2026-12-18 멘토링: 오늘 화면에 다 보일 필요는 없는 AI 계산 설명을 여기로 모았다. 오늘 화면 "주의 안내" 안의 링크로 들어온다 */}
       <div className="card" id="ai-notice">
         <h2>AI 예측 안내</h2>
-        <p className="sub" style={{ margin: "0 0 6px" }}>오늘 화면의 교육용 AI 연구 계산과 LDL 흐름 그래프에 대한 설명이에요.</p>
+        <p className="sub" style={{ margin: "0 0 6px" }}>오늘 화면의 교육용 AI 연구 계산과 LDL 흐름 그래프에 대한 안내예요.</p>
+        {/* MSG-018 항목 전부 (REQ-PRED-006, 2026-12-18 개정: 결과 카드 대신 여기에 모아 보여 준다) */}
         <details className="ck-history" open={aiOpen}>
           <summary><b>3년 가능성 숫자 (교육용 AI 연구 계산)</b></summary>
-          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>{WHY_NOTICE}</p>
-          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>3년은 앱을 쓴 날이 아니라 LDL 콜레스테롤 검사일부터 세요.</p>
+          <ul className="plain ai-notice-list">
+            <li>연구용 참고값이에요. 진단이 아니고, 예방 효과를 뜻하지도 않아요.</li>
+            <li>검증되지 않은 연구용 모델이 계산한 값이라 실제보다 높게 나올 수 있어요.</li>
+            <li>외부 자료(중국 CHARLS) 점검에서 기준에 못 미쳤고, 한국인 자료로는 검증하지 않았어요.</li>
+            <li>3년은 앱을 쓴 날이 아니라 LDL 콜레스테롤 검사일부터 세요. 검사일은 오늘 화면 '내 검사 결과'에 있어요.</li>
+            <li>모델 {PREDICT_VERSION}</li>
+          </ul>
+          <p className="sub" style={{ margin: "8px 0 0", lineHeight: 1.6 }}><b>왜 이런 안내가 붙나요?</b> {WHY_NOTICE}</p>
         </details>
+        {/* DR-031 ③ 항목 전부 */}
         <details className="ck-history" open={aiOpen}>
           <summary><b>LDL 흐름 그래프</b></summary>
-          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
-            검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름(연구 모델)이에요. 띠는 참고 범위라 실제 값은 벗어날 수 있어요.
-            미국 여성 자료(SWAN)로 만든 탐색 모델이고, 한국인 자료로는 검증하지 않았어요.
-          </p>
+          <ul className="plain ai-notice-list">
+            <li>검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름이라, 개인별로 크게 다를 수 있어요.</li>
+            <li>띠는 연구 자료로 만든 참고 범위라 실제 값은 벗어날 수 있어요.</li>
+            <li>미국 여성 추적 자료(SWAN)로 만든 탐색 모델이고, 한국인 자료로는 검증하지 않았어요.</li>
+            <li>모델 {FORECAST_VERSION}</li>
+          </ul>
         </details>
       </div>
       <div className="choices">

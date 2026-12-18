@@ -9,8 +9,8 @@
 import type { ReactNode } from "react";
 import { LdlTrajectory } from "./ldlTrajectory";
 import type { Stage } from "../logic/demoPredict";
-import { FORECAST_VERSION, forecastLdl } from "../logic/ldlForecast";
-import { Link } from "react-router-dom";
+import { forecastLdl } from "../logic/ldlForecast";
+import { AiNoticeLink } from "./resultHero";
 
 export function FutureCard({ age, stage, ldl, example = false, risk }: {
   /** LDL-C 검사 당시 만 나이 */
@@ -44,16 +44,8 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
             검사 때 {ldl} · 비슷한 사람들 {years}년 뒤 평균 약 {end.ldl} mg/dL
           </p>
 
-          {/* 평균 흐름 고정 안내(설계서 6.2, DR-031): 핵심 한 줄은 늘 보이고 나머지는 '주의 안내 ›' 안에 (2026-12-16 시안 B와 함께) */}
-          <details className="warn-fold">
-            <summary>평균적인 흐름이라 개인별로 크게 다를 수 있어요 · 한국인 검증 아님 · <b>주의 안내 ›</b></summary>
-            {/* 2026-12-18 멘토링: 펼친 안에는 DR-031 ③의 나머지(참고 범위·SWAN 탐색 모델·모델 버전)만. 위 줄과 겹치는 설명은 설정 > AI 예측 안내로 */}
-            <div className="warn-fold-body">
-              띠는 참고 범위라 실제 값은 벗어날 수 있어요 · 미국 여성 자료(SWAN)로 만든 탐색 모델이에요
-              <small>모델 {FORECAST_VERSION}</small>
-              <Link className="warn-fold-more" to="/settings#ai-notice">자세한 설명 ›</Link>
-            </div>
-          </details>
+          {/* 평균 흐름 고정 안내(DR-031 ③): 2026-12-18 멘토링으로 설정 > AI 예측 안내에 모으고 여기엔 링크만 */}
+          <AiNoticeLink />
         </div>
       </div>
 
