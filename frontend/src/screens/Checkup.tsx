@@ -126,8 +126,8 @@ function TwoYearNote() {
   return (
     <div className="ck-lead-box" style={{ marginBottom: 14 }}>
       <p className="ck-lead-sub" style={{ marginTop: 0 }}>
-        검진 유효기간
-        <button type="button" className="help-q" aria-label={`검진 유효기간 설명 ${open ? "닫기" : "보기"}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>?</button>
+        몇 년 전 검진까지 넣을 수 있나요?
+        <button type="button" className="help-q" aria-label={`몇 년 전 검진까지 넣을 수 있는지 설명 ${open ? "닫기" : "보기"}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>?</button>
       </p>
       {open && (
         <p className="help-tip" role="note" style={{ wordBreak: "keep-all" }}>
