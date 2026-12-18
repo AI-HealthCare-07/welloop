@@ -141,7 +141,7 @@ const labels: Record<keyof NotificationSettings, string> = {
 // 설정: 알림, 동의 관리, 계정 (REQ-NOTI, REQ-AUTH, 동의 철회)
 export function Settings() {
   const nav = useNavigate();
-  // 오늘 화면 "주의 안내" 링크(#ai-notice)로 들어오면 AI 예측 안내를 펼치고 그 자리로 (2026-12-18)
+  // 주소에 #ai-notice가 붙어 들어오면 AI 예측 안내를 펼치고 그 자리로 (2026-12-18)
   const { hash } = useLocation();
   const aiOpen = hash === "#ai-notice";
   useEffect(() => {

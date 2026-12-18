@@ -10,7 +10,6 @@ import type { ReactNode } from "react";
 import { LdlTrajectory } from "./ldlTrajectory";
 import type { Stage } from "../logic/demoPredict";
 import { forecastLdl } from "../logic/ldlForecast";
-import { AiNoticeLink } from "./resultHero";
 
 export function FutureCard({ age, stage, ldl, example = false, risk }: {
   /** LDL-C 검사 당시 만 나이 */
@@ -44,8 +43,7 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
             검사 때 {ldl} · 비슷한 사람들 {years}년 뒤 평균 약 {end.ldl} mg/dL
           </p>
 
-          {/* 평균 흐름 고정 안내(DR-031 ③): 2026-12-18 멘토링으로 설정 > AI 예측 안내에 모으고 여기엔 링크만 */}
-          <AiNoticeLink />
+          {/* 평균 흐름 고정 안내(DR-031 ③)는 2026-12-18 멘토링으로 설정 > AI 예측 안내로 옮겼다 */}
         </div>
       </div>
 

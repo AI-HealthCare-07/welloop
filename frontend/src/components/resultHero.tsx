@@ -1,6 +1,6 @@
 // 오늘 화면 맨 위 결과 카드 (2026-12-10 멘토링 반영).
 // - 큰 숫자 하나 + 쉬운 말 한 줄 + 내 LDL 흐름 그래프. 넣은 값·SHAP·긴 안내는 아래 "자세히 보기"로 접는다.
-// - 고정 안내(MSG-018)는 2026-12-18 멘토링으로 설정 > AI 예측 안내에 모으고, 카드에는 'AI 예측 안내 ›' 링크만 둔다(AiNoticeLink).
+// - 고정 안내(MSG-018)는 2026-12-18 멘토링으로 설정 > AI 예측 안내에 모았다. 카드에는 '교육용 AI 연구 계산' 제목만 둔다.
 // - 확률은 등급·점수·색 구간으로 바꾸지 않는다(SR-012). "100명 중 ○명" 같은 빈도 문장은 실제 발생으로 읽힐 수 있어 쓰지 않는다
 //   (#170 명석님 리뷰, 쓰려면 SR-012 담당 확인 뒤).
 // - MSG-018(결과 화면 항상 표시) 항목을 모두 보인다: 검사일·모델 버전·외부 점검 기준 미달 포함 (#170 명석님 리뷰).
@@ -8,7 +8,6 @@
 //   예시 확률도 실제 모델(predictDemo)로 계산해 화면과 모델이 어긋나지 않게 한다 (#170 리뷰).
 // - 예측 선(forecast): 미리보기는 예시 값에 LDL-C 값 예측(ldl-forecast-v0.1.1, 탐색 후보)을 붙인다. 실제 결과는 futureCard.tsx (2026-12-11).
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { LdlTrajectory } from "./ldlTrajectory";
 import { predictDemo } from "../logic/demoPredict";
 import { forecastLdl } from "../logic/ldlForecast";
@@ -20,14 +19,6 @@ export const WHY_NOTICE =
   "LDL 수치 하나만 본 것과 비슷했으며, 계산값이 높은 쪽은 실제보다 약 3배 높게 나왔어요. 현행 v0.2는 백분위 표만 바꾼 버전이고 따로 외부 검증을 하지 않았어요. " +
   "그래서 교육용으로만 보여 드리고, 실제 서비스에서는 이 계산을 빼요.";
 
-/**
- * 2026-12-18 멘토링으로 #219 방식 개정 (요구사항 정의서 REQ-PRED-006·DR-031, 문구표준표 MSG-018 함께 수정):
- * 고정 안내 항목(MSG-018)은 빼지 않고 설정 > AI 예측 안내(#ai-notice)에 모아 보여 준다.
- * 결과 카드에는 교육용 연구 계산임을 알리는 제목과 그 화면으로 가는 링크만 둔다. 기준 검사일은 '내 검사 결과' 카드에 늘 보인다.
- */
-export function AiNoticeLink({ label = "AI 예측 안내 ›" }: { label?: string }) {
-  return <Link className="ai-notice-link" to="/settings#ai-notice">{label}</Link>;
-}
 
 /**
  * 교육용 AI 연구 계산 카드 (계산 대상 B만).
@@ -58,7 +49,6 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
       <p className="hero-say">
         검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
       </p>
-      <AiNoticeLink />
       {unstable && <p className="sub" style={{ margin: "-4px 0 8px" }}>⚠ 지금 폐경 단계에서는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</p>}
       {details && (
         <details className="hero-more">
@@ -84,8 +74,6 @@ export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
       <p className="sub" style={{ margin: "0 0 8px" }}>건강검진 결과지의 LDL 콜레스테롤과 같은 검사의 중성지방(400 미만인지)이 있으면 돼요. 아래는 예시 화면이에요.</p>
       <div className="hero-num" aria-label={`예시 ${(SAMPLE_P * 100).toFixed(1)}%`}><b>{(SAMPLE_P * 100).toFixed(1)}</b><span>% · 예시</span></div>
       <p className="hero-say" style={{ fontSize: "var(--fs-sm)" }}>검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 (예시 값)</p>
-      {/* 예시 확률에도 고정 안내로 가는 링크를 붙인다 (MSG-018, BAN-D01) */}
-      <AiNoticeLink />
       <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} forecast={SAMPLE_FC} example yearAxis span={[SAMPLE.age, SAMPLE.age + SAMPLE_FC.length]} />
       <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: "var(--fs-base)", padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
       <p className="sub" style={{ margin: "8px 0 0" }}>검사 결과를 넣어도 연구 계산 조건(검사 당시 만 42~56세, LDL 160 mg/dL 미만, 중성지방 400 미만 확인 등)을 모두 맞춰야 결과가 나와요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>

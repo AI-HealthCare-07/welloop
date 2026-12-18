@@ -158,6 +158,5 @@
 /* 2026-12-17: 검진 결과 수정·추가 버튼 (카드 맨 아래, 가로 꽉) */
 .lr-edit { display: block; width: 100%; margin-top: 12px; font-size: var(--fs-base); }
 
-/* 2026-12-18 멘토링: 결과 카드의 고정 안내 대신 "AI 예측 안내 ›"(설정으로) */
-.ai-notice-link { display: inline-block; margin: 2px 0 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--accent); text-decoration: none; }
+/* 2026-12-18 멘토링: 설정 > AI 예측 안내 목록 */
 .ai-notice-list { margin: 6px 0 0; padding-left: 18px; list-style: disc; font-size: var(--fs-sm); line-height: 1.6; color: var(--muted); }
