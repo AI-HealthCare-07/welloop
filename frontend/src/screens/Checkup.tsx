@@ -564,7 +564,6 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
           <button type="button" className="ck-back" onClick={() => setStep("pick")}>‹ 다른 방법 고르기</button>
           <div className="card">
             <h2>지난 검사 값이 있어요</h2>
-            {/* 2026-12-18: 지난 값은 접어 두었다가 펼쳐서 본다 (이전 검사 기록과 같은 모양) */}
             {/* 2026-12-18: 지난 검사는 접어 두고, 펼치면 최신순 목록. 고칠 검사를 골라 그 값이 채워진 칸으로 */}
             <details className="ck-history ck-prev">
               <summary><b>지난 검사 값 보기</b> <span className="ck-history-n">{records.length}건</span></summary>
