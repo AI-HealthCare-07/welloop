@@ -142,12 +142,21 @@ export default function Challenges() {
       </div>
 
       <BpHoldCard />
-      <div className="choices">
-        <button className="ghost" onClick={() => nav("/challenges/pick")}>챌린지 고르기·바꾸기 →</button>
-        <button className="ghost" onClick={() => nav("/challenges/report-card")}>생활통지표 보기 →</button>
-        <button className="ghost" onClick={() => nav("/challenges/guide")}>챌린지 안내서 (근거·설명) →</button>
-        <button className="ghost" onClick={() => nav("/community")}>커뮤니티 (P2 준비 중) →</button>
-      </div>
+      {/* 2026-12-18: 색인 카드 모양 2×2 메뉴 */}
+      <nav className="cmenu" aria-label="챌린지 메뉴">
+        {[
+          { to: "/challenges/report-card", tone: "report", ic: "📒", t: "생활통지표", d: "한 주 실천 돌아보기" },
+          { to: "/challenges/marbles", tone: "marble", ic: <i className="mb glass" />, t: "구슬치기", d: "모은 구슬로 한 판" },
+          { to: "/challenges/pick", tone: "pick", ic: "🎯", t: "챌린지 고르기", d: "고르고 바꾸기" },
+          { to: "/challenges/guide", tone: "guide", ic: "📖", t: "챌린지 안내서", d: "근거와 설명" },
+        ].map((m) => (
+          <button key={m.to} className={`cmenu-card ${m.tone}`} onClick={() => nav(m.to)}>
+            <span className="cmenu-ic" aria-hidden>{m.ic}</span>
+            <b>{m.t}</b>
+            <span className="cmenu-d">{m.d}</span>
+          </button>
+        ))}
+      </nav>
     </>
   );
 }
@@ -196,7 +205,7 @@ function PouchSvg({ kind, count }: { kind: Kind; count: number }) {
 /** 구슬 주머니 (설계서 6.6). 숫자는 지금 주머니에 있는 구슬(구슬치기에 쓴 만큼 빠짐). framed면 교실 액자 안에 들어가므로 카드 틀을 두지 않는다. */
 export function MarbleBag({ title = "구슬 주머니", note = "실천하면 모여요", framed = false }: { title?: string; note?: string; framed?: boolean }) {
   const { server } = useApp();
-  const m = useMarblePocket(); // 서버 모드: GET /marbles − 구슬치기에 쓴 구슬 (커뮤니티 구슬치기와 같은 값)
+  const m = useMarblePocket(); // 서버 모드: GET /marbles − 구슬치기에 쓴 구슬 (구슬치기 화면과 같은 값)
   const cap = server.marbles?.today_glass_status.daily_limit ?? glassDailyCap();
   const items: { kind: Kind; name: string; desc: string }[] = [
     { kind: "glass", name: "유리구슬", desc: `게임 한 판마다 · 하루 ${cap}개까지` },
