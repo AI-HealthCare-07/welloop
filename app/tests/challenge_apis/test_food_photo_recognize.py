@@ -170,6 +170,30 @@ class TestSuggestItems:
     def test_bean_sprouts_are_vegetable_not_legume(self) -> None:
         assert suggest_items(["콩나물무침"]) == [("DIT-04", ["콩나물무침"])]
 
+    def test_look_alike_names_are_not_suggested(self) -> None:
+        # #238 도엽님 리뷰: 글자만 겹치는 음식
+        for name in (
+            "김치볶음밥",
+            "김치전",
+            "참치김밥",
+            "참치마요 삼각김밥",
+            "참치김치찌개",
+            "보리차",
+            "쌈장",
+            "비빔밥",
+        ):
+            assert suggest_items([name]) == [], name
+        assert suggest_items(["보리굴비"]) == [("DIT-01", ["보리굴비"])]  # 생선, 잡곡 아님
+
+    def test_real_dishes_still_suggested(self) -> None:
+        result = dict(suggest_items(["보리밥", "참치회", "상추쌈", "고등어 구이", "현미밥"]))
+        assert result == {
+            "DIT-01": ["참치회", "고등어 구이"],
+            "DIT-03": ["보리밥", "현미밥"],
+            "DIT-04": ["상추쌈"],
+            "DIT-05": ["참치회", "고등어 구이"],
+        }
+
 
 # ---------------------------------------------------------------- API
 

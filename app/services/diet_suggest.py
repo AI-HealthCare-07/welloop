@@ -25,25 +25,73 @@ VEGETABLE = (
 )  # fmt: skip
 
 
+# 글자 포함만으로는 엇나가는 경우를 끝말·가공식품 단어로 거른다 (#238 도엽님 리뷰)
 SOUP_ENDINGS = ("찌개", "국", "탕", "전골")  # 김치찌개·미역국은 채소 "반찬"으로 세지 않는다
+# 채소가 들어가도 반찬이 아닌 것: 밥·전·면·떡·빵 요리, 음료, 양념 (김치볶음밥·김치전·쌈장)
+NOT_SIDE_ENDINGS = (
+    *SOUP_ENDINGS,
+    "밥",
+    "죽",
+    "전",
+    "부침개",
+    "김밥",
+    "면",
+    "국수",
+    "만두",
+    "떡",
+    "빵",
+    "차",
+    "장",
+    "소스",
+    "주스",
+)
+DRINK_ENDINGS = ("차", "음료", "라떼", "주스", "식혜", "우유")  # 보리차는 잡곡 끼니가 아니다
+FISH_PROCESSED = (
+    "김밥",
+    "마요",
+    "통조림",
+    "캔",
+    "어묵",
+    "맛살",
+    "볶음밥",
+)  # 참치김밥·참치마요는 생선 끼니로 보지 않는다
+TUNA_DISHES = ("회", "구이", "스테이크", "뱃살")  # 참치는 대부분 통조림이라 이런 요리일 때만 생선으로 본다
 
 
 def _has(name: str, words: tuple[str, ...]) -> bool:
     return any(w in name for w in words)
 
 
+def _is_fish(name: str, kinds: tuple[str, ...]) -> bool:
+    if not _has(name, kinds) or _has(name, FISH_PROCESSED):
+        return False
+    if "참치" in name and not any(w in name for w in kinds if w != "참치"):
+        return name == "참치" or _has(name, TUNA_DISHES)
+    return True
+
+
+def _is_whole_grain(name: str) -> bool:
+    # 보리굴비(생선)·보리차(음료)처럼 곡물 이름이 앞에 붙은 다른 음식은 뺀다
+    return _has(name, WHOLE_GRAIN) and not _has(name, FISH_BLUE + FISH_OTHER) and not name.endswith(DRINK_ENDINGS)
+
+
 def _is_vegetable_side(name: str) -> bool:
-    return _has(name, VEGETABLE) and not name.endswith(SOUP_ENDINGS)
+    return _has(name, VEGETABLE) and not name.endswith(NOT_SIDE_ENDINGS)
 
 
 def suggest_items(food_names: list[str]) -> list[tuple[str, list[str]]]:
-    """[(항목 코드, 근거 음식명들)] — 코드 순서(DIT-01→05)."""
-    fatty = any(_has(n, FATTY_MEAT) for n in food_names)
+    """[(항목 코드, 근거 음식명들)] — 코드 순서(DIT-01→05). 띄어쓰기는 무시하고 본다."""
+    names = [(n, "".join(n.split())) for n in food_names]
+    fatty = any(_has(c, FATTY_MEAT) for _, c in names)
+
+    def protein(c: str) -> bool:
+        return _is_fish(c, FISH_BLUE + FISH_OTHER) or _has(c, LEGUME + LEAN_MEAT)
+
     rules: list[tuple[str, list[str]]] = [
         # DIT-01: 기름진 고기 대신 살코기·생선·콩. 같은 끼니에 기름진 고기가 있으면 "대신"이 아니므로 제안하지 않는다
-        ("DIT-01", [] if fatty else [n for n in food_names if _has(n, FISH_BLUE + FISH_OTHER + LEGUME + LEAN_MEAT)]),
-        ("DIT-03", [n for n in food_names if _has(n, WHOLE_GRAIN)]),
-        ("DIT-04", [n for n in food_names if _is_vegetable_side(n)]),
-        ("DIT-05", [n for n in food_names if _has(n, FISH_BLUE)]),
+        ("DIT-01", [] if fatty else [n for n, c in names if protein(c)]),
+        ("DIT-03", [n for n, c in names if _is_whole_grain(c)]),
+        ("DIT-04", [n for n, c in names if _is_vegetable_side(c)]),
+        ("DIT-05", [n for n, c in names if _is_fish(c, FISH_BLUE)]),
     ]
     return [(code, basis) for code, basis in rules if basis]
