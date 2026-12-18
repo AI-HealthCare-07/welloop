@@ -409,18 +409,29 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
   const { assessment, setAssessment, live, sv, server } = useApp();
   const req = useAsync();
   const [saved, setSaved] = useState<string | null>(null);
-  const [step, setStep] = useState<"pick" | "guide" | "form" | "confirm">("pick");
+  const [step, setStep] = useState<"pick" | "guide" | "direct" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
   const [source, setSource] = useState<"DIRECT" | "OCR_CONFIRMED">("DIRECT");
-  const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(assessment.checkup));
+  const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(null));
   const [ack, setAck] = useState(false);
   const [tried, setTried] = useState(false);
   const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setAck(false); };
   const v = validateDraft(draft, assessment.checkup?.exam_date ?? null, assessment.height_cm);
   const up = useCheckupUpload(
     (r) => { setDraft(r.draft); setNote(r.note); setSource(r.source); setTried(false); setStep("form"); window.scrollTo(0, 0); },
-    () => { setSource("DIRECT"); setStep("form"); },
+    () => startDirect(),
   );
+  const prev = assessment.checkup; // 지난(가장 최근) 검사
+  /** 직접 적기: 지난 검사가 있으면 새로 넣을지·지난 값을 고칠지 먼저 묻고, 없으면 빈 칸으로 (2026-12-18 명석님과 결정) */
+  const startDirect = () => {
+    setSource("DIRECT");
+    setNote(null);
+    setTried(false);
+    if (prev) { setStep("direct"); window.scrollTo(0, 0); return; }
+    setDraft(toDraft(null));
+    setStep("form");
+  };
+  const openForm = (fill: boolean) => { setDraft(toDraft(fill ? prev : null)); setStep("form"); window.scrollTo(0, 0); };
   // 초기 평가: 방법 카드 첫 화면이 아니면(조회 안내·동의·PDF 비밀번호·입력 칸·확인) 알려서 아래 "이전"을 숨기게 한다 (#233 리뷰)
   const inner = step !== "pick" || up.stage !== "idle";
   const onInnerChange = onboarding?.onInnerChange;
@@ -474,7 +485,7 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
           <div className="ck-methods">
             {/* 2026-12-17: 동의 여부와 상관없이 같은 카드. 동의 전이면 동의 화면을 거쳐 그 자리에서 바로 파일을 고른다 */}
             {up.cards}
-            <DirectMethodCard onClick={() => { setSource("DIRECT"); setStep("form"); }} />
+            <DirectMethodCard onClick={startDirect} />
           </div>
           {onboarding && (
             <>
@@ -509,6 +520,23 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
             </details>
           )}
           <StoreScope />
+        </>
+      )}
+
+      {step === "direct" && prev && (
+        <>
+          <button type="button" className="ck-back" onClick={() => setStep("pick")}>‹ 다른 방법 고르기</button>
+          <div className="card">
+            <h2>지난 검사 값이 있어요</h2>
+            <p className="sub" style={{ margin: "0 0 12px" }}>
+              {prev.exam_date ?? "검사일 미입력"} 검사 · LDL 콜레스테롤 {prev.ldl ?? "-"} mg/dL · 중성지방 {TG_LABEL[prev.tg_status]}
+            </p>
+            <div style={{ display: "grid", gap: 10 }}>
+              <button className="primary" onClick={() => openForm(false)}>새 검사 결과 넣기</button>
+              <button className="ghost" onClick={() => openForm(true)}>지난 값 불러와서 고치기</button>
+            </div>
+            <p className="sub" style={{ margin: "10px 2px 0" }}>새 검사는 빈 칸에서 시작해요. 검사일이 같으면 지난 기록을 고치고, 다르면 새 기록으로 쌓여요.</p>
+          </div>
         </>
       )}
 
