@@ -185,6 +185,26 @@ class TestSuggestItems:
             assert suggest_items([name]) == [], name
         assert suggest_items(["보리굴비"]) == [("DIT-01", ["보리굴비"])]  # 생선, 잡곡 아님
 
+    def test_meat_dishes_and_fried_fish(self) -> None:
+        # #238 은지님 리뷰 표
+        table = {
+            "보쌈": {},
+            "돼지김치찜": {},
+            "버섯불고기": {},
+            "김치찜": {"DIT-04"},
+            "가지찜": {"DIT-04"},
+            "호박찜": {"DIT-04"},
+            "묵은지찜": {"DIT-04"},
+            "꽈리고추찜": {"DIT-04"},
+            "닭가슴살 샐러드": {"DIT-01", "DIT-04"},
+            "생선가스": {},
+            "고등어튀김": {"DIT-05"},
+            "콩밥": {"DIT-03"},
+            "계란말이": {},
+        }
+        for name, codes in table.items():
+            assert {c for c, _ in suggest_items([name])} == set(codes), name
+
     def test_real_dishes_still_suggested(self) -> None:
         result = dict(suggest_items(["보리밥", "참치회", "상추쌈", "고등어 구이", "현미밥"]))
         assert result == {
