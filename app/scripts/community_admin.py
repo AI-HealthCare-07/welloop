@@ -78,8 +78,10 @@ async def list_reports() -> list[dict[str, object]]:
 async def unhide(kind: Kind, target_id: int) -> bool:
     """숨김을 풀고 그 대상의 신고를 처리됨으로 둔다 (안 그러면 다음 신고 한 건에 바로 다시 숨겨진다)."""
     model = CommunityPost if kind == "post" else CommunityComment
-    if not await model.filter(id=target_id).update(is_hidden=False):
+    # update() 반환값은 MySQL에서 실제로 바뀐 행 수라, 이미 안 숨겨진 대상(신고 1~2건)이면 0이 된다
+    if not await model.exists(id=target_id):
         return False
+    await model.filter(id=target_id).update(is_hidden=False)
     await CommunityReport.filter(resolved_at=None, **{f"{kind}_id": target_id}).update(
         resolved_at=datetime.now(config.TIMEZONE)
     )

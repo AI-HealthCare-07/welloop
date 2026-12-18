@@ -36,6 +36,16 @@ class TestCommunityAdmin(TestCase):
         assert not await CommunityPost.exists(id=post.id)
         assert not await admin.unhide("post", post.id)
 
+    async def test_unhide_not_hidden_resolves_reports(self):
+        # 신고 1~2건으로 아직 안 숨겨진 글도 "문제없음"으로 신고를 처리할 수 있어야 한다
+        a = await user("adm_n@example.com", "코스모스")
+        post = await CommunityPost.create(user=a, topic=CommunityTopic.FREE, title="t", content="본문")
+        r = await user("adm_nr@example.com", None)
+        await CommunityReport.create(reporter=r, post=post, reason=ReportReason.AD)
+
+        assert await admin.unhide("post", post.id)
+        assert await CommunityReport.filter(post_id=post.id, resolved_at=None).count() == 0
+
     async def test_seed_demo_skips_no_nickname_and_is_idempotent(self):
         await user("seed_a@example.com", "민들레")
         await user("seed_b@example.com", "개나리")
