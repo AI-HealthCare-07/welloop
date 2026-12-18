@@ -9,7 +9,7 @@
 import type { ReactNode } from "react";
 import { LdlTrajectory } from "./ldlTrajectory";
 import type { Stage } from "../logic/demoPredict";
-import { FORECAST_VERSION, forecastLdl } from "../logic/ldlForecast";
+import { forecastLdl } from "../logic/ldlForecast";
 
 export function FutureCard({ age, stage, ldl, example = false, risk }: {
   /** LDL-C 검사 당시 만 나이 */
@@ -30,10 +30,12 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
     <div className={`card fu${example ? " fu-example" : ""}`}>
       {/* 제목 크기는 '내 검사 결과'(lr-title)와 같게 (2026-12-17) */}
       <h2 className="lr-title">내 LDL 콜레스테롤, 검사일부터 {years}년</h2>
-      {/* 2026-12-17 오늘 화면 간소화: 그래프를 바로 보이게 부제는 예시 표시만 남기고, 모델 설명은 '주의 안내 ›' 안으로 */}
+      {/* 2026-12-17 오늘 화면 간소화: 그래프를 바로 보이게 부제는 예시 표시만 남긴다. 모델 설명은 설정 > AI 예측 안내 (2026-12-18) */}
       {example && <p className="sub" style={{ margin: 0 }}>예시 화면 · 실제 계산 아님</p>}
 
       <LdlTrajectory points={[{ age, ldl }]} forecast={rows} example={example} yearAxis span={[age, end.age]} />
+      {/* 연구 모델 그림임을 알 수 있게 3년 숫자 카드와 같은 한 줄, 그래프 바로 밑·값 상자 위 (#246 도엽님 리뷰) */}
+      <p className="hero-note" style={{ margin: "4px 0 8px" }}>연구용 참고값 · 진단 아님</p>
       {/* 출발 값·3년 뒤 평균 흐름 값은 작은 글씨 한 줄로만 (DR-031). 2026-12-17 간소화: 나이를 빼 짧게.
           화살표(→)는 내 값이 그렇게 된다는 뜻으로 읽힐 수 있어 쓰지 않고, 범례와 같은 "비슷한 사람들 평균"으로 적는다 */}
       {/* 2026-12-17: 값 한 줄과 고정 안내를 네모 칸 하나에. 붉은색은 건강관리 안내의 주의 항목 몫이라, 이 상자는 시인성용 주황(warn)으로 */}
@@ -43,14 +45,7 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
             검사 때 {ldl} · 비슷한 사람들 {years}년 뒤 평균 약 {end.ldl} mg/dL
           </p>
 
-          {/* 평균 흐름 고정 안내(설계서 6.2, DR-031): 핵심 한 줄은 늘 보이고 나머지는 '주의 안내 ›' 안에 (2026-12-16 시안 B와 함께) */}
-          <details className="warn-fold">
-            <summary>평균적인 흐름이라 개인별로 크게 다를 수 있어요 · 한국인 검증 아님 · <b>주의 안내 ›</b></summary>
-            <div className="warn-fold-body">
-              검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름(연구 모델)이에요 · 띠는 참고 범위라 실제 값은 벗어날 수 있어요 · 미국 여성 자료(SWAN)로 만든 탐색 모델이에요 · 한국인 검증 아님
-              <small>모델 {FORECAST_VERSION}</small>
-            </div>
-          </details>
+          {/* 평균 흐름 고정 안내(DR-031 ③)는 2026-12-18 멘토링으로 설정 > AI 예측 안내로 옮겼다 */}
         </div>
       </div>
 

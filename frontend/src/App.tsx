@@ -14,7 +14,7 @@ import Records from "./screens/Records";
 import Community from "./screens/Community";
 import MyHealth from "./screens/MyHealth";
 import DemoMode from "./screens/DemoMode";
-import { Login, Notifications, OAuthCallback, Settings } from "./screens/Account";
+import { AiNoticePage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings } from "./screens/Account";
 import { CheckupInput, Report } from "./screens/Checkup";
 import { RequireActive, RestrictedRecords } from "./screens/Restricted";
 
@@ -77,6 +77,8 @@ export default function App() {
         <Route path="/report" element={<RequireActive name="건강관리 리포트"><RequireHealthConsent name="건강관리 리포트"><Report /></RequireHealthConsent></RequireActive>} />
         <Route path="/notifications" element={<RequireActive name="알림"><Notifications /></RequireActive>} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/settings/ai-notice" element={<AiNoticePage />} />
+        <Route path="/settings/checkup-basis" element={<CheckupBasisPage />} />
         <Route path="/emergency" element={<Emergency />} />
       </Route>
       {/* 교육용 시연 모드: 실제 서비스 화면과 분리 (REQ-PRED-014) */}

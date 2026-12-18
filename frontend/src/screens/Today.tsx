@@ -17,6 +17,7 @@ import { CalcChecklist } from "../components/todayViz";
 import { ResultHero, ResultPreview } from "../components/resultHero";
 import { LdlTrajectory } from "../components/ldlTrajectory";
 import { FutureCard } from "../components/futureCard";
+import { NoticeLinks } from "../components/noticeLinks";
 import { canForecast } from "../logic/ldlForecast";
 import { overallWeekRate } from "../logic/notiStreak";
 import { todayKey, weekKeys } from "../logic/dates";
@@ -67,13 +68,12 @@ export default function Today() {
     const showCalc = !!j && j.branch === "B" && PREDICTION_ENABLED && !j.predictionDisabled && !j.failed && j.result?.probability != null;
     // 검사일부터 3년 카드 (2026-12-11, 3년은 #178 권고안): 연구 계산 대상(B)이고 예측 모델 학습 범위 안일 때만. 그래프는 이 카드로 옮기고 검사 결과 카드는 같은 나이 점 100개로
     const showFuture = showCalc && heroOk && canForecast(ageAtExam, j!.stage, c!.ldl!);
-    // 3년 확률 카드 (unified-pct-v0.2-candidate). 화면의 위험 숫자는 이것 하나다 (#178 병행 규칙 1). 고정 안내(MSG-018)가 늘 함께 나온다.
+    // 3년 확률 카드 (unified-pct-v0.2-candidate). 화면의 위험 숫자는 이것 하나다 (#178 병행 규칙 1).
+    // 숫자 밑 "연구용 참고값 · 진단 아님" 한 줄이 늘 함께 나오고, 나머지 MSG-018은 맨 밑 바로가기 → 설정 > AI 예측 안내 (2026-12-18, #246).
     const riskHero = (embedded: boolean) => (
       <ResultHero
         embedded={embedded}
         probability={j!.result!.probability!}
-        examDate={j!.examDate}
-        modelVersion={j!.result!.modelVersion}
         unstable={j!.stage === "late" || j!.stage === "post"}
         details={<ResearchCalcCard embedded r={j!.result!} stage={j!.stage} examDate={j!.examDate} age={j!.age} onReport={() => nav("/report")} />}
       />
@@ -123,6 +123,12 @@ export default function Today() {
         {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
         {guidance.length > 0 && <GuidanceCard items={guidance} />}
         <EmergencyInfoCard />
+        {/* 맨 밑: 숫자·그래프·비교 기준 설명 바로가기 (#246 리뷰, 카드 안 링크 대신 한곳에 모음). 카드 없이 작은 글자, 보이는 카드에 맞는 것만 */}
+        <NoticeLinks
+          ai={showCalc || showFuture || (assessment.consent_health_data && !hasLdl && previewOk)}
+          basis={hasLdl}
+          footer
+        />
       </>
     );
   }
