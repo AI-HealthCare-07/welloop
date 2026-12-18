@@ -545,12 +545,12 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
                       <span>{[r.waist_cm != null ? `허리둘레 ${r.waist_cm} cm` : null, r.sbp != null && r.dbp != null ? `혈압 ${r.sbp}/${r.dbp} mmHg` : null].filter(Boolean).join(" · ")}</span>
                     )}
                   </div>
-                  <button type="button" className="ghost ck-prev-edit" onClick={() => openForm(r)} aria-label={`${r.exam_date ?? "검사일 미입력"} 검사 고치기`}>고치기</button>
+                  <button type="button" className="ghost ck-prev-edit" onClick={() => openForm(r)} aria-label={`${r.exam_date ?? "검사일 미입력"} 검사 수정하기`}>수정하기</button>
                 </div>
               ))}
             </details>
             <button className="primary" style={{ width: "100%" }} onClick={() => openForm(null)}>새 검사 결과 넣기</button>
-            <p className="sub" style={{ margin: "10px 2px 0" }}>새 검사는 빈 칸에서 시작해요. 지난 값을 고치려면 위에서 고칠 검사를 골라요. 검사일이 같으면 그 기록을 고치고, 다르면 새 기록으로 쌓여요.</p>
+            <p className="sub" style={{ margin: "10px 2px 0" }}>새 검사는 빈 칸에서 시작해요. 지난 값을 수정하려면 위에서 수정할 검사를 골라요. 검사일이 같으면 그 기록을 고치고, 다르면 새 기록으로 쌓여요.</p>
           </div>
         </>
       )}
