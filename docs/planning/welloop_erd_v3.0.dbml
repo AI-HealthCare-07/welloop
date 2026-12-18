@@ -278,6 +278,7 @@
 // 3. 분석 결과는 저장하지 않고 조회할 때 계산(TBD-036 ⑥ ERD 의견). 성별·나이는 users.sex·birth_date 재사용, 섭취기준 값은 코드 상수
 // 4. 메모 수정: meal_logs.feedback_content·meal_items Note의 "영양소 수치·영양성분 컬럼 없음" 문구
 // 5. API 리뷰 요청(ERD에 반영하지 않음): API 05 51-1·52 disclaimer와 영양소 분석 응답 구조, meal_items 요청에 food_id(사진 분류·검색 결과 선택)
+// 6. PR #236 리뷰: foods.data_version 메모를 "지금 값이 어느 자료인지"로 좁힘(자료 갱신은 food_code 기준 수정), meal_logs.input_source 메모 "사진 인식" → "사진 분류"(#234 용어)
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -1190,7 +1191,7 @@ Table meal_logs {
   eaten_at timestamp [not null, note: '실제 섭취 일시 — 현재 시각 기본값, 수정 가능 (REQ-FOOD-002, IN-084, API eaten_at). 신규 과거 기록은 최근 7일 이내']
   meal_date date [not null, note: 'eaten_at의 한국 시간 날짜 (조회용)']
   meal_type Meal_type [not null, note: '식사 구분 (IN-084)']
-  input_source Diet_input_source [not null, note: '직접 입력 / 사진 인식 후 확인 (IN-081)']
+  input_source Diet_input_source [not null, note: '직접 입력 / 사진 분류 후 확인 (IN-081)']
   feedback_content text [note: '일반 식습관 참고 안내 (API 52·53) — 금지어 검사 통과 문구만 저장. 칼로리·식사 등급 없음 (REQ-FOOD-001, SR-018). 영양소 분석 결과·부족 영양소 피드백(REQ-FOOD-004·005, #234 제안)은 여기 저장하지 않고 조회할 때 계산 (TBD-036 ⑥)']
   created_at timestamp [not null]
   updated_at timestamp [not null]
@@ -1228,7 +1229,7 @@ Table foods {
   saturated_fat_g decimal(6,1) [note: '포화지방산 (과다 확인 안)']
   sodium_mg decimal(7,1) [note: '나트륨 (과다 확인 안)']
   cholesterol_mg decimal(6,1) [note: '콜레스테롤 (과다 확인 안)']
-  data_version varchar(20) [not null, note: '자료 수정일·버전 — 자료를 다시 넣으면 지난 분석값이 달라질 수 있어 어느 자료로 계산했는지 추적']
+  data_version varchar(20) [not null, note: '자료 수정일·버전 — 지금 값이 어느 자료인지 표시. 기록이 참조한 행은 지울 수 없어(restrict) 새 자료는 food_code 기준으로 값을 고쳐 넣고, 지난 기록이 예전 값으로 어떻게 계산됐는지는 남기지 않음(결과 미저장, TBD-036 ⑥). 자료에서 빠진 음식 처리는 구현 때 정함']
 
   indexes {
     (id) [pk]
