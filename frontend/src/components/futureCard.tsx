@@ -30,7 +30,7 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
     <div className={`card fu${example ? " fu-example" : ""}`}>
       {/* 제목 크기는 '내 검사 결과'(lr-title)와 같게 (2026-12-17) */}
       <h2 className="lr-title">내 LDL 콜레스테롤, 검사일부터 {years}년</h2>
-      {/* 2026-12-17 오늘 화면 간소화: 그래프를 바로 보이게 부제는 예시 표시만 남기고, 모델 설명은 '주의 안내 ›' 안으로 */}
+      {/* 2026-12-17 오늘 화면 간소화: 그래프를 바로 보이게 부제는 예시 표시만 남긴다. 모델 설명은 설정 > AI 예측 안내 (2026-12-18) */}
       {example && <p className="sub" style={{ margin: 0 }}>예시 화면 · 실제 계산 아님</p>}
 
       <LdlTrajectory points={[{ age, ldl }]} forecast={rows} example={example} yearAxis span={[age, end.age]} />
@@ -46,6 +46,8 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
           {/* 평균 흐름 고정 안내(DR-031 ③)는 2026-12-18 멘토링으로 설정 > AI 예측 안내로 옮겼다 */}
         </div>
       </div>
+      {/* 연구 모델 그림임을 알 수 있게 3년 숫자 카드와 같은 한 줄 (#246 도엽님 리뷰) */}
+      <p className="hero-note" style={{ margin: "8px 0 0" }}>연구용 참고값 · 진단 아님</p>
 
       {risk && <div className="fu-risk">{risk}</div>}
     </div>
