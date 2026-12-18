@@ -39,19 +39,21 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
   return (
     <div className={embedded ? undefined : "card"}>
       {!embedded && <h2 style={{ marginBottom: 4 }}>교육용 AI 연구 계산 ({r.horizonYears}년)</h2>}
-      {embedded ? (
-        <p className="sub" style={{ margin: "0 0 6px" }}>계산에 사용된 정보</p>
-      ) : (
+      {/* 2026-12-18 멘토링: 오늘 화면(embedded)에서는 "계산에 사용된 정보" 목록을 빼고 설정 > AI 예측 안내에서 설명한다.
+          입력 세 가지의 이름은 아래 "무엇이 계산값을 움직였나요?"(REQ-PRED-009)에 그대로 있다 */}
+      {!embedded && (
         <p className="sub" style={{ margin: "0 0 6px" }}>
           검사일 {examDate ?? "-"}부터 3년 안에 <b>LDL-C 160 mg/dL 이상 또는 지질강하제 시작</b>이 나타날 가능성을
           미국 SWAN 자료로 만든 연구 모델이 계산한 값이에요. 모델에 넣은 값은 세 가지예요.
         </p>
       )}
+      {!embedded && (
       <ul className="sub" style={{ margin: "0 0 10px", paddingLeft: 18, lineHeight: 1.6 }}>
         <li><b>LDL-C 백분위</b>: 검사 당시 같은 나이 한국 여성 중 내 위치</li>
         <li><b>검사 당시 나이</b>: 만 {age ?? "-"}세</li>
         <li><b>현재 폐경 단계</b>: 문진으로 본 {STAGE_KO[stage]} (진단 아님)</li>
       </ul>
+      )}
 
       {/* 중립 막대: 0~100%, 구간·색 구분 없음 */}
       {!embedded && <>

@@ -13,7 +13,8 @@ import { isValidBirth } from "../logic/dates";
 import { DateDigitsInput } from "../components/dateDigitsInput";
 import { startSocialLogin, takeOAuthState, type SocialProvider } from "../api/auth";
 import { WHY_NOTICE } from "../components/resultHero";
-import { PREDICT_VERSION } from "../logic/demoPredict";
+import { PREDICT_VERSION, pctCitation } from "../logic/demoPredict";
+import { GUIDE_SRC } from "../components/ldlResultCard";
 import { FORECAST_VERSION } from "../logic/ldlForecast";
 
 // 탈퇴 완료처럼 로그인 화면으로 돌아가며 한 번만 보여 줄 안내 (세션이 비워진 뒤라 상태 대신 sessionStorage에 둔다)
@@ -350,6 +351,16 @@ export function Settings() {
         {/* MSG-018 항목 전부 (REQ-PRED-006, 2026-12-18 개정: 결과 카드 대신 여기에 모아 보여 준다) */}
         <details className="ck-history" open={aiOpen}>
           <summary><b>3년 가능성 숫자 (교육용 AI 연구 계산)</b></summary>
+          {/* 오늘 화면 "계산에 사용된 정보"를 옮겨 왔다 (2026-12-18 멘토링). 내 값은 오늘 화면 "자세히 보기"의 "무엇이 계산값을 움직였나요?"에서 */}
+          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
+            LDL 콜레스테롤 검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성을, 아래 세 가지 정보로 계산해요.
+          </p>
+          <ul className="plain ai-notice-list">
+            <li><b>LDL-C 백분위</b>: 검사 당시 같은 나이 한국 여성 중 내 LDL이 어디쯤인지</li>
+            <li><b>검사 당시 나이</b>: 검사를 받은 날의 만 나이</li>
+            <li><b>현재 폐경 단계</b>: 문진 답으로 본 지금의 단계 (진단 아님)</li>
+          </ul>
+          <p className="sub" style={{ margin: "10px 0 0" }}><b>이 숫자를 볼 때 알아 둘 점</b></p>
           <ul className="plain ai-notice-list">
             <li>연구용 참고값이에요. 진단이 아니고, 예방 효과를 뜻하지도 않아요.</li>
             <li>검증되지 않은 연구용 모델이 계산한 값이라 실제보다 높게 나올 수 있어요.</li>
@@ -368,6 +379,25 @@ export function Settings() {
             <li>미국 여성 추적 자료(SWAN)로 만든 탐색 모델이고, 한국인 자료로는 검증하지 않았어요.</li>
             <li>모델 {FORECAST_VERSION}</li>
           </ul>
+        </details>
+      </div>
+      {/* 오늘 화면 '내 검사 결과 > 자세히 보기'의 출처·기준 설명을 옮겨 왔다 (2026-12-18 멘토링). AI 모델이 아닌 공개 자료·진료지침 */}
+      <div className="card" id="checkup-basis">
+        <h2>검사 결과 비교 기준</h2>
+        <details className="ck-history">
+          <summary><b>같은 나이 비교 (점 100개)</b></summary>
+          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
+            내 LDL을 검사 당시 같은 나이 한국 여성 100명과 견줘 본 그림이에요. AI 모델이 아니라 공개 통계로 만든 표를 썼어요.
+            정상·비정상을 판단하는 기준은 아니에요.
+          </p>
+          <p className="sub" style={{ margin: "6px 0 0" }}>출처: {pctCitation}</p>
+        </details>
+        <details className="ck-history">
+          <summary><b>LDL 160·190 상담 안내 기준</b></summary>
+          <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
+            LDL이 160 mg/dL 이상이면 상담을, 190 mg/dL 이상이면 진료를 권하는 기준이에요. 진단이 아니고, 관리 목표는 의료진과 정해요.
+          </p>
+          <p className="sub" style={{ margin: "6px 0 0" }}>출처: {GUIDE_SRC}</p>
         </details>
       </div>
       <div className="choices">
