@@ -7,7 +7,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import ORJSONResponse as Response
 from fastapi.responses import Response as EmptyResponse
 from pydantic import BaseModel
@@ -33,13 +33,20 @@ from app.dtos.challenge import (
     TransitionRequest,
     TransitionResponse,
 )
-from app.dtos.challenge_diet import DietCreateRequest, DietListResponse, DietResponse, DietUpdateRequest
+from app.dtos.challenge_diet import (
+    DietCreateRequest,
+    DietListResponse,
+    DietResponse,
+    DietUpdateRequest,
+    PhotoRecognizeResponse,
+)
 from app.models.challenges import MealType
 from app.models.users import User
 from app.services.challenge_activity import ActivityLogService
 from app.services.challenge_diet import DietService
 from app.services.challenge_gamification import GamificationService
 from app.services.challenge_service import ChallengeService
+from app.services.food_recognition import recognize_food_photo
 
 challenge_router = APIRouter(tags=["challenge"])
 
@@ -181,11 +188,36 @@ async def get_marbles(
 # ── 51-1~53-2 식단 기록 (REQ-FOOD-002) ──
 
 
-@challenge_router.post("/diet-analyses/photo-recognize", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def photo_recognize(user: CurrentUser) -> Response:
-    """식단 사진 인식은 준비 중 (REQ-FOOD-001 P1, SR-041 검토 전). 사진을 받거나 저장하지 않는다."""
-    DietService.photo_recognize_not_ready()
-    raise AssertionError("unreachable")
+PHOTO_RECOGNIZE_REQUEST_BODY = {  # 문서용 스키마. 실제 수신은 동의 확인 뒤 Request 스트림을 메모리로만 읽는다
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["image"],
+                    "properties": {
+                        "image": {"type": "string", "format": "binary", "description": "JPG·PNG·WebP 사진(최대 10MB)."}
+                    },
+                }
+            }
+        },
+    }
+}
+
+
+@challenge_router.post(
+    "/diet-analyses/photo-recognize",
+    response_model=PhotoRecognizeResponse,
+    openapi_extra=PHOTO_RECOGNIZE_REQUEST_BODY,
+)
+async def photo_recognize(user: CurrentUser, request: Request) -> Response:
+    """식단 사진에서 음식 이름 후보만 찾는다 (미저장, REQ-FOOD-001·003).
+
+    사진은 메타데이터를 지운 뒤 외부 인식에 한 번 보내고 바로 버린다. 결과는 확인 화면을 채우는 초안이고,
+    저장은 사용자가 확인한 뒤 52번(input_source=PHOTO_CONFIRMED)으로 한다. 서버에 키가 없으면 501(직접 입력 안내).
+    """
+    return _ok(await recognize_food_photo(user, request))
 
 
 @challenge_router.post("/diet-analyses", response_model=DietResponse, status_code=status.HTTP_201_CREATED)

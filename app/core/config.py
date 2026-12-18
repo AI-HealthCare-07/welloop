@@ -49,6 +49,12 @@ class Config(BaseSettings):
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 14 * 24 * 60
     JWT_LEEWAY: int = 5
 
+    # 식단 사진 음식명 인식 (API 51-1, REQ-FOOD-001). 키가 비어 있으면 51-1은 501(직접 입력 안내)이다.
+    # 키는 서버 환경변수(envs/.env)에만 둔다. 코드·프론트·레포에 넣지 않는다.
+    OPENAI_API_KEY: str = ""
+    FOOD_VISION_MODEL: str = "gpt-4.1-mini"
+    FOOD_VISION_TIMEOUT_SECONDS: float = 20.0
+
     @model_validator(mode="after")
     def validate_prod_settings(self) -> "Config":
         # 운영에서 예시 값·로컬 기본값이 남아 있으면 서버를 띄우지 않아요. 문제를 한 번에 모두 알려줘요.

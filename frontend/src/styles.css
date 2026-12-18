@@ -399,3 +399,16 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
   .print-area .ledger { font-size: 11pt; }
   .print-area .ledger td { border-bottom-color: #bbb; padding: 6px 4px; }
 }
+
+/* 식단 사진 확인 (DietCheck · foodPhoto.tsx, API 51-1) */
+.photo-preview { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; }
+.photo-sub { font-size: var(--fs-sm, 1rem); margin: 12px 0 4px; }
+.chip.food { font-size: var(--fs-sm, 1rem); padding: 6px 12px; min-height: 40px; }
+.chip.food.unsure { background: #fff3d6; color: #8a5a00; outline: 1.5px dashed #d9a23a; }
+.unsure-box { background: #fff7e3; }
+.unsure-box .chip { min-height: 36px; padding: 5px 12px; }
+.suggest-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line, #eee); cursor: pointer; }
+.suggest-row input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--accent); }
+.suggest-row .t { display: block; font-weight: 600; }
+.suggest-row .d { display: block; font-size: var(--fs-xs); color: var(--muted); }
+.upload.is-busy { opacity: .7; pointer-events: none; }

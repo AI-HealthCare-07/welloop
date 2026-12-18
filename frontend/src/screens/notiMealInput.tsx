@@ -14,7 +14,8 @@ const mealLabels: Record<MealEntry["meal"], string> = { BREAKFAST: "아침", LUN
 const pad = (n: number) => String(n).padStart(2, "0");
 const nowLocal = () => { const d = new Date(); return `${toKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
-export function MealInput() {
+/** prefill: 사진에서 확인한 음식 이름(51-1). key가 바뀔 때마다 입력 칸에 담고, 저장은 PHOTO_CONFIRMED로 한다 */
+export function MealInput({ prefill }: { prefill?: { key: number; foods: string[] } }) {
   const { logs, setLogs, live } = useApp();
   const t = todayKey();
   // 서버 모드: GET/POST/DELETE /diet-analyses (input_source=DIRECT, 사용자 확인한 음식만)
@@ -26,6 +27,14 @@ export function MealInput() {
   const [at, setAt] = useState(nowLocal);
   const [food, setFood] = useState("");
   const [foods, setFoods] = useState<string[]>([]);
+  const [fromPhoto, setFromPhoto] = useState(false);
+  useEffect(() => {
+    if (!prefill) return;
+    setFoods(prefill.foods.slice(0, 30));
+    setFromPhoto(true);
+    setAt(nowLocal());
+  }, [prefill?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (foods.length === 0) setFromPhoto(false); }, [foods.length]);
   const minAt = `${addDays(t, -7)}T00:00`;
   const maxAt = nowLocal();
 
@@ -35,7 +44,7 @@ export function MealInput() {
     setFood("");
   };
   const save = () => {
-    if (live) { req.run(async () => { await createDiet(meal, new Date(at).toISOString(), foods); setFoods([]); await reload(); }); return; }
+    if (live) { req.run(async () => { await createDiet(meal, new Date(at).toISOString(), foods, fromPhoto ? "PHOTO_CONFIRMED" : "DIRECT"); setFoods([]); await reload(); }); return; }
     const day = at.slice(0, 10);
     const entry: MealEntry = { id: `${Date.now()}`, meal, at, foods };
     setLogs((l) => ({ ...l, meals: { ...(l.meals ?? {}), [day]: [...(l.meals?.[day] ?? []), entry] } }));
@@ -52,6 +61,7 @@ export function MealInput() {
   return (
     <div className="card">
       <h2>음식 이름 직접 적기 <span className="chip">P1</span></h2>
+      {fromPhoto && <div className="notice"><span>✓</span><span>사진에서 확인한 음식을 담았어요. 식사와 먹은 때를 고르고 기록해 주세요.</span></div>}
       <div className="pills" style={{ marginBottom: 8 }}>
         {(Object.keys(mealLabels) as MealEntry["meal"][]).map((k) => (
           <button key={k} className={`pill ${meal === k ? "on" : ""}`} onClick={() => setMeal(k)}>{mealLabels[k]}</button>

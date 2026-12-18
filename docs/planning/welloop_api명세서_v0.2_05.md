@@ -41,7 +41,7 @@
 | 50 | `GET` | `/api/v1/reports/{report_id}` | 건강관리 리포트 상세 조회 (**조회 시점 최신 원본 기록 실시간 재계산 반영**) | P1 | REQ-RPT-001~002, SR-003, SR-015, SR-037 |
 | 50-1 | `DELETE` | `/api/v1/reports/{report_id}` | 생성된 건강관리 리포트 항목 삭제 (정보주체 삭제 권리 보장) | P1 | REQ-RPT-001, SR-003, SR-037, TBD-030 |
 | 51 | `GET` | `/api/v1/reports/{report_id}/pdf` | 건강관리 리포트 PDF 다운로드 (**실시간 렌더링 · 영구 미보관** · 현재 `501` 준비 중) | P2 | REQ-RPT-003, SR-003, SR-037, TBD-030 |
-| 51-1 | `POST` | `/api/v1/diet-analyses/photo-recognize` | 식단 사진 음식명 후보 인식 및 체크 항목 제안 (원본 즉시 파기 · 연동 전 `501`) | P1 | REQ-FOOD-001, REQ-FOOD-003, NFR-101~102, SR-039, SR-041 |
+| 51-1 | `POST` | `/api/v1/diet-analyses/photo-recognize` | 식단 사진 음식명 후보 인식 및 체크 항목 제안 (원본 즉시 파기 · 서버 키 미설정 시 `501`) | P1 | REQ-FOOD-001, REQ-FOOD-003, NFR-101~102, SR-039, SR-041 |
 | 52 | `POST` | `/api/v1/diet-analyses` | 식단 기록 저장 및 일반 식습관 안내 (`meal_logs` · `meal_items` 음식명·식사 구분·섭취 일시만 저장) | P1 | REQ-FOOD-001~003, SR-018~019, SR-039 |
 | 53 | `GET` | `/api/v1/diet-analyses` | 식단 기록 목록 조회 (섭취 일시 최신순) | P1 | REQ-FOOD-001~002, SR-003, SR-037 |
 | 53-1 | `PATCH` | `/api/v1/diet-analyses/{diet_analysis_id}` | 식단 기록 수정 (`record_change_logs` 30일 메타데이터 보관) | P1 | REQ-FOOD-001~002, REQ-LOG-005, SR-003, SR-037 |
@@ -460,7 +460,7 @@
 
 * **Method / Endpoint**: `POST /api/v1/diet-analyses/photo-recognize`
 
-* **Description**: 사용자가 촬영·업로드한 음식 사진에서 음식명 후보(`detected_candidates`)와 식단 챌린지(`DIT-10` 양은 도시락 · 가정통신문 + 일일 식사 확인 표)용 확인 항목 체크 제안(`suggested_item_codes`)만 추출하여 사용자 확인·수정 화면으로 임시 반환한다(`REQ-FOOD-001`, `REQ-FOOD-003`, 챌린지 설계 v0.3 §5.1). **정밀 칼로리·세부 영양성분·중량·섭취량(`IN-083` 폐기) 추정은 수행하지 않으며, 사진은 서버와 단말 앱 어디에도 보관하지 않고(식단 사진 앨범 미도입) 인식·확인 즉시 삭제한다(`SR-039`, `TBD-036`).** *(외부 이미지 인식 보안·위탁 검토 `SR-041` 및 연동 전까지 현재 서버는 사진을 받거나 저장하지 않고 `501 NOT_IMPLEMENTED`를 반환해 직접 입력으로 안내한다 `#137`.)*
+* **Description**: 사용자가 촬영·업로드한 음식 사진에서 음식명 후보(`detected_candidates`)와 식단 챌린지(`DIT-10` 양은 도시락 · 가정통신문 + 일일 식사 확인 표)용 확인 항목 체크 제안(`suggested_item_codes`)만 추출하여 사용자 확인·수정 화면으로 임시 반환한다(`REQ-FOOD-001`, `REQ-FOOD-003`, 챌린지 설계 v0.3 §5.1). **정밀 칼로리·세부 영양성분·중량·섭취량(`IN-083` 폐기) 추정은 수행하지 않으며, 사진은 서버와 단말 앱 어디에도 보관하지 않고(식단 사진 앨범 미도입) 인식·확인 즉시 삭제한다(`SR-039`, `TBD-036`).** *(구현: 외부 이미지 인식은 OpenAI `gpt-4.1-mini`(서버 환경변수 `OPENAI_API_KEY`·`FOOD_VISION_MODEL`)를 쓴다. 키가 비어 있으면 동의 확인 뒤 본문을 읽지 않고 `501 NOT_IMPLEMENTED`로 직접 입력을 안내한다(`#137`). 음식명 후보는 외부 인식이, 체크 제안은 서버 규칙(`diet_suggest`)이 정한다. `DIT-02`·`DIT-06`은 사진으로 알 수 없어 제안하지 않는다.)*
   * **이미지 보안 · 파기 및 외부 인식 서비스 필수 조건 (`SR-039`, `SR-041`, `SR-042`)**:
     1. **메타데이터 제거 및 서버 측 확인**: 클라이언트 업로드 시뿐 아니라 **서버 수신 즉시 이미지의 EXIF 등 메타데이터(GPS 위치·촬영 시각·단말기 식별 정보 등) 제거 여부를 확인하고 강제 제거(재인코딩/스트립)** 한 뒤에만 인식 파이프라인에 전달한다.
     2. **즉시 파기 및 비정상 종료 시 최대 30분 이내 강제 파기**: 정상 인식 완료 후뿐 아니라 인식 실패·타임아웃·사용자 취소·검증 오류 시에도 원본 및 임시 파일·캐시를 즉시 파기하며, **프로세스 크래시·비정상 종료 등 예외 상황에서도 잔여 임시 파일이 최대 30분 이내에 반드시 파기되도록 만료 정리(TTL/배치)를 적용**한다. 외부 인식 호출량·지연시간은 원문·식별자 없이 `llm_usage_logs`(`feature = 'FOOD_RECOGNITION'`)에 집계한다(`NFR-108`).
@@ -482,10 +482,11 @@
   {
     "input_source": "PHOTO_CONFIRMED",
     "detected_candidates": [
-      { "food_name": "고등어구이" },
-      { "food_name": "잡곡밥" },
-      { "food_name": "된장찌개" },
-      { "food_name": "시금치나물" }
+      { "food_name": "고등어구이", "confidence": "high", "alternatives": [] },
+      { "food_name": "잡곡밥", "confidence": "high", "alternatives": [] },
+      { "food_name": "된장찌개", "confidence": "medium", "alternatives": [] },
+      { "food_name": "시금치나물", "confidence": "high", "alternatives": [] },
+      { "food_name": "배추김치", "confidence": "low", "alternatives": ["깍두기", "총각김치"] }
     ],
     "suggested_item_codes": [
       "DIT-01",
@@ -493,10 +494,19 @@
       "DIT-04",
       "DIT-05"
     ],
+    "suggestion_basis": [
+      { "item_code": "DIT-01", "food_names": ["고등어구이"] },
+      { "item_code": "DIT-03", "food_names": ["잡곡밥"] },
+      { "item_code": "DIT-04", "food_names": ["시금치나물", "배추김치"] },
+      { "item_code": "DIT-05", "food_names": ["고등어구이"] }
+    ],
     "requires_user_confirmation": true,
-    "notice": "인식된 음식명과 제안된 식사 확인 항목이 맞는지 확인·수정한 뒤 저장해 주세요. 업로드한 음식 사진 원본과 임시 파일은 결과 반환 즉시 파기되며 보관되지 않습니다."
+    "notice": "찾은 음식과 체크 제안이 맞는지 확인·수정한 뒤 저장해 주세요. 올린 사진은 음식 이름을 찾은 뒤 바로 지웠어요."
   }
   ```
+
+  * `confidence`(`high`/`medium`/`low`): `low`는 확인 화면에서 "이 음식이 맞나요?"로 따로 묻고 `alternatives`(최대 3개) 중에서 바꿀 수 있게 한다. 음식은 최대 10개, 이름은 30자까지.
+  * `suggestion_basis`: 체크 제안마다 근거 음식명(화면 "찾은 음식: 고등어구이"). 사용자가 근거 음식을 모두 빼면 화면에서 그 제안을 숨긴다.
 
 * **Status Code**:
 
@@ -510,7 +520,7 @@
 
   * `413 Payload Too Large`: 이미지 파일 크기 상한(10MB) 초과 (`FILE_TOO_LARGE` — 즉시 차단 및 버퍼 파기 `NFR-101`)
 
-  * `422 Unprocessable Entity` / `501 Not Implemented` / `503 Service Unavailable`: 음식 미인식(`OCR_RECOGNITION_FAILED`), 외부 인식 서버 연동 전(`501 NOT_IMPLEMENTED`, `#137`) 또는 외부 이미지 인식 일시 장애(`503`) — **원본·임시 파일 즉시 파기** 후 프론트엔드에서 직접 입력(`52번` 및 `04 구역 36-1번` 직접 체크)으로 즉시 전환 (`NFR-102`)
+  * `422 Unprocessable Entity` / `501 Not Implemented` / `503 Service Unavailable`: 음식 미인식(`OCR_RECOGNITION_FAILED`), 외부 인식 서버 연동 전(`501 NOT_IMPLEMENTED`, `#137`) 또는 외부 이미지 인식 일시 장애·시간 초과(`503 OCR_UNAVAILABLE`) — **원본·임시 파일 즉시 파기** 후 프론트엔드에서 직접 입력(`52번` 및 `04 구역 36-1번` 직접 체크)으로 즉시 전환 (`NFR-102`)
 
 * **관련 테이블 · 요구사항**: 미저장(사용자 확인 후 52번 및 04 구역 36-1번 API에서 저장), `llm_usage_logs` · `REQ-FOOD-001`, `REQ-FOOD-003`, `NFR-101~102`, `NFR-108`, `SR-039`, `SR-041~042`, `TBD-029`, `TBD-030`, `TBD-036`
 
