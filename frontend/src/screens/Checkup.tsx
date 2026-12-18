@@ -400,6 +400,8 @@ export type OnboardingCheckupProps = {
   onSave: (value: Checkup, confirm: boolean, source: "DIRECT" | "OCR_CONFIRMED") => void;
   onSkip: () => void;
   busy?: boolean;
+  /** 방법 카드 첫 화면이 아닐 때 true. 안쪽 화면엔 자체 뒤로 가기가 있어 초기 평가의 "이전"을 숨긴다 */
+  onInnerChange?: (inner: boolean) => void;
 };
 
 export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupProps } = {}) {
@@ -419,6 +421,11 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
     (r) => { setDraft(r.draft); setNote(r.note); setSource(r.source); setTried(false); setStep("form"); window.scrollTo(0, 0); },
     () => { setSource("DIRECT"); setStep("form"); },
   );
+  // 초기 평가: 방법 카드 첫 화면이 아니면(조회 안내·동의·PDF 비밀번호·입력 칸·확인) 알려서 아래 "이전"을 숨기게 한다 (#233 리뷰)
+  const inner = step !== "pick" || up.stage !== "idle";
+  const onInnerChange = onboarding?.onInnerChange;
+  useEffect(() => { onInnerChange?.(inner); }, [inner, onInnerChange]);
+  useEffect(() => () => onInnerChange?.(false), [onInnerChange]);
 
   const toConfirm = () => {
     setTried(true);

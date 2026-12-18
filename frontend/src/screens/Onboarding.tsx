@@ -30,6 +30,7 @@ export default function Onboarding() {
   const req = useAsync();
   // CONFIRM_REQUIRED(오타 재확인 구간)이면 사용자가 확인한 뒤 confirm 플래그를 켜고 같은 요청을 다시 보낸다
   const [retry, setRetry] = useState<(() => void) | null>(null);
+  const [ckInner, setCkInner] = useState(false); // 검진 결과 단계 안쪽 화면이면 아래 "이전"을 숨긴다 (#233 리뷰)
   const [step, setStep] = useState(0);
   // 처음 가입이면 성별·생년월일을 미리 채우지 않는다 (직접 선택)
   const [sex, setSex] = useState<Sex | "">(onboarded ? profile.sex : "");
@@ -327,7 +328,7 @@ export default function Onboarding() {
     default:
       // 검진 결과 넣기 화면과 같은 컴포넌트. 주 버튼은 화면 안(확인하기·저장·결과 없이 마치기)에 있다
       primary = "";
-      body0 = <CheckupInput onboarding={{ onSave: saveCheckup, onSkip: skipCheckup, busy: req.busy }} />;
+      body0 = <CheckupInput onboarding={{ onSave: saveCheckup, onSkip: skipCheckup, busy: req.busy, onInnerChange: setCkInner }} />;
   }
 
   return (
@@ -351,7 +352,7 @@ export default function Onboarding() {
         ) : step === 1 ? null : ( // 건강정보 미동의 시작은 위 주 버튼("건강정보 없이 시작하기")으로 합쳤다
           <>
             {step !== 7 && <button className="link" onClick={() => finish()}>평가 건너뛰기 ›</button>}
-            <button className="link" onClick={prev}>이전</button>
+            {!(step === 7 && ckInner) && <button className="link" onClick={prev}>이전</button>}
           </>
         )}
       </div>
