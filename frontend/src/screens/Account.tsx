@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented, TopBar } from "../components/ui";
 import { FONT_SCALES, loadFontScale, saveFontScale } from "../logic/fontScale";
 import { NicknameSetting } from "./communityBoard";
@@ -11,6 +11,7 @@ import { ApiError } from "../api/client";
 import { LossKeep } from "../components/viz3";
 import { isValidBirth } from "../logic/dates";
 import { DateDigitsInput } from "../components/dateDigitsInput";
+import { startSocialLogin, takeOAuthState, type SocialProvider } from "../api/auth";
 
 // 탈퇴 완료처럼 로그인 화면으로 돌아가며 한 번만 보여 줄 안내 (세션이 비워진 뒤라 상태 대신 sessionStorage에 둔다)
 const FLASH_KEY = "welloop-flash";
@@ -18,8 +19,8 @@ function setFlash(text: string) { try { sessionStorage.setItem(FLASH_KEY, text);
 function peekFlash(): string | null { try { return sessionStorage.getItem(FLASH_KEY); } catch { return null; } }
 function clearFlash() { try { sessionStorage.removeItem(FLASH_KEY); } catch { /* 무시 */ } }
 
-// 로그인 (REQ-AUTH). 백엔드 연결 전에는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
-// 로그인·가입·토큰 갱신은 api/auth.ts·client.ts에 연결됨. TODO(승환): 소셜 로그인 /auth/oauth/{provider} 연결.
+// 로그인 (REQ-AUTH). 프로토타입 모드는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
+// 서버 모드: 이메일은 /auth/login, 소셜은 /auth/oauth/{provider}/start → 카카오·네이버 → /oauth/callback.
 export function Login() {
   const nav = useNavigate();
   const { login, onboarded, live, sv } = useApp();
@@ -32,8 +33,17 @@ export function Login() {
 
   const done = (e: string, provider: Parameters<typeof login>[1]) => {
     if (live) {
-      // 서버 모드: 이메일 로그인만 (소셜 로그인 API는 아직 없음)
-      if (provider !== "EMAIL") { setMsg("소셜 로그인은 준비 중이에요. 이메일로 로그인해 주세요."); return; }
+      // 소셜: 서버가 준 주소로 카카오·네이버 로그인 화면에 다녀온다. 서버에 키가 없으면 501 → "준비 중"
+      if (provider === "KAKAO" || provider === "NAVER") {
+        setMsg(null);
+        req.run(async () => {
+          try { await startSocialLogin(provider); } catch (err) {
+            if (err instanceof ApiError && err.notReady) { setMsg("이 로그인 방식은 아직 준비 중이에요. 이메일로 로그인해 주세요."); return; }
+            throw err;
+          }
+        });
+        return;
+      }
       req.run(async () => { const r = await sv.signIn(e, pw); nav(r.onboarded ? "/today" : "/signup"); });
       return;
     }
@@ -66,11 +76,53 @@ export function Login() {
           {msg && <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>{msg}</p>}
         </form>
         <div className="choices">
-          <button className="social kakao" onClick={() => done("kakao-user@example.com", "KAKAO")}>카카오로 계속하기</button>
-          <button className="social naver" onClick={() => done("naver-user@example.com", "NAVER")}>네이버로 계속하기</button>
+          <button className="social kakao" disabled={req.busy} onClick={() => done("kakao-user@example.com", "KAKAO")}>카카오로 계속하기</button>
+          <button className="social naver" disabled={req.busy} onClick={() => done("naver-user@example.com", "NAVER")}>네이버로 계속하기</button>
         </div>
         <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요.{live ? "" : " 지금은 프로토타입이라 어떤 값을 넣어도 가짜로 로그인돼요."}</p>
         <button className="link" style={{ width: "100%" }} onClick={() => nav("/demo")}>교육용 AI 예측 시연 보기 ›</button>
+      </div>
+    </div>
+  );
+}
+
+// 카카오·네이버에서 돌아오는 화면 (/oauth/callback). 가입한 계정이면 바로 로그인, 처음이면 가입 화면에서 성별·생년월일을 받는다
+export function OAuthCallback() {
+  const nav = useNavigate();
+  const { search } = useLocation();
+  const { sv } = useApp();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(search);
+    const code = q.get("code"), state = q.get("state");
+    const provider: SocialProvider | null = takeOAuthState(state);
+    if (q.get("error")) { setError("로그인을 취소했거나 동의하지 않았어요."); return; }
+    if (!code || !state || !provider) { setError("로그인 정보가 맞지 않아요. 처음부터 다시 해 주세요."); return; }
+    let alive = true;
+    sv.socialSignIn(provider, code, state)
+      .then((r) => {
+        if (!alive) return;
+        if (r.pending) nav("/signup", { replace: true, state: { oauth: { provider, token: r.pending } } });
+        else nav(r.onboarded ? "/today" : "/signup", { replace: true });
+      })
+      .catch((e) => { if (alive) setError(e instanceof ApiError ? e.message : "로그인하지 못했어요. 다시 시도해 주세요."); });
+    return () => { alive = false; };
+    // 인가 코드는 한 번만 쓸 수 있어 처음 한 번만 보낸다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="phone">
+      <TopBar />
+      <div className="content">
+        {error ? (
+          <div className="card">
+            <h2>로그인하지 못했어요</h2>
+            <p className="sub">{error}</p>
+            <button className="primary" style={{ width: "100%" }} onClick={() => nav("/", { replace: true })}>로그인 화면으로</button>
+          </div>
+        ) : (
+          <div className="card" role="status"><p className="sub" style={{ margin: 0 }}>로그인하는 중이에요…</p></div>
+        )}
       </div>
     </div>
   );
@@ -152,13 +204,14 @@ export function Settings() {
   // 회원 탈퇴 (API 7, REQ-AUTH-005). 서버 모드는 비밀번호 확인 뒤 DELETE /users/me → 세션 비우고 로그인 화면으로.
   const [withdrawPw, setWithdrawPw] = useState("");
   const wreq = useAsync();
+  const social = auth.provider === "KAKAO" || auth.provider === "NAVER"; // 소셜 계정은 비밀번호가 없어 로그인 상태로 확인
   const withdrawAccount = () => {
-    if (!withdrawPw) return;
+    if (!withdrawPw && !social) return;
     wreq.run(async () => {
       // 세션을 비우는 순간 로그인 화면이 먼저 뜰 수 있어 완료 문구는 미리 넣어 두고, 실패하면 지운다
       setFlash("회원 탈퇴가 끝났어요. 계정과 건강정보를 모두 지웠어요. 그동안 WELLOOP을 써 주셔서 고마워요.");
       try {
-        await sv.withdrawAccount(withdrawPw);
+        await sv.withdrawAccount(social ? null : withdrawPw);
       } catch (e) {
         clearFlash();
         throw e;
@@ -181,7 +234,7 @@ export function Settings() {
       )}
       <div className="card">
         <h2>계정</h2>
-        <p className="sub" style={{ margin: 0 }}>{auth.email ?? "로그인하지 않음"}{auth.provider && auth.provider !== "EMAIL" ? ` · ${auth.provider}` : ""}</p>
+        <p className="sub" style={{ margin: 0 }}>{auth.provider === "KAKAO" ? "카카오로 로그인" : auth.provider === "NAVER" ? "네이버로 로그인" : auth.email ?? "로그인하지 않음"}</p>
       </div>
       <div className="card">
         <h2>글자 크기</h2>
@@ -291,12 +344,14 @@ export function Settings() {
           >
             <b>회원 탈퇴할까요?</b>
             <span>탈퇴하면 계정과 검진·혈압·허리둘레·실천 기록 등 건강정보가 바로 지워지고 되돌릴 수 없어요. 필요하면 탈퇴 전에 리포트로 기록을 따로 보관해 두세요.</span>
-            <label className="field" style={{ marginTop: 6 }}>비밀번호 확인
-              <PasswordInput autoComplete="current-password" value={withdrawPw} onChange={setWithdrawPw} />
-            </label>
+            {!social && (
+              <label className="field" style={{ marginTop: 6 }}>비밀번호 확인
+                <PasswordInput autoComplete="current-password" value={withdrawPw} onChange={setWithdrawPw} />
+              </label>
+            )}
             <ApiNotice error={wreq.error} />
             <div className="grid2" style={{ marginTop: 6 }}>
-              <button type="submit" className="pill on" disabled={!withdrawPw || wreq.busy}>탈퇴하고 지우기</button>
+              <button type="submit" className="pill on" disabled={(!withdrawPw && !social) || wreq.busy}>탈퇴하고 지우기</button>
               <button type="button" className="pill" onClick={() => { setConfirm(null); setWithdrawPw(""); wreq.setError(null); }}>취소</button>
             </div>
           </form>

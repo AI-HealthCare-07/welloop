@@ -14,7 +14,7 @@ import Records from "./screens/Records";
 import Community from "./screens/Community";
 import MyHealth from "./screens/MyHealth";
 import DemoMode from "./screens/DemoMode";
-import { Login, Notifications, Settings } from "./screens/Account";
+import { Login, Notifications, OAuthCallback, Settings } from "./screens/Account";
 import { CheckupInput, Report } from "./screens/Checkup";
 import { RequireActive, RestrictedRecords } from "./screens/Restricted";
 
@@ -58,6 +58,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Login />} />
       <Route path="/signup" element={<Onboarding />} />
+      <Route path="/oauth/callback" element={<OAuthCallback />} />
       <Route element={<RequireAuth><MainLayout /></RequireAuth>}>
         {/* 제한 계정(REQ-AUTH-004)은 개인 기능 대신 안내를 본다. 기록 탭은 열람·삭제 전용, 설정·응급 안내는 그대로 */}
         <Route path="/today" element={<RequireActive name="오늘"><Today /></RequireActive>} />

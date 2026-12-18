@@ -4,7 +4,7 @@
 // - 키·체중(IN-041·042), 의료진 식이 제한(IN-049)은 필수다 (REQ-ASMT-001·003).
 // - 검사 결과는 §3.6 검증과 확인 화면을 거친 뒤에만 저장한다 (REQ-ASMT-004·009).
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ConfounderExamples } from "../components/confounderExamples";
 import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../components/ui";
 import { CheckupInput, DraftChecks } from "./Checkup";
@@ -14,6 +14,7 @@ import { checkBody, checkRange, parseNum, summarize, mergeCheckup } from "../log
 import { useApp } from "../state/AppState";
 import type { Assessment, Checkup, Sex } from "../types";
 import { ApiError } from "../api/client";
+import type { SocialProvider } from "../api/auth";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 
 const yn = [
@@ -26,6 +27,8 @@ const STEPS = 8;
 
 export default function Onboarding() {
   const nav = useNavigate();
+  // 카카오·네이버로 처음 온 사람: 가입 토큰(10분)을 들고 와서 성별·생년월일만 더 받는다 (API 4-3 202)
+  const oauth = (useLocation().state as { oauth?: { provider: SocialProvider; token: string } } | null)?.oauth ?? null;
   const { profile, setProfile, assessment: a, update, setAssessment, finishOnboarding, onboarded, auth, login, live, sv } = useApp();
   const req = useAsync();
   // CONFIRM_REQUIRED(오타 재확인 구간)이면 사용자가 확인한 뒤 confirm 플래그를 켜고 같은 요청을 다시 보낸다
@@ -35,8 +38,8 @@ export default function Onboarding() {
   // 처음 가입이면 성별·생년월일을 미리 채우지 않는다 (직접 선택)
   const [sex, setSex] = useState<Sex | "">(onboarded ? profile.sex : "");
   const [birth, setBirth] = useState(onboarded ? profile.birth_date : "");
-  // 이메일 가입(IN-001·002). 로그인·소셜 가입으로 들어왔으면 묻지 않는다. 백엔드 연결 전 가짜 가입.
-  const needAccount = !auth.email;
+  // 이메일 가입(IN-001·002). 로그인·소셜 가입으로 들어왔으면 묻지 않는다.
+  const needAccount = !auth.email && !oauth;
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   // 와이어프레임 02: 동의 2개를 따로 받는다 (IN-003 일반 개인정보 필수, IN-004 건강정보 선택).
@@ -102,7 +105,8 @@ export default function Onboarding() {
       case 0:
         if (!step0Ok) return;
         if (live) {
-          if (needAccount) req.run(async () => { await sv.signUp(email, pw, { sex: sex as Sex, birth_date: birth }); setStep(1); }); // POST /auth/signup → /auth/login
+          if (oauth && !auth.email) req.run(async () => { await sv.socialSignUp(oauth.provider, oauth.token, { sex: sex as Sex, birth_date: birth }); setStep(1); }); // POST /auth/oauth/{provider}
+          else if (needAccount) req.run(async () => { await sv.signUp(email, pw, { sex: sex as Sex, birth_date: birth }); setStep(1); }); // POST /auth/signup → /auth/login
           // 이미 계정이 있으면(초기 평가 다시 하기) 바꾼 성별·생년월일을 서버에 저장한다. 안 하면 hydrate가 예전 값으로 되돌린다
           else if (sex !== profile.sex || birth !== profile.birth_date) req.run(async () => { await sv.updateProfile({ sex: sex as Sex, birth_date: birth }); setStep(1); });
           else setStep(1);
@@ -162,6 +166,9 @@ export default function Onboarding() {
               </label>
               <p className="sub" style={{ margin: "8px 0 0" }}>{live ? "대문자·소문자·숫자·특수문자를 하나씩 넣어 주세요." : "지금은 프로토타입이라 실제 계정은 만들어지지 않아요."}</p>
             </div>
+          )}
+          {oauth && !auth.email && (
+            <div className="notice" role="status"><span>✓</span><span>{oauth.provider === "KAKAO" ? "카카오" : "네이버"} 계정을 확인했어요. 성별과 생년월일만 넣으면 가입돼요. 이름·이메일·전화번호는 받지 않아요.</span></div>
           )}
           <div className="card">
             <h2>성별 (필수)</h2>

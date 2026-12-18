@@ -45,16 +45,20 @@ class UserWithdrawalService:
     async def withdraw(self, user: User, data: UserWithdrawRequest) -> None:
         if user.status == UserStatus.WITHDRAWN:
             raise account_not_found()
-        if not data.password:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail={"code": "VALIDATION_ERROR", "message": "탈퇴하려면 비밀번호를 입력해 주세요."},
-            )
-        if not verify_password(data.password, user.hashed_password):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail={"code": "UNAUTHORIZED", "message": "비밀번호가 올바르지 않아요."},
-            )
+        from app.services.social_auth import social_provider_of  # 순환 import 피하기
+
+        # 소셜 계정은 비밀번호가 없어 로그인 상태(access 토큰)로 본인 확인 (REQ-AUTH-007)
+        if not social_provider_of(user.email):
+            if not data.password:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail={"code": "VALIDATION_ERROR", "message": "탈퇴하려면 비밀번호를 입력해 주세요."},
+                )
+            if not verify_password(data.password, user.hashed_password):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail={"code": "UNAUTHORIZED", "message": "비밀번호가 올바르지 않아요."},
+                )
         now = datetime.now(config.TIMEZONE)
         async with in_transaction():
             await self.purge_repo.purge(user.id)  # 건강정보·판정·챌린지·기록·알림·리포트·변경 이력
