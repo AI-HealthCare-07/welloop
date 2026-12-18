@@ -39,10 +39,7 @@ export default function Community() {
   const [tab, setTab] = useState<Tab>("board");
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1>커뮤니티</h1>
-        <span className="chip">P2 제안 · 준비 중</span>
-      </div>
+      <h1>커뮤니티</h1>
       <div className="seg ctabs" role="tablist">
         <button role="tab" id="ctab-board" aria-controls="cpanel" aria-selected={tab === "board"} className={tab === "board" ? "on" : ""} onClick={() => setTab("board")}>일기장</button>
         <button role="tab" id="ctab-marble" aria-controls="cpanel" aria-selected={tab === "marble"} className={tab === "marble" ? "on" : ""} onClick={() => setTab("marble")}>구슬치기</button>

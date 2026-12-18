@@ -49,6 +49,9 @@ class Config(BaseSettings):
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 14 * 24 * 60
     JWT_LEEWAY: int = 5
 
+    # 커뮤니티 API (REQ-COMM-002·SR-042). 기본은 닫고, 발표·시연 서버에서만 켠다. 실제 공개는 관리자 기능(REQ-ADMIN·COMM-004) 뒤로
+    COMMUNITY_ENABLED: bool = False
+
     @model_validator(mode="after")
     def validate_prod_settings(self) -> "Config":
         # 운영에서 예시 값·로컬 기본값이 남아 있으면 서버를 띄우지 않아요. 문제를 한 번에 모두 알려줘요.
