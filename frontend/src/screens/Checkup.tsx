@@ -528,9 +528,17 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
           <button type="button" className="ck-back" onClick={() => setStep("pick")}>‹ 다른 방법 고르기</button>
           <div className="card">
             <h2>지난 검사 값이 있어요</h2>
-            <p className="sub" style={{ margin: "0 0 12px" }}>
-              {prev.exam_date ?? "검사일 미입력"} 검사 · LDL 콜레스테롤 {prev.ldl ?? "-"} mg/dL · 중성지방 {TG_LABEL[prev.tg_status]}
-            </p>
+            {/* 2026-12-18: 지난 값은 접어 두었다가 펼쳐서 본다 (이전 검사 기록과 같은 모양) */}
+            <details className="ck-history ck-prev">
+              <summary><b>지난 검사 값 보기</b></summary>
+              <ul className="plain" style={{ margin: "4px 0 0" }}>
+                <li>검사일 · {prev.exam_date ?? "미입력"}</li>
+                <li>LDL 콜레스테롤 · {prev.ldl != null ? `${prev.ldl} mg/dL` : "미입력"}</li>
+                <li>중성지방 · {TG_LABEL[prev.tg_status]}</li>
+                {prev.waist_cm != null && <li>허리둘레 · {prev.waist_cm} cm</li>}
+                {prev.sbp != null && prev.dbp != null && <li>혈압 · {prev.sbp}/{prev.dbp} mmHg</li>}
+              </ul>
+            </details>
             <div style={{ display: "grid", gap: 10 }}>
               <button className="primary" onClick={() => openForm(false)}>새 검사 결과 넣기</button>
               <button className="ghost" onClick={() => openForm(true)}>지난 값 불러와서 고치기</button>
