@@ -174,3 +174,9 @@
 .set-sec { padding: 12px 0; border-top: 1px solid var(--line); }
 .set-sec:first-of-type { border-top: 0; padding-top: 4px; }
 .set-sec h3 { margin: 0 0 4px; font-size: var(--fs-md); }
+
+/* 오늘 화면 "검진 결과 수정·추가" 한 줄 버튼 (2026-12-18): 챌린지 버튼(꽉 찬 주황)보다는 약하게, 다른 카드보다는 눈에 띄게 */
+.card.list-row.edit-row { border: 2px solid var(--accent); }
+.list-row.edit-row .t { color: var(--accent); font-weight: 800; font-size: var(--fs-base); }
+.list-row.edit-row .ico { background: var(--accent); color: #fff; }
+.edit-row-go { margin-left: auto; font-size: 26px; font-weight: 700; color: var(--accent); }
