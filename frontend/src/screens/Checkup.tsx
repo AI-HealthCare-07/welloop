@@ -126,10 +126,10 @@ function TwoYearNote() {
   return (
     <div className="ck-lead-box" style={{ marginBottom: 14 }}>
       <p className="ck-lead-sub" style={{ marginTop: 0, wordBreak: "keep-all" }}>
-        최근 2년 안의 검사를 넣을 수 있어요.<br />2년 이내의 검사값만 AI 예측에 사용돼요.
+        검진은 2년 안에 받은 것만 넣을 수 있어요.<br />AI 예측에도 2년 안의 결과만 써요.
         <button type="button" className="help-q" aria-label={`2년 기준 설명 ${open ? "닫기" : "보기"}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>?</button>
       </p>
-      {open && <p className="help-tip" role="note">2년이 지나도 건강 기록과 리포트에는 그대로 남아요. AI 예측은 나이, 약 복용 같은 다른 조건도 함께 봐요.</p>}
+      {open && <p className="help-tip" role="note">2년이 지나도 건강 기록과 리포트에는 그대로 남아요.</p>}
     </div>
   );
 }
