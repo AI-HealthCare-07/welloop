@@ -77,9 +77,10 @@ if [[ "$apply_https" == "y" || "$apply_https" == "yes" ]]; then
       set -e
       cd project
 
-      sudo wget https://raw.githubusercontent.com/certbot/certbot/master/certbot-nginx/certbot_nginx/_internal/tls_configs/options-ssl-nginx.conf \
+      # certbot 레포 구조가 바뀌어 예전 경로는 404예요(2026-12 확인).
+      sudo wget https://raw.githubusercontent.com/certbot/certbot/main/certbot/src/certbot/_internal/plugins/nginx/tls_configs/options-ssl-nginx.conf \
         -O /var/lib/docker/volumes/certbot-conf/_data/options-ssl-nginx.conf
-      sudo wget https://raw.githubusercontent.com/certbot/certbot/master/certbot/certbot/ssl-dhparams.pem \
+      sudo wget https://raw.githubusercontent.com/certbot/certbot/main/certbot/src/certbot/ssl-dhparams.pem \
         -O /var/lib/docker/volumes/certbot-conf/_data/ssl-dhparams.pem
 
       docker restart nginx

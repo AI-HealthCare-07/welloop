@@ -177,6 +177,13 @@ export interface Marbles {
   daily_history: { date: string; total_count: number; glass: number; cider_green: number; amber: number }[]; notice: string;
 }
 export type MealType = "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
+export type DietInputSource = "DIRECT" | "PHOTO_CONFIRMED";
+/** 51-1 식단 사진 음식명 후보 (미저장 · 확인 화면 초안) */
+export interface FoodCandidate { food_name: string; confidence: "high" | "medium" | "low"; alternatives: string[] }
+export interface PhotoRecognizeResponse {
+  input_source: "PHOTO_CONFIRMED"; detected_candidates: FoodCandidate[]; suggested_item_codes: string[];
+  suggestion_basis: { item_code: string; food_names: string[] }[]; requires_user_confirmation: boolean; notice: string;
+}
 export interface Diet {
   diet_analysis_id: number; input_source: string; meal_date: string; meal_type: MealType; foods: { food_name: string }[];
   feedback_content: string | null; challenge_auto_completed: boolean; eaten_at: string; disclaimer: string; created_at: string; updated_at: string;

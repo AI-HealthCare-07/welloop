@@ -140,9 +140,14 @@ async def require_image_processing_consent(user: User) -> None:
 
 
 class _MemoryUpload:
-    """multipart part를 bytearray에만 모은다. 허용 필드는 file·password 각 1회."""
+    """multipart part를 bytearray에만 모은다. 허용 필드는 file·password 각 1회.
 
-    def __init__(self) -> None:
+    식단 사진 인식(API 51-1)도 같은 수신기를 쓴다: 파일 필드 이름은 image, password는 받지 않는다.
+    """
+
+    def __init__(self, file_field: bytes = b"file", allow_password: bool = True) -> None:
+        self._file_field = file_field
+        self._allow_password = allow_password
         self.file: bytearray | None = None
         self.password: bytearray | None = None
         self.ended = False
@@ -189,10 +194,10 @@ class _MemoryUpload:
     def _headers_finished(self) -> None:
         _, options = parse_options_header(self._disposition)
         name = options.get(b"name")
-        if name == b"file" and self.file is None:
+        if name == self._file_field and self.file is None:
             self.file, self._limit = bytearray(), MAX_FILE_BYTES
             self._target = self.file
-        elif name == b"password" and self.password is None and b"filename" not in options:
+        elif name == b"password" and self._allow_password and self.password is None and b"filename" not in options:
             self.password, self._limit = bytearray(), PASSWORD_MAX_BYTES
             self._target = self.password
         else:
@@ -232,11 +237,13 @@ def _check_content_length(request: Request) -> None:
         raise _Rejected("FILE_TOO_LARGE")
 
 
-async def read_upload(request: Request) -> tuple[bytes, str | None]:
+async def read_upload(
+    request: Request, file_field: bytes = b"file", allow_password: bool = True
+) -> tuple[bytes, str | None]:
     """file(필수)·password(선택)를 메모리로만 받는다. 실패는 _Rejected(kind)."""
     boundary = _boundary(request)
     _check_content_length(request)
-    upload = _MemoryUpload()
+    upload = _MemoryUpload(file_field, allow_password)
     parser = MultipartParser(boundary, upload.callbacks())  # type: ignore[arg-type]
     parser.logger = _silent_logger  # 파싱 경고에 입력 일부가 들어갈 수 있어 내보내지 않는다
     received = 0

@@ -4,6 +4,8 @@ import { dietItems } from "../mocks/data";
 import { weekKeys, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { MealInput } from "./notiMealInput";
+import type { MealEntry } from "../types";
+import { FoodPhotoCard, itemLabels, mealLabel } from "./foodPhoto";
 import { useActiveItem } from "../state/views";
 import { closeChecklist, getChecklist, putChecklistItems } from "../api/challenges";
 import type { Checklist } from "../api/types";
@@ -18,13 +20,15 @@ const XMark = () => <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden>
 const FISH = "DIT-05"; // 등푸른 생선: 주간 횟수만, 하루 달성률 제외 (서버 challenge_rules.DIET_FISH_CODE)
 
 // 식단 사진 기록 DIT-10 (챌린지 설계서 v0.3 5.1).
-// - 사진은 음식명 인식에만 쓰고 남기지 않는다. 인식(P1, POST /diet-analyses/photo-recognize)은 연결 전.
+// - 사진은 음식명 인식(POST /diet-analyses/photo-recognize, 51-1)에만 쓰고 남기지 않는다.
+//   찾은 음식은 사용자가 고치고 끼니를 고른 뒤 한 번에 식사 기록으로 남기고, 체크 제안은 사용자가 켠 것만 확인 항목에 반영한다.
 // - 사용자가 확인한 항목만 달성으로 센다. 등급·칼로리·영양소를 계산하지 않는다.
 export default function DietCheck() {
   const nav = useNavigate();
   const { logs, setLogs, assessment, update, live, sv } = useApp();
   const t = todayKey();
   const [photoNote, setPhotoNote] = useState<string | null>(null);
+  const [photoMeal, setPhotoMeal] = useState<{ key: number; foods: string[]; meal: MealEntry["meal"] } | undefined>();
 
   // 서버 모드: GET /challenges/active/{id}/checklist → PUT checklist-items(지킨 항목) → POST checklist/close
   // 서버는 '지켰어요'만 받는다. '못 지켰어요'는 화면에서만 표시하고, 마감 때 나머지는 서버가 NOT_KEPT로 채운다.
@@ -56,6 +60,31 @@ export default function DietCheck() {
     }
     setLogs((l) => ({ ...l, diet: { ...l.diet, [t]: { ...day, items: { ...day.items, [code]: day.items[code] === v ? null : v } } } }));
   };
+  // 사진 체크 제안 반영: 켜기만 한다(이미 켠 항목을 끄지 않는다). DIT-05는 오늘 먹었어요로
+  const applySuggested = (codes: string[]) => {
+    if (codes.length === 0 || day.done) return;
+    if (live) {
+      putKept([...new Set([...keptCodes, ...codes])]);
+      setNotKept((n) => ({ ...n, ...Object.fromEntries(codes.map((c) => [c, false])) }));
+      return;
+    }
+    const items = { ...day.items, ...Object.fromEntries(codes.filter((c) => c !== FISH).map((c) => [c, true])) };
+    setLogs((l) => ({
+      ...l,
+      diet: { ...l.diet, [t]: { ...day, items } },
+      fish: codes.includes(FISH) ? { ...l.fish, [t]: Math.max(1, l.fish[t] ?? 0) } : l.fish,
+    }));
+  };
+  const onPhotoConfirm = (foods: string[], codes: string[], meal: MealEntry["meal"]) => {
+    setPhotoMeal({ key: Date.now(), foods, meal });
+    applySuggested(codes);
+    const labels = codes.map((c) => itemLabels[c]).filter(Boolean);
+    setPhotoNote(
+      (labels.length ? `확인 항목 ${labels.length}개를 체크해 뒀어요(${labels.join(", ")}). ` : "") +
+      `${mealLabel(meal)} 기록은 아래 목록에서 확인할 수 있어요. 사진은 지웠어요.`,
+    );
+  };
+
   const kept = live ? keptCodes.filter((c) => c !== FISH).length : Object.values(day.items).filter((v) => v === true).length;
   const finish = () => {
     if (!live) { setLogs((l) => ({ ...l, diet: { ...l.diet, [t]: { ...day, done: true } } })); return; }
@@ -82,27 +111,21 @@ export default function DietCheck() {
       <p className="dnote">오늘 먹은 것을 떠올리며 확인 항목을 체크해요. 지킨 개수와 관계없이 확인을 마치면 구슬을 받아요.</p>
 
       <div className="card">
-        <h2>사진으로 음식 찾기 <span className="chip">P1</span></h2>
+        <h2>사진으로 음식 찾기</h2>
         {!assessment.consent_health_data ? (
           <div className="notice"><span>ⓘ</span><span>사진 인식은 건강정보 동의 후 쓸 수 있어요. 아래 항목은 직접 체크할 수 있어요.</span></div>
         ) : !assessment.consent_image_processing ? (
           <>
-            <div className="notice"><span>ⓘ</span><span>음식 사진은 음식 이름을 찾는 데만 쓰고 바로 지워요. 처음 한 번 사진 처리 동의가 필요해요. 동의하지 않아도 아래 항목은 직접 체크할 수 있어요.</span></div>
+            <div className="notice"><span>ⓘ</span><span>음식 사진을 올리면 위치 등 사진 정보를 지우고 작게 줄인 뒤, 미국의 외부 AI 서비스(OpenAI)로 보내 음식 이름만 찾아요. 웰루프는 사진을 저장하지 않고 바로 지워요. OpenAI는 이 사진을 학습에 쓰지 않고, 남용 감시를 위해 최대 30일 보관한 뒤 지워요. 동의하지 않아도 음식 이름을 직접 적어 기록할 수 있어요.</span></div>
             <button className="ghost" style={{ width: "100%" }} onClick={() => (live ? req.run(() => sv.setConsent("IMAGE_PROCESSING", true)) : update("consent_image_processing", true))}>사진 처리에 동의하기</button>
           </>
         ) : (
-        <label className="ghost upload">
-          📷 아침·점심·저녁·간식 사진 올리기
-          <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => {
-            if (e.target.files?.length) setPhotoNote("사진 인식은 아직 연결 전이에요. 아래에 음식 이름을 직접 적고, 확인 항목을 체크해 주세요. 올린 사진은 저장하지 않았어요.");
-            e.target.value = "";
-          }} />
-        </label>
+        <FoodPhotoCard live={live} disabled={req.busy} onConfirm={onPhotoConfirm} />
         )}
         {photoNote && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>{photoNote}</span></div>}
       </div>
 
-      <MealInput />
+      <MealInput photo={photoMeal} />
 
       <div className="card lunchbox">
         <h2 className="dbox">오늘의 확인 항목</h2>
