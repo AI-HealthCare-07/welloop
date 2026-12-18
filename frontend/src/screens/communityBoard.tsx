@@ -54,9 +54,17 @@ export function CommunityBoard() {
   // 좋아요순은 서버 sort=popular(같으면 최신순). 누를 때마다 자리가 튀지 않게 불러올 때만 순서가 바뀐다.
   const reload = useCallback(() => run(async () => setPosts((await api.listPosts(topic, sort)).items)), [topic, sort]);
 
-  useEffect(() => { api.getCommunityMe().then((r) => setNickname(r.nickname)).catch((e) => { setNickname(null); setError(errorText(e)); }); }, []);
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
+    api.getCommunityMe().then((r) => setNickname(r.nickname)).catch((e) => {
+      // 서버에서 커뮤니티를 꺼 두면(COMMUNITY_ENABLED=false) 닉네임 화면 대신 준비 중 안내
+      if (e instanceof ApiError && e.code === "COMMUNITY_DISABLED") return setClosed(true);
+      setNickname(null); setError(errorText(e));
+    });
+  }, []);
   useEffect(() => { void reload(); }, [reload]);
 
+  if (closed) return <div className="card"><p className="sub" style={{ margin: 0 }}>커뮤니티는 아직 준비 중이에요.</p></div>;
   if (nickname === undefined) return <div className="card"><p className="sub" style={{ margin: 0 }}>불러오는 중…</p></div>;
   if (!nickname) return <NicknameForm onDone={setNickname} error={error} />;
 
