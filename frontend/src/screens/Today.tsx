@@ -83,7 +83,16 @@ export default function Today() {
         {/* 머리: 날짜 · 한 줄 제목 · 연속 주 · 요일 띠 (2026-12-11 참고 시안, 12-16 알약 빼고 제목 한 줄) */}
         <TodayHeader consent={assessment.consent_health_data} />
         {/* 2026-12-16 오늘 화면 정리: 가장 먼저 할 행동(오늘 챌린지)을 맨 위로. 맨 아래 버튼·추이 카드 버튼은 이것과 겹쳐 뺐다 */}
-        <TodayPlan rate={weekRate} started={started} onGo={goChallenges} onEdit={hasLdl ? () => nav("/checkup") : undefined} />
+        <TodayPlan rate={weekRate} started={started} onGo={goChallenges} />
+        {/* 2026-12-18: 검진 결과 수정·추가는 챌린지 카드 밑에 따로 한 줄 버튼으로 (검사 결과 카드 사이에 끼어 어색하다는 의견, 시윤님).
+            1년에 한두 번 쓰는 버튼이라 주황 버튼이 아닌 목록 줄 모양. 검사 결과가 없으면 "검사 결과를 넣어 보세요" 카드를 쓴다 */}
+        {hasLdl && (
+          <button type="button" className="card list-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav("/checkup")}>
+            <div className="ico" aria-hidden="true">🩺</div>
+            <div><div className="t">검진 결과 수정·추가</div><div className="d">결과지 사진·PDF 또는 직접 입력</div></div>
+            <span style={{ marginLeft: "auto" }} aria-hidden="true">›</span>
+          </button>
+        )}
         {/* 2026-12-10 사용자 의견: 내 검사 결과를 맨 위에 크게, 같은 나이 그래프를 이 카드 안에 */}
         {hasLdl && (
           <LdlResultCard
@@ -171,9 +180,7 @@ export default function Today() {
 
 // 오늘 할 일 (2026-12-16): 이번 주 달성률 링 + 챌린지 버튼 하나. 가장 먼저 할 행동을 맨 위에 둔다.
 // "실패"·점수 표현은 쓰지 않는다(설계서 6.3). 미집계는 0%로 그리지 않고 빈 링 + "—" (REQ-DASH-005).
-// 2026-12-18: 검사 결과가 있으면 챌린지 버튼 밑에 "검진 결과 수정·추가" 테두리 버튼 (검사 결과 카드 사이에 끼어 어색하다는 의견).
-//   1년에 한두 번 쓰는 버튼이라 주황 챌린지 버튼보다 약하게. 검사 결과가 없으면 "검사 결과를 넣어 보세요" 카드를 쓴다.
-function TodayPlan({ rate, started, onGo, onEdit }: { rate: number | null; started: boolean; onGo: () => void; onEdit?: () => void }) {
+function TodayPlan({ rate, started, onGo }: { rate: number | null; started: boolean; onGo: () => void }) {
   const R = 26, C = 2 * Math.PI * R;
   const pct = rate == null ? null : Math.round(rate * 100);
   return (
@@ -189,7 +196,6 @@ function TodayPlan({ rate, started, onGo, onEdit }: { rate: number | null; start
         <button className="primary" style={{ width: "100%", fontSize: "var(--fs-base)" }} onClick={onGo}>
           {started ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
         </button>
-        {onEdit && <button type="button" className="ghost" style={{ width: "100%", marginTop: 8, fontSize: "var(--fs-base)" }} onClick={onEdit}>검진 결과 수정·추가</button>}
       </div>
     </div>
   );
