@@ -159,3 +159,5 @@
 .ck-prev-t { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-sm); color: var(--muted); word-break: keep-all; }
 .ck-prev-t b { font-size: var(--fs-md); color: var(--ink); }
 .ck-big .ck-prev-edit { flex: none; min-height: 44px; padding: 8px 12px; font-size: var(--fs-sm); font-weight: 700; color: var(--accent); }
+.ck-prev-old { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; vertical-align: 2px; }
+.ck-prev-note { margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); }
