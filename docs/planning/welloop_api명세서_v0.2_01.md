@@ -62,6 +62,7 @@
 | 4-1 | `POST` | `/api/v1/auth/password-reset/request` | 비밀번호 재설정 요청 (계정 존재 여부 미노출) | P1 | REQ-AUTH-006, SR-008 |
 | 4-2 | `POST` | `/api/v1/auth/password-reset/confirm` | 비밀번호 재설정 확인 (1회용·만료 토큰 해시 검증) | P1 | REQ-AUTH-006, SR-008 |
 | 4-3 | `POST` | `/api/v1/auth/oauth/{provider}` | 소셜 로그인 (카카오·네이버, 성인·성별 미확인 시 직접 입력) | P2 | REQ-AUTH-007, REQ-AUTH-001 |
+| 4-4 | `GET` | `/api/v1/auth/oauth/{provider}/start` | 소셜 로그인 시작 (로그인 주소·서명한 state 발급) | P2 | REQ-AUTH-007 |
 | 5 | `GET` | `/api/v1/users/me` | 내 회원정보 조회 (`user_id`, `sex`, `status`, `updated_at` 포함) | P0 | REQ-AUTH-004, SR-003 |
 | 6 | `PATCH` | `/api/v1/users/me` | 내 회원정보 수정 (이메일 수정 불가, 미성년 정정 시 `status = RESTRICTED` 전환) | P0 | REQ-AUTH-004, REQ-PRED-005, SR-037 |
 | 7 | `DELETE` | `/api/v1/users/me` | 회원 탈퇴 및 건강·커뮤니티 데이터 파기 (`WITHDRAWN` 전환·이메일 비식별화·쿠키 삭제) | P0 | REQ-AUTH-005, REQ-COMM-005, SR-037, TBD-030 |
@@ -250,33 +251,51 @@
 
 ### 4-3. 소셜 로그인 (카카오·네이버) · P2
 - **Method / Endpoint**: `POST /api/v1/auth/oauth/{provider}`
-- **Description**: 카카오(`kakao`) 또는 네이버(`naver`) 인가 코드를 통해 로그인·연동을 수행한다. 신규 가입 시 소셜 프로필에서 만 19세 이상 성인 여부(`birth_date`) 또는 성별(`sex`: `FEMALE` | `MALE`)이 확인되지 않으면 직접 입력을 요구하며, 미성년으로 확인되면 가입을 차단한다(`REQ-AUTH-007`, `REQ-AUTH-001` — 도입 확정 시 소셜 계정 연동 테이블 추가).
+- **Description**: 카카오(`kakao`) 또는 네이버(`naver`) 인가 코드로 로그인한다. 서버는 인가 코드를 토큰으로 바꿔 **회원번호만** 받고, 이름·이메일·전화번호·생년월일은 받지 않는다(최소 수집). 처음 오는 사람이면 `202`와 가입 토큰을 주고, 화면이 성별(`sex`: `FEMALE` | `MALE`)과 생년월일을 받아 같은 주소로 다시 보내면 계정을 만든다. 만 19세 미만이면 가입을 막는다(`REQ-AUTH-007`, `REQ-AUTH-001`). 동의(`IN-003`·`IN-004`)는 이메일 가입과 같이 다음 화면에서 8번 API로 받는다.
 - **인증**: 불필요
 - **Request Header**: `Content-Type: application/json`
 - **Request Parameter (Path)**: `provider` (`kakao` | `naver`)
-- **Request Body**:
+- **Request Body (① 인가 코드)**:
   ```json
   {
     "authorization_code": "4/0AeaYSH...",
-    "state": "st_9f8e7d6c...",
-    "code_verifier": "pkce_verifier_...",
-    "redirect_uri": "[https://welloop.example.com/oauth/callback](https://welloop.example.com/oauth/callback)",
-    "birth_date": "1976-05-14",
-    "sex": "FEMALE",
-    "terms_agreed": true,
-    "privacy_agreed": true,
-    "privacy_document_version": "v3.0"
+    "state": "4-4번에서 받은 값",
+    "redirect_uri": "https://welloop.example.com/oauth/callback"
   }
   ```
-- **Response Body (`200 OK` — 성인·성별 확인 완료 시 2번 로그인과 동일 JWT 발급 / 미확인 시 `202 Accepted`)**:
-  - 소셜 제공자에서 생년월일·성별이 제공되지 않고 요청에 `birth_date` 또는 `sex`가 없는 경우 `{ "requires_additional_info": true, "missing_fields": ["birth_date", "sex"], "oauth_signup_token": "tmp_...", "expires_in": 600 }` 반환 후 직접 입력 유도
+- **Request Body (② 202를 받은 뒤 가입 마치기)**:
+  ```json
+  {
+    "oauth_signup_token": "202 응답의 값",
+    "sex": "FEMALE",
+    "birth_date": "1976-05-14"
+  }
+  ```
+- **Response Body**:
+  - `200 OK`: 2번 로그인과 같은 `{ "access_token": "..." }` + `httpOnly` `refresh_token` 쿠키
+  - `202 Accepted`: `{ "requires_additional_info": true, "missing_fields": ["birth_date", "sex"], "oauth_signup_token": "...", "expires_in": 600 }`
 - **Status Code**:
-  - `200 OK`: 소셜 로그인(또는 신규 성인 가입) 성공
-  - `202 Accepted`: 성인 여부 또는 성별 미확인 — 추가 필수 정보(`birth_date`, `sex`) 직접 입력 및 필수 약관 동의 필요
-  - `400 Bad Request`: 지원하지 않는 `provider`, `state`·PKCE(`code_verifier`) 검증 실패, 허용 목록에 없는 `redirect_uri`, 만료되었거나 이미 사용된 `oauth_signup_token`, 만 19세 미만 생년월일(`UNDERAGE_RESTRICTED`), 허용되지 않은 `sex` 값, 유효하지 않은 인가 코드
-  - `429 Too Many Requests`: 반복 요청 제한 (`RATE_LIMIT_EXCEEDED`)
-- **관련 테이블 · 요구사항**: `users`, `consents` · `REQ-AUTH-007`, `REQ-AUTH-001`, `SR-008`
-- **비고**: `redirect_uri`는 서버에 사전 등록된 허용 목록(Allowlist)만 수락하며, CSRF·인가 코드 가로채기 방지를 위해 `state`와 PKCE(`code_verifier`)를 검증한다. `oauth_signup_token`은 짧은 만료 시간(예: 10분)을 두고 **1회 사용 후 즉시 폐기**한다.
+  - `200 OK`: 가입한 계정 로그인 또는 ② 가입 완료
+  - `202 Accepted`: 처음 오는 사람 — 성별·생년월일 직접 입력 필요(이때는 계정을 만들지 않음)
+  - `400 Bad Request` (`VALIDATION_ERROR`): `state` 위조·만료·다른 제공자 것, 허용 목록에 없는 `redirect_uri`, 만료되었거나 이미 쓴 `oauth_signup_token`, 만 19세 미만 생년월일, 빠진 값
+  - `404 Not Found`: 지원하지 않는 `provider`
+  - `501 Not Implemented` (`NOT_CONFIGURED`): 서버에 그 제공자 키가 없음 → 화면은 "준비 중"
+  - `502 Bad Gateway` (`OAUTH_FAILED`): 카카오·네이버가 인가 코드를 받아 주지 않음(만료·재사용 등)
+- **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-007`, `REQ-AUTH-001`, `SR-008`
+- **비고**:
+  - 소셜 계정 연동 테이블을 따로 두지 않는다. `users.email`에 예약 도메인 주소(`k_…@social.invalid`, `n_…@social.invalid`, 회원번호의 해시)를 넣어 찾는다. `.invalid` 주소는 이메일 가입·로그인 형식 검사를 통과하지 못해 비밀번호 로그인과 섞이지 않고, 비밀번호 칸에는 아무도 모르는 임의 값의 해시를 넣는다.
+  - `state`와 가입 토큰은 서버가 `SECRET_KEY`로 서명한 10분짜리 값이다. 화면도 보낸 `state`를 기억해 두었다가 돌아온 값과 같을 때만 보낸다(CSRF). 가입 토큰은 한 번만 쓸 수 있다. PKCE는 네이버가 지원하지 않아 쓰지 않으며, 대신 운영에서는 카카오도 Client Secret을 켠다.
+  - 서버 설정(`envs/.env`, 레포에 넣지 않음): `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET`, `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`, `OAUTH_REDIRECT_URIS`(쉼표로 구분, 각 개발자 콘솔에 등록한 주소와 같아야 함).
+  - 반복 요청 제한(`429`)은 2번 로그인과 함께 나중에 둔다.
+
+---
+
+### 4-4. 소셜 로그인 시작 · P2
+- **Method / Endpoint**: `GET /api/v1/auth/oauth/{provider}/start?redirect_uri=...`
+- **Description**: 카카오·네이버 로그인 주소와 서버가 서명한 `state`(10분)를 준다. 화면은 `state`를 기억하고 `authorize_url`로 이동한다(`REQ-AUTH-007`).
+- **인증**: 불필요
+- **Response Body (`200 OK`)**: `{ "authorize_url": "https://kauth.kakao.com/oauth/authorize?...", "state": "..." }`
+- **Status Code**: `200 OK` · `400 Bad Request`(허용 목록에 없는 `redirect_uri`) · `404 Not Found`(지원하지 않는 `provider`) · `501 Not Implemented`(`NOT_CONFIGURED`, 키 없음)
 
 ---
 
@@ -363,7 +382,7 @@
 - **Response Body (`204 No Content`)**: (본문 없음)
 - **Status Code**:
   - `204 No Content`: 탈퇴 및 데이터 파기 완료 (이후 남아 있던 토큰으로 재발급·일반 API 호출 시 `401 ACCOUNT_NOT_FOUND`, 로그인 시 `401 UNAUTHORIZED` 반환)
-  - `400 Bad Request`: 비밀번호 누락 (`VALIDATION_ERROR`, 일반 이메일 가입 계정 기준)
+  - `400 Bad Request`: 비밀번호 누락 (`VALIDATION_ERROR`, 일반 이메일 가입 계정 기준. 소셜 계정은 비밀번호가 없어 로그인 상태(access 토큰)로 확인하고 `password`를 보내지 않는다, 4-3번)
   - `401 Unauthorized`: 토큰 만료·비밀번호 불일치 (`UNAUTHORIZED`) 또는 이미 탈퇴 완료된 계정 (`ACCOUNT_NOT_FOUND`)
 - **관련 테이블 · 요구사항**: `users` 및 전 건강정보·커뮤니티 관련 테이블 · `REQ-AUTH-005`, `REQ-COMM-005`, `SR-037`, `TBD-030`
 - **비고**: `status = 'RESTRICTED'` 계정이라도 탈퇴 API는 정상 호출 가능하다(`REQ-AUTH-004`). 법정 접속기록 보존 대상인 `admin_logs`(`subject_user_id` FK 없음)는 탈퇴 후에도 `expires_at`까지 유지한다(`REQ-ADMIN-006`).

@@ -52,6 +52,14 @@ class Config(BaseSettings):
     # 커뮤니티 API (REQ-COMM-002·SR-042). 기본은 닫고, 발표·시연 서버에서만 켠다. 실제 공개는 관리자 기능(REQ-ADMIN·COMM-004) 뒤로
     COMMUNITY_ENABLED: bool = False
 
+    # 소셜 로그인 (REQ-AUTH-007, API 4-3·4-4). 비어 있으면 그 방식은 501 "준비 중". 값은 서버 envs/.env에만 둔다(레포 공개)
+    KAKAO_CLIENT_ID: str = ""  # 카카오 디벨로퍼스 REST API 키
+    KAKAO_CLIENT_SECRET: str = ""  # 카카오 보안 > Client Secret을 켰을 때만
+    NAVER_CLIENT_ID: str = ""
+    NAVER_CLIENT_SECRET: str = ""
+    # 카카오·네이버에서 돌아올 화면 주소 허용 목록(쉼표로 구분). 각 개발자 콘솔에 등록한 주소와 같아야 한다
+    OAUTH_REDIRECT_URIS: str = "http://localhost:5173/oauth/callback"
+
     @model_validator(mode="after")
     def validate_prod_settings(self) -> "Config":
         # 운영에서 예시 값·로컬 기본값이 남아 있으면 서버를 띄우지 않아요. 문제를 한 번에 모두 알려줘요.

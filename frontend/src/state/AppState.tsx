@@ -60,6 +60,10 @@ export interface ServerState {
 export interface ServerActions {
   signIn: (email: string, password: string) => Promise<{ onboarded: boolean }>;
   signUp: (email: string, password: string, profile: Profile) => Promise<void>;
+  /** 카카오·네이버에서 돌아온 처음 사용자: 가입 토큰 + 성별·생년월일로 계정을 만들고 로그인 (API 4-3) */
+  socialSignUp: (provider: authApi.SocialProvider, token: string, profile: Profile) => Promise<void>;
+  /** 카카오·네이버에서 돌아온 인가 코드로 로그인. 처음이면 pending(가입 토큰) */
+  socialSignIn: (provider: authApi.SocialProvider, code: string, state: string) => Promise<{ pending: string | null; onboarded: boolean }>;
   saveConsents: (privacy: boolean, health: boolean) => Promise<void>;
   setConsent: (type: ConsentType, agreed: boolean) => Promise<void>;
   submitAssessment: (a: Assessment, confirm: boolean) => Promise<void>;
@@ -78,7 +82,7 @@ export interface ServerActions {
   /** PATCH /users/me. 초기 평가 다시 하기(성별·생년월일)와 계정 화면(생년월일)이 같이 쓴다 */
   updateProfile: (body: { birth_date?: string; sex?: Sex }) => Promise<void>;
   /** 회원 탈퇴 (DELETE /users/me). 성공하면 세션·화면 상태를 비운다 */
-  withdrawAccount: (password: string) => Promise<void>;
+  withdrawAccount: (password: string | null) => Promise<void>;
   loadDashboard: () => Promise<void>;
   /** 진행·구슬·생활통지표만 다시 불러오기 (실천 기록 뒤) */
   reloadProgress: () => Promise<void>;
@@ -220,7 +224,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     };
     const next: Persisted = {
       ...cur,
-      auth: { email: user.email, provider: "EMAIL" },
+      auth: { email: user.email, provider: authApi.providerOfEmail(user.email) },
       onboarded: !!questionnaire || !!consents?.items.find((c) => c.consent_type === "PRIVACY_GENERAL")?.agreed,
       profile: authApi.profileFromUser(user),
       assessment,
@@ -280,6 +284,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       await authApi.signup({ email, password, sex: profile.sex, birth_date: profile.birth_date });
       await authApi.login(email, password);
       await hydrate();
+    },
+    socialSignUp: async (provider, token, profile) => {
+      await authApi.socialSignup(provider, token, profile.sex, profile.birth_date);
+      await hydrate();
+    },
+    socialSignIn: async (provider, code, state) => {
+      const r = await authApi.socialLogin(provider, code, state);
+      if (r.kind === "pending") return { pending: r.token, onboarded: false };
+      const next = await hydrate();
+      return { pending: null, onboarded: next.onboarded };
     },
     saveConsents: async (privacy, health) => {
       await asmtApi.postConsents([{ type: "PRIVACY_GENERAL", agreed: privacy }, { type: "HEALTH_DATA", agreed: health }]);
