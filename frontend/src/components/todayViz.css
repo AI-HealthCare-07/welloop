@@ -90,6 +90,7 @@
 .hero-num b { font-size: calc(46px * var(--ui-scale)); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); letter-spacing: -.02em; }
 .hero-num span { font-size: var(--fs-lg); color: var(--muted); font-weight: 700; }
 .hero-say { font-size: var(--fs-base); line-height: 1.5; margin: 6px 0 4px; color: var(--ink); }
+.hero-note { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 8px; }
 .hero-preview { position: relative; }
 .hero-preview .ldl-traj, .hero-preview .hero-num { opacity: .7; }
 .hero-more > summary { list-style: none; cursor: pointer; font-size: var(--fs-sm); font-weight: 700; color: var(--accent); padding: 10px 0 2px; }

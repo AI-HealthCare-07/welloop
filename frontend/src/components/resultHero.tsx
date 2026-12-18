@@ -1,9 +1,9 @@
 // 오늘 화면 맨 위 결과 카드 (2026-12-10 멘토링 반영).
 // - 큰 숫자 하나 + 쉬운 말 한 줄 + 내 LDL 흐름 그래프. 넣은 값·SHAP·긴 안내는 아래 "자세히 보기"로 접는다.
-// - 고정 안내(MSG-018)는 2026-12-18 멘토링으로 설정 > AI 예측 안내에 모았다. 카드에는 '교육용 AI 연구 계산' 제목만 둔다.
+// - 고정 안내(MSG-018)는 2026-12-18 멘토링으로 설정 > AI 예측 안내에 모았다. 카드에는 '교육용 AI 연구 계산' 제목과
+//   숫자 바로 밑 '연구용 참고값 · 진단 아님' 한 줄(링크 없음)만 둔다 (#246 태은님 리뷰, 문구표준표 BAN-D01).
 // - 확률은 등급·점수·색 구간으로 바꾸지 않는다(SR-012). "100명 중 ○명" 같은 빈도 문장은 실제 발생으로 읽힐 수 있어 쓰지 않는다
 //   (#170 명석님 리뷰, 쓰려면 SR-012 담당 확인 뒤).
-// - MSG-018(결과 화면 항상 표시) 항목을 모두 보인다: 검사일·모델 버전·외부 점검 기준 미달 포함 (#170 명석님 리뷰).
 // - 입력 전(검사 없음)에는 예시 값으로 같은 카드를 미리 보여 주고 "예시 화면 · 실제 계산 아님"을 그래프와 숫자에 붙인다.
 //   예시 확률도 실제 모델(predictDemo)로 계산해 화면과 모델이 어긋나지 않게 한다 (#170 리뷰).
 // - 예측 선(forecast): 미리보기는 예시 값에 LDL-C 값 예측(ldl-forecast-v0.1.1, 탐색 후보)을 붙인다. 실제 결과는 futureCard.tsx (2026-12-11).
@@ -41,7 +41,7 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
   const p = probability * 100;
   const shown = useCountUp(p);
   return (
-    // 2026-12-16 사용자 요청: 제목만 보이게 접는다(처음엔 접힘). 숫자와 고정 안내(MSG-018)는 펼친 안에 늘 함께 있다.
+    // 2026-12-16 사용자 요청: 제목만 보이게 접는다(처음엔 접힘). 숫자와 '연구용 참고값 · 진단 아님'은 펼친 안에 늘 함께 있다.
     // #178 4절 "접지 않음"과 다르므로 팀 확인 필요.
     <details className={`${embedded ? "hero-embedded" : "card"} fold`}>
       <summary className="fold-sum">{embedded ? <h3 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h3> : <h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2>}<span className="fold-hint">가능성 숫자</span></summary>
@@ -49,6 +49,7 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
       <p className="hero-say">
         검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
       </p>
+      <p className="hero-note">연구용 참고값 · 진단 아님</p>
       {unstable && <p className="sub" style={{ margin: "-4px 0 8px" }}>⚠ 지금 폐경 단계에서는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</p>}
       {details && (
         <details className="hero-more">
@@ -68,12 +69,13 @@ const SAMPLE_FC = forecastLdl(SAMPLE.age, "early", SAMPLE.ldl);
 
 export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
   return (
-    // 2026-12-16 (#218 리뷰 2): 실제 결과 카드처럼 접어 둔다. 예시 숫자와 고정 안내는 펼친 안에 함께 있다
+    // 2026-12-16 (#218 리뷰 2): 실제 결과 카드처럼 접어 둔다. 예시 숫자와 '연구용 참고값 · 진단 아님'은 펼친 안에 함께 있다
     <details className="card hero-preview fold">
       <summary className="fold-sum"><h2 style={{ margin: 0 }}>검사 결과를 넣으면 이렇게 보여 드려요</h2><span className="fold-hint">예시</span></summary>
       <p className="sub" style={{ margin: "0 0 8px" }}>건강검진 결과지의 LDL 콜레스테롤과 같은 검사의 중성지방(400 미만인지)이 있으면 돼요. 아래는 예시 화면이에요.</p>
       <div className="hero-num" aria-label={`예시 ${(SAMPLE_P * 100).toFixed(1)}%`}><b>{(SAMPLE_P * 100).toFixed(1)}</b><span>% · 예시</span></div>
       <p className="hero-say" style={{ fontSize: "var(--fs-sm)" }}>검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 (예시 값)</p>
+      <p className="hero-note">연구용 참고값 · 진단 아님</p>
       <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} forecast={SAMPLE_FC} example yearAxis span={[SAMPLE.age, SAMPLE.age + SAMPLE_FC.length]} />
       <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: "var(--fs-base)", padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
       <p className="sub" style={{ margin: "8px 0 0" }}>검사 결과를 넣어도 연구 계산 조건(검사 당시 만 42~56세, LDL 160 mg/dL 미만, 중성지방 400 미만 확인 등)을 모두 맞춰야 결과가 나와요. 검사 결과가 없어도 챌린지와 기록은 바로 쓸 수 있어요.</p>
