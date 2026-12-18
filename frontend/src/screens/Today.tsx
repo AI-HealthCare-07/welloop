@@ -123,10 +123,11 @@ export default function Today() {
         {assessment.consent_health_data && !hasLdl && previewOk && <ResultPreview onCheckup={() => nav("/checkup")} />}
         {guidance.length > 0 && <GuidanceCard items={guidance} />}
         <EmergencyInfoCard />
-        {/* 맨 밑: 숫자·그래프·비교 기준 설명 바로가기 (#246 리뷰, 카드 안 링크 대신 한곳에 모음). 보이는 카드에 맞는 줄만 */}
+        {/* 맨 밑: 숫자·그래프·비교 기준 설명 바로가기 (#246 리뷰, 카드 안 링크 대신 한곳에 모음). 카드 없이 작은 글자, 보이는 카드에 맞는 것만 */}
         <NoticeLinks
           ai={showCalc || showFuture || (assessment.consent_health_data && !hasLdl && previewOk)}
           basis={hasLdl}
+          footer
         />
       </>
     );
