@@ -17,11 +17,12 @@
     3. 목표: 도착 방문 나이 ±1.5년 안(출발 뒤)의 LDL-C 측정 2개 이상 평균 = "평소 LDL-C". 2개 미만인 쌍은 학습·평가에서 뺀다.
     4. 모델(선형 회귀, 모든 입력에 경과 연수 곱을 함께 넣음). 같은 쌍·같은 폴드에서 비교한다:
        - v0.1 입력만 (목표가 한 번 측정값 / 평소값 두 가지)
+       - lite 입력·한 번 측정 목표: 목표 변경 효과와 입력 추가 효과를 나눠 보기 위한 비교 (2026-12-18 #237 리뷰)
        - prior: v0.1 입력 + 이전 LDL-C 평균
        - lite: prior + BMI (키·체중으로 계산, 앱이 이미 받는 값) ← 저장하는 후보
        - full: lite + HDL + 중성지방(로그) + 공복혈당(로그) (결과지 값을 더 받으면 나아지는지 확인용)
     5. 지표(사람 단위 5겹, 폴드 밖): 변화량 R²(목표 − 출발 값), 수준 R², MAE. 한 번 측정값 기준 점수도 함께 낸다.
-       "진짜 변화"(출발도 평소값 = 이전 + 이번 평균으로 놓은 변화) R²도 낸다. 오른 몫이 측정 흔들림 보정인지 보려는 것이다.
+       "평소 LDL-C 추정값 간 변화량"(출발도 평소값 = 이전 + 이번 평균으로 놓은 변화) R²도 낸다. 오른 몫이 측정 흔들림 보정인지 보려는 것이다.
     6. 개인 범위: 폴드 밖 오차 10·90번째를 경과 연수 + 출발 LDL-C의 1차식으로(v0.1.1과 같은 방식).
        평소값 기준 범위와 한 번 측정값 기준 범위를 따로 저장한다(화면에 검사 점을 찍으면 점은 한 번 측정값이라 더 넓은 범위가 맞다).
     7. 후보 파일 저장. 화면·서버에는 연결하지 않았다.
@@ -116,7 +117,7 @@ def build(p: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     n["no_checkup"] = int(m[CHECKUP].isna().any(axis=1).sum())
     m = m.dropna(subset=CHECKUP).reset_index(drop=True)
     n["used"] = len(m)
-    # "진짜 변화"의 출발점: 이전 평균과 이번 값을 개수로 가중한 평균
+    # "평소 LDL-C 추정값 간 변화량"의 출발점: 이전 평균과 이번 값을 개수로 가중한 평균
     m["usual0"] = (m.prior * m.prior_n + m.ldl) / (m.prior_n + 1)
     return m, n
 
@@ -138,6 +139,7 @@ def features(extra_cols: list[str]) -> list[str]:
 RUNS = {  # 이름: (추가 입력, 목표)
     "v0.1 입력·한 번 측정 목표": ([], "ldl_t"),
     "v0.1 입력·평소값 목표": ([], "usual_t"),
+    "lite 입력·한 번 측정 목표": (VARIANTS["lite"], "ldl_t"),
     "prior": (VARIANTS["prior"], "usual_t"),
     "lite": (VARIANTS["lite"], "usual_t"),
     "full": (VARIANTS["full"], "usual_t"),
@@ -190,11 +192,11 @@ def report(m: pd.DataFrame, pred: dict[str, np.ndarray], n: dict[str, int]) -> d
     k3 = hr == 3
     print(
         f"3년 쌍 {int(k3.sum()):,}: 한 번 측정 변화 SD {np.std((m.ldl_t - m.ldl)[k3]):.1f}, 평소값 변화 SD {np.std((m.usual_t - m.ldl)[k3]):.1f}, "
-        f"진짜 변화(평소→평소) SD {np.std((m.usual_t - m.usual0)[k3]):.1f}"
+        f"평소 추정값 간 변화 SD {np.std((m.usual_t - m.usual0)[k3]):.1f}"
     )
 
     print("\n=== 2. 같은 쌍·같은 폴드 비교 (폴드 밖) ===")
-    head = "| 모델 | 구간 | 변화량 R² (평소값) | 변화량 R² (한 번 측정) | 진짜 변화 R² | 수준 R² (평소값) | MAE 평소값 | MAE 한 번 측정 |"
+    head = "| 모델 | 구간 | 변화량 R² (평소값) | 변화량 R² (한 번 측정) | 평소 추정값 간 변화량 R² | 수준 R² (평소값) | MAE 평소값 | MAE 한 번 측정 |"
     print(head + "\n|---|---|---|---|---|---|---|---|")
     summary = {}
     for k in RUNS:
