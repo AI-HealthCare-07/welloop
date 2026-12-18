@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
-import { checkBody, checkBpPair, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
-import { addDays, todayKey, weekKeys } from "../logic/dates";
+import { checkBody, checkBpPair, checkExamDate, checkRange, mergeCheckup, parseNum, summarize } from "../logic/judgeInput";
+import { addDays, fromKey, todayKey, weekKeys } from "../logic/dates";
 import { hasHistoryBefore } from "../logic/notiStreak";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
@@ -114,6 +114,27 @@ export function NoSheetLink({ onClick }: { onClick: () => void }) {
       <span className="ck-nosheet-d">건강검진 결과 조회하는 방법을 알려 드려요</span>
       <span className="ck-nosheet-go" aria-hidden="true">›</span>
     </button>
+  );
+}
+
+/**
+ * 검진 결과 넣기 첫 화면 안내 (2026-12-18). 새 검사는 최근 2년만 입력(§3.6), 검사일부터 2년 이내만 AI 예측에 사용(REQ-PRED-001, IN-033).
+ * 예측 조건 미충족만으로 새 검사를 권하지 않는다(REQ-PRED-003) → "넣으면 예측을 받는다"는 약속·검사 권유 문구는 쓰지 않는다.
+ */
+function TwoYearNote() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="ck-lead-box" style={{ marginBottom: 14 }}>
+      <p className="ck-lead-sub" style={{ marginTop: 0 }}>
+        몇 년 전 검진까지 넣을 수 있나요?
+        <button type="button" className="help-q" aria-label={`몇 년 전 검진까지 넣을 수 있는지 설명 ${open ? "닫기" : "보기"}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>?</button>
+      </p>
+      {open && (
+        <p className="help-tip" role="note" style={{ wordBreak: "keep-all" }}>
+          검진은 2년 안에 받은 것만 넣을 수 있어요.<br />AI 예측에도 2년 안의 결과만 써요.<br />2년이 지나도 건강 기록과 리포트에는 그대로 남아요.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -402,23 +423,60 @@ export function DirectMethodCard({ onClick }: { onClick: () => void }) {
 // - 인식 결과든 직접 입력이든 검증(§3.6)과 확인 화면을 거친 뒤에만 저장한다. 원본 파일은 보관하지 않는다.
 // - 새 검사일로 저장하면 이전 검사는 이력으로 남긴다(REQ-LOG-003).
 // - PDF 비밀번호는 요청 본문으로만 보낸다 (쿼리스트링 금지).
-export function CheckupInput() {
+/** 초기 평가 마지막 단계에서 쓸 때 (2026-12-17: 같은 화면을 그대로 쓰고 저장·건너뛰기만 초기 평가가 맡는다) */
+export type OnboardingCheckupProps = {
+  onSave: (value: Checkup, confirm: boolean, source: "DIRECT" | "OCR_CONFIRMED") => void;
+  onSkip: () => void;
+  busy?: boolean;
+  /** 방법 카드 첫 화면이 아닐 때 true. 안쪽 화면엔 자체 뒤로 가기가 있어 초기 평가의 "이전"을 숨긴다 */
+  onInnerChange?: (inner: boolean) => void;
+};
+
+export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupProps } = {}) {
   const nav = useNavigate();
   const { assessment, setAssessment, live, sv, server } = useApp();
   const req = useAsync();
   const [saved, setSaved] = useState<string | null>(null);
-  const [step, setStep] = useState<"pick" | "guide" | "form" | "confirm">("pick");
+  const [step, setStep] = useState<"pick" | "guide" | "direct" | "form" | "confirm">("pick");
   const [note, setNote] = useState<string | null>(null);
   const [source, setSource] = useState<"DIRECT" | "OCR_CONFIRMED">("DIRECT");
-  const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(assessment.checkup));
+  const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(null));
   const [ack, setAck] = useState(false);
   const [tried, setTried] = useState(false);
   const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setAck(false); };
-  const v = validateDraft(draft, assessment.checkup?.exam_date ?? null, assessment.height_cm);
+  // 지난 기록 중 어느 하나와 검사일이 같으면 그 기록 수정 → 신규 입력 기간(최근 2년) 제한을 두지 않는다 (§3.6)
+  const knownDates = [assessment.checkup, ...(assessment.checkup_history ?? [])].map((c) => c?.exam_date).filter(Boolean);
+  const editDate = draft.exam_date && knownDates.includes(draft.exam_date) ? draft.exam_date : (assessment.checkup?.exam_date ?? null);
+  const v = validateDraft(draft, editDate, assessment.height_cm);
   const up = useCheckupUpload(
     (r) => { setDraft(r.draft); setNote(r.note); setSource(r.source); setTried(false); setStep("form"); window.scrollTo(0, 0); },
-    () => { setSource("DIRECT"); setStep("form"); },
+    () => startDirect(),
   );
+  const prev = assessment.checkup; // 지난(가장 최근) 검사
+  // 지난 검사 전부 (최신순). 골라서 고칠 수 있다 (REQ-LOG-005: 기존 기록은 기간 제한 없이 수정)
+  const records = [prev, ...(assessment.checkup_history ?? [])].filter((c): c is Checkup => !!c);
+  /** 검사일로부터 2년이 지났는지 (AI 예측 적용 조건, REQ-PRED-001·IN-033). 기록 보관·수정과는 별개 */
+  const over2y = (date: string | null) => {
+    if (!date) return false;
+    const limit = fromKey(todayKey());
+    limit.setFullYear(limit.getFullYear() - 2);
+    return fromKey(date) < limit;
+  };
+  /** 직접 적기: 지난 검사가 있으면 새로 넣을지·지난 값을 고칠지 먼저 묻고, 없으면 빈 칸으로 (2026-12-18 명석님과 결정) */
+  const startDirect = () => {
+    setSource("DIRECT");
+    setNote(null);
+    setTried(false);
+    if (prev) { setStep("direct"); window.scrollTo(0, 0); return; }
+    setDraft(toDraft(null));
+    setStep("form");
+  };
+  const openForm = (rec: Checkup | null) => { setDraft(toDraft(rec)); setStep("form"); window.scrollTo(0, 0); };
+  // 초기 평가: 방법 카드 첫 화면이 아니면(조회 안내·동의·PDF 비밀번호·입력 칸·확인) 알려서 아래 "이전"을 숨기게 한다 (#233 리뷰)
+  const inner = step !== "pick" || up.stage !== "idle";
+  const onInnerChange = onboarding?.onInnerChange;
+  useEffect(() => { onInnerChange?.(inner); }, [inner, onInnerChange]);
+  useEffect(() => () => onInnerChange?.(false), [onInnerChange]);
 
   const toConfirm = () => {
     setTried(true);
@@ -426,6 +484,7 @@ export function CheckupInput() {
     setStep("confirm");
   };
   const save = (confirm = ack) => {
+    if (onboarding) return onboarding.onSave(v.value, confirm, source); // 초기 평가: 문진과 함께 저장
     if (live) {
       // POST /checkups(새 검사일) 또는 PATCH /checkups/{id}(같은 검사일). 서버 검증 문구·재확인을 그대로 보여 준다.
       req.run(async () => {
@@ -437,13 +496,12 @@ export function CheckupInput() {
     }
     setAssessment({
       ...assessment,
-      checkup: v.value,
-      checkup_history: withHistory(assessment.checkup, assessment.checkup_history, v.value),
+      ...mergeCheckup(assessment.checkup, assessment.checkup_history, v.value),
     });
     nav("/today");
   };
 
-  if (!assessment.consent_health_data) {
+  if (!onboarding && !assessment.consent_health_data) {
     return (
       <>
         <h1>검진 결과 넣기</h1>
@@ -460,15 +518,23 @@ export function CheckupInput() {
       {step === "pick" && !up.panel && (
         <>
           {/* 2026-12-10 멘토링: 50·60대가 보기 쉽게 큰 그림 카드 + 순서대로 켜지는 단계. 흐름·저장은 그대로 */}
-          <p className="ck-lead">건강검진 결과를 등록해 주세요.<br />편한 방법을 선택해 주세요.</p>
+          <p className="ck-lead" style={{ marginBottom: 6 }}>건강검진 결과를 등록해 주세요.<br />편한 방법을 선택해 주세요.</p>
+          <TwoYearNote />
           {/* 2026-12-17: 조회 안내는 아래에 길게 두지 않고, 눌러서 따로 보는 화면으로 */}
           <NoSheetLink onClick={() => { setStep("guide"); window.scrollTo(0, 0); }} />
           <div className="ck-methods">
             {/* 2026-12-17: 동의 여부와 상관없이 같은 카드. 동의 전이면 동의 화면을 거쳐 그 자리에서 바로 파일을 고른다 */}
             {up.cards}
-            <DirectMethodCard onClick={() => { setSource("DIRECT"); setStep("form"); }} />
+            <DirectMethodCard onClick={startDirect} />
           </div>
-          {live ? (
+          {onboarding && (
+            <>
+              <button className="ghost" style={{ width: "100%", marginTop: 4 }} disabled={onboarding.busy} onClick={onboarding.onSkip}>검사 결과 없이 평가 마치기</button>
+              <p className="sub" style={{ margin: "6px 2px 0" }}>없어도 평가를 마칠 수 있어요. 나중에 오늘 화면에서 넣을 수 있어요.</p>
+            </>
+          )}
+          {/* 초기 평가에서는 기록 목록을 보여 주지 않는다 (지우기가 서버 값을 다시 불러와 아직 안 보낸 답을 덮을 수 있음) */}
+          {onboarding ? null : live ? (
             server.checkupItems.length > 0 && (
               // 서버 모드: 등록한 검사 전부 (최신 포함). 잘못 넣은 기록은 지울 수 있다 (DELETE /checkups/{id}, 변경 이력은 서버가 남김)
               // 2026-12-17: 직접 적기와 띄우고, 접어 두었다가 눌러서 본다
@@ -494,6 +560,35 @@ export function CheckupInput() {
             </details>
           )}
           <StoreScope />
+        </>
+      )}
+
+      {step === "direct" && prev && (
+        <>
+          <button type="button" className="ck-back" onClick={() => setStep("pick")}>‹ 다른 방법 고르기</button>
+          <div className="card">
+            <h2>지난 검사 값이 있어요</h2>
+            {/* 2026-12-18: 지난 값은 접어 두었다가 펼쳐서 본다 (이전 검사 기록과 같은 모양) */}
+            {/* 2026-12-18: 지난 검사는 접어 두고, 펼치면 최신순 목록. 고칠 검사를 골라 그 값이 채워진 칸으로 */}
+            <details className="ck-history ck-prev">
+              <summary><b>지난 검사 값 보기</b> <span className="ck-history-n">{records.length}건</span></summary>
+              {records.map((r, i) => (
+                <div key={`${r.exam_date ?? "none"}-${i}`} className="ck-prev-row">
+                  <div className="ck-prev-t">
+                    <b>{r.exam_date ?? "검사일 미입력"} 검사{over2y(r.exam_date) && <span className="ck-prev-old">2년 지남</span>}</b>
+                    <span>LDL {r.ldl != null ? `${r.ldl} mg/dL` : "-"} · 중성지방 {TG_LABEL[r.tg_status]}</span>
+                    {(r.waist_cm != null || (r.sbp != null && r.dbp != null)) && (
+                      <span>{[r.waist_cm != null ? `허리둘레 ${r.waist_cm} cm` : null, r.sbp != null && r.dbp != null ? `혈압 ${r.sbp}/${r.dbp} mmHg` : null].filter(Boolean).join(" · ")}</span>
+                    )}
+                  </div>
+                  <button type="button" className="ghost ck-prev-edit" onClick={() => openForm(r)} aria-label={`${r.exam_date ?? "검사일 미입력"} 검사 수정하기`}>수정하기</button>
+                </div>
+              ))}
+              <p className="ck-prev-note">2년 이내의 검사만 AI 예측에 사용해요.</p>
+            </details>
+            <button className="primary" style={{ width: "100%" }} onClick={() => openForm(null)}>새 검사 결과 넣기</button>
+            <p className="sub" style={{ margin: "10px 2px 0" }}>새 검사는 빈 칸에서 시작해요. 지난 값을 수정하려면 위에서 수정할 검사를 골라요. 검사일이 같으면 그 기록을 고치고, 다르면 새 기록으로 쌓여요.</p>
+          </div>
         </>
       )}
 
