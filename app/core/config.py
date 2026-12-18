@@ -50,19 +50,21 @@ class Config(BaseSettings):
     JWT_LEEWAY: int = 5
 
     # 식단 사진 음식명 인식 (API 51-1, REQ-FOOD-001). 키가 비어 있으면 51-1은 501(직접 입력 안내)이다.
-    # 키는 서버 환경변수(envs/.env)에만 둔다. 코드·프론트·레포에 넣지 않는다.
+    # 키는 운영은 배포하는 PC의 envs/.prod.env(배포 때 서버 .env로 덮어씀), 로컬은 envs/.local.env에만 둔다. 서버 .env에만 넣으면 다음 배포 때 지워진다. 코드·프론트·레포에 넣지 않는다.
     OPENAI_API_KEY: str = ""
     FOOD_VISION_MODEL: str = "gpt-4.1-mini"
     FOOD_VISION_TIMEOUT_SECONDS: float = 20.0
     # 커뮤니티 API (REQ-COMM-002·SR-042). 기본은 닫고, 발표·시연 서버에서만 켠다. 실제 공개는 관리자 기능(REQ-ADMIN·COMM-004) 뒤로
     COMMUNITY_ENABLED: bool = False
 
-    # 소셜 로그인 (REQ-AUTH-007, API 4-3·4-4). 비어 있으면 그 방식은 501 "준비 중". 값은 서버 envs/.env에만 둔다(레포 공개)
+    # 소셜 로그인 (REQ-AUTH-007, API 4-3·4-4). 비어 있으면 그 방식은 501 "준비 중".
+    # 값은 운영은 배포하는 PC의 envs/.prod.env(배포 때 서버 .env로 덮어씀), 로컬은 envs/.local.env에만 둔다(레포 공개)
     KAKAO_CLIENT_ID: str = ""  # 카카오 디벨로퍼스 REST API 키
-    KAKAO_CLIENT_SECRET: str = ""  # 카카오 보안 > Client Secret을 켰을 때만
+    KAKAO_CLIENT_SECRET: str = ""  # 카카오 REST API 키 > 클라이언트 시크릿 (새 키는 기본으로 켜져 있어 필요)
     NAVER_CLIENT_ID: str = ""
     NAVER_CLIENT_SECRET: str = ""
-    # 카카오·네이버에서 돌아올 화면 주소 허용 목록(쉼표로 구분). 각 개발자 콘솔에 등록한 주소와 같아야 한다
+    # 카카오·네이버에서 돌아올 화면 주소 허용 목록(쉼표로 구분). 각 개발자 콘솔에 등록한 주소와 같아야 한다.
+    # 운영에서 빠뜨리면 기본값(localhost)만 남아 400 "허용되지 않은 돌아올 주소"가 난다
     OAUTH_REDIRECT_URIS: str = "http://localhost:5173/oauth/callback"
 
     @model_validator(mode="after")

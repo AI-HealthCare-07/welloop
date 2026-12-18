@@ -284,8 +284,8 @@
 - **관련 테이블 · 요구사항**: `users` · `REQ-AUTH-007`, `REQ-AUTH-001`, `SR-008`
 - **비고**:
   - 소셜 계정 연동 테이블을 따로 두지 않는다. `users.email`에 예약 도메인 주소(`k_…@social.invalid`, `n_…@social.invalid`, 회원번호의 해시)를 넣어 찾는다. `.invalid` 주소는 이메일 가입·로그인 형식 검사를 통과하지 못해 비밀번호 로그인과 섞이지 않고, 비밀번호 칸에는 아무도 모르는 임의 값의 해시를 넣는다.
-  - `state`와 가입 토큰은 서버가 `SECRET_KEY`로 서명한 10분짜리 값이다. 화면도 보낸 `state`를 기억해 두었다가 돌아온 값과 같을 때만 보낸다(CSRF). 가입 토큰은 한 번만 쓸 수 있다. PKCE는 네이버가 지원하지 않아 쓰지 않으며, 대신 운영에서는 카카오도 Client Secret을 켠다.
-  - 서버 설정(`envs/.env`, 레포에 넣지 않음): `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET`, `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`, `OAUTH_REDIRECT_URIS`(쉼표로 구분, 각 개발자 콘솔에 등록한 주소와 같아야 함).
+  - `state`와 가입 토큰은 서버가 `SECRET_KEY`로 서명한 10분짜리 값이다. 화면도 보낸 `state`를 기억해 두었다가 돌아온 값과 같을 때만 보낸다(CSRF). 가입 토큰은 한 번만 쓸 수 있다. PKCE는 네이버가 지원하지 않아 쓰지 않고, 두 제공자 모두 Client Secret을 쓴다(카카오는 새 REST API 키에 기본으로 켜져 있다).
+  - 서버 설정: `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET`, `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`, `OAUTH_REDIRECT_URIS`(쉼표로 구분, 각 개발자 콘솔에 등록한 주소와 같아야 함). 운영 값은 **배포하는 PC의 `envs/.prod.env`**에 넣고 배포한다(`scripts/deployment.sh`가 서버 `.env`를 이 파일로 덮어써서, 서버에만 넣으면 다음 배포 때 지워진다). 로컬은 `envs/.local.env`. 레포에는 넣지 않는다. `OAUTH_REDIRECT_URIS`를 빠뜨리면 기본값(localhost)만 남아 `400`이 난다.
   - 반복 요청 제한(`429`)은 2번 로그인과 함께 나중에 둔다.
 
 ---
