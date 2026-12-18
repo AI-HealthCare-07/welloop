@@ -262,7 +262,7 @@ export function useCheckupUpload(onResult: (r: UploadResult) => void, onDirect: 
   const [pwError, setPwError] = useState<string | null>(null);
   const [consentFor, setConsentFor] = useState<"pdf" | "photo">("pdf");
   const [consentErr, setConsentErr] = useState<string | null>(null);
-  const consentReq = useRef<Promise<unknown> | null>(null); // 서버 모드: 동의 저장이 끝난 뒤에 파일을 넘긴다
+  const consentReq = useRef<Promise<boolean> | null>(null); // 서버 모드: 저장 중인 동의. 끝나면 true(저장됨)/false(실패)로 풀리고 비워진다
   const consented = !!assessment.consent_image_processing;
 
   const reset = () => { setStage("idle"); setPdfPw(""); setPwError(null); setConsentErr(null); pdfFile.current = null; };
@@ -293,23 +293,30 @@ export function useCheckupUpload(onResult: (r: UploadResult) => void, onDirect: 
   };
   /** 동의 전: 고른 방법(PDF·사진)을 기억하고 동의 화면으로 */
   const askConsent = (kind: "pdf" | "photo") => { setConsentFor(kind); setConsentErr(null); setStage("consent"); window.scrollTo(0, 0); };
-  /** "동의하고 … 고르기"를 누른 순간 동의를 저장한다. 파일 창은 같은 클릭으로 열린다 */
+  /**
+   * "동의하고 … 고르기"를 누른 순간 동의를 저장한다. 파일 창은 같은 클릭으로 열린다.
+   * 서버 저장이 끝나면 파일을 고르지 않고 창을 닫았어도 바로 기기 상태에 반영한다. 안 그러면 서버는 동의, 설정·방법 카드는 미동의로 어긋난다.
+   * 실패도 여기서 받아 안내한다(받는 곳 없는 거부 Promise를 남기지 않는다).
+   */
   const grantConsent = () => {
     if (consented || consentReq.current) return;
     setConsentErr(null);
-    if (live) consentReq.current = postConsents([{ type: "IMAGE_PROCESSING", agreed: true }]);
-    else update("consent_image_processing", true);
+    if (!live) { update("consent_image_processing", true); return; }
+    const req = postConsents([{ type: "IMAGE_PROCESSING", agreed: true }]).then(
+      () => { update("consent_image_processing", true); return true; },
+      (err: unknown) => { setConsentErr(errorText(err)); return false; },
+    );
+    consentReq.current = req;
+    void req.then(() => { if (consentReq.current === req) consentReq.current = null; });
   };
   /** 고른 파일 처리 (카드·동의 화면 공통). PDF는 비밀번호 단계로, 사진은 바로 읽기 */
   const takeFile = async (e: ChangeEvent<HTMLInputElement>, kind: "pdf" | "photo") => {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    if (consentReq.current) {
-      try { await consentReq.current; } catch (err) { consentReq.current = null; setConsentErr(errorText(err)); return; }
-      consentReq.current = null;
-      update("consent_image_processing", true);
-    }
+    // 동의 저장이 아직 진행 중이면 기다리고, 실패했으면(안내는 grantConsent가 띄움) 파일을 넘기지 않는다
+    const pending = consentReq.current;
+    if (pending ? !(await pending) : !consented) return;
     if (kind === "pdf") { pdfFile.current = f; setPwError(null); setStage("pdfpw"); window.scrollTo(0, 0); return; }
     // 서버 모드: 서버가 사진 인식 준비 중(501)이면 그 안내로 직접 입력에 넘어간다
     if (live) readLive(f); else recognizeMock("photo");
