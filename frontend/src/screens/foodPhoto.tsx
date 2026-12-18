@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { recognizeFoodPhoto } from "../api/challenges";
 import { ApiError } from "../api/client";
 import type { FoodCandidate, PhotoRecognizeResponse } from "../api/types";
+import type { MealEntry } from "../types";
 import { shrinkPhoto } from "../logic/shrinkPhoto";
 
 // 식단 사진 → 음식 이름 후보 → 사용자 확인 → 체크 제안 (API 51-1, REQ-FOOD-001·003, 챌린지 설계서 5.1).
@@ -38,12 +39,21 @@ const DEMO: PhotoRecognizeResponse = {
 };
 
 type Food = FoodCandidate & { key: number; orig: string | null }; // orig: AI가 처음 찾은 이름(체크 제안 근거와 잇는다)
+type Meal = MealEntry["meal"];
+
+const MEALS: [Meal, string][] = [["BREAKFAST", "아침"], ["LUNCH", "점심"], ["DINNER", "저녁"], ["SNACK", "간식"]];
+export const mealLabel = (m: Meal) => MEALS.find(([k]) => k === m)?.[1] ?? "";
+/** 지금 시각으로 끼니를 골라 둔다. 사용자가 바꿀 수 있다 */
+const mealNow = (): Meal => {
+  const h = new Date().getHours();
+  return h >= 5 && h < 10 ? "BREAKFAST" : h >= 10 && h < 15 ? "LUNCH" : h >= 17 && h < 21 ? "DINNER" : "SNACK";
+};
 
 export function FoodPhotoCard({ live, disabled, onConfirm }: {
   live: boolean;
   disabled?: boolean;
-  /** 확인한 음식 이름과, 사용자가 켜 둔 체크 제안 */
-  onConfirm: (foods: string[], codes: string[]) => void;
+  /** 확인한 음식 이름, 사용자가 켜 둔 체크 제안, 고른 끼니. 받는 쪽이 식사 기록까지 바로 남긴다 */
+  onConfirm: (foods: string[], codes: string[], meal: Meal) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,12 +62,15 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
   const [foods, setFoods] = useState<Food[]>([]);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [extra, setExtra] = useState("");
+  const [meal, setMeal] = useState<Meal>(mealNow);
+  // 마지막으로 뺀 음식: 칩을 잘못 눌렀을 때 되돌린다
+  const [removed, setRemoved] = useState<{ food: Food; at: number } | null>(null);
   const seq = useRef(0);
 
   const clearPreview = () => setPreview((p) => { if (p) URL.revokeObjectURL(p); return null; });
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-  const reset = () => { clearPreview(); setResult(null); setFoods([]); setPicked({}); setExtra(""); };
+  const reset = () => { clearPreview(); setResult(null); setFoods([]); setPicked({}); setExtra(""); setRemoved(null); setMeal(mealNow()); };
 
   const pick = async (file: File) => {
     reset();
@@ -80,7 +93,19 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
   };
 
   const names = foods.map((f) => f.food_name);
-  const removeFood = (key: number) => setFoods(foods.filter((f) => f.key !== key));
+  const removeFood = (key: number) => {
+    const at = foods.findIndex((f) => f.key === key);
+    if (at < 0) return;
+    setRemoved({ food: foods[at], at });
+    setFoods(foods.filter((f) => f.key !== key));
+  };
+  const undoRemove = () => {
+    if (!removed) return;
+    const next = [...foods];
+    next.splice(Math.min(removed.at, next.length), 0, removed.food);
+    setFoods(next);
+    setRemoved(null);
+  };
   const swap = (key: number, name: string) =>
     setFoods(foods.map((f) => (f.key === key ? { ...f, food_name: name, confidence: "high", alternatives: [] } : f)));
   const keep = (key: number) => setFoods(foods.map((f) => (f.key === key ? { ...f, confidence: "high", alternatives: [] } : f)));
@@ -94,7 +119,7 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
     .map((b) => ({ code: b.item_code, foods: foods.filter((f) => f.orig && b.food_names.includes(f.orig)).map((f) => f.food_name) }))
     .filter((b) => b.foods.length > 0 && itemLabels[b.code]);
   const confirm = () => {
-    onConfirm(names, basis.filter((b) => picked[b.code]).map((b) => b.code));
+    onConfirm(names, basis.filter((b) => picked[b.code]).map((b) => b.code), meal);
     reset();
   };
   const unsure = foods.filter((f) => f.confidence === "low");
@@ -104,17 +129,22 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
       <div className="photo-review">
         <h3 className="photo-sub" style={{ marginTop: 0 }}>찾은 음식 확인</h3>
         {preview && <img className="photo-preview" src={preview} alt="올린 식사 사진 미리보기" />}
-        <p className="sub" style={{ margin: "8px 0" }}>음식 {foods.length}개를 찾았어요. 틀린 건 눌러서 빼고, 빠진 음식은 더해 주세요.</p>
+        <p className="photo-lead">음식 {foods.length}개를 찾았어요. 틀린 건 ✕로 빼고, 빠진 음식은 더해 주세요.</p>
         <div className="chips">
           {foods.map((f) => (
-            <button key={f.key} className={`chip food ${f.confidence === "low" ? "unsure" : ""}`} onClick={() => removeFood(f.key)} aria-label={`${f.food_name} 빼기`}>
-              {f.food_name}{f.confidence === "low" ? "?" : ""} ✕
-            </button>
+            <span key={f.key} className={`chip food ${f.confidence === "low" ? "unsure" : ""}`}>
+              {f.food_name}{f.confidence === "low" ? "?" : ""}
+              <button type="button" className="chip-x" onClick={() => removeFood(f.key)} aria-label={`${f.food_name} 빼기`}>✕</button>
+            </span>
           ))}
         </div>
+        {removed && (
+          <p className="photo-undo" role="status">
+            뺀 음식: {removed.food.food_name} <button type="button" className="link" onClick={undoRemove}>되돌리기</button>
+          </p>
+        )}
         {unsure.map((f) => (
           <div key={f.key} className="notice unsure-box" style={{ marginTop: 8 }}>
-            <span>?</span>
             <span>
               ‘<b>{f.food_name}</b>’ 맞나요?
               <span className="chips" style={{ marginTop: 6 }}>
@@ -132,7 +162,7 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
         {basis.length > 0 && (
           <>
             <h3 className="photo-sub">이렇게 체크해 둘까요?</h3>
-            <p className="sub" style={{ margin: "0 0 6px", fontSize: "var(--fs-xs)" }}>찾은 음식으로 미리 골라 뒀어요. 맞는 것만 남겨 주세요.</p>
+            <p className="photo-note" style={{ margin: "0 0 6px" }}>찾은 음식으로 미리 골라 뒀어요. 맞는 것만 남겨 주세요.</p>
             {basis.map((b) => (
               <label key={b.code} className="suggest-row">
                 <input type="checkbox" checked={!!picked[b.code]} onChange={(e) => setPicked({ ...picked, [b.code]: e.target.checked })} />
@@ -144,13 +174,20 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
             ))}
           </>
         )}
-        <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)" }}>
+        <p className="photo-note" style={{ margin: "8px 0 0" }}>
           튀김·과자·빵과 국물은 사진으로 알 수 없어 아래에서 직접 골라 주세요. {result.notice}
         </p>
+        <h3 className="photo-sub">어느 끼니였나요?</h3>
+        <div className="pills">
+          {MEALS.map(([k, label]) => (
+            <button key={k} type="button" className={`pill ${meal === k ? "on" : ""}`} onClick={() => setMeal(k)}>{label}</button>
+          ))}
+        </div>
         <div className="grid2" style={{ marginTop: 10 }}>
           <button className="ghost" onClick={reset}>취소</button>
-          <button className="primary" disabled={foods.length === 0} onClick={confirm}>이대로 담기</button>
+          <button className="primary" disabled={foods.length === 0} onClick={confirm}>{mealLabel(meal)}으로 기록하기</button>
         </div>
+        <p className="photo-note" style={{ margin: "6px 0 0" }}>누르면 식사 기록과 고른 체크가 함께 저장돼요. 먹은 때는 지금으로 남고, 아래 기록에서 지울 수 있어요.</p>
       </div>
     );
   }
@@ -165,7 +202,7 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
           if (f) void pick(f);
         }} />
       </label>
-      <p className="sub" style={{ margin: "6px 0 0", fontSize: "var(--fs-xs)" }}>사진은 위치 정보를 지운 뒤 외부 AI 서비스로 보내 음식 이름만 찾아요. 칼로리·점수는 매기지 않고, 사진은 이름을 찾은 뒤 바로 지워요.</p>
+      <p className="photo-note" style={{ margin: "6px 0 0" }}>사진은 위치 정보를 지운 뒤 외부 AI 서비스로 보내 음식 이름만 찾아요. 칼로리·점수는 매기지 않고, 사진은 이름을 찾은 뒤 바로 지워요.</p>
       {error && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>{error}</span></div>}
     </>
   );
