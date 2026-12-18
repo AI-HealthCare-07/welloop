@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
-import { checkBody, checkBpPair, checkExamDate, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
+import { checkBody, checkBpPair, checkExamDate, checkRange, mergeCheckup, parseNum, summarize } from "../logic/judgeInput";
 import { addDays, todayKey, weekKeys } from "../logic/dates";
 import { hasHistoryBefore } from "../logic/notiStreak";
 import { useApp } from "../state/AppState";
@@ -416,12 +416,17 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
   const [ack, setAck] = useState(false);
   const [tried, setTried] = useState(false);
   const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setAck(false); };
-  const v = validateDraft(draft, assessment.checkup?.exam_date ?? null, assessment.height_cm);
+  // 지난 기록 중 어느 하나와 검사일이 같으면 그 기록 수정 → 신규 입력 기간(최근 2년) 제한을 두지 않는다 (§3.6)
+  const knownDates = [assessment.checkup, ...(assessment.checkup_history ?? [])].map((c) => c?.exam_date).filter(Boolean);
+  const editDate = draft.exam_date && knownDates.includes(draft.exam_date) ? draft.exam_date : (assessment.checkup?.exam_date ?? null);
+  const v = validateDraft(draft, editDate, assessment.height_cm);
   const up = useCheckupUpload(
     (r) => { setDraft(r.draft); setNote(r.note); setSource(r.source); setTried(false); setStep("form"); window.scrollTo(0, 0); },
     () => startDirect(),
   );
   const prev = assessment.checkup; // 지난(가장 최근) 검사
+  // 지난 검사 전부 (최신순). 골라서 고칠 수 있다 (REQ-LOG-005: 기존 기록은 기간 제한 없이 수정)
+  const records = [prev, ...(assessment.checkup_history ?? [])].filter((c): c is Checkup => !!c);
   /** 직접 적기: 지난 검사가 있으면 새로 넣을지·지난 값을 고칠지 먼저 묻고, 없으면 빈 칸으로 (2026-12-18 명석님과 결정) */
   const startDirect = () => {
     setSource("DIRECT");
@@ -431,7 +436,7 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
     setDraft(toDraft(null));
     setStep("form");
   };
-  const openForm = (fill: boolean) => { setDraft(toDraft(fill ? prev : null)); setStep("form"); window.scrollTo(0, 0); };
+  const openForm = (rec: Checkup | null) => { setDraft(toDraft(rec)); setStep("form"); window.scrollTo(0, 0); };
   // 초기 평가: 방법 카드 첫 화면이 아니면(조회 안내·동의·PDF 비밀번호·입력 칸·확인) 알려서 아래 "이전"을 숨기게 한다 (#233 리뷰)
   const inner = step !== "pick" || up.stage !== "idle";
   const onInnerChange = onboarding?.onInnerChange;
@@ -456,8 +461,7 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
     }
     setAssessment({
       ...assessment,
-      checkup: v.value,
-      checkup_history: withHistory(assessment.checkup, assessment.checkup_history, v.value),
+      ...mergeCheckup(assessment.checkup, assessment.checkup_history, v.value),
     });
     nav("/today");
   };
@@ -529,21 +533,24 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
           <div className="card">
             <h2>지난 검사 값이 있어요</h2>
             {/* 2026-12-18: 지난 값은 접어 두었다가 펼쳐서 본다 (이전 검사 기록과 같은 모양) */}
+            {/* 2026-12-18: 지난 검사는 접어 두고, 펼치면 최신순 목록. 고칠 검사를 골라 그 값이 채워진 칸으로 */}
             <details className="ck-history ck-prev">
-              <summary><b>지난 검사 값 보기</b></summary>
-              <ul className="plain" style={{ margin: "4px 0 0" }}>
-                <li>검사일 · {prev.exam_date ?? "미입력"}</li>
-                <li>LDL 콜레스테롤 · {prev.ldl != null ? `${prev.ldl} mg/dL` : "미입력"}</li>
-                <li>중성지방 · {TG_LABEL[prev.tg_status]}</li>
-                {prev.waist_cm != null && <li>허리둘레 · {prev.waist_cm} cm</li>}
-                {prev.sbp != null && prev.dbp != null && <li>혈압 · {prev.sbp}/{prev.dbp} mmHg</li>}
-              </ul>
+              <summary><b>지난 검사 값 보기</b> <span className="ck-history-n">{records.length}건</span></summary>
+              {records.map((r, i) => (
+                <div key={`${r.exam_date ?? "none"}-${i}`} className="ck-prev-row">
+                  <div className="ck-prev-t">
+                    <b>{r.exam_date ?? "검사일 미입력"} 검사</b>
+                    <span>LDL {r.ldl != null ? `${r.ldl} mg/dL` : "-"} · 중성지방 {TG_LABEL[r.tg_status]}</span>
+                    {(r.waist_cm != null || (r.sbp != null && r.dbp != null)) && (
+                      <span>{[r.waist_cm != null ? `허리둘레 ${r.waist_cm} cm` : null, r.sbp != null && r.dbp != null ? `혈압 ${r.sbp}/${r.dbp} mmHg` : null].filter(Boolean).join(" · ")}</span>
+                    )}
+                  </div>
+                  <button type="button" className="ghost ck-prev-edit" onClick={() => openForm(r)} aria-label={`${r.exam_date ?? "검사일 미입력"} 검사 고치기`}>고치기</button>
+                </div>
+              ))}
             </details>
-            <div style={{ display: "grid", gap: 10 }}>
-              <button className="primary" onClick={() => openForm(false)}>새 검사 결과 넣기</button>
-              <button className="ghost" onClick={() => openForm(true)}>지난 값 불러와서 고치기</button>
-            </div>
-            <p className="sub" style={{ margin: "10px 2px 0" }}>새 검사는 빈 칸에서 시작해요. 검사일이 같으면 지난 기록을 고치고, 다르면 새 기록으로 쌓여요.</p>
+            <button className="primary" style={{ width: "100%" }} onClick={() => openForm(null)}>새 검사 결과 넣기</button>
+            <p className="sub" style={{ margin: "10px 2px 0" }}>새 검사는 빈 칸에서 시작해요. 지난 값을 고치려면 위에서 고칠 검사를 골라요. 검사일이 같으면 그 기록을 고치고, 다르면 새 기록으로 쌓여요.</p>
           </div>
         </>
       )}

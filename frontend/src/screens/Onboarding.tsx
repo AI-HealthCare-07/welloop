@@ -10,7 +10,7 @@ import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../c
 import { CheckupInput, DraftChecks } from "./Checkup";
 import { ageOn, isValidBirth } from "../logic/dates";
 import { DateDigitsInput } from "../components/dateDigitsInput";
-import { checkBody, checkRange, parseNum, summarize, withHistory } from "../logic/judgeInput";
+import { checkBody, checkRange, parseNum, summarize, mergeCheckup } from "../logic/judgeInput";
 import { useApp } from "../state/AppState";
 import type { Assessment, Checkup, Sex } from "../types";
 import { ApiError } from "../api/client";
@@ -133,7 +133,7 @@ export default function Onboarding() {
   /** 초기 평가 마지막 단계는 검진 결과 넣기 화면(CheckupInput)을 그대로 쓴다. 저장·건너뛰기만 여기서 (2026-12-17 통일) */
   const saveCheckup = (value: Checkup, confirm: boolean, source: "DIRECT" | "OCR_CONFIRMED") => {
     if (live) return submitLive("/today", value, bodyAck, confirm, source);
-    setAssessment({ ...a, checkup: value, checkup_history: withHistory(a.checkup, a.checkup_history, value) });
+    setAssessment({ ...a, ...mergeCheckup(a.checkup, a.checkup_history, value) });
     finish();
   };
   /** 검사 결과 없이 마치기: 이미 등록한 검진 기록은 그대로 둔다 */

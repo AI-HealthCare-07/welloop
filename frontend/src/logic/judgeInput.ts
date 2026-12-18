@@ -86,3 +86,14 @@ export function withHistory(prev: Checkup | null, history: Checkup[] | undefined
   if (!prev || prev.ldl == null || !prev.exam_date || prev.exam_date === next.exam_date) return h;
   return [prev, ...h.filter((x) => x.exam_date !== prev.exam_date)];
 }
+
+/**
+ * 검사 저장(가짜 데이터 모드): 같은 검사일이면 그 기록을 고치고, 새 검사일이면 쌓는다(REQ-LOG-003·005).
+ * 지난 기록 중 하나를 골라 고쳐도 순서가 섞이지 않게, 검사일이 가장 최근인 것을 현재 검사로 둔다.
+ */
+export function mergeCheckup(cur: Checkup | null, history: Checkup[] | undefined, next: Checkup): { checkup: Checkup; checkup_history: Checkup[] } {
+  if (!next.exam_date) return { checkup: next, checkup_history: withHistory(cur, history, next) };
+  const others = [cur, ...(history ?? [])].filter((c): c is Checkup => !!c && c.ldl != null && !!c.exam_date && c.exam_date !== next.exam_date);
+  const list = [next, ...others].sort((a, b) => (b.exam_date ?? "").localeCompare(a.exam_date ?? ""));
+  return { checkup: list[0], checkup_history: list.slice(1) };
+}
