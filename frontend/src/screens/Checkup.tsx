@@ -117,6 +117,23 @@ export function NoSheetLink({ onClick }: { onClick: () => void }) {
   );
 }
 
+/**
+ * 검진 결과 넣기 첫 화면 안내 (2026-12-18). 새 검사는 최근 2년만 입력(§3.6), 검사일부터 2년 이내만 AI 예측에 사용(REQ-PRED-001, IN-033).
+ * 예측 조건 미충족만으로 새 검사를 권하지 않는다(REQ-PRED-003) → "넣으면 예측을 받는다"는 약속·검사 권유 문구는 쓰지 않는다.
+ */
+function TwoYearNote() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="ck-lead-box" style={{ marginBottom: 14 }}>
+      <p className="ck-lead-sub" style={{ marginTop: 0, wordBreak: "keep-all" }}>
+        최근 2년 안의 검사를 넣을 수 있어요.<br />2년 이내의 검사값만 AI 예측에 사용돼요.
+        <button type="button" className="help-q" aria-label={`2년 기준 설명 ${open ? "닫기" : "보기"}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>?</button>
+      </p>
+      {open && <p className="help-tip" role="note">2년이 지나도 건강 기록과 리포트에는 그대로 남아요. AI 예측은 나이, 약 복용 같은 다른 조건도 함께 봐요.</p>}
+    </div>
+  );
+}
+
 /** 직접 적기 맨 위 안내 (2026-12-17: 공통 안내 + 선택 칸 안내. 자세한 설명은 ? 를 누르면 펼침) */
 export function CheckupLead() {
   const [open, setOpen] = useState(false);
@@ -490,7 +507,8 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
       {step === "pick" && !up.panel && (
         <>
           {/* 2026-12-10 멘토링: 50·60대가 보기 쉽게 큰 그림 카드 + 순서대로 켜지는 단계. 흐름·저장은 그대로 */}
-          <p className="ck-lead">건강검진 결과를 등록해 주세요.<br />편한 방법을 선택해 주세요.</p>
+          <p className="ck-lead" style={{ marginBottom: 6 }}>건강검진 결과를 등록해 주세요.<br />편한 방법을 선택해 주세요.</p>
+          <TwoYearNote />
           {/* 2026-12-17: 조회 안내는 아래에 길게 두지 않고, 눌러서 따로 보는 화면으로 */}
           <NoSheetLink onClick={() => { setStep("guide"); window.scrollTo(0, 0); }} />
           <div className="ck-methods">
