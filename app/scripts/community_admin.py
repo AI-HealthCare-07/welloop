@@ -45,7 +45,7 @@ DEMO_POSTS: list[tuple[CommunityTopic, str, str]] = [
     (
         CommunityTopic.CHALLENGE_REVIEW,
         "식단 체크 후기",
-        "단 음료 안 마시기가 제일 어려웠는데 탄산수로 바꾸니 할 만했어요.",
+        "국물 반만 먹기가 제일 어려웠는데, 건더기 위주로 먹으니 할 만했어요.",
     ),
 ]
 DEMO_COMMENTS = ["저도 같이 해 볼게요!", "좋은 방법이네요, 감사해요.", "응원해요 :)"]
