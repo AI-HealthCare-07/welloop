@@ -202,7 +202,7 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
           if (f) void pick(f);
         }} />
       </label>
-      <p className="photo-note" style={{ margin: "6px 0 0" }}>사진은 위치 정보를 지운 뒤 외부 AI 서비스로 보내 음식 이름만 찾아요. 칼로리·점수는 매기지 않고, 사진은 이름을 찾은 뒤 바로 지워요.</p>
+      <p className="photo-note" style={{ margin: "6px 0 0" }}>사진은 위치 등 사진 정보를 지우고 작게 줄인 뒤 미국의 외부 AI 서비스(OpenAI)로 보내 음식 이름만 찾아요. 웰루프는 사진을 바로 지우고, OpenAI는 학습에 쓰지 않으며 남용 감시용으로 최대 30일 보관해요. 칼로리·점수는 매기지 않아요.</p>
       {error && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>{error}</span></div>}
     </>
   );
