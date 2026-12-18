@@ -1,4 +1,4 @@
-"""게이미피케이션·단계 조정 제안·운동 종목·식단 기록 API (API 35·35-1·43·43-1·51-1~53-2)."""
+"""게이미피케이션·단계 조정 제안·운동 종목·식단 기록 API (API 35·35-1·43·43-1·52~53-2). 51-1 사진 인식은 test_food_photo_recognize.py."""
 
 from datetime import datetime, timedelta
 
@@ -259,7 +259,3 @@ class TestDietAnalyses(TestCase):
             assert res.status_code == status.HTTP_204_NO_CONTENT
             res = await client.get("/api/v1/diet-analyses", headers=headers)
             assert res.json()["total"] == 0
-
-            res = await client.post("/api/v1/diet-analyses/photo-recognize", headers=headers)
-            assert res.status_code == status.HTTP_501_NOT_IMPLEMENTED
-            assert "준비 중" in res.json()["detail"]

@@ -1,7 +1,7 @@
 """식단 기록 DTO (API 명세서 v0.2 05 구역 52~53-2, REQ-FOOD-002). 섭취량·칼로리·등급 없음 (IN-083 폐기)."""
 
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
@@ -55,3 +55,26 @@ class DietListResponse(BaseModel):
     total: int
     page: int
     size: int
+
+
+# ── 51-1 식단 사진 음식명 후보 인식 (미저장 · 확인 화면 프리필) ──
+
+
+class FoodCandidate(BaseModel):
+    food_name: str
+    confidence: Literal["high", "medium", "low"]  # low면 화면에서 "이 음식이 맞나요?"로 따로 묻는다
+    alternatives: list[str] = []  # 헷갈릴 때 고를 다른 후보(최대 3개)
+
+
+class SuggestionBasis(BaseModel):
+    item_code: str
+    food_names: list[str]  # 이 음식을 보고 골랐어요
+
+
+class PhotoRecognizeResponse(BaseModel):
+    input_source: DietInputSource = DietInputSource.PHOTO_CONFIRMED
+    detected_candidates: list[FoodCandidate]
+    suggested_item_codes: list[str]
+    suggestion_basis: list[SuggestionBasis]
+    requires_user_confirmation: bool = True
+    notice: str

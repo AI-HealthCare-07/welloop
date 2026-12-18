@@ -6,15 +6,13 @@
 
 from datetime import datetime, timedelta
 
-from fastapi import status
-
 from app.core import config
 from app.dtos.challenge_diet import DietCreateRequest, DietListResponse, DietResponse, DietUpdateRequest, FoodItem
 from app.models.assessments import RecordChangeType
 from app.models.challenges import MealItem, MealLog, MealType
 from app.models.users import User
 from app.repositories.challenge_repository import ChallengeRepository
-from app.services.challenge_consent import api_error, not_found, now_kst, require_health_consent, validation_error
+from app.services.challenge_consent import not_found, now_kst, require_health_consent, validation_error
 
 PAST_DAYS_LIMIT = 7  # 신규 과거 기록은 최근 7일 (ERD meal_logs)
 FUTURE_SKEW = timedelta(minutes=10)
@@ -162,12 +160,3 @@ class DietService:
         await MealItem.filter(meal_log_id=log.id).delete()
         await log.delete()
         await self.repo.add_change_log(user.id, "meal_logs", diet_analysis_id, RecordChangeType.DELETE, None, now_kst())
-
-    @staticmethod
-    def photo_recognize_not_ready() -> None:
-        """식단 사진 인식(REQ-FOOD-001)은 P1·외부 서비스 검토(SR-041) 전이라 준비 중이다. 사진을 받지 않는다."""
-        raise api_error(
-            status.HTTP_501_NOT_IMPLEMENTED,
-            "NOT_IMPLEMENTED",
-            "식단 사진 인식은 준비 중이에요. 음식명을 직접 입력해 주세요.",
-        )
