@@ -7,7 +7,6 @@ from starlette import status
 from tortoise.contrib.test import TestCase
 
 from app.core import config
-from app.core.config import Env
 from app.main import app
 from app.models.community import CommunityPost
 from app.models.users import User, UserStatus
@@ -26,6 +25,13 @@ async def member(client: AsyncClient, email: str, nickname: str | None) -> dict[
 
 
 class TestCommunityApis(TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        # 기본은 닫혀 있다(COMMUNITY_ENABLED=False). 이 묶음은 켠 서버 기준으로 본다
+        enabled = patch.object(config, "COMMUNITY_ENABLED", True)
+        enabled.start()
+        self.addCleanup(enabled.stop)
+
     async def test_post_comment_like_edit_delete(self):
         async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as c:
             a = await member(c, "comm_a@example.com", "해바라기")
@@ -174,11 +180,11 @@ class TestCommunityApis(TestCase):
             await c.delete(f"{API}/posts/{liked['post_id']}", headers=a)
             assert (await c.get(f"{API}/posts/{liked['post_id']}", headers=b)).json()["title"] is None
 
-    async def test_disabled_in_prod(self):
-        # SR-042 출시 조건 충족 전까지 운영에서는 닫는다 (REQ-COMM-002)
+    async def test_disabled_by_default(self):
+        # SR-042 출시 조건 충족 전까지 기본은 닫고, 시연 서버에서만 COMMUNITY_ENABLED로 연다 (REQ-COMM-002)
         async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as c:
             h = await member(c, "comm_p@example.com", None)
-            with patch.object(config, "ENV", Env.PROD):
+            with patch.object(config, "COMMUNITY_ENABLED", False):
                 res = await c.get(f"{API}/posts", headers=h)
             assert res.status_code == status.HTTP_403_FORBIDDEN
             assert "COMMUNITY_DISABLED" in res.text

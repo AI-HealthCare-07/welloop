@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
 import { bpSeries, records, weeklyRates } from "../mocks/data";
 import { checkBody, checkBpPair, checkExamDate, checkRange, mergeCheckup, parseNum, summarize } from "../logic/judgeInput";
-import { addDays, fromKey, todayKey, weekKeys } from "../logic/dates";
+import { addDays, todayKey, weekKeys } from "../logic/dates";
+import { isExpired } from "../logic/judgeUser";
 import { hasHistoryBefore } from "../logic/notiStreak";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
@@ -455,13 +456,8 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
   const prev = assessment.checkup; // 지난(가장 최근) 검사
   // 지난 검사 전부 (최신순). 골라서 고칠 수 있다 (REQ-LOG-005: 기존 기록은 기간 제한 없이 수정)
   const records = [prev, ...(assessment.checkup_history ?? [])].filter((c): c is Checkup => !!c);
-  /** 검사일로부터 2년이 지났는지 (AI 예측 적용 조건, REQ-PRED-001·IN-033). 기록 보관·수정과는 별개 */
-  const over2y = (date: string | null) => {
-    if (!date) return false;
-    const limit = fromKey(todayKey());
-    limit.setFullYear(limit.getFullYear() - 2);
-    return fromKey(date) < limit;
-  };
+  /** 검사일로부터 2년이 지났는지: 예측 판정과 같은 함수(judgeUser.isExpired, #233 도엽님 리뷰). 기록 보관·수정과는 별개 */
+  const over2y = (date: string | null) => !!date && isExpired(date);
   /** 직접 적기: 지난 검사가 있으면 새로 넣을지·지난 값을 고칠지 먼저 묻고, 없으면 빈 칸으로 (2026-12-18 명석님과 결정) */
   const startDirect = () => {
     setSource("DIRECT");
@@ -568,7 +564,6 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
           <button type="button" className="ck-back" onClick={() => setStep("pick")}>‹ 다른 방법 고르기</button>
           <div className="card">
             <h2>지난 검사 값이 있어요</h2>
-            {/* 2026-12-18: 지난 값은 접어 두었다가 펼쳐서 본다 (이전 검사 기록과 같은 모양) */}
             {/* 2026-12-18: 지난 검사는 접어 두고, 펼치면 최신순 목록. 고칠 검사를 골라 그 값이 채워진 칸으로 */}
             <details className="ck-history ck-prev">
               <summary><b>지난 검사 값 보기</b> <span className="ck-history-n">{records.length}건</span></summary>
@@ -584,7 +579,7 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
                   <button type="button" className="ghost ck-prev-edit" onClick={() => openForm(r)} aria-label={`${r.exam_date ?? "검사일 미입력"} 검사 수정하기`}>수정하기</button>
                 </div>
               ))}
-              <p className="ck-prev-note">2년 이내의 검사만 AI 예측에 사용해요.</p>
+              <p className="ck-prev-note">AI 예측은 가장 최근 검사로 계산해요. 검사일부터 2년이 지나면 사용하지 않아요.</p>
             </details>
             <button className="primary" style={{ width: "100%" }} onClick={() => openForm(null)}>새 검사 결과 넣기</button>
             <p className="sub" style={{ margin: "10px 2px 0" }}>새 검사는 빈 칸에서 시작해요. 지난 값을 수정하려면 위에서 수정할 검사를 골라요. 검사일이 같으면 그 기록을 고치고, 다르면 새 기록으로 쌓여요.</p>

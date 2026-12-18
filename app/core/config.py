@@ -54,6 +54,8 @@ class Config(BaseSettings):
     OPENAI_API_KEY: str = ""
     FOOD_VISION_MODEL: str = "gpt-4.1-mini"
     FOOD_VISION_TIMEOUT_SECONDS: float = 20.0
+    # 커뮤니티 API (REQ-COMM-002·SR-042). 기본은 닫고, 발표·시연 서버에서만 켠다. 실제 공개는 관리자 기능(REQ-ADMIN·COMM-004) 뒤로
+    COMMUNITY_ENABLED: bool = False
 
     @model_validator(mode="after")
     def validate_prod_settings(self) -> "Config":
