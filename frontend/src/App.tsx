@@ -12,6 +12,7 @@ import Smoking, { SmokingHelp } from "./screens/Smoking";
 import { ChallengeGuide, Emergency, ReportCard } from "./screens/ChallengeExtras";
 import Records from "./screens/Records";
 import Community from "./screens/Community";
+import Marbles from "./screens/Marbles";
 import MyHealth from "./screens/MyHealth";
 import DemoMode from "./screens/DemoMode";
 import { AiNoticePage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings } from "./screens/Account";
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="/challenges/smoking-help" element={<SmokingHelp />} />
         <Route path="/challenges/report-card" element={<RequireActive name="생활통지표"><ReportCard /></RequireActive>} />
         <Route path="/challenges/guide" element={<ChallengeGuide />} />
+        <Route path="/challenges/marbles" element={<RequireActive name="구슬치기"><Marbles /></RequireActive>} />
         <Route path="/records" element={<RecordsRoute />} />
         <Route path="/checkup" element={<RequireActive name="검진 결과 넣기"><CheckupInput /></RequireActive>} />
         <Route path="/community" element={<Community />} />

@@ -89,9 +89,9 @@ export function GuidanceCard({ items }: { items: GuidanceItem[] }) {
 const tabs = [
   { to: "/today", label: "오늘", ic: "⌂" },
   { to: "/challenges", label: "챌린지", ic: "⚑" },
-  { to: "/records", label: "기록", ic: "⊕" },
-  { to: "/community", label: "커뮤니티", ic: "♙" },
-  { to: "/my-health", label: "내 건강", ic: "∿" },
+  { to: "/records", label: "기록", ic: "♥", sm: true },
+  { to: "/community", label: "커뮤니티", ic: "✎" }, // 2026-12-18: 게시판 이름이 일기장이라 연필 아이콘
+  { to: "/my-health", label: "내 건강", ic: "▁▃▆", sm: true, narrow: true }, // 막대그래프 모양. 단색 기호라 탭 글자색(선택 시 강조색)을 따른다
 ];
 
 export function BottomNav() {
@@ -99,7 +99,7 @@ export function BottomNav() {
     <nav className="bottom-nav">
       {tabs.map((t) => (
         <NavLink key={t.to} to={t.to} className={({ isActive }) => (isActive ? "active" : "")}>
-          <span className="ic">{t.ic}</span>
+          <span className={`ic${t.sm ? " sm" : ""}${t.narrow ? " narrow" : ""}`}>{t.ic}</span>
           {t.label}
         </NavLink>
       ))}
