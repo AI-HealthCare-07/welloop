@@ -4,7 +4,7 @@
 - 글·댓글을 쓰려면 닉네임이 있어야 한다. 화면에는 닉네임만 보여 주고 사용자 id·이메일은 내보내지 않는다.
 - 차단은 양방향으로 숨긴다. 신고가 REPORT_HIDE_THRESHOLD건 쌓이면 관리자 확인 전까지 숨긴다.
   숨겨진 글·댓글은 작성자 본인에게만 보이고, 본인은 언제든 고치거나 지울 수 있다(REQ-COMM-001). 고쳐도 숨김은 유지된다.
-- 운영(ENV=prod)에서는 SR-042 출시 조건 충족 전까지 커뮤니티 API를 닫는다(REQ-COMM-002).
+- COMMUNITY_ENABLED가 켜진 서버(발표·시연)에서만 커뮤니티 API를 연다. 실제 공개는 SR-042·관리자 기능 뒤로(REQ-COMM-002).
 - 커뮤니티 활동에는 구슬·배지·순위를 주지 않는다 (REQ-GAME-003·005).
 """
 
@@ -17,7 +17,6 @@ from tortoise.expressions import Q
 from tortoise.functions import Count
 
 from app.core import config
-from app.core.config import Env
 from app.dtos.community import (
     BlockListResponse,
     BlockRequest,
@@ -73,9 +72,8 @@ def _edited(obj: CommunityPost | CommunityComment) -> bool:
 
 
 def ensure_community_enabled() -> None:
-    """실제 사용자 글은 SR-042 출시 조건 충족 전까지 받지 않는다 (REQ-COMM-002, #146 리뷰)."""
-    # shortcut: 운영(ENV=prod)에서는 닫아 둔다. SR-042 충족 후 공개를 결정하면 이 조건을 바꾼다
-    if config.ENV == Env.PROD:
+    """실제 사용자 글은 SR-042 출시 조건 충족 전까지 받지 않는다 (REQ-COMM-002, #146 리뷰). 시연 서버에서만 켠다."""
+    if not config.COMMUNITY_ENABLED:
         raise _error(status.HTTP_403_FORBIDDEN, "COMMUNITY_DISABLED", "커뮤니티는 아직 준비 중이에요.")
 
 
