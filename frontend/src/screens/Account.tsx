@@ -16,6 +16,7 @@ import { WHY_NOTICE } from "../components/resultHero";
 import { PREDICT_VERSION, pctCitation } from "../logic/demoPredict";
 import { GUIDE_SRC } from "../components/ldlResultCard";
 import { FORECAST_VERSION } from "../logic/ldlForecast";
+import { NoticeLinks } from "../components/noticeLinks";
 
 // 탈퇴 완료처럼 로그인 화면으로 돌아가며 한 번만 보여 줄 안내 (세션이 비워진 뒤라 상태 대신 sessionStorage에 둔다)
 const FLASH_KEY = "welloop-flash";
@@ -338,17 +339,8 @@ export function Settings() {
           건강정보 동의를 철회하면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없어요. 사진 처리 동의를 철회해도 직접 입력은 계속 쓸 수 있어요.
         </p>
       </div>
-      {/* 2026-12-18 멘토링: 오늘 화면에 다 보일 필요는 없는 AI 계산 설명을 여기로 모았다. 오늘 화면의 결과 카드에는 "연구용 참고값 · 진단 아님" 한 줄만 두고, 자세한 안내는 이 메뉴로 들어와 본다 (#246) */}
-      {/* 2026-12-18 멘토링: 오늘 화면에서 옮긴 설명. 누르면 각 화면으로 들어가서 본다 */}
-      <div className="card">
-        <h2>안내</h2>
-        <button type="button" className="set-row" onClick={() => nav("/settings/ai-notice")}>
-          <span><b>AI 예측 안내</b><small>교육용 AI 연구 계산과 LDL 흐름 그래프</small></span><span aria-hidden="true">›</span>
-        </button>
-        <button type="button" className="set-row" onClick={() => nav("/settings/checkup-basis")}>
-          <span><b>검사 결과 비교 기준</b><small>같은 나이 비교와 LDL 160·190 상담 기준</small></span><span aria-hidden="true">›</span>
-        </button>
-      </div>
+      {/* 2026-12-18 멘토링: 오늘 화면에서 옮긴 설명. 누르면 각 화면으로 들어가 본다 (오늘 화면 맨 밑에도 같은 바로가기, #246) */}
+      <NoticeLinks />
       <div className="choices">
         <button className="ghost" onClick={() => nav("/demo")}>교육용 AI 예측 시연 모드</button>
         <button className="ghost" onClick={() => { logout(); nav("/"); }}>로그아웃</button>
@@ -413,11 +405,18 @@ export function Notifications() {
 }
 
 /** 설정 > AI 예측 안내 (2026-12-18 멘토링: 오늘 화면의 고정 안내 MSG-018·DR-031 ③을 옮겨 온 화면) */
+// 안내 화면의 "‹ 뒤로": 설정이나 오늘 화면 등 들어온 곳으로 돌아간다. 주소로 바로 열었으면 설정으로 (#246)
+function goBack(nav: ReturnType<typeof useNavigate>) {
+  const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+  if (idx > 0) nav(-1);
+  else nav("/settings");
+}
+
 export function AiNoticePage() {
   const nav = useNavigate();
   return (
     <>
-      <button type="button" className="ck-back" onClick={() => nav("/settings")}>‹ 설정</button>
+      <button type="button" className="ck-back" onClick={() => goBack(nav)}>‹ 뒤로</button>
       <h1>AI 예측 안내</h1>
       <div className="card">
         <p className="sub" style={{ margin: "0 0 6px" }}>오늘 화면의 교육용 AI 연구 계산과 LDL 흐름 그래프에 대한 안내예요.</p>
@@ -463,7 +462,7 @@ export function CheckupBasisPage() {
   const nav = useNavigate();
   return (
     <>
-      <button type="button" className="ck-back" onClick={() => nav("/settings")}>‹ 설정</button>
+      <button type="button" className="ck-back" onClick={() => goBack(nav)}>‹ 뒤로</button>
       <h1>검사 결과 비교 기준</h1>
       <div className="card">
         <section className="set-sec">

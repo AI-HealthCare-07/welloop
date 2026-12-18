@@ -28,9 +28,6 @@ export const WHY_NOTICE =
 export function ResultHero({ probability, unstable, details, embedded = false }: {
   /** 0~1 */
   probability: number;
-  /** 고정 안내는 설정 > AI 예측 안내로 옮겨(2026-12-18) 지금은 쓰지 않는다. 부르는 쪽 호환용 */
-  examDate?: string | null;
-  modelVersion?: string;
   /** 이행기 후기·폐경 후: 값이 크게 달라질 수 있음 */
   unstable?: boolean;
   /** 자세히 보기 안에 넣을 내용 (넣은 값·SHAP·원문 안내) */
