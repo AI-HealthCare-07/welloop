@@ -43,7 +43,6 @@ export function LdlResultCard(props: {
   /** 같은 나이 그래프(LdlTrajectory). 주면 값 막대·점 100개 대신 이 그래프를 보여 준다 (같은 위치를 두 번 그리지 않음) */
   chart?: ReactNode;
   onReport: () => void;
-  onEdit: () => void;
 }) {
   const { ldl, examDate, ageAtExam, female, tgOver400, expired, showWindow, chart } = props;
   const compact = !!chart;
@@ -111,8 +110,7 @@ export function LdlResultCard(props: {
         </div>
       )}
 
-      {/* 2026-12-17: 검진 결과 수정·추가는 링크 대신 따로 큰 버튼으로 (시윤님 사용 테스트) */}
-      <button type="button" className="primary lr-edit" onClick={props.onEdit}>검진 결과 수정·추가</button>
+      {/* 검진 결과 수정·추가 버튼은 2026-12-18 오늘 화면 맨 위 챌린지 버튼 밑으로 옮겼다 (카드 사이에 끼어 어색하다는 의견) */}
     </div>
   );
 }

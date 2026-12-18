@@ -38,7 +38,7 @@ export function ResearchCalcCard({ r, stage, examDate, age, onReport, embedded =
   const on = useReveal([p]);
   return (
     <div className={embedded ? undefined : "card"}>
-      {!embedded && <h2 style={{ marginBottom: 4 }}>교육용 AI 연구 계산 ({r.horizonYears}년)</h2>}
+      {!embedded && <h2 style={{ marginBottom: 4 }}>AI 예측 (교육용)</h2>}
       {/* 2026-12-18 멘토링: 오늘 화면(embedded)에서는 "계산에 사용된 정보" 목록을 빼고 설정 > AI 예측 안내에서 설명한다.
           입력 세 가지의 이름은 아래 "무엇이 계산값을 움직였나요?"(REQ-PRED-009)에 그대로 있다 */}
       {!embedded && (

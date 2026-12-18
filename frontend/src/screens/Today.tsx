@@ -83,7 +83,7 @@ export default function Today() {
         {/* 머리: 날짜 · 한 줄 제목 · 연속 주 · 요일 띠 (2026-12-11 참고 시안, 12-16 알약 빼고 제목 한 줄) */}
         <TodayHeader consent={assessment.consent_health_data} />
         {/* 2026-12-16 오늘 화면 정리: 가장 먼저 할 행동(오늘 챌린지)을 맨 위로. 맨 아래 버튼·추이 카드 버튼은 이것과 겹쳐 뺐다 */}
-        <TodayPlan rate={weekRate} started={started} onGo={goChallenges} />
+        <TodayPlan rate={weekRate} started={started} onGo={goChallenges} onEdit={hasLdl ? () => nav("/checkup") : undefined} />
         {/* 2026-12-10 사용자 의견: 내 검사 결과를 맨 위에 크게, 같은 나이 그래프를 이 카드 안에 */}
         {hasLdl && (
           <LdlResultCard
@@ -96,7 +96,6 @@ export default function Today() {
             chart={heroOk && !showFuture ? <LdlTrajectory points={[{ age: ageAtExam!, ldl: c!.ldl! }]} /> : undefined}
             showWindow={profile.sex === "FEMALE" && (j?.branch === "B" || expired)}
             onReport={() => nav("/report")}
-            onEdit={() => nav("/checkup")}
           />
         )}
         {showFuture && (
@@ -106,7 +105,7 @@ export default function Today() {
             ldl={c!.ldl!}
           />
         )}
-        {/* 교육용 AI 연구 계산: 3년 그래프 바로 아래, 접힌 카드 하나 (2026-12-16 사용자 요청, #218 리뷰 1). LDL 추이 카드 안에 넣던 것(#178 4절)도 여기로.
+        {/* AI 예측 (교육용): 3년 그래프 바로 아래, 접힌 카드 하나 (2026-12-16 사용자 요청, #218 리뷰 1). LDL 추이 카드 안에 넣던 것(#178 4절)도 여기로.
             B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
         {showCalc
           ? riskHero(false)
@@ -172,7 +171,9 @@ export default function Today() {
 
 // 오늘 할 일 (2026-12-16): 이번 주 달성률 링 + 챌린지 버튼 하나. 가장 먼저 할 행동을 맨 위에 둔다.
 // "실패"·점수 표현은 쓰지 않는다(설계서 6.3). 미집계는 0%로 그리지 않고 빈 링 + "—" (REQ-DASH-005).
-function TodayPlan({ rate, started, onGo }: { rate: number | null; started: boolean; onGo: () => void }) {
+// 2026-12-18: 검사 결과가 있으면 챌린지 버튼 밑에 "검진 결과 수정·추가" 테두리 버튼 (검사 결과 카드 사이에 끼어 어색하다는 의견).
+//   1년에 한두 번 쓰는 버튼이라 주황 챌린지 버튼보다 약하게. 검사 결과가 없으면 "검사 결과를 넣어 보세요" 카드를 쓴다.
+function TodayPlan({ rate, started, onGo, onEdit }: { rate: number | null; started: boolean; onGo: () => void; onEdit?: () => void }) {
   const R = 26, C = 2 * Math.PI * R;
   const pct = rate == null ? null : Math.round(rate * 100);
   return (
@@ -188,6 +189,7 @@ function TodayPlan({ rate, started, onGo }: { rate: number | null; started: bool
         <button className="primary" style={{ width: "100%", fontSize: "var(--fs-base)" }} onClick={onGo}>
           {started ? "오늘의 챌린지 하러 가기" : "맞춤 챌린지 보기"}
         </button>
+        {onEdit && <button type="button" className="ghost" style={{ width: "100%", marginTop: 8, fontSize: "var(--fs-base)" }} onClick={onEdit}>검진 결과 수정·추가</button>}
       </div>
     </div>
   );
@@ -218,7 +220,7 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
   const fixable = j.reasons.filter((r) => FIXABLE_REASONS.includes(r)).length;
   return (
     <details className="card fold">
-      <summary className="fold-sum"><h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2>{fixable > 0 ? <span className="fold-hint warn">확인 필요 {fixable}</span> : <span className="fold-hint muted">이번엔 계산 안 해요</span>}</summary>
+      <summary className="fold-sum"><h2 style={{ margin: 0 }}>AI 예측 (교육용)</h2>{fixable > 0 ? <span className="fold-hint warn">확인 필요 {fixable}</span> : <span className="fold-hint muted">이번엔 계산 안 해요</span>}</summary>
       {/* 2026-12-10: 사유 글머리표 → 계산 조건 목록. 사유 문구는 그대로, 바꿀 수 있는 답은 바로 고치러 가기 */}
       <p className="sub" style={{ margin: "0 0 6px" }}>아래 조건이 모두 맞을 때만 계산해요.</p>
       <CalcChecklist
