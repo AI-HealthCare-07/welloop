@@ -454,16 +454,21 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
     () => startDirect(),
   );
   const prev = assessment.checkup; // 지난(가장 최근) 검사
-  // 지난 검사 전부 (최신순). 골라서 고칠 수 있다 (REQ-LOG-005: 기존 기록은 기간 제한 없이 수정)
-  const records = [prev, ...(assessment.checkup_history ?? [])].filter((c): c is Checkup => !!c);
+  // 초기 평가 다시 하기에서 보여 줄 지난 검사: 가장 최근 하나만 (2026-12-18).
+  // 문진만 다시 하고 검진 값은 그대로 쓰고 싶을 때 불러오는 용도. 예전 검사는 예측·오늘 화면에 쓰이지 않아 목록에서 뺀다
+  const records = prev ? [prev] : [];
   /** 검사일로부터 2년이 지났는지: 예측 판정과 같은 함수(judgeUser.isExpired, #233 도엽님 리뷰). 기록 보관·수정과는 별개 */
   const over2y = (date: string | null) => !!date && isExpired(date);
-  /** 직접 적기: 지난 검사가 있으면 새로 넣을지·지난 값을 고칠지 먼저 묻고, 없으면 빈 칸으로 (2026-12-18 명석님과 결정) */
+  /**
+   * 직접 적기 (2026-12-18 수정)
+   * - 초기 평가(다시 하기): 지난 검사가 있으면 새로 넣을지·지난 값을 고칠지 먼저 묻는다
+   * - 검진 결과 수정·추가: 늘 빈 칸. 같은 검사일로 넣으면 그 기록을 고친다(서버 PATCH / mergeCheckup)
+   */
   const startDirect = () => {
     setSource("DIRECT");
     setNote(null);
     setTried(false);
-    if (prev) { setStep("direct"); window.scrollTo(0, 0); return; }
+    if (onboarding && prev) { setStep("direct"); window.scrollTo(0, 0); return; }
     setDraft(toDraft(null));
     setStep("form");
   };
@@ -516,6 +521,17 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
           {/* 2026-12-10 멘토링: 50·60대가 보기 쉽게 큰 그림 카드 + 순서대로 켜지는 단계. 흐름·저장은 그대로 */}
           <p className="ck-lead" style={{ marginBottom: 6 }}>건강검진 결과를 등록해 주세요.<br />편한 방법을 선택해 주세요.</p>
           <TwoYearNote />
+          {/* 초기 평가 다시 하기: 이미 등록한 검사가 있으면 기록이 그대로 남는다는 것을 알린다 */}
+          {onboarding && prev?.exam_date && (
+            <div className="notice" style={{ marginBottom: 14 }}>
+              <span>ⓘ</span>
+              <span>
+                <b>이미 등록한 검사가 있어요</b>
+                <br />{prev.exam_date} 검사{prev.ldl != null ? ` · LDL ${prev.ldl} mg/dL` : ""}
+                <br />새 검사가 없으면 "검사 결과 없이 평가 마치기"를 눌러도 기록은 그대로 남아요.
+              </span>
+            </div>
+          )}
           {/* 2026-12-17: 조회 안내는 아래에 길게 두지 않고, 눌러서 따로 보는 화면으로 */}
           <NoSheetLink onClick={() => { setStep("guide"); window.scrollTo(0, 0); }} />
           <div className="ck-methods">
@@ -566,7 +582,7 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
             <h2>지난 검사 값이 있어요</h2>
             {/* 2026-12-18: 지난 검사는 접어 두고, 펼치면 최신순 목록. 고칠 검사를 골라 그 값이 채워진 칸으로 */}
             <details className="ck-history ck-prev">
-              <summary><b>지난 검사 값 보기</b> <span className="ck-history-n">{records.length}건</span></summary>
+              <summary><b>지난 검사 값 보기</b></summary>
               {records.map((r, i) => (
                 <div key={`${r.exam_date ?? "none"}-${i}`} className="ck-prev-row">
                   <div className="ck-prev-t">
@@ -582,7 +598,7 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
               <p className="ck-prev-note">AI 예측은 가장 최근 검사로 계산해요. 검사일부터 2년이 지나면 사용하지 않아요.</p>
             </details>
             <button className="primary" style={{ width: "100%" }} onClick={() => openForm(null)}>새 검사 결과 넣기</button>
-            <p className="sub" style={{ margin: "10px 2px 0" }}>새 검사는 빈 칸에서 시작해요. 지난 값을 수정하려면 위에서 수정할 검사를 골라요. 검사일이 같으면 그 기록을 고치고, 다르면 새 기록으로 쌓여요.</p>
+            <p className="sub" style={{ margin: "10px 2px 0" }}>새 검사는 빈 칸에서 시작해요. 지난 값을 그대로 쓰거나 고치려면 위에서 "수정하기"를 눌러요.</p>
           </div>
         </>
       )}
