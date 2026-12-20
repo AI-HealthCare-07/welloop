@@ -21,8 +21,9 @@
   --line: #f0dccd;
   --ink: #3a2a22;
   --muted: #8a7468;
-  --accent: #b85a3e;
-  --accent-soft: #f9e1d7;
+  /* 2026-12-20 버튼·강조 색: 갈색(#b85a3e)이 촌스럽다는 의견으로 로즈(#ab4958)로. 흰 글씨 대비 5.5:1, 연한 색은 흰색 84% 섞음 */
+  --accent: #ab4958;
+  --accent-soft: #f2e2e4;
   --sage: #4f7a5c;
   --board: #4d6b57;
   --board-frame: #a8754c;
