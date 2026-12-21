@@ -176,13 +176,21 @@ class CommunityService:
     # ---------- 글 ----------
 
     async def list_posts(
-        self, user: User, topic: CommunityTopic | None, page: int, size: int, sort: PostSort = "latest"
+        self,
+        user: User,
+        topic: CommunityTopic | None,
+        page: int,
+        size: int,
+        sort: PostSort = "latest",
+        mine: bool = False,
     ) -> PostListResponse:
         self.ensure_allowed(user)
         hidden = await self.hidden_user_ids(user.id)
         qs = CommunityPost.filter(self._shown(user)).exclude(user_id__in=hidden or {0})
         if topic:
             qs = qs.filter(topic=topic)
+        if mine:  # 내가 쓴 글만 (숨김 글도 _shown으로 본인에게는 보인다)
+            qs = qs.filter(user_id=user.id)
         total = await qs.count()
         if sort == "popular":  # 좋아요 많은 순, 같으면 최신순
             qs = qs.annotate(like_n=Count("likes")).order_by("-like_n", "-created_at", "-id")

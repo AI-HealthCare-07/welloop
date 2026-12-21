@@ -55,8 +55,9 @@ async def list_posts(
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,
     sort: PostSort = "latest",
+    mine: bool = False,  # true면 내가 쓴 글만 (일기장 '내가 쓴 글', #253 리뷰)
 ) -> Response:
-    return _ok(await service.list_posts(user, topic, page, size, sort))
+    return _ok(await service.list_posts(user, topic, page, size, sort, mine))
 
 
 @community_router.post("/posts", response_model=PostDetailResponse, status_code=status.HTTP_201_CREATED)
