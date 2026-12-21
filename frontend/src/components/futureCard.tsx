@@ -9,21 +9,19 @@
 import type { ReactNode } from "react";
 import { LdlTrajectory } from "./ldlTrajectory";
 import type { Stage } from "../logic/demoPredict";
-import { forecastLdl, forecastLdlPrior, type PriorLdl } from "../logic/ldlForecast";
+import { forecastLdl } from "../logic/ldlForecast";
 
-export function FutureCard({ age, stage, ldl, prior, example = false, risk }: {
+export function FutureCard({ age, stage, ldl, example = false, risk }: {
   /** LDL-C 검사 당시 만 나이 */
   age: number;
   stage: Stage;
   ldl: number;
-  /** 지난 검사 LDL-C 평균·개수 (2026-12-21). 있으면 이전 검사를 함께 쓰는 판(ldl-forecast-v0.3.1-candidate)으로 그린다. 쓸 수 있는지는 부르는 쪽이 canUsePrior로 확인 */
-  prior?: PriorLdl;
   /** 입력 전 미리보기 */
   example?: boolean;
   /** 3년 확률 카드 (ResultHero embedded). 화면의 위험 숫자는 이것 하나 */
   risk?: ReactNode;
 }) {
-  const rows = prior ? forecastLdlPrior(age, stage, ldl, prior.mean) : forecastLdl(age, stage, ldl);
+  const rows = forecastLdl(age, stage, ldl);
   if (!rows.length) return null;
   const end = rows[rows.length - 1];
   const years = rows.length;
@@ -46,8 +44,6 @@ export function FutureCard({ age, stage, ldl, prior, example = false, risk }: {
           <p className="fu-line">
             검사 때 {ldl} · AI 예측 {years}년 뒤 평균 약 {end.ldl} mg/dL
           </p>
-          {/* 이전 검사를 함께 썼다는 사실만 작은 글씨 한 줄로 (DR-031 ②). 평균 값은 적지 않는다: 숫자가 늘면 무엇이 내 값인지 헷갈린다 */}
-          {prior && <p className="fu-line">지난 검사 {prior.n}번의 값도 함께 반영했어요.</p>}
 
           {/* 평균 흐름 고정 안내(DR-031 ③)는 2026-12-18 멘토링으로 설정 > AI 예측 안내로 옮겼다 */}
         </div>

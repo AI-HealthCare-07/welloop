@@ -7,13 +7,7 @@
 //   v0.1.1: 오차 분위를 경과 연수와 출발 LDL-C의 1차식(band_plane)으로 둔다. 경과 연수만 쓰면 출발 LDL-C 130 이상에서
 //   10명 중 7명만 들어와 좁았다(2026-12-11 점검). 출발 LDL-C가 높을수록 범위가 넓다.
 // "160 넘을 가능성"은 같은 오차 범위를 정규분포로 보고 계산한 추정이다(학습 오차가 대체로 좌우 대칭).
-//
-// 이전 검사가 있을 때 (2026-12-21, ldl-forecast-v0.3.1-candidate): 지난 검사 LDL-C 평균(최근 3개까지)을 입력에 더한 판을 쓴다.
-//   원본: ai_worker/risk_model/ldl_forecast_usual.py의 forecast(band="band_single"). 계수는 src/data/ldl_forecast_prior_candidate_v0.3.1.json.
-//   한 번 잰 값의 흔들림을 지난 값으로 걸러 3년 변화량 설명력이 오른다(교차검증 R² 0.03 → 0.15). 교차검증만 했고 홀드아웃 평가는 없다.
-//   입력은 검사 값뿐이다. 체중·생활 기록은 넣지 않는다(DR-031). 이전 검사가 없거나 조건 밖이면 v0.1.1 그대로.
 import model from "../data/ldl_forecast_candidate_v0.1.json";
-import priorModel from "../data/ldl_forecast_prior_candidate_v0.3.1.json";
 import type { Stage } from "./demoPredict";
 
 export type ForecastRow = { age: number; ldl: number; lo: number; hi: number };
@@ -41,50 +35,6 @@ function raw(age: number, stage: Stage, ldl: number, years: number) {
     const mid = model.intercept + model.coef.reduce((acc, c, i) => acc + c * x[i], 0);
     const { lo, hi } = model.band_plane;
     out.push({ age: age + h, mid, lo: mid + lo.intercept + lo.slope_h * h + lo.slope_ldl * ldl, hi: mid + hi.intercept + hi.slope_h * h + hi.slope_ldl * ldl });
-  }
-  return out;
-}
-
-export const FORECAST_PRIOR_VERSION: string = priorModel.version;
-/** 이전 검사로 치는 범위: 이번 검사 0.5~6년 전, 가장 최근 3개까지 (학습과 같은 규칙) */
-export const PRIOR_GAP_YEARS: [number, number] = [0.5, 6];
-export const PRIOR_MAX = 3;
-export type PriorLdl = { mean: number; n: number };
-
-/** 지난 검사 LDL-C 평균과 개수. 이번 검사 0.5~6년 전 기록 중 최근 3개까지. 없으면 null.
- *  중성지방이 400 미만으로 확인된 검사만 쓴다(모름·400 이상 제외): 그런 검사의 LDL-C는 계산식 값이라 믿기 어렵고,
- *  B 분기와 같은 정책이다 (#262 태은님 리뷰) */
-export function priorLdl(history: { ldl: number | null; exam_date: string | null; tg_status?: string }[], examDate: string | null): PriorLdl | null {
-  if (!examDate) return null;
-  const t = Date.parse(examDate);
-  const v = history
-    .filter((c): c is { ldl: number; exam_date: string; tg_status: string } => c.ldl != null && !!c.exam_date && c.tg_status === "LT_400")
-    .map((c) => ({ ldl: c.ldl, gap: (t - Date.parse(c.exam_date)) / (365.25 * 86400000) }))
-    .filter((c) => c.gap >= PRIOR_GAP_YEARS[0] && c.gap <= PRIOR_GAP_YEARS[1])
-    .sort((a, b) => a.gap - b.gap)
-    .slice(0, PRIOR_MAX);
-  return v.length ? { mean: v.reduce((a, c) => a + c.ldl, 0) / v.length, n: v.length } : null;
-}
-
-/** 이전 평균이 이번 값과 너무 다르면(학습 자료의 1~99번째 밖) 이전 검사 판을 쓰지 않는다 */
-export function canUsePrior(ldl: number, prior: PriorLdl | null): prior is PriorLdl {
-  if (!prior) return false;
-  const [d0, d1] = priorModel.applicability.prior_minus_ldl_p1_p99;
-  return prior.mean - ldl >= d0 && prior.mean - ldl <= d1;
-}
-
-/** 이전 검사 평균을 더한 화면용 예측 곡선. 파이썬 ldl_forecast_usual.forecast(band="band_single")와 같은 반올림 값.
- *  범위는 한 번 측정값 기준(band_single): 화면에 찍는 점이 한 번 잰 검사 값이라서다 */
-export function forecastLdlPrior(age: number, stage: Stage, ldl: number, prior: number, years = FORECAST_YEARS): ForecastRow[] {
-  const m = priorModel;
-  const st = STAGES.map((s) => (stage === s ? 1 : 0));
-  const out: ForecastRow[] = [];
-  for (let h = m.applicability.years[0]; h <= Math.min(m.applicability.years[1], years); h++) {
-    if (age + h > m.applicability.end_age_max) break;
-    const x = [ldl, age, h, ...st, ldl * h, age * h, ...st.map((s) => s * h), prior, prior * h];
-    const mid = m.intercept + m.coef.reduce((acc, c, i) => acc + c * x[i], 0);
-    const { lo, hi } = m.band_single;
-    out.push({ age: age + h, ldl: Math.round(mid), lo: Math.round(mid + lo.intercept + lo.slope_h * h + lo.slope_ldl * ldl), hi: Math.round(mid + hi.intercept + hi.slope_h * h + hi.slope_ldl * ldl) });
   }
   return out;
 }

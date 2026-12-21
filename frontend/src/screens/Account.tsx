@@ -15,7 +15,7 @@ import { startSocialLogin, takeOAuthState, type SocialProvider } from "../api/au
 import { WHY_NOTICE } from "../components/resultHero";
 import { PREDICT_VERSION, pctCitation } from "../logic/demoPredict";
 import { GUIDE_SRC } from "../components/ldlResultCard";
-import { FORECAST_PRIOR_VERSION, FORECAST_VERSION } from "../logic/ldlForecast";
+import { FORECAST_VERSION } from "../logic/ldlForecast";
 import { NoticeLinks } from "../components/noticeLinks";
 import { FoodPhotoNoticeMore } from "./foodPhoto";
 
@@ -451,10 +451,7 @@ export function AiNoticePage() {
             <li>검사 값과 나이·폐경 단계로 그려 본 평균적인 흐름이라, 개인별로 크게 다를 수 있어요.</li>
             <li>띠는 연구 자료로 만든 참고 범위라 실제 값은 벗어날 수 있어요.</li>
             <li>미국 여성 추적 자료(SWAN)로 만든 탐색 모델이고, 한국인 자료로는 검증하지 않았어요.</li>
-            <li>지난 검사 기록이 있으면 그래프는 그 값도 함께 써요. 이 방식은 연구 자료 안에서만 점검했어요.</li>
-            {/* #262 태은님 리뷰: 그래프와 3년 확률이 서로 다른 입력을 쓴다는 점을 한곳에 */}
-            <li>위 3년 숫자는 지난 검사를 쓰지 않아요.</li>
-            <li>모델 {FORECAST_VERSION} · 지난 검사가 있을 때 그래프 {FORECAST_PRIOR_VERSION}</li>
+            <li>모델 {FORECAST_VERSION}</li>
           </ul>
         </section>
       </div>

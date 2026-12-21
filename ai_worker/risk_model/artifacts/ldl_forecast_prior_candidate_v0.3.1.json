@@ -1,6 +1,6 @@
 {
   "version": "ldl-forecast-v0.3.1-candidate",
-  "status": "화면 후보(이전 검사가 있는 사용자의 그래프, 팀 채택 전). 사람 단위 교차검증만 했고 독립 검증이 없다",
+  "status": "탐색 후보(BMI를 뺀 판). 서비스·화면에 쓰지 않는다(#262 팀 논의). 사람 단위 교차검증만 했고 독립 검증이 없다",
   "target": "도착 나이 ±1.5년 안 LDL-C 측정 2개 이상의 평균(평소 LDL-C). 한 번 측정값이 아니다",
   "formula": "예측 평소 LDL-C = intercept + Σ coef[i] × features[i]. 범위 = 예측 + band.lo ~ 예측 + band.hi (band = intercept + slope_h × 경과 연수 + slope_ldl × 이번 LDL-C)",
   "inputs": [

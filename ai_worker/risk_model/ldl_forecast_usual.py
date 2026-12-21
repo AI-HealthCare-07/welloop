@@ -26,8 +26,8 @@
     6. 개인 범위: 폴드 밖 오차 10·90번째를 경과 연수 + 출발 LDL-C의 1차식으로(v0.1.1과 같은 방식).
        평소값 기준 범위와 한 번 측정값 기준 범위를 따로 저장한다(화면에 검사 점을 찍으면 점은 한 번 측정값이라 더 넓은 범위가 맞다).
     7. 후보 파일 저장(v0.3). 화면·서버에는 연결하지 않았다.
-    8. 화면 후보(v0.3.1, 2026-12-21): prior 입력만 쓴 판(BMI 제외)을 따로 저장한다. 앱 그래프가 이전 검사 기록이 있을 때 쓴다
-       (frontend/src/logic/ldlForecast.ts forecastLdlPrior, 팀 채택 전). 결과 문서 7절.
+    8. v0.3.1(2026-12-21): prior 입력만 쓴 판(BMI 제외)을 따로 저장한다. 앱에 쌓인 이전 검사 기록으로 그래프를 그리는 방식을
+       검토하려고 만들었고, 팀 논의(#262)로 화면·서버에는 연결하지 않고 연구 기록으로만 둔다. 결과 문서 7절.
 
 한계
     - 사람 단위 교차검증만 했다. 홀드아웃 참여자(모델 1·2 합집합)는 빼고 열어 보지 않았다. 홀드아웃은 이미 한 번 써서(DR-019) 독립 검증이 없다(DR-026).
@@ -66,7 +66,7 @@ USUAL_MIN = 2  # 평소값은 측정 2개 이상
 CHECKUP = ["bmi", "hdl", "tg", "glucose"]  # tg·glucose는 로그
 VARIANTS = {"prior": ["prior"], "lite": ["prior", "bmi"], "full": ["prior", *CHECKUP]}
 EXPORT = "lite"  # full은 lite보다 나아지지 않아(3년 변화량 R² 차이 95% -0.004~+0.004) 저장하지 않는다
-# 화면 후보(2026-12-21): 이전 LDL-C 평균만 더한 판. BMI는 뺀다. 체중은 사용자가 바꿀 수 있는 값이라 선이 움직이면
+# BMI를 뺀 판(2026-12-21, 화면에 쓰려고 검토했으나 #262 논의로 연구 기록만): 이전 LDL-C 평균만 더한 판. BMI는 뺀다. 체중은 사용자가 바꿀 수 있는 값이라 선이 움직이면
 # 생활습관 효과처럼 읽힐 수 있고(DR-031·SR-028~029), 더해도 거의 나아지지 않는다(lite − prior 3년 변화량 R² 95% -0.001~+0.024).
 SCREEN = "prior"
 SCREEN_OUT = lf.ARTIFACTS / "ldl_forecast_prior_candidate_v0.3.1.json"
@@ -280,7 +280,7 @@ def export_candidate(
     keys = ("chg_usual", "chg_single", "true_chg", "r2_usual", "mae_usual", "mae_single")
     model = {
         "version": version,
-        "status": "화면 후보(이전 검사가 있는 사용자의 그래프, 팀 채택 전). 사람 단위 교차검증만 했고 독립 검증이 없다"
+        "status": "탐색 후보(BMI를 뺀 판). 서비스·화면에 쓰지 않는다(#262 팀 논의). 사람 단위 교차검증만 했고 독립 검증이 없다"
         if screen
         else "탐색 후보. 서비스·화면에 쓰지 않는다. 사람 단위 교차검증만 했고 독립 검증이 없다",
         "target": f"도착 나이 ±{USUAL_WINDOW}년 안 LDL-C 측정 {USUAL_MIN}개 이상의 평균(평소 LDL-C). 한 번 측정값이 아니다",
@@ -309,7 +309,7 @@ def export_candidate(
                 if "bmi" in cols
                 else {}
             ),
-            # 화면에서 이전 평균이 이번 값과 너무 다르면(학습 자료의 1~99번째 밖) 이 모델을 쓰지 않고 v0.1.1로 돌아간다
+            # 이전 평균이 이번 값과 너무 다르면(학습 자료의 1~99번째 밖) 이 모델을 쓰지 않는 규칙을 검토할 때 쓴 범위
             **(
                 {"prior_minus_ldl_p1_p99": [round(float(v)) for v in np.percentile(m.prior - m.ldl, [1, 99])]}
                 if screen
@@ -365,7 +365,7 @@ def main() -> None:
 
     band_s = report_band(m, pred[SCREEN], SCREEN)
     screen = export_candidate(m, band_s, summary, SCREEN, SCREEN_VERSION)
-    print(f"\n=== 5. 화면 후보 저장 ({SCREEN_VERSION}, BMI 제외) → {SCREEN_OUT.name} ===")
+    print(f"\n=== 5. BMI를 뺀 판 저장 ({SCREEN_VERSION}, BMI 제외) → {SCREEN_OUT.name} ===")
     for pv in (117, 137, 157):
         print(f"  이전 평균 {pv}: 한 번 측정 범위 {forecast(screen, 47, 'early', 137, pv, band='band_single')[2]}")
     k3 = np.round(m.h.to_numpy(float)) == 3

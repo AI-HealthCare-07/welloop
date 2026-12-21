@@ -10,10 +10,8 @@ from pathlib import Path
 from scipy.stats import norm
 
 from ai_worker.risk_model import ldl_forecast as lf
-from ai_worker.risk_model import ldl_forecast_usual as lu
 
 OUT = Path(__file__).with_name("ldl_forecast_expected.json")
-OUT_PRIOR = Path(__file__).with_name("ldl_forecast_prior_expected.json")
 YEARS = 3  # src/logic/ldlForecast.ts FORECAST_YEARS와 같게 (검사일부터 3년, #178)
 Z90 = norm.ppf(0.9) - norm.ppf(0.1)
 
@@ -35,19 +33,6 @@ def main() -> None:
     src = f"ai_worker/risk_model/ldl_forecast.py forecast() ({m['version']}), {YEARS}년까지"
     OUT.write_text(json.dumps({"source": src, "cases": cases}, ensure_ascii=False), encoding="utf-8")
     print(f"{len(cases)}개 저장: {OUT.name}")
-
-    # 이전 검사 평균을 더한 화면 후보 (ldl-forecast-v0.3.1-candidate, 한 번 측정 기준 범위)
-    pm = json.loads(lu.SCREEN_OUT.read_text(encoding="utf-8"))
-    pc = []
-    grid = itertools.product(
-        range(42, 57, 2), ["pre", *lf.STAGES], [25, 60, 99, 118, 137, 159], [-40, -17.5, 0, 8.3, 44]
-    )
-    for age, st, ldl, d in grid:
-        rows = lu.forecast(pm, age, st, ldl, ldl + d, band="band_single")[:YEARS]
-        pc.append({"in": {"age": age, "stage": st, "ldl": ldl, "prior": ldl + d}, "rows": rows})
-    src = f"ai_worker/risk_model/ldl_forecast_usual.py forecast(band='band_single') ({pm['version']}), {YEARS}년까지"
-    OUT_PRIOR.write_text(json.dumps({"source": src, "cases": pc}, ensure_ascii=False), encoding="utf-8")
-    print(f"{len(pc)}개 저장: {OUT_PRIOR.name}")
 
 
 if __name__ == "__main__":
