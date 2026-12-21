@@ -83,8 +83,9 @@ for choice in $selections; do
       ;;
     3)
       echo "${COLOR_BLUE}Frontend Build Start.${COLOR_NC}"
-      # 실제 서버 모드로 빌드해요. 값을 비워 두면 각자의 frontend/.env.local(시연 계정 등)이 운영 빌드에 섞이지 않아요.
-      (cd frontend && npm ci && VITE_USE_MOCK=false VITE_ROUTER= VITE_DEMO_EMAILS= npm run build)
+      # 실제 서버 모드로 빌드해요. 값을 직접 넘겨 각자의 frontend/.env.local이 운영 빌드에 섞이지 않게 해요.
+      # 시연 계정은 자동 배포(deploy.yml)의 Actions 변수 DEMO_EMAILS와 같게 실행할 때 넘겨요: DEMO_EMAILS=test@naver.com ./scripts/deployment.sh
+      (cd frontend && npm ci && VITE_USE_MOCK=false VITE_ROUTER= VITE_DEMO_EMAILS="${DEMO_EMAILS:-}" npm run build)
       echo "${COLOR_GREEN}Frontend Done.${COLOR_NC}"
       echo ""
       DEPLOY_FRONTEND="1"
