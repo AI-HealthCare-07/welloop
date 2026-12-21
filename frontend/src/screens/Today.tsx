@@ -107,6 +107,9 @@ export default function Today() {
             onReport={() => nav("/report")}
           />
         )}
+        {/* 2026-12-21: 예측 대상(B)은 AI 예측을 내 검사 결과 바로 아래에 펼쳐서 (가장 중요한 결과인데 맨 밑에 접혀 있어 아깝다는 의견).
+            실측 결과보다 위로는 올리지 않는다(실측과 연구 결과 구분, 예측이 더 중요한 결과처럼 읽히지 않게) */}
+        {showCalc && riskHero(false)}
         {showFuture && (
           <FutureCard
             age={ageAtExam!}
@@ -114,11 +117,8 @@ export default function Today() {
             ldl={c!.ldl!}
           />
         )}
-        {/* AI 예측 (교육용): 3년 그래프 바로 아래, 접힌 카드 하나 (2026-12-16 사용자 요청, #218 리뷰 1). LDL 추이 카드 안에 넣던 것(#178 4절)도 여기로.
-            B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
-        {showCalc
-          ? riskHero(false)
-          : j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
+        {/* 예측 대상이 아닌 사용자(C·실패): AI 예측 조건 카드는 지금처럼 아래쪽에 접어 둔다 (숫자가 없어서) */}
+        {!showCalc && j && <ResearchSection j={j} onCheckup={() => nav("/checkup")} onReport={() => nav("/report")} onSettings={() => nav("/settings")} />}
         {/* 검사 결과 없음: 검진 넣기 카드는 늘 펼치고, A 분기 예시는 접어서 그 아래에 (#218 리뷰 2, 실제 결과보다 크게 보이지 않게) */}
         {assessment.consent_health_data && !hasLdl && (
           <div className="card">
