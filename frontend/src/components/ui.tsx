@@ -92,10 +92,11 @@ const I = (d: ReactNode) => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 );
 const tabs = [
-  { to: "/today", label: "오늘", ic: I(<path d="M3.5 11 12 4l8.5 7M5.5 9.5V20h4.5v-5.5h4V20h4.5V9.5" />) },
+  // 오늘: 로고처럼 이어지는 고리 안의 하트
+  { to: "/today", label: "오늘", ic: I(<><path d="M15.2 3.6A9 9 0 1 1 8.8 3.6" /><path d="M12 16.3c-3.4-2.3-3-5.3-1.2-5.1.6.1 1 .5 1.2 1 .2-.5.6-.9 1.2-1 1.8-.2 2.2 2.8-1.2 5.1z" fill="currentColor" strokeWidth="1.2" /></>) },
   { to: "/challenges", label: "챌린지", ic: I(<path d="M5.5 21V4M5.5 4.5h11.5l-2.5 4 2.5 4H5.5" />) },
-  // 기록: 로고처럼 이어지는 고리 안의 하트
-  { to: "/records", label: "기록", ic: I(<><path d="M15.2 3.6A9 9 0 1 1 8.8 3.6" /><path d="M12 16.3c-3.4-2.3-3-5.3-1.2-5.1.6.1 1 .5 1.2 1 .2-.5.6-.9 1.2-1 1.8-.2 2.2 2.8-1.2 5.1z" fill="currentColor" strokeWidth="1.2" /></>) },
+  // 기록: 체크한 기록장(클립보드)
+  { to: "/records", label: "기록", ic: I(<><rect x="5" y="4.5" width="14" height="16.5" rx="2" /><path d="M9 4.5V3h6v1.5M8.5 12.5l2.3 2.3 4.7-4.8M8.5 18h7" /></>) },
   { to: "/community", label: "커뮤니티", ic: I(<path d="M4 20h4L19.5 8.5l-4-4L4 16zM13.5 6.5l4 4" />) }, // 2026-12-18: 게시판 이름이 일기장이라 연필 아이콘
   { to: "/my-health", label: "내 건강", ic: I(<path d="M4 20h16M7 20v-6M12 20V9M17 20V5" />) }, // 막대그래프
 ];
