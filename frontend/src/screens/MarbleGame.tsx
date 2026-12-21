@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApp } from "../state/AppState";
 import { isDemo, useMarbles } from "../state/views";
 
@@ -25,6 +26,8 @@ export const SHOT = {
 // 컴퓨터는 늘 이 구슬로 쏘고, 화면에서 빨리 굴러가도록 한 프레임에 물리를 여러 번 돌린다
 const COM = { r: 16, c: ["#868e96", "#343a40"] }, COM_SPEED = 3;
 type ShotKind = keyof typeof SHOT;
+/** 한 판이 끝났을 때 띄우는 결과 창 (2026-12-21 데모 반영). 동그라미 구슬이 N(9)개라 점수 합이 홀수여서 비기는 판은 없다 */
+type EndPop = { kind: "win" | "lose"; me: number; com: number };
 
 type Rec = { day: string; freeUsed: number; todayOut: number; week: string; weekOut: number; month: string; monthOut: number; weekFree: number; monthFree: number; allOut: number; wins: number; won: number; spent: Record<Kind, number>; board?: Board };
 // 하다 만 판: 점수·차례·내 구슬 자리·동그라미에 남은 구슬. 화면을 나갔다 와도 이어서 한다 (#175 리뷰)
@@ -74,7 +77,8 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const [msg, setMsg] = useState("흰 구슬을 뒤로 끌었다 놓아 쏘세요");
   const [idle, setIdle] = useState(true);
   const [pick, setPick] = useState<Kind>("glass");
-  const [winPop, setWinPop] = useState<string | null>(null); // 판을 이겼을 때 띄우는 팝업의 점수("나:컴퓨터")
+  const [endPop, setEndPop] = useState<EndPop | null>(null); // 한 판이 끝났을 때 띄우는 결과 창
+  const nav = useNavigate();
   const [score, setScore] = useState({ me: rec.board?.me ?? 0, com: rec.board?.com ?? 0 });
   const recRef = useRef(rec);
   const countsRef = useRef(counts);
@@ -205,13 +209,12 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       commit(r);
       let t = got ? `${got}개를 밖으로 보냈어요!` : "아깝다! 다시 노려 봐요";
       const ended = !marbles.some((m) => m.alive);
-      if (ended) t += " · " + endRound();
+      if (ended) { endRound(); t = "새 판이에요"; }
       // 내 구슬은 멈춘 자리에 그대로 둔다. 동그라미 안(선 위 포함)에 멈췄으면 같은 방향 바로 바깥으로만 옮긴다
       placeShooter(shooter.x, shooter.y);
       myPos = { x: shooter.x, y: shooter.y };
-      if (ended) { // 새 판은 늘 내가 먼저
+      if (ended) { // 새 판은 늘 내가 먼저. 던질 구슬이 없으면 판 위를 어둡게 덮는 안내가 대신 말한다
         saveBoard();
-        t += canThrow(recRef.current) ? " · 내 차례예요" : " · 오늘 던지기를 다 썼어요";
         setIdle(true); setMsg(t);
         return;
       }
@@ -237,24 +240,25 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
         shooter.vx = comPlan.dx; shooter.vy = comPlan.dy; comPlan = null; state = "moving";
       }, 350);
     }
-    /** 동그라미가 비면 한 판 끝: 이기면 보너스 구슬 +1, 점수는 0으로, 동그라미를 새로 채운다 */
+    /** 동그라미가 비면 한 판 끝: 결과 창을 띄우고, 이기면 보너스 구슬 +1, 점수는 0으로, 동그라미를 새로 채운다.
+     *  결과(승패·점수)는 창에만 보여 주고, 판 위 안내 줄은 "새 판이에요"만 남긴다 (같은 말이 두 번 나오지 않게) */
     function endRound() {
-      const win = round.me > round.com;
-      const t = win ? `🎉 이번 판은 내가 이겼어요! 보너스 구슬 +1 (${round.me}:${round.com})` : round.me < round.com ? `이번 판은 컴퓨터 승 (${round.me}:${round.com})` : `이번 판은 비겼어요 (${round.me}:${round.com})`;
+      const kind = round.me > round.com ? "win" : "lose";
       // wins는 던지면 줄어드는 남은 보너스 구슬, won은 지금까지 받은 보너스 구슬 수(던져도 안 줄어든다)
-      if (win) { commit({ ...recRef.current, wins: recRef.current.wins + 1, won: recRef.current.won + 1 }); setWinPop(`${round.me}:${round.com}`); }
+      if (kind === "win") commit({ ...recRef.current, wins: recRef.current.wins + 1, won: recRef.current.won + 1 });
+      setEndPop({ kind, ...round });
       round = { me: 0, com: 0 }; setScore({ ...round });
       fill();
-      return t + " · 새 판 시작";
     }
     function endComShot(got: number) {
       round.com += got; setScore({ ...round });
       let t = got ? `컴퓨터가 ${got}개를 보냈어요` : "컴퓨터가 놓쳤어요";
-      if (!marbles.some((m) => m.alive)) t += " · " + endRound();
+      const ended = !marbles.some((m) => m.alive);
+      if (ended) { endRound(); t = "새 판이에요"; }
       turn = "me";
       shooter = { ...shooter, x: myPos.x, y: myPos.y, vx: 0, vy: 0 }; // 컴퓨터 차례 전 멈춘 자리 그대로 (늘 동그라미 밖이라 새 구슬과 안 겹친다)
       saveBoard();
-      t += canThrow(recRef.current) ? " · 내 차례예요" : " · 오늘 던지기를 다 썼어요";
+      if (!ended && canThrow(recRef.current)) t += " · 내 차례예요";
       setIdle(true); setMsg(t);
     }
 
@@ -352,7 +356,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
         <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
           {/* TODO(데모 체크용, 나중에 지움): 던지기 횟수·쓴 구슬·기록·판을 처음으로 되돌린다. 데모(isDemo)일 때만 보인다 */}
           {isDemo(live, auth.email) && <button className="ghost" onClick={() => {
-            commit(fresh()); resetBoard.current(); setScore({ me: 0, com: 0 }); setWinPop(null); setIdle(true); setMsg("처음부터 다시 시작해요");
+            commit(fresh()); resetBoard.current(); setScore({ me: 0, com: 0 }); setEndPop(null); setIdle(true); setMsg("처음부터 다시 시작해요");
           }}>게임 리셋</button>}
           <span className="chip">P2</span>
         </span>
@@ -362,12 +366,11 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
         {cell("보너스 구슬", Math.max(0, rec.wins || 0), now === "win")}
         {cell("오늘 밖으로 보낸 구슬", rec.todayOut)}
       </div>
-      <div className="pills" style={{ marginBottom: 8 }} role="group" aria-label="무료 던지기를 다 쓴 뒤 쏠 구슬">
+      <div className="pills marble-kinds" style={{ marginBottom: 8 }} role="group" aria-label="무료 던지기를 다 쓴 뒤 쏠 구슬">
         {KINDS.map((k) => (
           <button key={k} className={`pill ${free <= 0 && now === k ? "on" : ""}`} disabled={left(rec, k) <= 0}
             aria-pressed={pick === k} onClick={() => setPick(k)}>
-            <span aria-hidden style={{ display: "inline-block", width: SHOT[k].r * 0.8, height: SHOT[k].r * 0.8, borderRadius: "50%", verticalAlign: "middle", marginRight: 4,
-              background: `radial-gradient(circle at 35% 30%, #fff, ${SHOT[k].c[0]} 40%, ${SHOT[k].c[1]})` }} />
+            <Dot kind={k} size="1em" />
             {SHOT[k].name} {left(rec, k)}
           </button>
         ))}
@@ -376,39 +379,69 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
         <span className="sub">이번 판 </span><b>나 {score.me}</b> : <b>컴퓨터 {score.com}</b>
       </p>
       <p style={{ textAlign: "center", margin: "0 0 8px", minHeight: 24 }} aria-live="polite">
-        {msg}{idle && now && <span className="sub"> · 이번엔 {SHOT[now].name}</span>}
+        {/* 던질 구슬이 없으면 판 위 어두운 안내가 대신 말하므로 비운다 */}
+        {!out && <>{msg}{idle && now && <span className="sub"> · 이번엔 {SHOT[now].name}</span>}</>}
       </p>
       <div style={{ position: "relative", aspectRatio: "1", borderRadius: 18, overflow: "hidden", touchAction: "none" }}>
         <canvas ref={cvRef} width={W} height={W} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
           aria-label="구슬치기 판. 흰 구슬을 뒤로 끌었다 놓아 쏴요. 구슬은 멈춘 자리에서 다시 쏘고, 동그라미 안에 멈추면 가장 가까운 바깥으로 옮겨져요." />
-        {out && (
-          <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "rgba(30,18,8,.6)", color: "#fff", textAlign: "center", padding: 20 }}>
-            <div>
-              <h2 style={{ margin: "0 0 8px" }}>오늘 던지기를 다 썼어요</h2>
-              <p style={{ margin: 0 }}>컴퓨터를 이겨 보너스 구슬을 얻거나 챌린지로 구슬을 모으면 더 던질 수 있어요.<br />무료 던지기는 내일 0시(한국 시간)에 다시 3번 생겨요.</p>
-            </div>
+        {/* 결과 창을 닫은 뒤에 보인다. 마지막 구슬로 진 판이 끝나면 결과 창 → 이 안내 순서 */}
+        {out && !endPop && (
+          <div className="mb-dim" role="status">
+            <h2>오늘은 다 던졌어요</h2>
+            <p><b>내일</b> 무료 던지기 3번이 다시 생겨요</p>
+            <p><b>챌린지</b>를 하면 구슬이 모여요</p>
+            <button className="mb-go" onClick={() => nav("/challenges")}>챌린지 바로가기 ›</button>
           </div>
         )}
-        {winPop && (
-          <div role="dialog" aria-modal="true" aria-labelledby="win-title" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "rgba(30,18,8,.6)", padding: 20 }}>
-            <div style={{ background: "var(--card, #fff8ec)", borderRadius: 18, padding: "20px 24px", textAlign: "center", maxWidth: 320 }}>
-              <div aria-hidden style={{ width: 48, height: 48, margin: "0 auto 8px", borderRadius: "50%", background: `radial-gradient(circle at 35% 30%, #fff, ${SHOT.win.c[0]} 40%, ${SHOT.win.c[1]})` }} />
-              <h2 id="win-title" style={{ margin: "0 0 6px" }}>🎉 이번 판 승리! ({winPop})</h2>
-              <p style={{ margin: "0 0 14px" }}>컴퓨터를 이겼어요. 보너스 구슬 1개를 얻었어요!<br />보너스 구슬로 한 번 더 던질 수 있어요.</p>
-              <button autoFocus onClick={() => setWinPop(null)}>확인</button>
+        {endPop && (
+          <div className="mb-shade" onClick={(e) => { if (e.target === e.currentTarget) setEndPop(null); }}>
+            <div className="mb-pop" role="dialog" aria-modal="true" aria-labelledby="end-title">
+              <Dot kind={endPop.kind === "win" ? "win" : "com"} size={44} />
+              <h2 id="end-title">{endPop.kind === "win" ? "이겼어요!" : "아깝게 졌어요"}</h2>
+              <div className={`mb-vs ${endPop.kind}`} aria-label={`나 ${endPop.me}, 컴퓨터 ${endPop.com}`}>
+                <span className="me"><small>나</small><b>{endPop.me}</b></span>
+                <span className="colon" aria-hidden>:</span>
+                <span className="com"><small>컴퓨터</small><b>{endPop.com}</b></span>
+              </div>
+              {endPop.kind === "win"
+                ? <div className="mb-chip gold">보너스 구슬 +1</div>
+                : <div className="mb-chip">다음 판에서 다시 해 봐요</div>}
+              <button className="primary" autoFocus style={{ width: "100%" }} onClick={() => setEndPop(null)}>
+                {endPop.kind === "win" ? "한 번 더 던지기" : canThrow(rec) ? "다시 도전하기" : "확인"}
+              </button>
             </div>
           </div>
         )}
       </div>
-      <div style={{ ...grid, marginTop: 8 }}>
-        {cell("이번 주 보낸 구슬", rec.weekOut)}
-        {cell("이번 달 보낸 구슬", rec.monthOut)}
-        {cell("누적 보낸 구슬", rec.allOut)}
+      <p style={{ margin: "12px 0 6px", fontWeight: 700 }}>밖으로 보낸 구슬</p>
+      <div style={grid}>
+        {cell("이번 주", rec.weekOut)}
+        {cell("이번 달", rec.monthOut)}
+        {cell("누적", rec.allOut)}
       </div>
-      <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)" }}>
-        하루 3번은 흰 구슬로 무료로 던지고, 다음은 보너스 구슬로, 그다음부터는 모은 유리·사이다·호박색 구슬 중 하나를 골라 1개씩 던져요. 구슬 종류는 색만 달라요. 챌린지 구슬을 써도 모은 구슬 수(누적 {collected}개)는 줄지 않아요.
-        동그라미 안 구슬이 다 나가면 한 판이 끝나요. 컴퓨터보다 많이 보내면 보너스 구슬 1개를 받아 한 번 더 던질 수 있어요. 주간 기록은 월요일 0시, 월간 기록은 매월 1일 0시(한국 시간)에 초기화돼요. 기록은 이 기기에만 저장돼요.
-      </p>
+      <div className="mb-rules">
+        <h3>이렇게 놀아요</h3>
+        <div className="mb-flow" aria-label="던지는 순서: 하루 무료 3번, 보너스 구슬, 모은 구슬">
+          {/* 두 줄로 내려갈 때 화살표가 줄 끝에 혼자 남지 않게, 화살표는 다음 칸과 묶는다 */}
+          <span className="step"><Dot kind="white" size="1em" />하루 무료 {FREE}번</span>
+          <span className="next"><i aria-hidden>→</i><span className="step"><Dot kind="win" size="1em" />보너스 구슬</span></span>
+          <span className="next"><i aria-hidden>→</i><span className="step">모은 구슬</span></span>
+        </div>
+        <ol>
+          <li><span>동그라미 안 구슬이 다 나가면 한 판이 끝나요.</span></li>
+          <li><span>컴퓨터보다 많이 내보내면 <b>보너스 구슬 +1</b></span></li>
+          {/* 던진 구슬은 구슬치기의 쓸 수 있는 구슬에서만 빠지고, 생활통지표의 모은 구슬(누적)은 줄지 않는다 (#258 리뷰) */}
+          <li><span>던진 구슬은 구슬치기에서만 줄고, 생활통지표의 모은 구슬({collected}개)은 줄지 않아요.</span></li>
+        </ol>
+        <p className="sub">주간 기록은 월요일, 월간 기록은 매달 1일에 새로 세요. 기록은 이 기기에만 저장돼요.</p>
+      </div>
     </div>
   );
+}
+
+/** 화면용 작은 구슬 그림. com은 컴퓨터 구슬 */
+function Dot({ kind, size }: { kind: ShotKind | "com"; size: number | string }) {
+  const c = kind === "com" ? COM.c : SHOT[kind].c;
+  return <span aria-hidden className="mb-ball" style={{ width: size, height: size, background: `radial-gradient(circle at 35% 30%, #fff, ${c[0]} 40%, ${c[1]})` }} />;
 }

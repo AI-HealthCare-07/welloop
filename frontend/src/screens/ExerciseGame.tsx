@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { challenges } from "../mocks/data";
 import { glassDailyCap, roundsOnDay, todayMildHighBand, type Code } from "../logic/challenges";
@@ -13,6 +13,12 @@ import { TenMinBar } from "../components/viz3";
 import { BackBar, BackToClass, BoardTitle, ChallengeStatus } from "./Challenges";
 import { MotionRound, primeMotion } from "../components/MotionRound";
 import type { MotionCode } from "../logic/motionCounter";
+import act11Video from "../assets/videos/act11.mp4";
+import act12Video from "../assets/videos/act12.mp4";
+import act13Video from "../assets/videos/act13.mp4";
+import act11Poster from "../assets/videos/act11-poster.jpg";
+import act12Poster from "../assets/videos/act12-poster.jpg";
+import act13Poster from "../assets/videos/act13-poster.jpg";
 
 // 집 운동 센서 게임 (챌린지 설계서 v0.3 5.2.2·5.2.3).
 // - 세 게임 모두 휴대폰 움직임 센서로 세고 소리로 알린다. 제자리 걷기·의자에 앉았다 일어나기는 바지 주머니,
@@ -25,24 +31,40 @@ import type { MotionCode } from "../logic/motionCounter";
 const howMemo: Record<MotionCode, [string, string]> = {
   "ACT-11": ["팔 흔들며 제자리 걷기", "의자 등받이를 잡아도 돼요"],
   "ACT-12": ["튼튼한 의자에 앉았다 일어나기", "무릎을 짚거나 팔걸이를 잡아도 돼요"],
-  "ACT-13": ["의자에 앉아 팔 올렸다 내리기", "어깨 높이까지만 올려도 돼요"],
+  "ACT-13": ["의자에 앉아 칠판 지우듯 팔 좌우로 움직이기", "어깨 높이까지만 올려도 돼요"],
 };
 
-/** 시작 카드 (설계서 5.2.2: 휴대폰 위치·5초 준비·소리·고지·안전) */
-const START: Record<MotionCode, { title: string; lines: [string, string][] }> = {
+/** 시작 카드 (설계서 5.2.2: 휴대폰 위치·5초 준비·소리·고지·안전).
+ *  2026-12-21: 예시 영상을 넣고, 영상을 안 보거나 못 트는 사람도 알 수 있게 ①② 핵심 안내는 글로도 남긴다 (#258 리뷰) */
+const START: Record<MotionCode, { name: string; video: string; poster: string; lines: [string, string][] }> = {
   "ACT-11": {
-    title: "📱 주머니에 넣고 한 판",
-    lines: [["①", "시작을 누르고 휴대폰을 바지 앞주머니에"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 걷기"], ["🔊", "연탄재 밟는 소리와 남은 시간을 들려줘요"], ["🔒", "움직임 값은 저장·전송하지 않아요"], ["✋", "아프거나 어지러우면 바로 멈추고 쉬어요"]],
+    name: "연탄 부수기", video: act11Video, poster: act11Poster,
+    lines: [["①", "시작을 누르고 휴대폰을 바지 주머니에 넣어요"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 걸어요"], ["🔊", "소리로 남은 시간을 안내해요"], ["🔒", "움직임 값은 저장·전송하지 않아요"], ["✋", "아프거나 어지러우면 바로 멈추고 쉬어요"]],
   },
   "ACT-12": {
-    title: "📱 주머니에 넣고 한 판",
-    lines: [["①", "시작을 누르고 휴대폰을 바지 앞주머니에"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 시작"], ["🔊", "횟수와 남은 시간은 소리로 알려 줘요"], ["🔒", "움직임 값은 저장·전송하지 않아요"], ["✋", "아프거나 어지러우면 바로 멈추고 쉬어요"]],
+    name: "딱지 치기", video: act12Video, poster: act12Poster,
+    lines: [["①", "시작을 누르고 휴대폰을 바지 주머니에 넣어요"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 앉았다 일어나요"], ["🔊", "횟수와 남은 시간은 소리로 알려 줘요"], ["🔒", "움직임 값은 저장·전송하지 않아요"], ["✋", "아프거나 어지러우면 바로 멈추고 쉬어요"]],
   },
   "ACT-13": {
-    title: "🧽 휴대폰이 칠판지우개",
-    lines: [["①", "시작을 누르고 휴대폰을 한 손이나 두 손으로 쥐고 무릎 위에"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 올렸다 내리기"], ["🔊", "횟수와 남은 시간은 소리로 알려 줘요"], ["🔒", "움직임 값은 저장·전송하지 않아요"], ["✋", "놓치지 않게 꼭 쥐고, 아프거나 어지러우면 바로 멈춰요"]],
+    name: "칠판 지우기", video: act13Video, poster: act13Poster,
+    lines: [["①", "시작을 누르고 휴대폰을 손에 쥐어요"], ["②", "5초 뒤 \"운동을 시작합니다\" 소리가 나면 팔을 좌우로 크게 움직여요"], ["🔊", "횟수와 남은 시간은 소리로 알려 줘요"], ["🔒", "움직임 값은 저장·전송하지 않아요"], ["✋", "놓치지 않게 꼭 쥐고, 아프거나 어지러우면 바로 멈춰요"]],
   },
 };
+
+/** 챌린지 방법 예시 영상. 자동 재생하지 않고, 가운데 재생 버튼이나 기본 컨트롤로 튼다.
+ *  preload="none": 화면을 열 때는 표지 이미지만 받고, 재생할 때 영상을 받는다 (데이터 절약) */
+function HowVideo({ src, poster, name }: { src: string; poster: string; name: string }) {
+  const [playing, setPlaying] = useState(false);
+  const ref = useRef<HTMLVideoElement>(null);
+  return (
+    <div className="howvid">
+      <video ref={ref} src={src} poster={poster} preload="none" playsInline controls aria-label={`${name} 방법 영상`}
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        onEnded={(e) => { setPlaying(false); e.currentTarget.currentTime = 0; }} />
+      {!playing && <button className="howvid-play" aria-label="영상 재생" onClick={() => { void ref.current?.play().catch(() => {}); }}>▶</button>}
+    </div>
+  );
+}
 
 /** 한 판 끝에 보여 주는 센 횟수 (게임 그림 단위, 재미용). 제자리 걷기는 세지 않는다 (설계서 5.2.2, 12/15) */
 const repText: Record<MotionCode, ((n: number) => string) | null> = {
@@ -163,7 +185,8 @@ export default function ExerciseGame() {
 
       {phase === "notice" && (
         <div className="card">
-          <h2>{START[mc].title}</h2>
+          <p className="howvid-cap">챌린지 방법을 영상으로 확인해요</p>
+          <HowVideo key={mc} src={START[mc].video} poster={START[mc].poster} name={START[mc].name} />
           <Lines items={START[mc].lines} />
           <button className="primary" style={{ width: "100%", marginTop: 10 }} onClick={startRound}>시작하기</button>
           <button className="link" style={{ width: "100%", marginTop: 8 }} onClick={() => setPhase("manual")}>센서 없이 직접 기록하기</button>

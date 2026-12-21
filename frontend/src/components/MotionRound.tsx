@@ -81,7 +81,7 @@ const MOTION: Record<MotionCode, { ready: string; cue: string; hit: () => void; 
   },
   "ACT-13": {
     ready: "휴대폰을 무릎 위에 두고 가만히 있어 주세요",
-    cue: "팔을 올렸다 내려 주세요",
+    cue: "팔을 좌우로 크게 움직여 주세요",
     counts: true,
     hit: () => { tone(900, 0.1, "triangle", 0.15); setTimeout(() => tone(700, 0.12, "triangle", 0.12), 90); }, // 칠판 "쓱싹"
   },

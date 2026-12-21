@@ -58,7 +58,8 @@ export function useBoardProgress(): (code: Code) => WeeklyProgress {
     const week = weekKeys();
     const days = week.filter((d) => logs.smoking[d] === "NO_SMOKE").length;
     const recorded = week.filter((d) => logs.smoking[d]).length;
-    if (!recorded) return { value: 0, target: null, rate: null, label: "이번 주 기록 전" };
+    // 상태 카드가 앞에 "이번 주"를 붙이므로 라벨에는 넣지 않는다 ("이번 주 이번 주 기록 전" 방지)
+    if (!recorded) return { value: 0, target: null, rate: null, label: "기록 전" };
     return { value: days, target: recorded, rate: days / recorded, label: `${days}일 출석 / 기록한 ${recorded}일` };
   };
 }
