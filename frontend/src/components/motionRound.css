@@ -1,5 +1,9 @@
 /* 집 운동 센서 게임 잠금 화면 (설계서 5.2.2): 연탄재(ACT-11)·딱지(ACT-12)·칠판(ACT-13) */
 .motion-lock { position: fixed; inset: 0; z-index: 50; background: #1c1714; color: #f4ece0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* 배경 반복 영상: 숫자가 잘 보이게 어둡게 깔고, 나머지 요소는 그 위에 */
+.motion-bg { position: absolute; inset: 0; background: center / cover no-repeat; filter: brightness(.4); pointer-events: none; }
+.motion-bg video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.motion-lock > :not(.motion-bg) { position: relative; z-index: 1; }
 .motion-pill { font-size: var(--fs-xs); color: #cbbfae; border: 1px solid #4a3f37; border-radius: 99px; padding: 4px 12px; }
 .motion-num { font-size: calc(96px * var(--ui-scale)); font-weight: 800; line-height: 1; }
 .motion-left { font-size: var(--fs-xl); }
