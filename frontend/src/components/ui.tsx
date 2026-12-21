@@ -2,6 +2,7 @@ import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useApp } from "../state/AppState";
 import type { GuidanceItem } from "../types";
+import { LogoMark, Wordmark } from "./Logo";
 
 export function TopBar({ right, onBack }: { right?: ReactNode; onBack?: () => void }) {
   const nav = useNavigate();
@@ -14,8 +15,8 @@ export function TopBar({ right, onBack }: { right?: ReactNode; onBack?: () => vo
         <button className="icon-btn" onClick={onBack} aria-label="뒤로">‹</button>
       )}
       <button type="button" className="home-link" onClick={goHome} aria-label="홈으로">
-        <span className="logo">W</span>
-        <span className="brand">WELLOOP</span>
+        <LogoMark size={28} />
+        <Wordmark />
       </button>
       {right}
     </div>
@@ -86,12 +87,17 @@ export function GuidanceCard({ items }: { items: GuidanceItem[] }) {
   );
 }
 
+// 하단 탭 아이콘 (2026-12-21): 글자 기호 대신 선 아이콘. 색은 탭 글자색(선택 시 강조색)을 따른다(currentColor)
+const I = (d: ReactNode) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+);
 const tabs = [
-  { to: "/today", label: "오늘", ic: "⌂" },
-  { to: "/challenges", label: "챌린지", ic: "⚑" },
-  { to: "/records", label: "기록", ic: "♥", sm: true },
-  { to: "/community", label: "커뮤니티", ic: "✎" }, // 2026-12-18: 게시판 이름이 일기장이라 연필 아이콘
-  { to: "/my-health", label: "내 건강", ic: "▁▃▆", sm: true, narrow: true }, // 막대그래프 모양. 단색 기호라 탭 글자색(선택 시 강조색)을 따른다
+  { to: "/today", label: "오늘", ic: I(<path d="M3.5 11 12 4l8.5 7M5.5 9.5V20h4.5v-5.5h4V20h4.5V9.5" />) },
+  { to: "/challenges", label: "챌린지", ic: I(<path d="M5.5 21V4M5.5 4.5h11.5l-2.5 4 2.5 4H5.5" />) },
+  // 기록: 로고처럼 이어지는 고리 안의 하트
+  { to: "/records", label: "기록", ic: I(<><path d="M15.2 3.6A9 9 0 1 1 8.8 3.6" /><path d="M12 16.3c-3.4-2.3-3-5.3-1.2-5.1.6.1 1 .5 1.2 1 .2-.5.6-.9 1.2-1 1.8-.2 2.2 2.8-1.2 5.1z" fill="currentColor" strokeWidth="1.2" /></>) },
+  { to: "/community", label: "커뮤니티", ic: I(<path d="M4 20h4L19.5 8.5l-4-4L4 16zM13.5 6.5l4 4" />) }, // 2026-12-18: 게시판 이름이 일기장이라 연필 아이콘
+  { to: "/my-health", label: "내 건강", ic: I(<path d="M4 20h16M7 20v-6M12 20V9M17 20V5" />) }, // 막대그래프
 ];
 
 export function BottomNav() {
@@ -99,7 +105,7 @@ export function BottomNav() {
     <nav className="bottom-nav">
       {tabs.map((t) => (
         <NavLink key={t.to} to={t.to} className={({ isActive }) => (isActive ? "active" : "")}>
-          <span className={`ic${t.sm ? " sm" : ""}${t.narrow ? " narrow" : ""}`}>{t.ic}</span>
+          <span className="ic">{t.ic}</span>
           {t.label}
         </NavLink>
       ))}

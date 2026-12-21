@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented, TopBar } from "../components/ui";
+import { LogoMark } from "../components/Logo";
 import { FONT_SCALES, loadFontScale, saveFontScale } from "../logic/fontScale";
 import { NicknameSetting } from "./communityBoard";
 import { notiIcon } from "../logic/notiRules";
@@ -61,7 +62,7 @@ export function Login() {
       <TopBar />
       <div className="content">
         <div className="hero">
-          <div className="logo big">W</div>
+          <div className="hero-logo"><LogoMark size={72} /></div>
           <h1>갱년기 건강, 오늘부터 조금씩</h1>
           <p className="sub" style={{ margin: 0 }}>LDL 콜레스테롤 관리를 위한 생활습관 챌린지</p>
         </div>
