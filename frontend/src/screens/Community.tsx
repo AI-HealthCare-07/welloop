@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../state/AppState";
-import { CommunityBoard, Composer } from "./communityBoard";
+import { CommunityBoard, Composer, DiaryCover } from "./communityBoard";
 
 // 커뮤니티 탭 (요구사항 4.13 REQ-COMM-001~005, P2 제안). 게시판(일기장)만 둔다.
 // - 서버 모드: 게시판(글·댓글·공감·닉네임·신고·차단)은 communityBoard.tsx(#146). 가짜 데이터 모드는 미리보기만 둔다.
@@ -21,7 +21,7 @@ function InfoToggle({ label, children, firstSeenKey }: { label: string; children
   useEffect(() => { if (firstSeenKey) try { localStorage.setItem(firstSeenKey, "1"); } catch { /* 무시 */ } }, [firstSeenKey]);
   return (
     <>
-      <button className="infobtn" aria-expanded={open} onClick={() => setOpen(!open)}>ⓘ {label}</button>
+      <button className="infobtn" aria-expanded={open} onClick={() => setOpen(!open)}>{label}</button>
       {open && <div className="infobox">{children}</div>}
     </>
   );
@@ -30,7 +30,6 @@ function InfoToggle({ label, children, firstSeenKey }: { label: string; children
 export default function Community() {
   return (
     <>
-      <h1>일기장</h1>
       <Board />
     </>
   );
@@ -41,11 +40,8 @@ function Board() {
   const [topic, setTopic] = useState<Topic>("SYMPTOM");
   return (
     <>
-      {/* REQ-COMM-003 상단 고정 안내: 접지 않고 항상 한 줄로 보인다 */}
-      <p className="commfixed" role="note">
-        <span aria-hidden>!</span>이곳은 이용자 간 경험 나눔이며 의료 상담이 아니에요. 진단·약은 의료진과 상의하세요.
-      </p>
-      {/* REQ-COMM-002 공개 범위 안내: 처음 이용할 때는 펼쳐 두고, 본 뒤로는 ⓘ로 접어 둔다 (#161 리뷰) */}
+      {/* REQ-COMM-002 공개 범위 안내: 처음 이용할 때는 펼쳐 두고, 본 뒤로는 ⓘ로 접어 둔다 (#161 리뷰).
+          2026-12-21: ⓘ 버튼을 고정 안내 위로 옮겼다 (고정 안내는 그대로 늘 보임) */}
       <div>
         <InfoToggle label="이용 상 주의사항" firstSeenKey="welloop.commScopeNoticeSeen">
           <div className="notice">
@@ -54,11 +50,18 @@ function Board() {
           </div>
         </InfoToggle>
       </div>
+      {/* REQ-COMM-003 상단 고정 안내: 접지 않고 항상 한 줄로 보인다 */}
+      <p className="commfixed" role="note">
+        <span aria-hidden>!</span>이곳은 이용자 간 경험 나눔이며 의료 상담이 아니에요. 진단·약은 의료진과 상의하세요.
+      </p>
 
       {live ? <CommunityBoard /> : <>
-        <div className="pills feedtabs">
-          {topics.map((t) => <button key={t} className={`pill ${topic === t ? "on" : ""}`} onClick={() => setTopic(t)}>{topicNames[t]}</button>)}
+        <div className="sorttabs">
+          <select value={topic} onChange={(e) => setTopic(e.target.value as Topic)} aria-label="글 주제">
+            {topics.map((t) => <option key={t} value={t}>{topicNames[t]}</option>)}
+          </select>
         </div>
+        <DiaryCover />
         <div className="feed"><p className="sub feed-empty">일기장은 서버에 연결했을 때 볼 수 있어요.</p></div>
         <Composer topic={topic} onTopic={setTopic} title="" onTitle={() => {}} value="" onChange={() => {}} onSend={() => {}} canSend={false} placeholder="글쓰기는 준비 중이에요" disabled />
       </>}

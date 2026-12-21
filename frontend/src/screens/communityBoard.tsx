@@ -2,6 +2,7 @@
 // 작성자는 닉네임만 보이고, 서비스는 건강 기록·구슬 수를 자동으로 올리지 않는다(REQ-COMM-002).
 // 커뮤니티 활동에는 구슬·배지·순위를 주지 않는다(REQ-GAME-003·005).
 import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, errorText } from "../api/client";
 import * as api from "../api/community";
 import type { CommunityPost, CommunityPostDetail, CommunityTopic, ReportReason } from "../api/community";
@@ -37,12 +38,20 @@ async function sendChecked<T>(send: (confirm: boolean) => Promise<T>): Promise<T
 export function CommunityBoard() {
   const [nickname, setNickname] = useState<string | null | undefined>(undefined);
   const [topic, setTopic] = useState<CommunityTopic | undefined>(undefined);
-  const [sort, setSort] = useState<"latest" | "popular">("latest");
+  const [sort, setSort] = useState<"latest" | "popular" | "mine">("popular");
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [draft, setDraft] = useState("");
   const [draftTitle, setDraftTitle] = useState("");
   const [draftTopic, setDraftTopic] = useState<CommunityTopic>("FREE");
-  const [openId, setOpenId] = useState<number | null>(null);
+  // 펼친 글은 주소(?post=번호)에 둔다: 폰·브라우저 '뒤로'를 누르면 글 창이 닫히고 목록 그 자리로 돌아간다 (2026-12-21)
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const openId = Number(params.get("post")) || null;
+  // replace: 일기 쓰기 창(?write=1)에서 올린 직후에는 그 기록을 새 글로 바꿔 끼운다 → 새 글에서 뒤로 가면 빈 쓰기 창이 아니라 목록으로
+  const openPost = (id: number, replace = false) => setParams({ post: String(id) }, { replace, state: { fromList: true } });
+  // 목록에서 연 글이면 뒤로 가기(기록이 쌓이지 않게), 주소로 바로 들어온 글이면 ?post만 지운다
+  const closePost = () => ((location.state as { fromList?: boolean } | null)?.fromList ? navigate(-1) : setParams({}, { replace: true }));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -52,7 +61,12 @@ export function CommunityBoard() {
     try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
   // 좋아요순은 서버 sort=popular(같으면 최신순). 누를 때마다 자리가 튀지 않게 불러올 때만 순서가 바뀐다.
-  const reload = useCallback(() => run(async () => setPosts((await api.listPosts(topic, sort)).items)), [topic, sort]);
+  // '내가 쓴 글'은 서버 필터가 없어 최신순으로 불러온 뒤 내 글만 남긴다.
+  // shortcut: 불러온 한 쪽(20개) 안에서만 거른다. 내 글이 더 뒤에 있으면 안 보임 → 필요하면 서버에 mine=true 필터 추가
+  const reload = useCallback(() => run(async () => {
+    const items = (await api.listPosts(topic, sort === "mine" ? "latest" : sort)).items;
+    setPosts(sort === "mine" ? items.filter((p) => p.is_mine) : items);
+  }), [topic, sort]);
 
   const [closed, setClosed] = useState(false);
   useEffect(() => {
@@ -76,7 +90,7 @@ export function CommunityBoard() {
       ok = true;
       setDraft("");
       setDraftTitle("");
-      setOpenId(created.post_id); // 좋아요순이면 새 글이 아래에 붙으니 펼쳐서 올라간 걸 보여 준다
+      openPost(created.post_id, true); // 좋아요순이면 새 글이 아래에 붙으니 글 창으로 올라간 걸 보여 준다 (쓰기 창은 주소가 바뀌며 닫힌다)
       if (topic && topic !== draftTopic) setTopic(draftTopic); else await reload();
     });
     return ok;
@@ -88,27 +102,32 @@ export function CommunityBoard() {
   // 앱 피드 배치: 다른 사람 글은 위, 글쓰기 칸은 아래(탭바 위)에 고정한다.
   return (
     <>
-      <div className="pills feedtabs">
-        <button className={`pill ${!topic ? "on" : ""}`} onClick={() => setTopic(undefined)}>전체</button>
-        {TOPICS.map((t) => <button key={t.value} className={`pill ${topic === t.value ? "on" : ""}`} onClick={() => setTopic(t.value)}>{t.label}</button>)}
-      </div>
-      <div className="sorttabs" role="group" aria-label="정렬">
-        <button className={sort === "latest" ? "on" : ""} aria-pressed={sort === "latest"} onClick={() => setSort("latest")}>최신순</button>
-        <button className={sort === "popular" ? "on" : ""} aria-pressed={sort === "popular"} onClick={() => setSort("popular")}>좋아요순</button>
+      {/* 주제·정렬은 한 줄에 드롭다운 두 개로 (2026-12-21, 칩 줄이 길어 두 줄로 넘치던 것) */}
+      <div className="sorttabs">
+        <select value={topic ?? ""} onChange={(e) => setTopic((e.target.value || undefined) as CommunityTopic | undefined)} aria-label="글 주제">
+          <option value="">전체</option>
+          {TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </select>
+        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="글 정렬">
+          <option value="popular">좋아요순</option>
+          <option value="latest">최신순</option>
+          <option value="mine">내가 쓴 글</option>
+        </select>
       </div>
       {topic === "SYMPTOM" && <Emergency />}
       {error && <div className="notice warn" role="alert"><span>!</span><span>{error}</span></div>}
+      <DiaryCover />
       <div className="feed">
-        {posts.length === 0 && <p className="sub feed-empty">아직 글이 없어요. 아래에서 첫 글을 남겨 보세요.</p>}
+        {posts.length === 0 && <p className="sub feed-empty">{sort === "mine" ? "최근 글 중에 내가 쓴 글이 없어요." : "아직 글이 없어요. 아래에서 첫 글을 남겨 보세요."}</p>}
         {posts.map((p) => (
           <PostCard
             key={p.post_id}
             post={p}
             rank={top.indexOf(p) + 1}
             open={openId === p.post_id}
-            onToggle={() => setOpenId(openId === p.post_id ? null : p.post_id)}
+            onToggle={() => (openId === p.post_id ? closePost() : openPost(p.post_id))}
             onChanged={(next) => setPosts((list) => next ? list.map((x) => (x.post_id === next.post_id ? { ...x, ...next } : x)) : list)}
-            onGone={reload}
+            onGone={() => { if (openId === p.post_id) closePost(); void reload(); }}
             onError={setError}
           />
         ))}
@@ -122,42 +141,68 @@ export function CommunityBoard() {
   );
 }
 
-/** 아래 고정 '일기 쓰기' 버튼 → 누르면 글쓰기 칸(제목 한 줄 + 본문)이 열린다. 올리면 닫히고, 닫아도 쓰던 글은 남는다.
- *  미리보기 모드는 disabled로 같은 모양을 쓴다. */
+/** 옛날 일기장 공책 표지. 목록(.feed) 바로 위에 붙여 공책 겉장처럼 보이게 한다 (챌린지 탭 칠판처럼 꾸밈, 2026-12-21). 그림 파일 없이 CSS로만.
+ *  화면 제목(h1)도 겸한다 */
+export function DiaryCover() {
+  return (
+    <header className="diary-cover">
+      <div className="dc-label">
+        <h1>일기장</h1>
+        <p>우리 반 이야기 나눔 공책</p>
+      </div>
+      <p className="dc-name"><span><u>well</u> 학년</span><span><u>loop</u> 반</span><span><u>모두의 일기</u></span></p>
+    </header>
+  );
+}
+
+/** 아래 고정 '일기 쓰기' 버튼 → 누르면 가운데 뜨는 창에 글쓰기 칸(주제·제목 + 본문)이 열린다 (2026-12-21, 글 보기 창과 같은 방식).
+ *  올리면 닫히고, 닫아도(나가기·바깥·Esc) 쓰던 글은 남는다. 미리보기 모드는 disabled로 같은 모양을 쓴다. */
 export function Composer({ topic, onTopic, title, onTitle, value, onChange, onSend, canSend, placeholder, disabled }: {
   topic: CommunityTopic; onTopic: (t: CommunityTopic) => void; title: string; onTitle: (v: string) => void; value: string; onChange: (v: string) => void;
   onSend: () => Promise<boolean> | void; canSend: boolean; placeholder: string; disabled?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  // 열림 여부는 주소(?write=1)에 둔다: 글 보기 창처럼 폰·브라우저 '뒤로'로도 닫힌다
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const open = params.get("write") === "1";
   if (!open) {
     return (
       <>
         <div className="composer-spacer short" aria-hidden />
-        <button className="writebtn" onClick={() => setOpen(true)}>✎ 일기 쓰기</button>
+        <button className="writebtn" onClick={() => setParams({ write: "1" }, { state: { fromList: true } })}>✎ 일기 쓰기</button>
       </>
     );
   }
+  // 목록에서 연 창이면 뒤로 가기(기록이 쌓이지 않게), 주소로 바로 들어왔으면 ?write만 지운다
+  const now = new Date();
+  const close = () => ((location.state as { fromList?: boolean } | null)?.fromList ? navigate(-1) : setParams({}, { replace: true }));
   return (
     <>
-      <div className="composer-spacer" aria-hidden />
-      <div className="composer" role="dialog" aria-label="일기 쓰기">
-        <div className="composer-head">
-          <b>일기 쓰기</b>
-          <button className="link" onClick={() => setOpen(false)} aria-label="글쓰기 닫기">닫기 ✕</button>
+      <div className="composer-spacer short" aria-hidden />
+      <div className="sheet-bg center" onClick={close}>
+        {/* 글 보기 창과 같은 일기장 양식: 오늘 날짜 줄(+주제) → '오늘의 중요한 일' 칸에 제목 → 줄 공책 본문 (손글씨) */}
+        <div className="sheet post-sheet diary composer-pop" role="dialog" aria-modal="true" aria-labelledby="composer-head" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && close()}>
+          <div className="post-sheet-head">
+            <h2 id="composer-head">일기 쓰기</h2>
+            <button className="post-back" onClick={close}>나가기</button>
+          </div>
+          {topic === "SYMPTOM" && <Emergency />}
+          <div className="diary-date">
+            서기 <u>{now.getFullYear()}</u> 년 <u>{now.getMonth() + 1}</u> 월 <u>{now.getDate()}</u> 일 ( <u>{"일월화수목금토"[now.getDay()]}</u> 요일 )
+            <span>주제 <select className="dc-topic" value={topic} disabled={disabled} onChange={(e) => onTopic(e.target.value as CommunityTopic)} aria-label="글 주제">
+              {TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select></span>
+          </div>
+          <div className="diary-box">
+            <span className="diary-label">오늘의<br />중요한 일</span>
+            <input className="diary-title-input" autoFocus value={title} maxLength={40} disabled={disabled} onChange={(e) => onTitle(e.target.value)} placeholder="제목을 적어 주세요" aria-label="글 제목" />
+          </div>
+          <textarea className="composer-body" rows={8} maxLength={2000} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label="글 내용" />
+          {/* REQ-COMM-002 작성 화면 고정 안내 */}
+          <p className="composer-note">검사 수치·약 이름·진단·연락처를 쓰면 다른 사람이 볼 수 있어요.</p>
+          <button className="primary" disabled={disabled || !canSend} onClick={() => void onSend()}>올리기</button>
         </div>
-        {topic === "SYMPTOM" && <Emergency />}
-        <div className="composer-row">
-          <select value={topic} disabled={disabled} onChange={(e) => onTopic(e.target.value as CommunityTopic)} aria-label="글 주제">
-            {TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
-          <input autoFocus value={title} maxLength={40} disabled={disabled} onChange={(e) => onTitle(e.target.value)} placeholder="제목" aria-label="글 제목" />
-        </div>
-        <div className="composer-row">
-          <textarea rows={1} maxLength={2000} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label="글 내용" />
-          <button className="sendbtn" disabled={disabled || !canSend} onClick={async () => { if (await onSend()) setOpen(false); }} aria-label="올리기">↑</button>
-        </div>
-        {/* REQ-COMM-002 작성 화면 고정 안내 */}
-        <p className="composer-note">검사 수치·약 이름·진단·연락처를 쓰면 다른 사람이 볼 수 있어요.</p>
       </div>
     </>
   );
@@ -168,8 +213,8 @@ const FLOWER = [0, 72, 144, 216, 288].map((a) => [Math.sin(a * Math.PI / 180) * 
 function Stamp({ big }: { big?: boolean }) {
   const flower = (x: number, y: number) => <g transform={`translate(${x} ${y})`}>{FLOWER.map(([dx, dy], i) => <circle key={i} cx={dx} cy={dy} r={4.6} />)}<circle r={2.6} fill="#fff" /></g>;
   return (
-    <svg className={`good-stamp${big ? " big" : ""}`} viewBox="0 0 100 100" role="img" aria-label="좋아요 많은 글" fill="#c8372d">
-      <circle cx={50} cy={50} r={45} fill="none" stroke="#c8372d" strokeWidth={5} />
+    <svg className={`good-stamp${big ? " big" : ""}`} viewBox="0 0 100 100" role="img" aria-label="좋아요 많은 글" fill="currentColor">
+      <circle cx={50} cy={50} r={45} fill="none" stroke="currentColor" strokeWidth={5} />
       {flower(33, 27)}{flower(66, 75)}
       <text x={50} y={60} textAnchor="middle" fontSize={27} fontWeight={900}>좋아요</text>
     </svg>
@@ -240,7 +285,6 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
 
   const canEdit = post.is_mine && !post.is_deleted && editing === null;
   const canModerate = !post.is_mine && !post.is_deleted;
-  const name = post.is_deleted ? "삭제된 글" : post.nickname ?? "탈퇴한 사용자";
   // 제목 칸이 생기기 전 글(title 없음)은 본문 첫 줄을 제목 자리에, 나머지를 본문에 보여 준다. 고치면 그대로 제목·본문으로 나뉘어 저장된다(첫 줄이 제목 한도 40자를 넘으면 제목 없이 본문만 고친다).
   const lines = post.content.split("\n");
   const [title, body] = post.is_deleted ? ["작성자가 지운 글이에요.", ""]
@@ -248,21 +292,28 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
   const d = new Date(post.created_at);
   const h = d.getHours();
 
-  if (!open) {
-    return (
-      <button className={`post-row${rank ? " top" : ""}`} aria-expanded={false} onClick={onToggle}>
-        <span className="post-date">{d.getMonth() + 1}.{d.getDate()}</span>
-        {rank > 0 && <Stamp />}
-        <span className="post-title">{title}</span>
-        <span className="post-count">♥{post.like_count} · 댓글 {post.comment_count}</span>
-      </button>
-    );
-  }
+  const row = (
+    <button className={`post-row${rank ? " top" : ""}`} aria-haspopup="dialog" onClick={onToggle}>
+      <span className="post-date">{d.getMonth() + 1}.{d.getDate()}</span>
+      {rank > 0 && <Stamp />}
+      <span className="post-title">{title}</span>
+      <span className="post-count">♥{post.like_count} · 댓글 {post.comment_count}</span>
+    </button>
+  );
+  if (!open) return row;
 
+  // 글 보기는 목록 위 가운데에 뜨는 창으로 (2026-12-21, 펼치고 접는 방식이 불편하다는 의견).
+  // 닫기: 오른쪽 위 '나가기', 바깥 어두운 곳, Esc, 폰·브라우저 뒤로 → 목록은 그대로라 보던 자리로 돌아간다.
   // 옛날 그림일기 양식: 날짜 줄 → 제목 칸 → 쓴 시각 → 줄 공책 본문 → 아래 칸(좋아요·댓글)
-  return (
-    <article className="diary">
-      <button className="link diary-close" onClick={onToggle} aria-expanded>접기 ▲</button>
+  return (<>
+    {row}
+    <div className="sheet-bg center" onClick={onToggle}>
+    <article className="sheet post-sheet diary" role="dialog" aria-modal="true" aria-labelledby={`post-${post.post_id}-head`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && onToggle()}>
+      <div className="post-sheet-head">
+        {/* 창 제목: 쓴 사람 닉네임 (그래서 아래 쓴 시각 줄에 쓴 사람을 다시 적지 않는다) */}
+        <h2 id={`post-${post.post_id}-head`}><span className="sheet-name">{post.nickname ?? "탈퇴한 사용자"}</span>의 일기</h2>
+        <button className="post-back" autoFocus onClick={onToggle}>나가기</button>
+      </div>
       <div className="diary-date">
         서기 <u>{d.getFullYear()}</u> 년 <u>{d.getMonth() + 1}</u> 월 <u>{d.getDate()}</u> 일 ( <u>{"일월화수목금토"[d.getDay()]}</u> 요일 )
         <span>주제 <u>{topicLabel(post.topic)}</u></span>
@@ -274,7 +325,6 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
       </div>
       <div className="diary-time">
         <span>쓴 시각 {h < 12 ? "오전" : "오후"} <u>{h % 12 || 12}</u> 시 <u>{d.getMinutes()}</u> 분{post.edited ? " · 고침" : ""}</span>
-        <span>쓴 사람 <u>{name}</u></span>
       </div>
       {editing !== null ? (
         <>
@@ -338,7 +388,8 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
         </div>
       )}
     </article>
-  );
+    </div>
+  </>);
 }
 
 /** 신고(사유 고르기)·작성자 차단 (REQ-COMM-004) */
