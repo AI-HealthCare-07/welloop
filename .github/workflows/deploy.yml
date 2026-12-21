@@ -9,6 +9,7 @@
 #             EC2_SSH_KEY     : EC2 접속용 .pem 파일 내용 전체
 #             PROD_ENV        : envs/.prod.env 파일 내용 전체
 #   Variables DOMAIN          : 운영 도메인 (예: api.example.com)
+#             DEMO_EMAILS     : (선택) 시연 계정 이메일, 쉼표로 여러 개. 없으면 시연 표시가 꺼져요
 
 name: Deploy
 
@@ -71,7 +72,10 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         # 실제 서버 모드로 빌드해요(deployment.sh와 같은 값).
-        run: npm ci && VITE_USE_MOCK=false VITE_ROUTER= VITE_DEMO_EMAILS= npm run build
+        # 시연 계정은 레포에 넣지 않고 Actions 변수 DEMO_EMAILS(쉼표로 여러 개)로만 받아요. 빌드된 JS에는 들어가요.
+        env:
+          VITE_DEMO_EMAILS: ${{ vars.DEMO_EMAILS }}
+        run: npm ci && VITE_USE_MOCK=false VITE_ROUTER= npm run build
 
       - name: Prepare SSH and config files
         env:
