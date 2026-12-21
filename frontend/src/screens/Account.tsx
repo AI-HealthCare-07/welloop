@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented, TopBar } from "../components/ui";
 import { LogoMark } from "../components/Logo";
+import { LoginIntro } from "../components/LoginIntro";
 import { FONT_SCALES, loadFontScale, saveFontScale } from "../logic/fontScale";
 import { NicknameSetting } from "./communityBoard";
 import { notiIcon } from "../logic/notiRules";
@@ -67,6 +68,8 @@ export function Login() {
           <p className="sub" style={{ margin: 0 }}>LDL 콜레스테롤 관리를 위한 생활습관 챌린지</p>
         </div>
         {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
+        <LoginIntro onSignup={() => nav("/signup")} />
+        <h2 className="intro-login">이미 가입했어요</h2>
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (email && pw) done(email, "EMAIL"); }}>
           <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="field" style={{ marginTop: 10 }}>비밀번호<PasswordInput autoComplete="current-password" value={pw} onChange={setPw} /></label>
