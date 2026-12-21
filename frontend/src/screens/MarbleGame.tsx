@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../state/AppState";
-import { isDemo, useMarbles } from "../state/views";
+import { useMarbles } from "../state/views";
 
 // 구슬치기 (REQ-GAME-006, P2). 흙바닥 동그라미 안 유리구슬을 흰 구슬로 쳐서 밖으로 보낸다.
 // - 하루 3번 무료, 그다음은 보너스 구슬, 그다음은 챌린지 구슬 1개로 한 번. 써도 "모은 구슬"(누적) 수는 줄지 않는다.
@@ -70,7 +70,7 @@ export function useMarblePocket() {
 }
 
 export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
-  const { live, auth } = useApp();
+  const { auth } = useApp();
   const key = keyOf(auth.email);
   const cvRef = useRef<HTMLCanvasElement>(null);
   const [rec, setRec] = useState<Rec>(() => load(key));
@@ -83,7 +83,6 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const recRef = useRef(rec);
   const countsRef = useRef(counts);
   countsRef.current = counts;
-  const resetBoard = useRef(() => {});
   const pickRef = useRef(pick);
   pickRef.current = pick;
 
@@ -311,10 +310,6 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       }
       drawMarble(shooter);
     }
-    resetBoard.current = () => {
-      clearTimeout(comTimer); comPlan = null; turn = "me"; round = { me: 0, com: 0 };
-      fill(); state = "place"; aim = null; shooter.vx = shooter.vy = 0; placeShooter(CX, CY + R + 55);
-    };
     const loop = () => {
       if (state === "moving") for (let i = 0; i < (turn === "com" ? COM_SPEED : 1) && state === "moving"; i++) step();
       else if (turn === "me") dress();
@@ -354,10 +349,6 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2>구슬치기</h2>
         <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          {/* TODO(데모 체크용, 나중에 지움): 던지기 횟수·쓴 구슬·기록·판을 처음으로 되돌린다. 데모(isDemo)일 때만 보인다 */}
-          {isDemo(live, auth.email) && <button className="ghost" onClick={() => {
-            commit(fresh()); resetBoard.current(); setScore({ me: 0, com: 0 }); setEndPop(null); setIdle(true); setMsg("처음부터 다시 시작해요");
-          }}>게임 리셋</button>}
           <span className="chip">P2</span>
         </span>
       </div>
