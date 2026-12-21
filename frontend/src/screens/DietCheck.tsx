@@ -5,7 +5,7 @@ import { weekKeys, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
 import { MealInput } from "./notiMealInput";
 import type { MealEntry } from "../types";
-import { FoodPhotoCard, itemLabels, mealLabel } from "./foodPhoto";
+import { FoodPhotoCard, FoodPhotoNoticeMore, itemLabels, mealLabel } from "./foodPhoto";
 import { useActiveItem } from "../state/views";
 import { closeChecklist, getChecklist, putChecklistItems } from "../api/challenges";
 import type { Checklist } from "../api/types";
@@ -116,8 +116,9 @@ export default function DietCheck() {
           <div className="notice"><span>ⓘ</span><span>사진 인식은 건강정보 동의 후 쓸 수 있어요. 아래 항목은 직접 체크할 수 있어요.</span></div>
         ) : !assessment.consent_image_processing ? (
           <>
-            <div className="notice"><span>ⓘ</span><span>음식 사진을 올리면 위치 등 사진 정보를 지우고 작게 줄인 뒤, 미국의 외부 AI 서비스(OpenAI)로 보내 음식 이름만 찾아요. 웰루프는 사진을 저장하지 않고 바로 지워요. OpenAI는 이 사진을 학습에 쓰지 않고, 남용 감시를 위해 최대 30일 보관한 뒤 지워요. 동의하지 않아도 음식 이름을 직접 적어 기록할 수 있어요.</span></div>
-            <button className="ghost" style={{ width: "100%" }} onClick={() => (live ? req.run(() => sv.setConsent("IMAGE_PROCESSING", true)) : update("consent_image_processing", true))}>사진 처리에 동의하기</button>
+            <p className="photo-lead" style={{ margin: "0 0 4px" }}>밥상 사진 한 장이면 음식 이름을 찾아 드려요. 사진은 저장하지 않아요.</p>
+            <FoodPhotoNoticeMore />
+            <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={() => (live ? req.run(() => sv.setConsent("IMAGE_PROCESSING", true)) : update("consent_image_processing", true))}>사진 처리에 동의하기</button>
           </>
         ) : (
         <FoodPhotoCard live={live} disabled={req.busy} onConfirm={onPhotoConfirm} />

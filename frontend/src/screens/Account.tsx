@@ -17,6 +17,7 @@ import { PREDICT_VERSION, pctCitation } from "../logic/demoPredict";
 import { GUIDE_SRC } from "../components/ldlResultCard";
 import { FORECAST_VERSION } from "../logic/ldlForecast";
 import { NoticeLinks } from "../components/noticeLinks";
+import { FoodPhotoNoticeMore } from "./foodPhoto";
 
 // 탈퇴 완료처럼 로그인 화면으로 돌아가며 한 번만 보여 줄 안내 (세션이 비워진 뒤라 상태 대신 sessionStorage에 둔다)
 const FLASH_KEY = "welloop-flash";
@@ -334,6 +335,7 @@ export function Settings() {
             else update("consent_image_processing", e.target.checked);
           }} />
         </label>
+        <FoodPhotoNoticeMore label="음식 사진은 어디로 가나요?" />
         <ApiNotice error={req.error} />
         <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>
           건강정보 동의를 철회하면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없어요. 사진 처리 동의를 철회해도 직접 입력은 계속 쓸 수 있어요.
