@@ -22,7 +22,6 @@ function Chip({ x, y, w, children }: { x: number; y: number; w: number; children
 export function LoginIntro({ onSignup }: { onSignup: () => void }) {
   return (
     <section className="intro" aria-label="WELLOOP 미리 보기">
-      <p className="intro-who">48세 · 이행기 초기 · 가상 인물</p>
       <p className="intro-head">“내 LDL 138, 어느 정도일까?”<br /><b>결과지 한 장이면 한눈에 보여요</b></p>
 
       <svg className="intro-art" viewBox="0 26 340 326" role="img"

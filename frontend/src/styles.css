@@ -557,7 +557,6 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 
 /* 로그인 화면 첫머리 소개 (components/LoginIntro.tsx, 2026-12-21): 그림 한 장 + 가입 버튼 */
 .intro { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 16px; }
-.intro-who { margin: 0 0 4px; text-align: center; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
 .intro-head { margin: 0 0 6px; text-align: center; font-size: var(--fs-base); line-height: 1.5; color: var(--muted); }
 .intro-head b { color: var(--ink); font-size: var(--fs-lg); }
 .intro-art { display: block; width: 100%; height: auto; }
