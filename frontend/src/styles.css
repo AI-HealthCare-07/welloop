@@ -25,7 +25,7 @@
      연한 색은 맑은 핑크 #f2c9d1: 흰색을 섞은 색(#f2e2e4·#e7ccd0)은 회색빛이 돌아 박스·아이콘 칸이 흐려 보여서 채도를 살림 (12-21) */
   --accent: #ab4958;
   --accent-soft: #f2c9d1;
-  /* 2026-12-21: 글이 들어가는 안내 박스(.notice, 도움말 .help-tip)·연속 주 칩은 핑크가 넓게 깔려 읽기 부담스러워서 따로.
+  /* 2026-12-21: 글이 들어가는 안내 박스(.notice, 도움말 .help-tip)는 핑크가 넓게 깔려 읽기 부담스러워서 따로.
      웜 베이지(#f4ece5)는 배경에 묻혀 힘이 없어서 한 단계 따뜻한 로즈 크림으로. 아이콘 칸·막대는 accent-soft 그대로 */
   --notice-bg: #f8e3e1;
   --sage: #4f7a5c;
@@ -77,7 +77,7 @@ h2 { font-size: var(--fs-base); margin: 0 0 10px; } /* 카드 제목: 본문(14~
 .chip { font-size: var(--fs-xs); padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); border: 0; }
 .chip.solid { background: var(--accent); color: #fff; }
 .chip.sage { background: #e3efe6; color: var(--sage); }
-.chip.streak { background: var(--notice-bg); } /* 오늘 머리의 "🔥 이번 주 다시 시작해요 · 최고 N주" (2026-12-21) */
+.chip.streak { background: var(--warn-bg); color: var(--warn-ink); } /* 오늘 머리의 "🔥 이번 주 다시 시작해요 · 최고 N주" (2026-12-21): LDL 흐름 그래프 값 상자(.notice.warn)와 같은 노랑 */
 
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { border: 0; background: transparent; padding: 10px 4px; min-height: 44px; font-size: var(--fs-sm); }
