@@ -194,7 +194,10 @@ class Report:
     service_holds: dict[str, str] = field(default_factory=dict)  # 항목 → 내부 보류 사유 코드
     service_suppressed: int = 0  # 서비스 파서가 차단한 pypdf 로그·경고·출력 건수(내용 없음)
     service_comparison: dict[str, str] = field(default_factory=dict)  # 항목 → O/X/보류/미입력
-    service_bp_diag: str = ""  # 서비스 파서 혈압 판정의 세부 코드·구조 지표(값 없음)
+    service_bp_gate: str = ""  # 서비스 판정 순서상 혈압이 끝난 관문(값 없음)
+    service_bp_diag: str = (
+        ""  # 독립 구조 진단: plain 토큰만으로 본 혈압 판정 세부 코드·구조 지표(값 없음, ① 관문 미적용)
+    )
     service_bp_structure: str = ""  # 1단계 진단 전용: 혈압 행 벡터 경계선 구조(값 없음, 판정에 쓰지 않음)
     service_bp_precheck: str = ""  # 2-0 진단 전용: 혈압 재판정 조건 사전 확인(코드·개수·예/아니오만, 판정 미적용)
     pypdf_warnings: int = 0
@@ -507,29 +510,56 @@ def _render_bp_assessment(a: Any) -> str:
     )
 
 
-def _bp_diagnosis(raw: bytes, password: str | None) -> str:
-    """서비스 파서의 혈압 판정 함수(_bp_assess)를 그대로 호출해 세부 코드·구조 지표만 남긴다(판정 로직을 복제하지 않음).
+def _bp_service_gate(
+    plain: dict[str, Any], layout: dict[str, Any], plain_flat: str, layout_raw: str, lines: list[Any], reader: PdfReader
+) -> str:
+    """서비스 _text_cross와 같은 순서로 혈압이 어느 관문에서 끝나는지(서비스 함수를 그대로 호출, 판정 로직 복제 없음)."""
+    sp = service_parser
+    keys = ("pressure_systolic", "pressure_diastolic")
+    if not all(sp._agree(plain[k], layout[k]) for k in keys):
+        code = sp._bp_layout_rescue(plain, layout, plain_flat, lines, reader, sp._layout_bp_window(layout_raw))
+        verdict = "채택" if code == sp._RescueCode.ACCEPTED else "보류(MODE_MISMATCH 유지)"
+        return f"① plain·layout 불일치 → layout 미검출 재판정(C2) {code.value} → {verdict}"
+    bp = sp._bp_tokens(plain_flat)
+    if bp is None:
+        return "① plain·layout 일치(혈압 미검출) → 혈압 판정 없음"
+    assessment = sp._bp_assess(lines, *bp)
+    if assessment.reason is None:
+        return "① 일치 → ③ 행·열 판정 채택"
+    if assessment.detail == sp._BpDetail.NOT_IN_RESULT_COLUMN:
+        return f"① 일치 → ④ C4 구조 재판정 {'채택' if sp._bp_structure_accepts(reader, lines, bp) else '보류'}"
+    return f"① 일치 → ③ 행·열 판정 보류({assessment.detail.value})"
 
+
+def _bp_diagnosis(raw: bytes, password: str | None) -> tuple[str, str]:
+    """(서비스 관문, 독립 구조 진단). 서비스 파서 함수를 그대로 호출해 코드·구조 지표만 남긴다(판정 로직을 복제하지 않음).
+
+    - 서비스 관문: 실제 판정 순서(① plain·layout 일치 → ③ 행·열 판정 → ④ C4 구조 재판정, 불일치면 C2 재판정).
+    - 독립 구조 진단: plain 토큰만으로 _bp_assess·구조 재판정을 직접 호출한다. ① 관문을 거치지 않으므로 서비스 판정과
+      다를 수 있다(예: layout 미검출로 서비스는 MODE_MISMATCH인데 독립 진단은 '구조 재판정 채택').
     텍스트에서 읽은 혈압 값은 판정 함수에 넘긴 뒤 바로 버리고 출력하지 않는다. 실패는 예외 유형명만 남긴다.
     """
+    sp = service_parser
     try:
-        reader = service_parser._open(raw, password)
-        plain = service_parser._normalize(
-            "\n".join(p.extract_text(extraction_mode="plain") or "" for p in reader.pages)
-        )
-        bp = service_parser._bp_tokens(plain)
-        del plain
+        reader = sp._open(raw, password)
+        plain_flat = sp._normalize("\n".join(p.extract_text(extraction_mode="plain") or "" for p in reader.pages))
+        layout_raw = "\n".join(p.extract_text(extraction_mode="layout") or "" for p in reader.pages)
+        lines = sp._group_lines(sp._collect_pieces(reader))
+        plain, layout = sp._text_items(plain_flat), sp._text_items(sp._normalize(layout_raw))
+        gate = _bp_service_gate(plain, layout, plain_flat, layout_raw, lines, reader)
+        bp = sp._bp_tokens(plain_flat)
+        del plain_flat, layout_raw, plain, layout
         if bp is None:
-            return "텍스트에서 혈압 미검출(좌표 판정 전)"
-        lines = service_parser._group_lines(service_parser._collect_pieces(reader))
-        assessment = service_parser._bp_assess(lines, *bp)
+            return gate, "텍스트에서 혈압 미검출(좌표 판정 전)"
+        assessment = sp._bp_assess(lines, *bp)
         rejudged = "해당 없음"  # 2-1: C4(NOT_IN_RESULT_COLUMN)일 때만 서비스와 같은 구조 재판정 함수를 호출한다
-        if assessment.detail == service_parser._BpDetail.NOT_IN_RESULT_COLUMN:
-            rejudged = "채택" if service_parser._bp_structure_accepts(reader, lines, bp) else "보류"
+        if assessment.detail == sp._BpDetail.NOT_IN_RESULT_COLUMN:
+            rejudged = "채택" if sp._bp_structure_accepts(reader, lines, bp) else "보류"
         del bp, lines
     except Exception as exc:
-        return f"진단 실패({type(exc).__name__})"
-    return f"{_render_bp_assessment(assessment)} | 구조 재판정 {rejudged}"
+        failure = f"진단 실패({type(exc).__name__})"
+        return failure, failure
+    return gate, f"{_render_bp_assessment(assessment)} | 구조 재판정 {rejudged}"
 
 
 def _ratio_bucket(value: float | None) -> str:
@@ -625,7 +655,7 @@ def _service_section(report: Report, raw: bytes, password: str | None) -> None:
     if report.service.error and report.service.error != ParseErrorCode.MULTIPLE_CHECKUPS:
         report.exit_code = EXIT_EXTRACT
     if not report.service.error:
-        report.service_bp_diag = _bp_diagnosis(raw, password)
+        report.service_bp_gate, report.service_bp_diag = _bp_diagnosis(raw, password)
         report.service_bp_structure, report.service_bp_precheck = _bp_row_diagnosis(raw, password)
 
 
@@ -915,7 +945,8 @@ def _render_service(report: Report) -> list[str]:
             "[service] 상태: " + ", ".join(f"{k}={r.statuses[k]}" for k in ITEMS),
             f"[service] TG UNKNOWN 여부: {'예' if r.values['tg_status'] == 'UNKNOWN' else '아니오'}",
             f"[service] 보류 사유: {holds}",
-            f"[service] 혈압 진단(구조 정보만): {report.service_bp_diag or '-'}",
+            f"[service] 혈압 서비스 관문(실제 판정 순서): {report.service_bp_gate or '-'}",
+            f"[service] 혈압 독립 구조 진단(plain 토큰, ① 관문 미적용): {report.service_bp_diag or '-'}",
             f"[service] 혈압 행 구조 진단(1단계, 판정 미적용): {report.service_bp_structure or '-'}",
             f"[service] 혈압 재판정 진단(2-0, 판정 미적용): {report.service_bp_precheck or '-'}",
             f"[service] 차단한 pypdf 로그·경고·출력(내용 미출력): {report.service_suppressed}건",
@@ -1294,7 +1325,7 @@ def self_test() -> int:  # noqa: C901, PLR0915 — 점검 사례 나열
         code == EXIT_OK and "[plain]" not in text and "좌표 " not in text and _marks(text, "service") == all_o,
     )
     # D. 혈압 진단 줄(6-1 보완 4차, 실행 전 확정): 정상 OK, 행 밖 OUTSIDE_ROW, 참고치 열 없음 COLUMNS_UNRESOLVED(표본 부족)
-    diag = "[service] 혈압 진단(구조 정보만): "
+    diag = "[service] 혈압 독립 구조 진단(plain 토큰, ① 관문 미적용): "
     check("D1 혈압 진단: 정상은 세부 OK·채택", f"{diag}세부 OK | 사유 없음(채택)" in text)
     below = [TextRun(r.x, r.y - 15, r.text) if r.text in ("117 / 73", "120/80 미만") else r for r in table_runs(rows)]
     code, text = run_mock([mock_path, *[""] * 6], build_pdf([below]))
@@ -1328,6 +1359,27 @@ def self_test() -> int:  # noqa: C901, PLR0915 — 점검 사례 나열
         "| 구조 재판정 채택" in text
         and "pressure_systolic=extracted" in text.replace(" ", "")
         and "pressure_diastolic=extracted" in text.replace(" ", ""),
+    )
+    gate = "[service] 혈압 서비스 관문(실제 판정 순서): "
+    check(
+        "G1 서비스 관문: S1형(C4 배치)은 ① 일치 → ④ C4 구조 재판정 채택",
+        f"{gate}① 일치 → ④ C4 구조 재판정 채택" in text,
+    )
+    s4_runs, s4_ops = four_column_page(blood="plain", columns=(50, 90, 150, 330, 560), bp_value_dy=0)
+    code, s4_text = run_mock([mock_path, *[""] * 6], build_pdf([s4_runs], [s4_ops]))
+    check(
+        "G2 서비스 관문: S4형(layout 미검출)은 ① 불일치 → C2 ACCEPTED·서비스 혈압 extracted",
+        f"{gate}① plain·layout 불일치 → layout 미검출 재판정(C2) ACCEPTED → 채택" in s4_text
+        and "pressure_systolic=extracted" in s4_text.replace(" ", ""),
+    )
+    check(
+        "G3 독립 구조 진단은 ① 관문과 별개로 표시(S4형: C4 구조 재판정 채택)",
+        f"{diag}세부 NOT_IN_RESULT_COLUMN" in s4_text and "| 구조 재판정 채택" in s4_text,
+    )
+    gate_line = next((ln for ln in s4_text.splitlines() if ln.startswith(gate)), "")
+    check(
+        "G4 서비스 관문 줄: 합성 값·판정 문구 미출력",
+        bool(gate_line) and not any(s in gate_line for s in ("118", "76", "120/80", "□", "정상", "미만", "mmHg")),
     )
     check(
         "D8 재판정 진단 줄: 합성 값·판정 문구 미출력",

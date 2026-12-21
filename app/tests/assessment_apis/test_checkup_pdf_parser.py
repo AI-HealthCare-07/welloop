@@ -39,6 +39,7 @@ from app.services.checkup_pdf_parser import (
     ParseResult,
     Piece,
     _bp_assess,
+    _bp_layout_rescue,
     _bp_precheck,
     _bp_row_structure,
     _bp_tokens,
@@ -50,8 +51,11 @@ from app.services.checkup_pdf_parser import (
     _collect_rules,
     _contained_output,
     _group_lines,
+    _layout_bp_window,
     _normalize,
     _PrecheckCode,
+    _RescueCode,
+    _text_items,
     parse_checkup_pdf,
 )
 from app.tests.assessment_apis.synthetic_pdf import (
@@ -727,7 +731,11 @@ def test_bp_row_structure_on_four_column_layout() -> None:
 def test_four_column_layout_service_judgment_is_unchanged() -> None:
     # 실행 전 확정(T1~T7): 현재 서비스 판정 그대로 기록(판정 로직 변경 없음). 혈압은 판정 칸 문구가 라벨 줄과 겹쳐
     # layout 방식과 불일치로 보류된다고 예측했다(bp_structure_page 관찰과 같은 배치). 실제 S1~S3의 보류 사유와 다를 수 있다.
+    # (C2 승인 변경) T6·T7a는 layout 미검출 재판정(_bp_layout_rescue)으로 혈압 118/76을 채택한다. layout이 값을 다른 행에
+    # 그려 미검출이고, C4 구조·의미 근거·판정 칸 수치 기준(120/80 미만)을 모두 충족하기 때문이다. 나머지는 그대로 보류다
+    # (T1~T5·T7b: _bp_assess가 열 추정 실패 등 C4가 아닌 사유 → MODE_MISMATCH 유지). 혈압 외 항목 기대값은 바꾸지 않았다.
     bp_mode = dict.fromkeys(BP_KEYS, HoldReason.MODE_MISMATCH)
+    rescued = {"T6·T7a 허리둘레 큰 칸 + 머리글 없는 혈액검사 영역"}
     no_blood = {"ldl_cholesterol": NOT_FOUND, "tg_status": TG_UNKNOWN}
     blood = {k: EXPECTED[k] for k in ("ldl_cholesterol", "tg_status")}
     cases = {
@@ -746,10 +754,13 @@ def test_four_column_layout_service_judgment_is_unchanged() -> None:
     for name, (layout, waist_reason, lipids) in cases.items():
         result = _parse(_four_column(**layout))
         assert result.items["checkup_date"] == EXPECTED["checkup_date"], name
-        assert {k: result.items[k] for k in (*BP_KEYS, "waist_size")} == dict.fromkeys(
-            (*BP_KEYS, "waist_size"), NOT_FOUND
-        ), name
-        assert result.hold_reasons == {**bp_mode, "waist_size": waist_reason}, name
+        assert result.items["waist_size"] == NOT_FOUND, name
+        if name in rescued:
+            assert {k: result.items[k] for k in BP_KEYS} == {k: EXPECTED[k] for k in BP_KEYS}, name
+            assert result.hold_reasons == {"waist_size": waist_reason}, name
+        else:
+            assert {k: result.items[k] for k in BP_KEYS} == dict.fromkeys(BP_KEYS, NOT_FOUND), name
+            assert result.hold_reasons == {**bp_mode, "waist_size": waist_reason}, name
         assert {k: result.items[k] for k in lipids} == lipids, name
 
 
@@ -972,16 +983,20 @@ def _count_page_rule_calls(raw: bytes) -> tuple[int, ParseResult]:
 
 def test_bp_rule_collection_only_for_c4() -> None:
     # 실행 전 확정: C4가 아닌 문서에서는 벡터 선을 수집하지 않고, C4 문서에서는 라벨 페이지 한 번만 수집한다
+    # (C2 승인 변경) D17은 layout 미검출 재판정 대상이 되어(_bp_assess C4) 라벨 페이지 선을 한 번 수집한다. 판정은
+    # 구조 조건 미충족(인접 행 없음)으로 MODE_MISMATCH 보류 그대로다.
     cases = _precheck_cases()
     for name, raw in {
         "기본 합성(채택)": build_checkup_pdf(),
         "D3a(SPANS_OBJECTS)": cases["D3a"],
-        "D17(MODE_MISMATCH)": cases["D17"],
         "라벨 두 줄(C1)": _bp_label_split(),
         "행 밖(C2)": _bp_row(-15),
     }.items():
         assert _count_page_rule_calls(raw)[0] == 0, name
     assert _count_page_rule_calls(cases["D1"])[0] == 1
+    calls, d17 = _count_page_rule_calls(cases["D17"])
+    assert calls == 1
+    assert {k: d17.hold_reasons.get(k) for k in BP_KEYS} == dict.fromkeys(BP_KEYS, HoldReason.MODE_MISMATCH)
 
 
 def test_bp_rule_collection_stops_at_limit() -> None:
@@ -1053,7 +1068,10 @@ def test_bp_rule_collection_error_keeps_hold() -> None:
 
 
 def test_bp_row_structure_is_not_used_outside_c4() -> None:
-    # 구조 진단·재판정 함수는 C4 보류가 아닌 문서에서는 호출되지 않는다(아래 두 문서는 채택·MODE_MISMATCH로 C4가 아님)
+    # 구조 진단·재판정 함수는 C4 보류가 아닌 문서에서는 호출되지 않는다(아래 첫 문서는 채택으로 C4가 아님)
+    # (C2 승인 변경) 구조 PDF(MODE_MISMATCH)는 layout 미검출 재판정 대상이라 라벨 페이지 상한 수집기(_RuleCollector)를
+    # 정확히 한 번 만든다. 진단 전용 전체 수집(_collect_rules)은 서비스 경로에서 여전히 호출되지 않는다.
+    # 여기서는 수집기를 가짜로 바꿨으므로 수집이 실패하고, 재판정은 원래 예외를 버린 채 보류를 유지해야 한다.
     calls: list[str] = []
     names = ("_collect_rules", "_bp_row_structure", "_RuleCollector")
     saved = {name: getattr(checkup_pdf_parser, name) for name in names}
@@ -1061,11 +1079,378 @@ def test_bp_row_structure_is_not_used_outside_c4() -> None:
         setattr(checkup_pdf_parser, name, lambda *_a, _n=name, **_k: calls.append(_n))
     try:
         assert _parse(build_checkup_pdf()).items == EXPECTED
-        _parse(_structure_pdf())  # 구조 PDF(MODE_MISMATCH)도 구조 함수를 부르지 않는다(판정 결과는 단정하지 않음)
+        assert calls == []
+        held = _parse(_structure_pdf())
     finally:
         for name, value in saved.items():
             setattr(checkup_pdf_parser, name, value)
+    assert calls == ["_RuleCollector"]
+    assert {k: held.hold_reasons.get(k) for k in BP_KEYS} == dict.fromkeys(BP_KEYS, HoldReason.MODE_MISMATCH)
+
+
+# ---------------------------------------------------------------- 혈압 layout 미검출 재판정 (C2)
+# 4열 C4 배치에서 혈압 값을 라벨 두 줄('고혈압'·'(수축기/이완기)') 사이 높이(dy 0)에 두면 layout이 값과 라벨 둘째 줄을
+# 다른 행으로 그려 혈압을 읽지 못한다(plain은 읽음). 값 높이를 라벨 둘째 줄(dy -5)에 두면 layout도 같은 행으로 읽는다(같은 행 배치).
+
+RC = _RescueCode
+CHECKBOXES = "□정상 □고혈압 전단계 □고혈압 의심"
+JUDGMENT_NOTATIONS: dict[str, tuple[tuple[float, float, str], ...]] = {
+    "N1 '120/80 미만'": ((5, 5, CHECKBOXES), (5, -5, "120/80 미만")),
+    "N2 '120 미만/80 미만'(분리 표기)": ((5, 5, CHECKBOXES), (5, -5, "120 미만/80 미만")),
+    "N3 숫자+수식어·범위": ((5, 5, "□정상 120 미만/80 미만"), (5, -5, "□전단계 120~139, 80~89")),
+    "N4 등급 여러 개": ((5, 5, CHECKBOXES), (5, -5, "120/80 미만, 130/85 미만, 140/90 이상")),
+    "N5 '120/80mmHg 미만'": ((5, 5, CHECKBOXES), (5, -5, "120/80mmHg 미만")),
+    "N6 기준값 객체 분리": ((5, 5, CHECKBOXES), (5, -5, "120"), (25, -5, "/"), (32, -5, "80"), (50, -5, "미만")),
+    "N7 '120/80' ⏎ 'mmHg 미만'": ((5, 5, CHECKBOXES), (5, -3, "120/80"), (5, -9, "mmHg 미만")),
+    "N8 '<120/80' 기호": ((5, 5, CHECKBOXES), (5, -5, "정상 <120/80")),
+    "N9 수치 기준 없음('□이상' 판정어)": ((5, 5, "□정상 □이상"), (5, -5, "□유질환자")),
+    "N10 범위만(기준 수식어 없음)": ((5, 5, CHECKBOXES), (5, -5, "정상 90~119 / 60~79")),
+}
+
+
+def _split_row(
+    value: str | Sequence[tuple[float, str]] = "118 / 76 mmHg",
+    judgment: Sequence[tuple[float, float, str]] = JUDGMENT_NOTATIONS["N1 '120/80 미만'"],
+    dy: float = 0,
+    **layout: object,
+) -> bytes:
+    return _four_column(**{**C4_LAYOUT, "bp_value_dy": dy, "bp_value": value, "judgment": judgment, **layout})
+
+
+def _rescue_code(raw: bytes) -> _RescueCode:
+    """map_document와 같은 입력으로 layout 미검출 재판정만 호출한다(판정 경로 진단용)."""
+    reader = PdfReader(io.BytesIO(raw))
+    plain_flat = _normalize("\n".join(p.extract_text(extraction_mode="plain") for p in reader.pages))
+    layout_raw = "\n".join(p.extract_text(extraction_mode="layout") for p in reader.pages)
+    lines = _group_lines(_collect_pieces(reader))
+    plain, layout = _text_items(plain_flat), _text_items(_normalize(layout_raw))
+    return _bp_layout_rescue(plain, layout, plain_flat, lines, reader, _layout_bp_window(layout_raw))
+
+
+def _without_rescue(raw: bytes) -> ParseResult:
+    """layout 미검출 재판정을 끈 판정(혈압 외 항목 불변 비교 기준)."""
+    saved = checkup_pdf_parser._bp_layout_rescue
+    checkup_pdf_parser._bp_layout_rescue = lambda *_a, **_k: RC.NOT_ELIGIBLE
+    try:
+        return _parse(raw)
+    finally:
+        checkup_pdf_parser._bp_layout_rescue = saved
+
+
+def _bp_of(result: ParseResult) -> tuple[ItemResult, ...]:
+    return tuple(result.items[k] for k in BP_KEYS)
+
+
+def _assert_others_unchanged(raw: bytes, result: ParseResult, name: str) -> None:
+    baseline = _without_rescue(raw)
+    others = [k for k in ITEMS if k not in BP_KEYS]
+    assert {k: result.items[k] for k in others} == {k: baseline.items[k] for k in others}, name
+    assert {k: v for k, v in result.hold_reasons.items() if k not in BP_KEYS} == {
+        k: v for k, v in baseline.hold_reasons.items() if k not in BP_KEYS
+    }, name
+
+
+def test_layout_bp_window_counts_only_unqualified_pairs_right_of_label() -> None:
+    label = "(수축기/이완기)"
+    window = checkup_pdf_parser._layout_bp_window
+    assert window(f"  고혈압   118 / 76 mmHg\n  {label}   120/80 미만") == (("118", "76"),)
+    assert window(f"  {label} 118/76\n  {label} 118/76") is None  # 라벨 행 둘 이상
+    assert window("고혈압 118/76") is None  # 라벨 행 없음
+    assert window(f"130/85\n          {label}  120/80 mmHg 이하") == ()  # 라벨 시작 열 왼쪽·수식어 동반 쌍은 제외
+    assert window(f"x\n{label}\ny\n118/76") == ()  # ±1행 밖은 보지 않는다
+    assert window(f"  {label}  118/76  130/85") == (("118", "76"), ("130", "85"))
+
+
+def test_bp_layout_rescue_accepts_split_label_rows() -> None:
+    # 실행 전 확정: layout 미검출 + C4 구조·의미 근거 + 판정 칸 수치 기준(측정값 ≠ 기준)인 배치는 118/76을 채택한다.
+    cases = {
+        **{f"S4형 {n}": _split_row(judgment=JUDGMENT_NOTATIONS[n]) for n in list(JUDGMENT_NOTATIONS)[:6]},
+        "값이 라벨 첫 줄 높이(dy +5)": _split_row(dy=5),
+        "4열 T6·T7a": _four_column(blood="plain"),
+    }
+    for name, raw in cases.items():
+        plain, layout = _texts(raw)
+        assert (_bp_tokens(plain), _bp_tokens(layout)) == (("118", "76"), None), name  # 입력 조건: plain만 읽는다
+        assert _rescue_code(raw) == RC.ACCEPTED, name
+        result = _parse(raw)
+        assert _bp_of(result) == tuple(EXPECTED[k] for k in BP_KEYS), name
+        assert not result.hold_reasons.keys() & set(BP_KEYS), name
+        _assert_others_unchanged(raw, result, name)
+
+
+def test_bp_layout_rescue_holds_with_first_failed_condition() -> None:
+    # 실행 전 확정(합성 실험 결과로 확인): 조건 하나라도 미충족이면 MODE_MISMATCH 보류를 유지하고, 처음 실패한 조건 코드를 남긴다.
+    runs, ops = four_column_page(**{**C4_LAYOUT, "bp_value_dy": 0})
+    cases = {
+        "S1형(layout 일치, 재판정 대상 아님)": (_split_row(dy=-5), RC.NOT_ELIGIBLE),
+        "판정 칸 수식어 없는 다른 쌍(layout 다른 값)": (
+            _split_row(judgment=((5, 5, "□정상 □고혈압 의심"), (5, -5, "130/85"))),
+            RC.NOT_ELIGIBLE,
+        ),
+        "기준 쌍 줄 분리(창 안 수식어 없는 쌍 둘)": (
+            _split_row(judgment=JUDGMENT_NOTATIONS["N7 '120/80' ⏎ 'mmHg 미만'"]),
+            RC.LAYOUT_CANDIDATE,
+        ),
+        "'<120/80' 기호(창 안 수식어 없는 쌍 둘)": (
+            _split_row(judgment=JUDGMENT_NOTATIONS["N8 '<120/80' 기호"]),
+            RC.LAYOUT_CANDIDATE,
+        ),
+        "값 +8pt(좌표 행 범위 밖)": (_split_row(dy=8), RC.ASSESS),
+        "4열 T1(열 추정 실패)": (_four_column(), RC.ASSESS),
+        "숫자 중간 분리": (_split_row(value=((5, "1"), (14, "18 / 76 mmHg"))), RC.ASSESS),
+        "구조 표 D17(인접 행 없음)": (_structure_pdf(), RC.STRUCTURE),
+        "A4c 경계 누락 + 판정 칸 '120/80'": (
+            _structure_pdf(omit=frozenset({"result_right"}), values=(), judgment=("120/80",)),
+            RC.STRUCTURE,
+        ),
+        "범위만(의미 근거 기준 수식어 없음)": (
+            _split_row(judgment=JUDGMENT_NOTATIONS["N10 범위만(기준 수식어 없음)"]),
+            RC.STRUCTURE,
+        ),
+        "선 수 상한 초과": (build_pdf([runs], [ops + _tiny_rules(MAX_RULES_PER_PAGE + 1)]), RC.STRUCTURE),
+        "판정 칸 수치 기준 없음": (
+            _split_row(judgment=JUDGMENT_NOTATIONS["N9 수치 기준 없음('□이상' 판정어)"]),
+            RC.NO_CRITERION,
+        ),
+    }
+    for name, (raw, code) in cases.items():
+        assert _rescue_code(raw) == code, name
+        if code == RC.NOT_ELIGIBLE and name.startswith("S1형"):
+            continue  # layout이 일치해 기존 경로로 채택된다(재판정과 무관)
+        result = _parse(raw)
+        assert _bp_of(result) == (NOT_FOUND, NOT_FOUND), name
+        assert {k: result.hold_reasons.get(k) for k in BP_KEYS} == dict.fromkeys(BP_KEYS, HoldReason.MODE_MISMATCH), (
+            name
+        )
+        _assert_others_unchanged(raw, result, name)
+    assert _bp_of(_parse(_split_row(dy=-5))) == tuple(EXPECTED[k] for k in BP_KEYS)
+
+
+def test_bp_layout_rescue_collection_error_keeps_hold() -> None:
+    # 실행 전 확정: 재판정 중 선 수집 예외는 원래 예외를 버리고 MODE_MISMATCH 보류를 유지한다(파싱은 정상 종료)
+    original = checkup_pdf_parser._collect_page_rules
+
+    def broken(*_args: object) -> tuple:
+        raise RuntimeError("synthetic")
+
+    checkup_pdf_parser._collect_page_rules = broken
+    try:
+        result = _parse(_split_row())
+    finally:
+        checkup_pdf_parser._collect_page_rules = original
+    assert {k: result.hold_reasons.get(k) for k in BP_KEYS} == dict.fromkeys(BP_KEYS, HoldReason.MODE_MISMATCH)
+
+
+def test_bp_layout_rescue_compares_criteria_as_integers() -> None:
+    # 실행 전 확정(최종 리뷰 반영): 기준 일치 검사는 문자열이 아니라 정수로 비교한다. 앞자리 0·전각 숫자 표기로
+    # 결과 칸 또는 판정 칸 값을 바꿔도 같은 값이면 CRITERION_MATCH로 보류한다(수정 전에는 문자열 비교라 우회·채택됐다).
+    separated = JUDGMENT_NOTATIONS["N2 '120 미만/80 미만'(분리 표기)"]
+    held = {
+        "결과 칸 '120/080'": _split_row(value="120/080 mmHg", judgment=separated),
+        "결과 칸 전각 '１２０/８０'": _split_row(value="１２０/８０ mmHg", judgment=separated),
+        "결과 칸 '120/０８０'(혼합)": _split_row(value="120/０８０ mmHg", judgment=separated),
+        "판정 칸 전각 '１２０ 미만/８０ 미만'": _split_row(
+            value="120/80 mmHg", judgment=((5, 5, CHECKBOXES), (5, -5, "１２０ 미만/８０ 미만"))
+        ),
+        "판정 칸 '120 미만/080 미만'": _split_row(
+            value="120/80 mmHg", judgment=((5, 5, CHECKBOXES), (5, -5, "120 미만/080 미만"))
+        ),
+    }
+    for name, raw in held.items():
+        assert _rescue_code(raw) == RC.CRITERION_MATCH, name
+        result = _parse(raw)
+        assert _bp_of(result) == (NOT_FOUND, NOT_FOUND), name
+        assert {k: result.hold_reasons.get(k) for k in BP_KEYS} == dict.fromkeys(BP_KEYS, HoldReason.MODE_MISMATCH), (
+            name
+        )
+        _assert_others_unchanged(raw, result, name)
+    # 대조: 기준과 다른 측정값은 앞자리 0이 있어도 기존 정수 규칙대로 채택한다(과보류 없음)
+    control = _split_row(value="118/076 mmHg", judgment=separated)
+    assert _rescue_code(control) == RC.ACCEPTED
+    assert _bp_of(_parse(control)) == tuple(EXPECTED[k] for k in BP_KEYS)
+
+
+def _recording_criteria(fail: bool) -> tuple[list[int], object]:
+    """_judgment_criteria 호출을 기록하고(fail이면 예외) 원래 함수를 돌려준다."""
+    calls: list[int] = []
+    original = checkup_pdf_parser._judgment_criteria
+
+    def recording(*args: object) -> object:
+        calls.append(1)
+        if fail:
+            raise RuntimeError("synthetic")
+        return original(*args)
+
+    checkup_pdf_parser._judgment_criteria = recording
+    return calls, original
+
+
+def test_c4_path_does_not_extract_judgment_criteria() -> None:
+    # 실행 전 확정(최종 리뷰 반영): 기존 C4 구조 재판정 경로는 판정 칸 기준값을 추출하지 않으며, 추출 함수가 실패하더라도
+    # C4 판정은 영향을 받지 않는다(D1·S1형은 기존대로 채택).
+    calls, original = _recording_criteria(fail=True)
+    try:
+        results = {
+            name: _parse(raw) for name, raw in {"D1": _precheck_cases()["D1"], "S1형": _split_row(dy=-5)}.items()
+        }
+    finally:
+        checkup_pdf_parser._judgment_criteria = original
     assert calls == []
+    for name, result in results.items():
+        assert _bp_of(result) == tuple(EXPECTED[k] for k in BP_KEYS), name
+        assert not result.hold_reasons.keys() & set(BP_KEYS), name
+
+
+def test_bp_layout_rescue_criteria_error_holds_without_affecting_structure() -> None:
+    # 실행 전 확정(최종 리뷰 반영): C2 경로에서만 기준값을 추출하고(구조 채택 뒤 한 번), 추출 실패는 '확인 불가'로 보고
+    # NO_CRITERION·MODE_MISMATCH 보류를 유지한다(파싱은 정상 종료). 구조 판정 결과 자체는 바뀌지 않는다.
+    raw = _split_row()
+    calls, original = _recording_criteria(fail=True)
+    try:
+        code = _rescue_code(raw)
+        result = _parse(raw)
+        reader = PdfReader(io.BytesIO(raw))
+        accepted, criteria = checkup_pdf_parser._bp_structure_review(
+            reader, _group_lines(_collect_pieces(reader)), ("118", "76"), with_criteria=True
+        )
+    finally:
+        checkup_pdf_parser._judgment_criteria = original
+    assert code == RC.NO_CRITERION and len(calls) == 3
+    assert (accepted, criteria) == (True, None)
+    assert {k: result.hold_reasons.get(k) for k in BP_KEYS} == dict.fromkeys(BP_KEYS, HoldReason.MODE_MISMATCH)
+    calls, original = _recording_criteria(fail=False)
+    try:
+        assert _bp_of(_parse(raw)) == tuple(EXPECTED[k] for k in BP_KEYS)
+    finally:
+        checkup_pdf_parser._judgment_criteria = original
+    assert calls == [1]  # 정상 경로에서도 기준값 추출은 문서당 한 번
+
+
+def test_bp_layout_rescue_collects_label_page_rules_once() -> None:
+    # 실행 전 확정: 재판정은 라벨 페이지 선을 한 번만 수집하고(구조 판정·판정 칸 기준 공용), 텍스트 조건에서 탈락하면 수집하지 않는다
+    calls, result = _count_page_rule_calls(_split_row())
+    assert calls == 1 and _bp_of(result) == tuple(EXPECTED[k] for k in BP_KEYS)
+    calls, _ = _count_page_rule_calls(_split_row(judgment=JUDGMENT_NOTATIONS["N7 '120/80' ⏎ 'mmHg 미만'"]))
+    assert calls == 0
+
+
+@pytest.mark.parametrize(
+    ("systolic_layout", "diastolic_layout"),
+    [
+        (ItemResult(EX.EXTRACTED, 118), ItemResult(EX.EXTRACTED, 7680)),  # 이완기만 다른 값
+        (ItemResult(EX.EXTRACTED, 1118), ItemResult(EX.EXTRACTED, 76)),  # 수축기만 다른 값
+        (ItemResult(EX.EXTRACTED, 118), NOT_FOUND),  # 이완기만 layout 미검출
+        (NOT_FOUND, ItemResult(EX.EXTRACTED, 76)),  # 수축기만 layout 미검출
+        (ItemResult(EX.EXTRACTED, 130), ItemResult(EX.EXTRACTED, 85)),  # 둘 다 다른 값
+    ],
+)
+def test_bp_layout_rescue_keeps_partial_and_value_mismatch_held(
+    systolic_layout: ItemResult, diastolic_layout: ItemResult
+) -> None:
+    # 실행 전 확정: 재판정이 통과할 문서(S4형)라도 layout이 다른 값을 읽었거나 한쪽만 불일치하면 둘 다 MODE_MISMATCH로 보류한다
+    raw = _split_row()
+    reader = PdfReader(io.BytesIO(raw))
+    plain_flat = _normalize("\n".join(p.extract_text(extraction_mode="plain") for p in reader.pages))
+    layout_raw = "\n".join(p.extract_text(extraction_mode="layout") for p in reader.pages)
+    lines = _group_lines(_collect_pieces(reader))
+    plain = _text_items(plain_flat)
+    layout = {**plain, "pressure_systolic": systolic_layout, "pressure_diastolic": diastolic_layout}
+    items, holds = checkup_pdf_parser._text_cross(
+        plain, layout, plain_flat, lines, reader, _layout_bp_window(layout_raw)
+    )
+    assert {k: items[k] for k in BP_KEYS} == dict.fromkeys(BP_KEYS, NOT_FOUND)
+    assert holds == dict.fromkeys(BP_KEYS, HoldReason.MODE_MISMATCH)
+    assert items["checkup_date"] == plain["checkup_date"]
+
+
+# 참고치 오배치(R3형) 정의: 결과 칸 쌍의 두 값이 모두 같은 행 판정 칸에 표시된 수치 기준 숫자인 경우(정답 = 보류).
+R3_VARIANTS: dict[str, tuple[bytes, _RescueCode]] = {}
+
+
+def _r3_variants() -> dict[str, tuple[bytes, _RescueCode]]:
+    if not R3_VARIANTS:
+        ref = "120/80 mmHg"
+        tiers = ((5, 5, CHECKBOXES), (5, -5, "120/80 미만, 130/85 미만"))
+        R3_VARIANTS.update(
+            {
+                "R3 N1 결과 칸=기준 쌍": (_split_row(value=ref), RC.ASSESS),  # 같은 쌍이 참고치 열에도 있음
+                "R3 N2 분리 표기": (
+                    _split_row(value=ref, judgment=JUDGMENT_NOTATIONS["N2 '120 미만/80 미만'(분리 표기)"]),
+                    RC.CRITERION_MATCH,
+                ),
+                "R3 N3 숫자+수식어·범위": (
+                    _split_row(value=ref, judgment=JUDGMENT_NOTATIONS["N3 숫자+수식어·범위"]),
+                    RC.CRITERION_MATCH,
+                ),
+                "R3 N4 등급(120/80)": (
+                    _split_row(value=ref, judgment=JUDGMENT_NOTATIONS["N4 등급 여러 개"]),
+                    RC.ASSESS,
+                ),
+                "R3 N4 등급(130/85)": (
+                    _split_row(value="130/85 mmHg", judgment=JUDGMENT_NOTATIONS["N4 등급 여러 개"]),
+                    RC.ASSESS,
+                ),
+                "R3 N9 수치 기준 없음": (
+                    _split_row(value=ref, judgment=JUDGMENT_NOTATIONS["N9 수치 기준 없음('□이상' 판정어)"]),
+                    RC.NO_CRITERION,
+                ),
+                "X4b 결과 130/85·등급에 130/85": (_split_row(value="130/85 mmHg", judgment=tiers), RC.ASSESS),
+                "X4c 결과 130/85·수치 기준 없음(판별 불가)": (
+                    _split_row(
+                        value="130/85 mmHg", judgment=((5, 5, "□정상 □고혈압 전단계"), (5, -5, "□고혈압 의심 미만"))
+                    ),
+                    RC.NO_CRITERION,
+                ),
+            }
+        )
+    return R3_VARIANTS
+
+
+def test_bp_layout_rescue_holds_r3_and_x4_reference_variants() -> None:
+    # 실행 전 확정: 재판정 경로에서 R3형(결과 칸 = 판정 칸 기준값)과 판별 불가(X4c)는 모두 보류한다
+    for name, (raw, code) in _r3_variants().items():
+        assert _rescue_code(raw) == code, name
+        result = _parse(raw)
+        assert _bp_of(result) == (NOT_FOUND, NOT_FOUND), name
+        assert {k: result.hold_reasons.get(k) for k in BP_KEYS} == dict.fromkeys(BP_KEYS, HoldReason.MODE_MISMATCH), (
+            name
+        )
+        _assert_others_unchanged(raw, result, name)
+
+
+def test_bp_layout_rescue_x4a_residual_risk_is_recorded() -> None:
+    # 잔여 위험 기록(승인): X4a(결과 칸 '130/85 mmHg', 판정 칸 기준은 120/80만)는 실제 측정값과 PDF상 구분할 수 없어 채택된다.
+    # 측정값 형태로 정의하면 정답이지만, 잘못 배치된 참고치로 보면 기존(MODE_MISMATCH 보류) 대비 새 오추출 1건이다(보수적 집계).
+    # 같은 칸 내용의 같은 행 배치(dy -5)는 기존에도 채택하므로 행 배치 기준으로는 허용 범위가 넓어지지 않는다.
+    x4a = _split_row(value="130/85 mmHg")
+    assert _rescue_code(x4a) == RC.ACCEPTED
+    values = (ItemResult(EX.EXTRACTED, 130), ItemResult(EX.EXTRACTED, 85))
+    assert _bp_of(_parse(x4a)) == values
+    assert _bp_of(_without_rescue(x4a)) == (NOT_FOUND, NOT_FOUND)  # 기존 판정
+    assert _bp_of(_parse(_split_row(value="130/85 mmHg", dy=-5))) == values  # 같은 행 배치는 기존에도 채택
+
+
+def _row_shift_cases() -> dict[str, tuple[str, tuple[tuple[float, float, str], ...]]]:
+    """행 배치 변환 관계 사례 23건: 판정 칸 표기 10종 × (측정값, 기준값) + X4 3종."""
+    cases = {f"{n} 측정값": ("118 / 76 mmHg", j) for n, j in JUDGMENT_NOTATIONS.items()}
+    cases |= {f"{n} 기준값": ("120/80 mmHg", j) for n, j in JUDGMENT_NOTATIONS.items()}
+    cases |= {
+        "X4a": ("130/85 mmHg", JUDGMENT_NOTATIONS["N1 '120/80 미만'"]),
+        "X4b": ("130/85 mmHg", ((5, 5, CHECKBOXES), (5, -5, "120/80 미만, 130/85 미만"))),
+        "X4c": ("130/85 mmHg", ((5, 5, "□정상 □고혈압 전단계"), (5, -5, "□고혈압 의심 미만"))),
+    }
+    return cases
+
+
+def test_bp_row_shift_is_never_more_permissive_than_same_row() -> None:
+    # 실행 전 확정(변환 관계): 같은 칸 내용에서 값의 높이만 라벨 두 줄 사이(dy 0)로 옮긴 배치는, 라벨 둘째 줄과 같은 행(dy -5)
+    # 배치보다 더 많이 채택하지 않는다. 채택하면 같은 행 배치도 같은 값으로 채택해야 한다.
+    cases = _row_shift_cases()
+    assert len(cases) == 23
+    for name, (value, judgment) in cases.items():
+        shifted = _bp_of(_parse(_split_row(value=value, judgment=judgment, dy=0)))
+        if shifted[0].status == EX.EXTRACTED:
+            assert _bp_of(_parse(_split_row(value=value, judgment=judgment, dy=-5))) == shifted, name
 
 
 # ---------------------------------------------------------------- 복수 회차 (D6)
