@@ -224,17 +224,17 @@ export function weeklyProgress(code: Code, logs: PracticeLogs): WeeklyProgress {
   }
   if (code === "DIT-10") {
     const rates = week.map((d) => dietDayRate(logs.diet[d])).filter((r): r is number => r != null);
-    if (!rates.length) return { value: 0, target, rate: null, label: `이번 주 기록이 없어요 · 목표 주 ${target}일` };
+    if (!rates.length) return { value: 0, target, rate: null, label: `기록이 없어요 · 목표 주 ${target}일` };
     const rate = Math.min(rates.reduce((s, r) => s + r, 0) / target!, 1);
     return { value: rates.length, target, rate, label: `${rates.length}일 기록 · 목표 주 ${target}일` };
   }
   if (c.type === "WEEKLY_TOTAL") {
     const min = week.reduce((s, d) => s + exerciseMinutes(logs, d, code), 0);
-    if (!min) return { value: 0, target, rate: null, label: `이번 주 기록이 없어요 · 목표 주 ${target}분` };
+    if (!min) return { value: 0, target, rate: null, label: `기록이 없어요 · 목표 주 ${target}분` };
     return { value: min, target, rate: Math.min(min / target!, 1), label: `${min}분 / 주 ${target}분` };
   }
   const days = week.filter((d) => exerciseMinutes(logs, d, code) > 0).length;
-  if (!days) return { value: 0, target, rate: null, label: `이번 주 기록이 없어요 · 목표 주 ${target}일` };
+  if (!days) return { value: 0, target, rate: null, label: `기록이 없어요 · 목표 주 ${target}일` };
   return { value: days, target, rate: Math.min(days / target!, 1), label: `${days}일 / 주 ${target}일` };
 }
 

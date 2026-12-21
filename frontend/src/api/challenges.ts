@@ -84,11 +84,11 @@ export function progressFromActive(a: ActiveItem | undefined): WeeklyProgress {
   if (a.code === "SMK-10") return { value: a.streak_days ?? 0, target: null, rate: null, label: `개근 ${a.streak_days ?? 0}일째 · 정근 ${a.total_days ?? 0}일` };
   if (a.code === "DIT-10") {
     const days = a.weekly_recorded_days ?? 0;
-    if (rate == null || !days) return { value: 0, target, rate: null, label: `이번 주 기록이 없어요 · 목표 주 ${target}일` };
+    if (rate == null || !days) return { value: 0, target, rate: null, label: `기록이 없어요 · 목표 주 ${target}일` };
     return { value: days, target, rate, label: `${days}일 기록 · 목표 주 ${target}일` };
   }
   const unit = a.unit ?? (a.goal_type === "WEEKLY_TOTAL" ? "분" : "일");
-  if (rate == null || !a.actual_value) return { value: 0, target, rate: null, label: `이번 주 기록이 없어요 · 목표 주 ${target}${unit}` };
+  if (rate == null || !a.actual_value) return { value: 0, target, rate: null, label: `기록이 없어요 · 목표 주 ${target}${unit}` };
   return { value: a.actual_value, target, rate, label: `${a.actual_value}${unit} / 주 ${target}${unit}` };
 }
 
