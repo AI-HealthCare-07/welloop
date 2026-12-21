@@ -81,9 +81,13 @@ export function Login() {
     <div className="phone">
       <TopBar onBack={() => nav("/")} />
       <div className="content">
-        <div className="hero">
-          <div className="login-logo"><LogoMark size={72} /><Wordmark /></div>
-          <h1>로그인</h1>
+        {/* 가로형 로고 (브랜드 시안): 왼쪽 마크 + 오른쪽 WELLOOP·한 줄 소개. 화면 제목은 읽어 주기용 이름으로만 둔다 */}
+        <div className="login-logo">
+          <LogoMark size={60} />
+          <div>
+            <h1 aria-label="WELLOOP 로그인"><Wordmark /></h1>
+            <p>순환하는 건강, 이어지는 케어</p>
+          </div>
         </div>
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (email && pw) done(email, "EMAIL"); }}>
           <label className="field">이메일<input type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>

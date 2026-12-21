@@ -561,8 +561,10 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .intro-head b { color: var(--ink); font-size: var(--fs-lg); }
 .intro-art { display: block; width: 100%; height: auto; }
 .intro-cta { width: 100%; margin-top: 12px; }
-.login-logo { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 14px; }
-.login-logo .brand { font-size: var(--fs-lg); }
+.login-logo { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 28px 0 22px; }
+.login-logo h1 { margin: 0; line-height: 1.1; }
+.login-logo .brand { font-size: 30px; letter-spacing: .04em; }
+.login-logo p { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--muted); }
 .intro-to-login { display: block; width: 100%; min-height: 44px; margin-top: 4px; font-size: var(--fs-sm); font-weight: 700; color: var(--accent); }
 
 /* 소개 그림 말풍선이 차례로 켜지고, 점이 고리를 돈다 (6초 한 바퀴) */
