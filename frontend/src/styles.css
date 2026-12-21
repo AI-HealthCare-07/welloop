@@ -314,11 +314,18 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
   background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .07) 0 2px, transparent 2px 6px), linear-gradient(160deg, #f0cfcd, #e7bcbd);
 }
 .diary-cover + .feed { border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+/* 표지 안: 맨 위(.dc-top) 이용 상 주의사항 → 고정 안내, 이름표 아래 주제·정렬 드롭다운 → (증상 주제) 119 안내 */
+.dc-body { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.dc-body .infobtn, .dc-body .commfixed, .dc-body .sorttabs, .dc-body .infobox, .dc-body > .notice { margin: 0 !important; }
+.dc-body .infobtn { align-self: flex-start; }
+.dc-body.dc-top { margin: 0 0 10px; }
+.dc-body .notice { margin-bottom: 0; }
+.dc-body .infobox .notice { background: #fffdf8; } /* 분홍 표지 위에서 묻히지 않게 */
 .diary-cover::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 18px; background: #bf838b; border-right: 2px dashed rgba(255, 255, 255, .7); box-shadow: 1px 0 3px rgba(58, 42, 34, .1); }
 .diary-cover::after { content: "🌼"; position: absolute; top: 8px; right: 12px; font-size: 1.2rem; transform: rotate(12deg); }
-.dc-label { max-width: 220px; margin: 0 auto; padding: 4px 12px 5px; text-align: center; background: #fffdf8; border: 1.5px solid #bf838b; outline: 1px solid #bf838b; outline-offset: 2px; border-radius: 6px; }
-.dc-label h1 { margin: 0; font-family: "Jua", "Gowun Dodum", sans-serif; font-weight: 400; font-size: 1.5rem; line-height: 1.2; letter-spacing: .5em; padding-left: .5em; color: #94505b; } /* 글자 사이를 띄우고, 마지막 글자 뒤 간격만큼 왼쪽을 채워 가운데 맞춤 */
-.dc-label p { margin: 0; font-family: "Gowun Dodum", sans-serif; font-size: var(--fs-xs); color: var(--muted); }
+.dc-label { max-width: 280px; margin: 0 auto; padding: 10px 16px 10px; text-align: center; background: #fffdf8; border: 1.5px solid #bf838b; outline: 1px solid #bf838b; outline-offset: 2px; border-radius: 6px; }
+.dc-label h1 { margin: 0; font-family: "Jua", "Gowun Dodum", sans-serif; font-weight: 400; font-size: 1.85rem; line-height: 1.2; letter-spacing: .5em; padding-left: .5em; color: #94505b; } /* 글자 사이를 띄우고, 마지막 글자 뒤 간격만큼 왼쪽을 채워 가운데 맞춤 */
+.dc-label p { margin: 2px 0 0; font-family: "Gowun Dodum", sans-serif; font-size: var(--fs-sm); color: var(--muted); }
 .dc-name { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 6px 0 0; font-family: "Gowun Batang", serif; font-size: var(--fs-xs); color: var(--muted); }
 .dc-name u { display: inline-block; min-width: 2.4em; padding: 0 4px; text-decoration: none; border-bottom: 1px solid #a8787d; color: var(--ink); font-family: "Nanum Pen Script", cursive; font-size: var(--fs-lg); line-height: 1.1; text-align: center; }
 /* 커뮤니티 게시판: 그림일기장 틀(날짜 줄·오늘의 중요한 일 칸·쓴 시각·줄 공책·댓글 칸·좋아요 도장)은 그대로 두고,
@@ -407,6 +414,9 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .comment-write textarea { width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #fff; color: var(--ink); font-family: "Gowun Dodum", sans-serif; font-size: var(--fs-sm); }
 .comment-write div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .comment-write .primary { padding: 8px 16px; }
+/* 맨 밑 차단한 사용자: 자주 쓰지 않아 작게 (2026-12-21) */
+.blocklist { padding: 8px 12px; font-size: var(--fs-sm); }
+.blocklist > summary { color: var(--muted); cursor: pointer; }
 
 /* 건강관리 리포트 인쇄·PDF로 저장 (REQ-RPT-003). 화면에서는 .print-only를 숨기고, 인쇄할 때는 .print-area만 남긴다. */
 .print-only { display: none; }

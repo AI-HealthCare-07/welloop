@@ -38,7 +38,8 @@ export default function Community() {
 function Board() {
   const { live } = useApp();
   const [topic, setTopic] = useState<Topic>("SYMPTOM");
-  return (
+  // 안내 두 개는 일기장 표지 맨 위(이름표 위)에 들어간다 (2026-12-21)
+  const notices = (
     <>
       {/* REQ-COMM-002 공개 범위 안내: 처음 이용할 때는 펼쳐 두고, 본 뒤로는 ⓘ로 접어 둔다 (#161 리뷰).
           2026-12-21: ⓘ 버튼을 고정 안내 위로 옮겼다 (고정 안내는 그대로 늘 보임) */}
@@ -54,14 +55,18 @@ function Board() {
       <p className="commfixed" role="note">
         <span aria-hidden>!</span>이곳은 이용자 간 경험 나눔이며 의료 상담이 아니에요. 진단·약은 의료진과 상의하세요.
       </p>
-
-      {live ? <CommunityBoard /> : <>
-        <div className="sorttabs">
-          <select value={topic} onChange={(e) => setTopic(e.target.value as Topic)} aria-label="글 주제">
-            {topics.map((t) => <option key={t} value={t}>{topicNames[t]}</option>)}
-          </select>
-        </div>
-        <DiaryCover />
+    </>
+  );
+  return (
+    <>
+      {live ? <CommunityBoard notices={notices} /> : <>
+        <DiaryCover top={notices}>
+          <div className="sorttabs">
+            <select value={topic} onChange={(e) => setTopic(e.target.value as Topic)} aria-label="글 주제">
+              {topics.map((t) => <option key={t} value={t}>{topicNames[t]}</option>)}
+            </select>
+          </div>
+        </DiaryCover>
         <div className="feed"><p className="sub feed-empty">일기장은 서버에 연결했을 때 볼 수 있어요.</p></div>
         <Composer topic={topic} onTopic={setTopic} title="" onTitle={() => {}} value="" onChange={() => {}} onSend={() => {}} canSend={false} placeholder="글쓰기는 준비 중이에요" disabled />
       </>}

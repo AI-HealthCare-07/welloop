@@ -1,7 +1,7 @@
 // 커뮤니티 게시판 (요구사항 4.13 REQ-COMM-001~005). 서버 모드(VITE_USE_MOCK=false)에서만 쓴다.
 // 작성자는 닉네임만 보이고, 서비스는 건강 기록·구슬 수를 자동으로 올리지 않는다(REQ-COMM-002).
 // 커뮤니티 활동에는 구슬·배지·순위를 주지 않는다(REQ-GAME-003·005).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, errorText } from "../api/client";
 import * as api from "../api/community";
@@ -35,7 +35,8 @@ async function sendChecked<T>(send: (confirm: boolean) => Promise<T>): Promise<T
   }
 }
 
-export function CommunityBoard() {
+/** notices: 화면 위 안내(이용 상 주의사항·고정 안내). 일기장 표지 안에 넣는다 */
+export function CommunityBoard({ notices }: { notices?: ReactNode }) {
   const [nickname, setNickname] = useState<string | null | undefined>(undefined);
   const [topic, setTopic] = useState<CommunityTopic | undefined>(undefined);
   const [sort, setSort] = useState<"latest" | "popular" | "mine">("popular");
@@ -78,9 +79,10 @@ export function CommunityBoard() {
   }, []);
   useEffect(() => { void reload(); }, [reload]);
 
-  if (closed) return <div className="card"><p className="sub" style={{ margin: 0 }}>커뮤니티는 아직 준비 중이에요.</p></div>;
-  if (nickname === undefined) return <div className="card"><p className="sub" style={{ margin: 0 }}>불러오는 중…</p></div>;
-  if (!nickname) return <NicknameForm onDone={setNickname} error={error} />;
+  // 표지가 아직 없는 상태에서도 고정 안내(REQ-COMM-003)는 위에 보인다
+  if (closed) return <>{notices}<div className="card"><p className="sub" style={{ margin: 0 }}>커뮤니티는 아직 준비 중이에요.</p></div></>;
+  if (nickname === undefined) return <>{notices}<div className="card"><p className="sub" style={{ margin: 0 }}>불러오는 중…</p></div></>;
+  if (!nickname) return <>{notices}<NicknameForm onDone={setNickname} error={error} /></>;
 
   const submit = async () => {
     let ok = false;
@@ -102,7 +104,8 @@ export function CommunityBoard() {
   // 앱 피드 배치: 다른 사람 글은 위, 글쓰기 칸은 아래(탭바 위)에 고정한다.
   return (
     <>
-      {/* 주제·정렬은 한 줄에 드롭다운 두 개로 (2026-12-21, 칩 줄이 길어 두 줄로 넘치던 것) */}
+      {/* 일기장 표지: 맨 위 안내 → 이름표 → 주제·정렬 드롭다운(한 줄) → 증상 주제 119 안내 (2026-12-21) */}
+      <DiaryCover top={notices}>
       <div className="sorttabs">
         <select value={topic ?? ""} onChange={(e) => setTopic((e.target.value || undefined) as CommunityTopic | undefined)} aria-label="글 주제">
           <option value="">전체</option>
@@ -115,8 +118,8 @@ export function CommunityBoard() {
         </select>
       </div>
       {topic === "SYMPTOM" && <Emergency />}
+      </DiaryCover>
       {error && <div className="notice warn" role="alert"><span>!</span><span>{error}</span></div>}
-      <DiaryCover />
       <div className="feed">
         {posts.length === 0 && <p className="sub feed-empty">{sort === "mine" ? "최근 글 중에 내가 쓴 글이 없어요." : "아직 글이 없어요. 아래에서 첫 글을 남겨 보세요."}</p>}
         {posts.map((p) => (
@@ -142,15 +145,17 @@ export function CommunityBoard() {
 }
 
 /** 옛날 일기장 공책 표지. 목록(.feed) 바로 위에 붙여 공책 겉장처럼 보이게 한다 (챌린지 탭 칠판처럼 꾸밈, 2026-12-21). 그림 파일 없이 CSS로만.
- *  화면 제목(h1)도 겸한다 */
-export function DiaryCover() {
+ *  화면 제목(h1)도 겸한다. top(이용 상 주의사항·고정 안내)은 이름표 위, children(드롭다운 등)은 이름표 아래에 둔다 */
+export function DiaryCover({ top, children }: { top?: ReactNode; children?: ReactNode }) {
   return (
     <header className="diary-cover">
+      {top && <div className="dc-body dc-top">{top}</div>}
       <div className="dc-label">
         <h1>일기장</h1>
         <p>우리 반 이야기 나눔 공책</p>
       </div>
       <p className="dc-name"><span><u>well</u> 학년</span><span><u>loop</u> 반</span><span><u>모두의 일기</u></span></p>
+      {children && <div className="dc-body">{children}</div>}
     </header>
   );
 }
@@ -417,7 +422,7 @@ function BlockList({ onChanged }: { onChanged: () => void }) {
   const [items, setItems] = useState<api.CommunityBlock[] | null>(null);
   const load = () => api.listBlocks().then((r) => setItems(r.items)).catch(() => setItems([]));
   return (
-    <details className="card" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && load()}>
+    <details className="card blocklist" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && load()}>
       <summary>차단한 사용자</summary>
       {items?.length === 0 && <p className="sub" style={{ margin: "8px 0 0" }}>차단한 사용자가 없어요.</p>}
       {items?.map((b) => (
