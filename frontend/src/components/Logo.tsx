@@ -15,7 +15,7 @@ export function LogoMark({ size = 28 }: { size?: number }) {
   );
 }
 
-/** 가로형 로고 글자: WEL(보라) + LOOP(진한 글자색) */
+/** 가로형 로고 글자: WEL(로즈) + LOOP(진한 글자색) */
 export function Wordmark() {
   return (
     <span className="brand">

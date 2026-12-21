@@ -23,7 +23,7 @@ function Chip({ x, y, w, step, children }: { x: number; y: number; w: number; st
 
 const RING = "M212 46A150 150 0 1 1 128 46";
 
-export function LoginIntro({ onSignup }: { onSignup: () => void }) {
+export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => void }) {
   return (
     <section className="intro" aria-label="WELLOOP 미리 보기">
       <p className="intro-head">“내 LDL 138, 어느 정도일까?”<br /><b>결과지 한 장이면 한눈에 보여요</b></p>
@@ -68,6 +68,8 @@ export function LoginIntro({ onSignup }: { onSignup: () => void }) {
         <rect x="113" y="35" width="13" height="13" rx="3.5" fill={SOFT} />
         <path d="M121.5 37.8A4.6 4.6 0 1 1 117.5 37.8" fill="none" stroke={A} strokeWidth="1.8" strokeLinecap="round" />
         <text x="131" y="45.5" fontSize="8" fontWeight="800" fill={A}>WEL<tspan fill={INK}>LOOP</tspan></text>
+        {/* 로그인 전 첫 화면이라 실제 내 값으로 읽히지 않게 (#264 구슬 왕의 (예시)와 같은 이유) */}
+        <text x="229" y="45.5" textAnchor="end" fontSize="7" fontWeight="700" fill={MUTED}>예시</text>
 
         {/* 카드 1: 내 검사 결과 + 같은 나이 중 내 자리 */}
         <rect x="111" y="57" width="118" height="78" rx="10" fill="#fff" fillOpacity=".86" />
@@ -110,6 +112,8 @@ export function LoginIntro({ onSignup }: { onSignup: () => void }) {
       </svg>
 
       <button className="primary intro-cta" onClick={onSignup}>무료로 가입하고 내 결과 보기</button>
+      {/* 휴대폰 화면에서 로그인 칸이 첫 화면 밖으로 밀려서, 가입한 사람이 바로 로그인 칸으로 갈 길 */}
+      <button type="button" className="link intro-to-login" onClick={onLogin}>이미 가입했어요 · 로그인 ›</button>
     </section>
   );
 }

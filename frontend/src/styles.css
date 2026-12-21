@@ -561,6 +561,8 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .intro-head b { color: var(--ink); font-size: var(--fs-lg); }
 .intro-art { display: block; width: 100%; height: auto; }
 .intro-cta { width: 100%; margin-top: 12px; }
+.intro-to-login { display: block; width: 100%; min-height: 44px; margin-top: 4px; font-size: var(--fs-sm); font-weight: 700; color: var(--accent); }
+#login-email { scroll-margin-top: 80px; }
 .intro-login { margin: 4px 0 8px; }
 
 /* 소개 그림 말풍선이 차례로 켜지고, 점이 고리를 돈다 (6초 한 바퀴) */

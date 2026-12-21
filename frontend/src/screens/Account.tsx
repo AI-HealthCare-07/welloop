@@ -66,10 +66,10 @@ export function Login() {
           <p className="sub" style={{ margin: 0 }}>LDL 콜레스테롤 관리를 위한 생활습관 챌린지</p>
         </div>
         {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
-        <LoginIntro onSignup={() => nav("/signup")} />
+        <LoginIntro onSignup={() => nav("/signup")} onLogin={() => document.getElementById("login-email")?.focus()} />
         <h2 className="intro-login">이미 가입했어요</h2>
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (email && pw) done(email, "EMAIL"); }}>
-          <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="field">이메일<input id="login-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="field" style={{ marginTop: 10 }}>비밀번호<PasswordInput autoComplete="current-password" value={pw} onChange={setPw} /></label>
           <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!email || !pw || req.busy}>로그인</button>
           <ApiNotice error={req.error} />
