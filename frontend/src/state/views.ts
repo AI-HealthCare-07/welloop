@@ -21,7 +21,8 @@ export function useLiveTodayStatus(): ((code: Code) => string) | null {
   return (code) => todayStatusFromActive(server.active?.items.find((i) => i.code === code && i.status !== "ENDED"));
 }
 
-// TODO(데모 체크용, 나중에 지움 — #154·#181): 시연 계정은 레포에 넣지 않고 시연 PC의 .env.local VITE_DEMO_EMAILS(쉼표로 여러 개)에만 둔다 (#175 리뷰)
+// TODO(데모 체크용, 나중에 지움 — #154·#181): 시연 계정은 레포에 넣지 않는다(#175 리뷰). VITE_DEMO_EMAILS(쉼표로 여러 개)로 받고,
+// 운영 자동 배포는 Actions 변수 DEMO_EMAILS, 수동 배포는 deployment.sh 실행 때 DEMO_EMAILS, 로컬은 .env.local에 둔다 (#264). 지금은 구슬 왕 예시에만 쓴다
 const DEMO_EMAILS = (import.meta.env.VITE_DEMO_EMAILS ?? "").split(",").map((s: string) => s.trim().toLowerCase()).filter(Boolean);
 export const isDemo = (live: boolean, email: string | null) => !live || (!!email && DEMO_EMAILS.includes(email.toLowerCase()));
 

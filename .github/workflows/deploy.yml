@@ -71,7 +71,7 @@ jobs:
 
       - name: Build frontend
         working-directory: frontend
-        # 실제 서버 모드로 빌드해요(deployment.sh와 같은 값).
+        # 실제 서버 모드로 빌드해요(deployment.sh와 같은 값. 수동 배포는 DEMO_EMAILS를 실행할 때 넘겨요).
         # 시연 계정은 레포에 넣지 않고 Actions 변수 DEMO_EMAILS(쉼표로 여러 개)로만 받아요. 빌드된 JS에는 들어가요.
         env:
           VITE_DEMO_EMAILS: ${{ vars.DEMO_EMAILS }}
