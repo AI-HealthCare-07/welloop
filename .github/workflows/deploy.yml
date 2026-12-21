@@ -28,8 +28,9 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     # PR 검사가 아니라 dev에 push(머지)된 뒤의 검사가 성공했을 때만 배포해요.
+    # 손으로 돌릴 때도 dev만 배포해요(다른 브랜치를 골라도 건너뜀).
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     env:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -110,11 +111,12 @@ jobs:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
         run: |
-          ssh -i ~/.ssh/ec2.pem ubuntu@${EC2_HOST} \
-            "DOCKER_USERNAME='${DOCKER_USERNAME}' DOCKER_PAT='${DOCKER_PAT}' bash -s" << 'EOF'
+          # 토큰은 표준입력으로만 넘겨요(서버 명령줄·ps에 남지 않게).
+          printf '%s' "$DOCKER_PAT" | ssh -i ~/.ssh/ec2.pem ubuntu@${EC2_HOST} \
+            "docker login -u '${DOCKER_USERNAME}' --password-stdin"
+          ssh -i ~/.ssh/ec2.pem ubuntu@${EC2_HOST} bash -s << 'EOF'
             set -e
             cd project
-            echo "$DOCKER_PAT" | docker login -u "$DOCKER_USERNAME" --password-stdin
             docker compose up -d --pull always --no-deps fastapi nginx
             # 새 nginx 설정(default.conf)을 다시 읽게 해요.
             docker compose exec -T nginx nginx -s reload || echo "nginx 설정을 다시 읽지 못했어요. docker compose logs nginx 를 확인하세요."
