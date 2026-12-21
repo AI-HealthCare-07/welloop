@@ -1,12 +1,19 @@
 // 체중·허리둘레(25~28), 가정혈압(28-1~28-4), 혈압 안전 제한(SR-035) + 화면 타입 매퍼.
 import { http } from "./client";
-import type { BpHoldDto, BpLog, BpLogRequest, BpLogSaved, BpTimingDto, HealthLog, Page } from "./types";
-import type { BpHold, BpTiming, PracticeLogs } from "../types";
+import type { BpHoldDto, BpLog, BpLogRequest, BpLogSaved, BpTimingDto, HealthLog, Page, SleepLogDto, SleepLogRequest } from "./types";
+import type { BpHold, BpTiming, PracticeLogs, SleepEntry } from "../types";
 import { toKey } from "../logic/dates";
 
 export const listHealthLogs = () => http.get<Page<HealthLog>>("/health-logs", { size: 100 });
 export const createHealthLog = (body: { log_date: string; weight?: number | null; waist_size?: number | null; confirm_extreme_value?: boolean }) =>
   http.post<HealthLog>("/health-logs", body);
+
+// 수면·기상 시간 (28-5·28-6): 같은 날(일어난 날) 줄이 있으면 서버가 보낸 시각만 채운다
+export const listSleepLogs = () => http.get<Page<SleepLogDto>>("/sleep-logs", { size: 31 });
+export const saveSleepLog = (body: SleepLogRequest) => http.post<SleepLogDto>("/sleep-logs", body);
+export const sleepEntryFromDto = (d: SleepLogDto): SleepEntry => ({ slept_at: d.slept_at, woke_at: d.woke_at });
+export const sleepFromServer = (items: SleepLogDto[]): Record<string, SleepEntry> =>
+  Object.fromEntries(items.map((d) => [d.log_date, sleepEntryFromDto(d)]));
 
 export const listBpLogs = () => http.get<Page<BpLog>>("/blood-pressure-logs", { size: 100 });
 export const createBpLog = (body: BpLogRequest) => http.post<BpLogSaved>("/blood-pressure-logs", body);

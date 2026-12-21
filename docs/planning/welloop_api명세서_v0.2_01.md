@@ -35,7 +35,7 @@
 | `423 Locked` | `ACCOUNT_LOCKED` | 로그인 연속 5회 실패로 계정 일시 잠금 (`locked_until` 함께 반환, `SR-008`) |
 | `429 Too Many Requests` | `RATE_LIMIT_EXCEEDED` | 단시간 반복 로그인 시도(무작위 대입 방지) 또는 일일 외부 AI 호출 상한 초과 (`SR-008`, `NFR-108`) |
 | `500 Internal Server Error` | `INTERNAL_ERROR` | 서버 내부 처리 오류 (단, 외부 AI 장애 시 핵심 기능은 정상 유지 `NFR-102`) |
-| `501 Not Implemented` | `NOT_IMPLEMENTED` / `OCR_UNAVAILABLE` | 준비 중이거나 이용 허락·외부 연동 검토 전으로 제한된 기능 (`checkups/parse`, `diet-analyses/photo-recognize`, `sleep-logs`, `symptom-logs`, `users/me/categories`, `reports/{id}/pdf`) |
+| `501 Not Implemented` | `NOT_IMPLEMENTED` / `OCR_UNAVAILABLE` | 준비 중이거나 이용 허락·외부 연동 검토 전으로 제한된 기능 (`checkups/parse`, `diet-analyses/photo-recognize`, `symptom-logs`, `users/me/categories`, `reports/{id}/pdf`) |
 
 ---
 
