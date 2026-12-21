@@ -29,7 +29,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 69 | `GET` | `/api/v1/community/me` | 내 커뮤니티 프로필(닉네임 설정 여부) 조회 | P2 | `REQ-COMM-001`, `SR-002` |
 | 70 | `PUT` | `/api/v1/community/me/nickname` | 내 커뮤니티 닉네임 최초 설정·변경 (`2~12자`, 중복 시 `409`) | P2 | `REQ-COMM-001`, `SR-002` |
-| 71 | `GET` | `/api/v1/community/posts` | 게시글(일기장) 목록 조회 (주제 필터 · `sort=latest\|popular` · 차단 양방향 제외 · 숨김 글 본인만 표시) | P2 | `REQ-COMM-001~004` |
+| 71 | `GET` | `/api/v1/community/posts` | 게시글(일기장) 목록 조회 (주제 필터 · `sort=latest\|popular` · `mine=true`면 내가 쓴 글만 · 차단 양방향 제외 · 숨김 글 본인만 표시) | P2 | `REQ-COMM-001~004` |
 | 72 | `POST` | `/api/v1/community/posts` | 게시글 작성 (닉네임 필수 · `title` 0~40자 / `content` 0~2000자 중 하나 필수 · 주의어 재확인) | P2 | `REQ-COMM-001~004` |
 | 73 | `GET` | `/api/v1/community/posts/{post_id}` | 게시글 상세 및 댓글 목록 조회 (차단·타인 숨김 제외) | P2 | `REQ-COMM-001`, `REQ-COMM-004~005` |
 | 74 | `PATCH` | `/api/v1/community/posts/{post_id}` | 내 게시글 수정 (`title` 생략 시 기존 제목 유지 · 숨김 글 수정 시에도 `is_hidden` 유지) | P2 | `REQ-COMM-001`, `REQ-COMM-004` |
@@ -101,7 +101,7 @@
 ### 71. 커뮤니티 게시글(일기장) 목록 조회 · P2
 
 * **Method / Endpoint**: `GET /api/v1/community/posts`
-* **Description**: 커뮤니티 게시판(그림일기장)의 게시글 목록을 기본 최신순(`sort=latest`: `-created_at`, `-id`) 또는 좋아요 많은 순(`sort=popular`: `-like_count`, 동점 시 최신순 `#174`)으로 페이지네이션 조회한다(`REQ-COMM-001~004`).
+* **Description**: 커뮤니티 게시판(그림일기장)의 게시글 목록을 기본 최신순(`sort=latest`: `-created_at`, `-id`) 또는 좋아요 많은 순(`sort=popular`: `-like_count`, 동점 시 최신순 `#174`)으로 페이지네이션 조회한다(`REQ-COMM-001~004`). `mine=true`로 요청하면 로그인한 본인이 작성한 글만 조회하며 `total`도 내 글 수로 반환한다(`#253`).
   * **노출 필터링 규칙 (`#146`, `#174`)**:
     1. **양방향 차단 제외**: 내가 차단한 작성자 또는 나를 차단한 작성자(`user_blocks`)의 글은 목록에서 완전히 제외하며, 댓글 수(`comment_count`) 집계에서도 양방향 차단 사용자의 댓글과 타인의 숨김 댓글을 제외한다.
     2. **삭제된 글 처리**: 단독 삭제된 글은 물리 삭제되어 존재하지 않으며, 타인 댓글이 남아 소프트 삭제(`is_deleted == true`)된 글은 `nickname: null`, `title: null`, `content: ""` 상태로 반환되어 작성자 닉네임과 제목·본문을 노출하지 않는다(`REQ-COMM-005`).
@@ -112,6 +112,7 @@
 * **Request Parameter (Query)**:
   * `topic` (`Community_topic`, 선택): `SYMPTOM` | `CHALLENGE_REVIEW` | `TIP` | `FREE` (미지정 시 전체 주제 조회)
   * `sort` (`"latest"` | `"popular"`, 선택, 기본 `"latest"`): 기본 정렬은 최신순(`latest`)이며 선택 시 좋아요순(`popular`) 정렬 (`#174`)
+  * `mine` (boolean, 선택, 기본 `false`): `true`면 내가 쓴 글만 조회하며 `total`도 내 글 수로 반환 (숨김 글도 본인에게는 표시 `#253`)
   * `page` (integer, 선택, 기본 `1`, `1` 이상)
   * `size` (integer, 선택, 기본 `20`, `1~50`)
 * **Request Body**: -
