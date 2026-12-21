@@ -140,16 +140,13 @@ export default function ChallengePicker() {
             <div className="ico">{c.locked ? "🔒" : challengeIcon[c.category]}</div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="t"><BoardTitle code={c.code} /></div>
-              <div className="d">
-                {c.levels ? `주 ${c.levels[0]}${c.unit}부터` : "매일 하루 한 번 기록"}
-                {c.game && ` · ${c.game.name} (1분 한 판)`}
-              </div>
-              {c.locked ? (
-                <div className="d" style={{ color: "var(--warn-ink)" }}>{c.locked}</div>
-              ) : (
-                c.reason && <div className="d">{c.reason}</div>
-              )}
-              {c.locked && on && <div className="d" style={{ color: "var(--warn-ink)", fontWeight: 600 }}>고른 챌린지예요. {pausedText(c)}</div>}
+              {/* 설명은 • 한 줄씩 (2026-12-21): 처음 목표 → 하는 방법 → 권하는 이유(또는 잠긴 이유). 게임 이름은 제목에 있어 빼요 */}
+              <ul className="pick-lines">
+                <li>{c.levels ? `처음엔 일주일에 ${c.levels[0]}${c.unit}만 해도 돼요` : "매일 하루 한 번 기록해요"}</li>
+                {c.game && <li>1분이 한 판, 하고 싶은 만큼 해요</li>}
+                {c.locked ? <li className="warn">{c.locked}</li> : c.reason && <li>{c.reason}</li>}
+                {c.locked && on && <li className="warn strong">고른 챌린지예요. {pausedText(c)}</li>}
+              </ul>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
                 {!c.locked && !c.preselect && c.recommended && <span className="chip sage">함께 해 볼까요?</span>}
                 <EvidenceLink code={c.code} />
