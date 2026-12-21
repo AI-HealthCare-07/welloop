@@ -25,7 +25,7 @@ export function LoginIntro({ onSignup }: { onSignup: () => void }) {
       <p className="intro-who">48세 · 이행기 초기 · 가상 인물</p>
       <p className="intro-head">“내 LDL 138, 어느 정도일까?”<br /><b>결과지 한 장이면 한눈에 보여요</b></p>
 
-      <svg className="intro-art" viewBox="0 0 340 352" role="img"
+      <svg className="intro-art" viewBox="0 26 340 326" role="img"
         aria-label="휴대폰 화면 예시: 검진 결과지를 올리면 같은 나이 여성 100명 중 내 자리와 검사일부터 3년 흐름을 보여 주고, 하루 1분 챌린지로 관리해요.">
         <defs>
           <filter id="intro-shadow" x="-20%" y="-20%" width="140%" height="160%">
@@ -37,10 +37,10 @@ export function LoginIntro({ onSignup }: { onSignup: () => void }) {
           <radialGradient id="intro-m3" cx=".35" cy=".35"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#f0b35a" /></radialGradient>
         </defs>
 
-        {/* 배경: 은은한 원 + 로고(열린 고리 + 하트)를 크게. 열린 틈에 하트가 들어간다 */}
+        {/* 배경: 은은한 원 + 로고(열린 고리 + 하트)를 크게. 하트는 고리 가운데에 옅게 깔아 휴대폰 둘레로 보이게 한다 */}
         <circle cx="170" cy="190" r="162" fill="url(#intro-bg)" />
         <path d="M212 46A150 150 0 1 1 128 46" fill="none" stroke={A} strokeWidth="12" strokeLinecap="round" opacity=".9" />
-        <path d="M170 44C151 31 153 14 163.5 15.5 167 16 169 19 170 21.5 171 19 173 16 176.5 15.5 187 14 189 31 170 44Z" fill={A} />
+        <path d="M0 105C-60 60-140 10-140-45-140-95-100-120-65-120-30-120-8-98 0-80 8-98 30-120 65-120 100-120 140-95 140-45 140 10 60 60 0 105Z" fill={A} opacity=".3" transform="translate(170 198) scale(.94)" />
         <g transform="translate(0 30)">
 
         {/* 휴대폰 */}
