@@ -153,7 +153,7 @@ export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): Chall
       views.push({
         ...c,
         // 제자리 걷기만 유산소라 주 150분에 들어간다. 의자·팔 들기는 근력 운동이라 일수로 센다 (설계서 v0.3 5.2, 12.7)
-        reason: locked ? null : c.code === "ACT-11" ? "권장 운동량(주 150분)을 조금씩 채워요" : c.code === "ACT-12" ? "근력 운동은 주 2일 이상 권해요" : "앉아서 할 수 있는 가벼운 운동이에요",
+        reason: locked ? null : c.code === "ACT-11" ? "권장 운동량(주 150분)을 조금씩 채워요" : c.code === "ACT-12" ? "근력 운동은 차차 주 2일 이상으로 늘려요" : "앉아서 할 수 있는 가벼운 운동이에요",
         recommended: !locked && suggested.includes(c.code),
         preselect: false,
         locked,
