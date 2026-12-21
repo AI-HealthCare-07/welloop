@@ -14,7 +14,7 @@ export function WeekStreak({ compact = false }: { compact?: boolean }) {
   const before = best > 0 || (!live && hasHistoryBefore(logs, weekKeys(todayKey())[0]));
   const text = current > 0 ? `${current}주째 이어가는 중` : before ? "이번 주 다시 시작해요" : "이번 주 시작해요";
   const bestText = best > current ? ` · 최고 ${best}주` : "";
-  if (compact) return <span className="chip">🔥 {text}{bestText}</span>;
+  if (compact) return <span className="chip streak">🔥 {text}{bestText}</span>;
   return (
     <div className="card" style={{ display: "flex", alignItems: "center", gap: 10 }}>
       <span style={{ fontSize: "var(--fs-2xl)" }}>🔥</span>
