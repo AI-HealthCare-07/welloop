@@ -5,7 +5,9 @@
 //   입력 전 미리보기는 "예시" 표시와 함께 쓴다. 백분위를 그대로 이은 선을 예측처럼 그리지 않는다(멘토 지적).
 // - 160은 기존 상담 안내 기준선. 색은 판정처럼 보이지 않게 중립색과 앱 강조색만.
 // - yearAxis(검사일부터 3년 카드, 2026-12-16 시안 B): 가로축을 "검사 때 · 1년 뒤 · 2년 뒤 · 3년 뒤"로 바꾸고, 색은 무엇인지만 구분한다
-//   (나 = 주황 공, 비슷한 사람들 평균 = 파랑 선·점, 참고 범위 = 연한 파랑 띠). 값에 따라 색을 바꾸지 않는다(SR-012, #189).
+//   (나 = 주황 공, AI 예측(평균 흐름) = 파랑 선·점, 참고 범위 = 연한 파랑 띠). 값에 따라 색을 바꾸지 않는다(SR-012, #189).
+//   2026-12-21: 범례 "비슷한 사람들 평균" → "AI 예측 (평균 흐름)" (명석님 제안). 선은 값 예측 모델 출력이라 "AI 예측"으로 부르되,
+//   개인 변화는 거의 못 맞히므로(변화량 R² 0.07, DR-031) "평균 흐름"을 함께 적는다.
 //   이름표는 말풍선 두 개(처음 값·3년 뒤 평균)만. 2026-12-17 간소화: 같은 나이 범위 띠는 빼고(나·평균 흐름·참고 범위 세 가지),
 //   글자·이름표를 50~60대가 읽기 쉽게 키웠다(높이 244).
 // - 세로축은 기본 70~210 mg/dL이고, 내 값·예측 범위가 벗어나면 그만큼 넓힌다 (끝에 붙여 그리면 실제 값과 위치가 어긋남, #170 시윤님 리뷰).
@@ -114,7 +116,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
     const end = fc[fc.length - 1];
     const me = pts[0];
     const yrAria = me
-      ? `검사일부터 ${A1 - A0}년 LDL-C 그래프(mg/dL). 검사 때 내 값 ${me.ldl}${end ? `, 비슷한 사람들의 평균 흐름으로 ${end.age - A0}년 뒤 약 ${end.ldl}` : ""}. 띠는 참고 범위, 160 mg/dL 상담 안내 기준선.`
+      ? `검사일부터 ${A1 - A0}년 LDL-C 그래프(mg/dL). 검사 때 내 값 ${me.ldl}${end ? `, AI 예측 평균 흐름으로 ${end.age - A0}년 뒤 약 ${end.ldl}` : ""}. 띠는 참고 범위, 160 mg/dL 상담 안내 기준선.`
       : label;
     // 평균 말풍선은 점 아래(160 기준선 이름표와 겹치지 않게), 내 값 말풍선은 점 위가 기본
     return (
@@ -166,7 +168,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
         </svg>
         <figcaption className="lt-legend">
           <span><i className="lt-sw lt-sw-ball" />{example ? "예시 검사 값" : "나 (검사 값)"}</span>
-          {fc.length > 0 && <span><i className="lt-sw lt-sw-fcyr" />비슷한 사람들 평균</span>}
+          {fc.length > 0 && <span><i className="lt-sw lt-sw-fcyr" />AI 예측 (평균 흐름)</span>}
           {fcBand && <span><i className="lt-sw lt-sw-fcband" />참고 범위</span>}
         </figcaption>
       </figure>
@@ -218,7 +220,7 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
         <span><i className="lt-sw lt-sw-ball" />{example ? "예시 검사 값" : "나 (검사 값)"}</span>
         <span><i className="lt-sw lt-sw-band" />같은 나이 여성 가운데 50%·80%</span>
         <span><i className="lt-sw lt-sw-med" />중앙값</span>
-        {fc.length > 0 && <span><i className="lt-sw lt-sw-fc" />{example ? "예시 흐름" : "평균 흐름 (연구 모델)"}</span>}
+        {fc.length > 0 && <span><i className="lt-sw lt-sw-fc" />{example ? "예시 흐름" : "AI 예측 (평균 흐름)"}</span>}
       </figcaption>
     </figure>
   );

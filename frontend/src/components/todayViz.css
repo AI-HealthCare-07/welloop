@@ -51,7 +51,7 @@
 .ldl-traj .lt-me, .ldl-traj .lt-me-line, .ldl-traj .lt-fc-line, .ldl-traj .lt-fc-band, .ldl-traj .lt-fc-label { opacity: 0; transition: opacity .5s ease .45s; }
 .ldl-traj.on .lt-band-outer, .ldl-traj.on .lt-band-inner, .ldl-traj.on .lt-median,
 .ldl-traj.on .lt-me, .ldl-traj.on .lt-me-line, .ldl-traj.on .lt-fc-line, .ldl-traj.on .lt-fc-band, .ldl-traj.on .lt-fc-label { opacity: 1; }
-/* 검사일부터 3년 그래프 (시안 B, 2026-12-16): 색은 무엇인지만 구분 — 나 주황, 비슷한 사람들 평균 파랑. 값에 따라 색을 바꾸지 않는다 */
+/* 검사일부터 3년 그래프 (시안 B, 2026-12-16): 색은 무엇인지만 구분 — 나 주황, AI 예측(평균 흐름) 파랑. 값에 따라 색을 바꾸지 않는다 */
 .lt-ref-yr { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
 /* 3년 그래프 글자 (2026-12-17 간소화): 휴대폰 폭에서 viewBox 340이 거의 1:1이라 px 그대로 보인다. 50~60대 기준으로 키움 */
 .ldl-traj-yr .lt-tick { font-size: 14px; }
