@@ -40,7 +40,7 @@ export const challenges: Challenge[] = [
   {
     code: "ACT-13", title: "앉아서 팔 들기", category: "ACTIVITY", type: "WEEKLY_DAYS", levels: [3, 5, 5], unit: "일",
     game: { name: "주번의 칠판 지우기", prop: "🧽", posture: "SEATED" },
-    how: "의자에 앉아 휴대폰을 손에 쥐고(한 손이나 두 손) 1분 동안 어깨 높이까지 올렸다 내려요. 횟수는 소리로 알려 줘요. 운동 범위가 제한된 분도 할 수 있어요.",
+    how: "의자에 앉아 휴대폰을 손에 쥐고(한 손이나 두 손) 1분 동안 팔을 올렸다 내려요. 불편하면 어깨 높이까지만 올려도 돼요. 횟수는 소리로 알려 줘요. 운동 범위가 제한된 분도 할 수 있어요.",
     evidence: "운동 제한자용 대체 활동 (설계서 5.2)",
   },
   {
