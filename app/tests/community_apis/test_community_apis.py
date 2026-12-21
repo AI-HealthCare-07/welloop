@@ -167,6 +167,13 @@ class TestCommunityApis(TestCase):
             assert ids(await c.get(f"{API}/posts", headers=b)) == [newer["post_id"], liked["post_id"]]
             res = await c.get(f"{API}/posts", params={"sort": "popular"}, headers=b)
             assert ids(res) == [liked["post_id"], newer["post_id"]]
+            # mine=true면 내가 쓴 글만, total도 내 글 수 (#253 리뷰: 내가 쓴 글 전체 보기)
+            mine_b = (await c.post(f"{API}/posts", json={"topic": "TIP", "content": "읽는이의 글"}, headers=b)).json()
+            res = await c.get(f"{API}/posts", params={"mine": "true"}, headers=b)
+            assert ids(res) == [mine_b["post_id"]] and res.json()["total"] == 1
+            res = await c.get(f"{API}/posts", params={"mine": "true", "size": 1, "page": 2}, headers=a)
+            assert ids(res) == [liked["post_id"]] and res.json()["total"] == 2
+            await c.delete(f"{API}/posts/{mine_b['post_id']}", headers=b)
 
             # 고치면 제목도 바뀌고, 남의 댓글이 달린 글을 지우면 제목도 비운다
             res = await c.patch(
