@@ -40,8 +40,8 @@
 | 28-4 | `DELETE` | `/api/v1/blood-pressure-logs/{bp_log_id}` | 가정혈압 기록 삭제 (`record_change_logs` 30일 보관) | P0 | `REQ-LOG-002`, `REQ-LOG-005` |
 | 28-4-1 | `GET` | `/api/v1/safety/hold` | 현재 혈압 안전 제한(`SAFETY_HOLD`) 상태 조회 (날짜 경과 자동 해제 없음) | P0 | `SR-035`, `REQ-CHAL-002`, `TBD-015` |
 | 28-4-2 | `POST` | `/api/v1/safety/hold/resume-confirm` | 응급 안전 제한(`EMERGENCY_119`) 의료진 재개 확인 표시 (`CLINICIAN_CONFIRMED`, 면책 근거 아님) | P0 | `SR-035`, `REQ-CHAL-002`, `REQ-NOTI-002` |
-| 28-5 | `POST` | `/api/v1/sleep-logs` | 수면·기상 시간 기록 (`slept_at`, `woke_at`, `sleep_hours` — 현재 `501` 준비 중) | P1 | `REQ-LOG-007`, `IN-067`, `SR-037` |
-| 28-6 | `GET` | `/api/v1/sleep-logs` | 수면·기상 시간 기록 내역 조회 (현재 `501` 준비 중) | P1 | `REQ-LOG-007`, `IN-067`, `SR-003`, `SR-037` |
+| 28-5 | `POST` | `/api/v1/sleep-logs` | 수면·기상 시간 기록 (`slept_at`, `woke_at`, `sleep_hours`. 같은 날 줄이 있으면 보낸 시각만 채움) | P1 | `REQ-LOG-007`, `IN-067`, `SR-037` |
+| 28-6 | `GET` | `/api/v1/sleep-logs` | 수면·기상 시간 기록 내역 조회 | P1 | `REQ-LOG-007`, `IN-067`, `SR-003`, `SR-037` |
 | 29 | `GET` | `/api/v1/dashboard` | 건강 추적 대시보드 통합 조회 (실측 추이·가정혈압 3일 평균·달성률·예측 분리) | P0 | `REQ-DASH-001~005`, `SR-012` |
 
 ---
@@ -496,7 +496,7 @@
 ### 28-5. 수면·기상 시간 기록 · P1
 
 * **Method / Endpoint**: `POST /api/v1/sleep-logs`
-* **Description**: `sleep_logs`(챌린지 v0.3 건강 기록 이동, `IN-067`, `#144` 테이블 생성 완료)에 잠든 시각(`slept_at`)과 일어난 시각(`woke_at`)을 기록하고 두 시각이 모두 있을 때 `sleep_hours`를 자동 계산한다("잘게요"만 누른 상태는 `woke_at: null`, `sleep_hours: null`). 챌린지 달성 판정은 두지 않는다. *(현재 서버 라우터는 후속 서비스 연결 전까지 `501 NOT_IMPLEMENTED` 반환 `#137`, `#144`.)*
+* **Description**: `sleep_logs`(챌린지 v0.3 건강 기록 이동, `IN-067`, `#144` 테이블 생성 완료)에 잠든 시각(`slept_at`)과 일어난 시각(`woke_at`)을 기록하고 두 시각이 모두 있을 때 `sleep_hours`를 자동 계산한다("잘게요"만 누른 상태는 `woke_at: null`, `sleep_hours: null`). 챌린지 달성 판정은 두지 않는다. `log_date`는 일어난 날이며, 같은 사용자·같은 날 줄이 있으면 새로 만들지 않고 요청에 넣은 시각만 바꾼다(`200 OK`, 보내지 않은 시각은 그대로). 밤에 "잘게요"를 누르면 `log_date`가 내일이 될 수 있어 내일까지 허용하되, 내일 줄에는 `woke_at`을 넣을 수 없다. 검사: 둘 중 하나는 필수, `woke_at`의 날짜 = `log_date`, `slept_at`은 `log_date` 또는 그 전날, `woke_at > slept_at`, 24시간 이하, 아직 오지 않은 시각(5분 여유) 불가, 새 줄은 최근 1년. 이미 있는 줄을 바꾸면 `record_change_logs`에 바뀐 항목 이름을 남긴다(`REQ-LOG-005`). *(2026-12-21 서버 연결, 이전에는 `501`.)*
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Body**:
@@ -518,7 +518,7 @@
   "updated_at": "2026-12-08T06:31:00+09:00"
 }
 ```
-* **Status Code**: `201 Created` / `200 OK` / `400 Bad Request` (`woke_at <= slept_at` 등 `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`) / `501 Not Implemented` (`NOT_IMPLEMENTED` — 서비스 구현 연결 전)
+* **Status Code**: `201 Created` / `200 OK` / `400 Bad Request` (`woke_at <= slept_at` 등 `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
 * **관련 테이블 · 요구사항**: `sleep_logs`, `record_change_logs` · `REQ-LOG-005`, `REQ-LOG-007`, `IN-067`, `SR-037`
 
 ---
@@ -526,12 +526,12 @@
 ### 28-6. 수면·기상 시간 기록 내역 조회 · P1
 
 * **Method / Endpoint**: `GET /api/v1/sleep-logs`
-* **Description**: 기간별 수면·기상 기록(`log_date`, `slept_at`, `woke_at`, `sleep_hours`) 목록을 조회한다(`SR-037`). *(현재 서버 라우터는 후속 서비스 연결 전까지 `501 NOT_IMPLEMENTED` 반환 `#137`, `#144`.)*
+* **Description**: 기간별 수면·기상 기록(`log_date`, `slept_at`, `woke_at`, `sleep_hours`) 목록을 조회한다(`SR-037`). 최근 일어난 날부터 정렬한다. *(2026-12-21 서버 연결, 이전에는 `501`.)*
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Request Parameter (Query)**: `from_date`, `to_date` (`YYYY-MM-DD`, 선택), `page` (기본 `1`), `size` (기본 `14`)
 * **Response Body (`200 OK`)**: `items[]` (`log_date`, `slept_at`, `woke_at`, `sleep_hours`, `created_at`, `updated_at`), `total`, `page`, `size`
-* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `501 Not Implemented` (`NOT_IMPLEMENTED`)
+* **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
 * **관련 테이블 · 요구사항**: `sleep_logs` · `REQ-LOG-007`, `IN-067`, `SR-003`, `SR-037`
 
 ---

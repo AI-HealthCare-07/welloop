@@ -3,7 +3,15 @@ from typing import Any
 
 from app.core import config
 from app.models.assessments import Questionnaire, RecordChangeLog, RecordChangeType
-from app.models.health_logs import AlertSource, AlertType, BloodPressureLog, HealthLog, SafetyAlert, SafetyClearReason
+from app.models.health_logs import (
+    AlertSource,
+    AlertType,
+    BloodPressureLog,
+    HealthLog,
+    SafetyAlert,
+    SafetyClearReason,
+    SleepLog,
+)
 
 CHANGE_LOG_RETENTION_DAYS = 30  # record_change_logs 30일 보관 후 파기 (REQ-LOG-005)
 
@@ -66,6 +74,31 @@ class BloodPressureLogRepository:
 
     async def delete(self, log: BloodPressureLog) -> None:
         await log.delete()
+
+
+class SleepLogRepository:
+    """sleep_logs (수면·기상 시간). 사용자·일어난 날마다 한 줄."""
+
+    async def get_by_date(self, user_id: int, log_date: date) -> SleepLog | None:
+        return await SleepLog.get_or_none(user_id=user_id, log_date=log_date)
+
+    async def create(self, user_id: int, data: dict[str, Any]) -> SleepLog:
+        return await SleepLog.create(user_id=user_id, **data)
+
+    async def list_own(
+        self, user_id: int, from_date: date | None, to_date: date | None, page: int, size: int
+    ) -> tuple[list[SleepLog], int]:
+        qs = SleepLog.filter(user_id=user_id)
+        if from_date:
+            qs = qs.filter(log_date__gte=from_date)
+        if to_date:
+            qs = qs.filter(log_date__lte=to_date)
+        total = await qs.count()
+        items = await qs.order_by("-log_date").offset((page - 1) * size).limit(size)
+        return list(items), total
+
+    async def save(self, log: SleepLog, fields: list[str]) -> None:
+        await log.save(update_fields=[*fields, "updated_at"])
 
 
 class RecordChangeLogRepository:

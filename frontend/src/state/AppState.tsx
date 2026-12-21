@@ -10,7 +10,7 @@ import * as engApi from "../api/engagement";
 import type {
   ActiveList, ActivityLogRequest, ActivityLogResponse, BpHoldDto, BpLogRequest, BpLogSaved, CheckupItem, CheckupSaveResponse,
   ConsentList, ConsentType, Dashboard, Determination, GamificationSummary, HealthLog, Marbles, NotificationList,
-  NotificationSetting, Questionnaire, Recommendations, TransitionList, UserInfo,
+  NotificationSetting, Questionnaire, Recommendations, SleepLogRequest, TransitionList, UserInfo,
 } from "../api/types";
 import { ageOn, todayKey } from "../logic/dates";
 
@@ -72,6 +72,8 @@ export interface ServerActions {
   setMedication: (v: YesNoUnknown) => Promise<void>;
   addBp: (body: BpLogRequest) => Promise<BpLogSaved>;
   addHealthLog: (body: { log_date: string; weight?: number | null; waist_size?: number | null; confirm_extreme_value?: boolean }) => Promise<HealthLog>;
+  /** 수면·기상 시간 저장 (28-5). 응답 줄로 기록 탭 수면 카드를 바로 바꾼다 */
+  saveSleep: (body: SleepLogRequest) => Promise<void>;
   resumeHold: () => Promise<void>;
   commitChallenges: (codes: Code[]) => Promise<void>;
   startSmoking: (quitIntent: boolean, startedOn: string) => Promise<void>;
@@ -190,12 +192,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const user = await authApi.getMe();
     const consents = await opt(asmtApi.getConsents());
     const health = !!consents?.items.find((c) => c.consent_type === "HEALTH_DATA")?.agreed;
-    const [questionnaire, checkups, determination, bp, hl, hold, rec, active, marbles, gamification, transition, notifications, settings] = await Promise.all([
+    const [questionnaire, checkups, determination, bp, hl, sleep, hold, rec, active, marbles, gamification, transition, notifications, settings] = await Promise.all([
       health ? opt(asmtApi.getLatestQuestionnaire()) : null,
       health ? opt(asmtApi.listCheckups()) : null,
       health ? opt(asmtApi.getLatestDetermination()) : null,
       health ? opt(logApi.listBpLogs()) : null,
       health ? opt(logApi.listHealthLogs()) : null,
+      health ? opt(logApi.listSleepLogs()) : null,
       health ? opt(logApi.getHold()) : null,
       health ? opt(chApi.getRecommendations()) : null,
       opt(chApi.getActive()),
@@ -218,6 +221,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const logs: PracticeLogs = {
       ...emptyLogs(),
       ...logApi.logsFromServer(bp?.items ?? [], hl?.items ?? []),
+      sleepLog: logApi.sleepFromServer(sleep?.items ?? []),
       smoking,
       smokingStartedOn: cur.logs.smokingStartedOn,
       bpHold: logApi.holdFromDto(hold),
@@ -347,6 +351,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const r = await logApi.createHealthLog(body);
       await hydrate();
       return r;
+    },
+    saveSleep: async (body) => {
+      const r = await logApi.saveSleepLog(body);
+      setS((cur) => ({ ...cur, logs: { ...cur.logs, sleepLog: { ...(cur.logs.sleepLog ?? {}), [r.log_date]: logApi.sleepEntryFromDto(r) } } }));
     },
     resumeHold: async () => {
       const h = await logApi.resumeConfirm();

@@ -194,9 +194,9 @@ class TestSafetyGuideAndPendingApis(TestCase):
             missing = await client.get("/api/v1/safety/guides/UNKNOWN")
             assert missing.status_code == status.HTTP_404_NOT_FOUND
 
-    async def test_sleep_and_symptom_pending(self):
+    async def test_symptom_pending(self):
+        # 수면 기록(28-5·28-6)은 test_sleep_log_apis.py. MRS 증상만 아직 501 (TBD-032)
         async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
             h = await signup_login(client, "pending@example.com")
-            for method, path in (("post", "/api/v1/sleep-logs"), ("get", "/api/v1/symptom-logs")):
-                r = await client.request(method.upper(), path, headers=h)
-                assert r.status_code == status.HTTP_501_NOT_IMPLEMENTED
+            r = await client.get("/api/v1/symptom-logs", headers=h)
+            assert r.status_code == status.HTTP_501_NOT_IMPLEMENTED

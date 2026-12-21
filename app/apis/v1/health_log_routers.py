@@ -24,18 +24,23 @@ from app.dtos.health_log import (
     ResumeConfirmRequest,
     ResumeConfirmResponse,
     SafetyGuideResponse,
+    SleepLogListResponse,
+    SleepLogResponse,
+    SleepLogSaveRequest,
 )
 from app.models.health_logs import AlertType
 from app.models.users import User
 from app.services.bp_safety import confirm_resume_with_clinician, get_bp_hold
 from app.services.bp_safety_guides import get_guide
 from app.services.health_log import BloodPressureLogService, HealthLogService, hold_response
+from app.services.sleep_log import SleepLogService
 
 health_log_router = APIRouter(tags=["health_log"])
 
 UserDep = Annotated[User, Depends(get_request_user)]
 HealthLogServiceDep = Annotated[HealthLogService, Depends(HealthLogService)]
 BpServiceDep = Annotated[BloodPressureLogService, Depends(BloodPressureLogService)]
+SleepServiceDep = Annotated[SleepLogService, Depends(SleepLogService)]
 FromDate = Annotated[date | None, Query(description="YYYY-MM-DD")]
 ToDate = Annotated[date | None, Query(description="YYYY-MM-DD")]
 PageQ = Annotated[int, Query(ge=1)]
@@ -173,24 +178,34 @@ async def get_safety_guide(
     return Response(get_guide(parsed, reason_code), status_code=status.HTTP_200_OK)
 
 
-# ---------------- 수면·MRS 증상 (P1, 저장 테이블 없음 → 501) ----------------
+# ---------------- 수면·기상 시간 (28-5·28-6, REQ-LOG-007) ----------------
+
+
+@health_log_router.post("/sleep-logs", response_model=SleepLogResponse, status_code=status.HTTP_201_CREATED)
+async def save_sleep_log(data: SleepLogSaveRequest, user: UserDep, service: SleepServiceDep) -> Response:
+    """28-5 — 같은 날(일어난 날) 줄이 없으면 201로 만들고, 있으면 보낸 시각만 채워 200 (기상 시각 보완)."""
+    result, created = await service.save(user, data)
+    return Response(
+        result.model_dump(mode="json"), status_code=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    )
+
+
+@health_log_router.get("/sleep-logs", response_model=SleepLogListResponse, status_code=status.HTTP_200_OK)
+async def list_sleep_logs(
+    user: UserDep,
+    service: SleepServiceDep,
+    from_date: FromDate = None,
+    to_date: ToDate = None,
+    page: PageQ = 1,
+    size: SizeQ = 14,
+) -> Response:
+    result = await service.list(user, from_date, to_date, page, size)
+    return Response(result.model_dump(mode="json"), status_code=status.HTTP_200_OK)
+
+
+# ---------------- MRS 증상 (P1, 이용허락 전 → 501) ----------------
 
 _NOT_READY = {"code": "NOT_IMPLEMENTED", "message": "준비 중인 기능이에요."}
-
-
-@health_log_router.post("/sleep-logs", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def create_sleep_log(user: UserDep) -> Response:
-    """28-5 — sleep_logs 모델·마이그레이션이 아직 없다 (REQ-LOG-007, P1)."""
-    return Response(
-        {"detail": _NOT_READY["message"], "code": _NOT_READY["code"]}, status_code=status.HTTP_501_NOT_IMPLEMENTED
-    )
-
-
-@health_log_router.get("/sleep-logs", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def list_sleep_logs(user: UserDep) -> Response:
-    return Response(
-        {"detail": _NOT_READY["message"], "code": _NOT_READY["code"]}, status_code=status.HTTP_501_NOT_IMPLEMENTED
-    )
 
 
 @health_log_router.post("/symptom-logs", status_code=status.HTTP_501_NOT_IMPLEMENTED)

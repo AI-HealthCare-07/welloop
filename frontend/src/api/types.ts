@@ -90,6 +90,9 @@ export interface Determination {
 
 // ── 건강 기록·혈압 ──
 export interface HealthLog { health_log_id: number; log_date: string; weight: number | null; waist_size: number | null; created_at: string; updated_at: string; warnings: string[] }
+/** 수면·기상 시간 (28-5·28-6). log_date = 일어난 날, "잘게요"만 누르면 woke_at·sleep_hours null */
+export interface SleepLogRequest { log_date: string; slept_at?: string | null; woke_at?: string | null }
+export interface SleepLogDto { log_date: string; slept_at: string | null; woke_at: string | null; sleep_hours: number | null; created_at: string; updated_at: string }
 export type BpTimingDto = "JUST_NOW" | "TODAY" | "ONE_TWO_DAYS_AGO" | "THREE_PLUS_DAYS_AGO";
 export interface BpLogRequest {
   measured_at: string; pressure_systolic: number; pressure_diastolic: number; measure_timing: BpTimingDto;

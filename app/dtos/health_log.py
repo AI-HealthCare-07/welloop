@@ -40,6 +40,31 @@ class HealthLogListResponse(BaseModel):
     size: int
 
 
+# ---------- 수면·기상 시간 (API 28-5·28-6, REQ-LOG-007, IN-067) ----------
+
+
+class SleepLogSaveRequest(BaseModel):
+    log_date: date = Field(..., description="일어난 날 YYYY-MM-DD — '잘게요'만 누른 밤은 다음 날(내일)까지 허용")
+    slept_at: datetime | None = Field(None, description="잠든 시각 (시간대 없으면 KST)")
+    woke_at: datetime | None = Field(None, description="일어난 시각 — '잘게요'만 누르면 비움")
+
+
+class SleepLogResponse(BaseModel):
+    log_date: date
+    slept_at: datetime | None
+    woke_at: datetime | None
+    sleep_hours: float | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class SleepLogListResponse(BaseModel):
+    items: list[SleepLogResponse]
+    total: int
+    page: int
+    size: int
+
+
 # ---------- 가정혈압 (API 28-1~28-4, NFR-103, §3.5, SR-035) ----------
 
 
