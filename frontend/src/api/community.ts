@@ -15,8 +15,8 @@ type Target = { post_id: number } | { comment_id: number };
 
 export const getCommunityMe = () => http.get<{ nickname: string | null }>("/community/me");
 export const putNickname = (nickname: string) => http.put<{ nickname: string }>("/community/me/nickname", { nickname });
-export const listPosts = (topic?: CommunityTopic, sort: "latest" | "popular" = "latest", page = 1) =>
-  http.get<{ items: CommunityPost[]; total: number; page: number; size: number }>("/community/posts", { topic, sort, page, size: 20 });
+export const listPosts = (topic?: CommunityTopic, sort: "latest" | "popular" = "latest", page = 1, size = 20) =>
+  http.get<{ items: CommunityPost[]; total: number; page: number; size: number }>("/community/posts", { topic, sort, page, size });
 export const getPost = (id: number) => http.get<CommunityPostDetail>(`/community/posts/${id}`);
 export const createPost = (topic: CommunityTopic, title: string, content: string, confirm = false) =>
   http.post<CommunityPostDetail>("/community/posts", { topic, title, content, confirm });

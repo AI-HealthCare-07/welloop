@@ -13,6 +13,8 @@ const TOPICS: { value: CommunityTopic; label: string }[] = [
   { value: "TIP", label: "생활 팁" },
   { value: "FREE", label: "자유" },
 ];
+// 목록 한 쪽에 보이는 글 수. 넘으면 아래 쪽 번호로 넘긴다 (2026-12-21, 목록이 너무 길다는 의견)
+const PAGE_SIZE = 10;
 const topicLabel = (t: CommunityTopic) => TOPICS.find((x) => x.value === t)?.label ?? t;
 const REASONS: { value: ReportReason; label: string }[] = [
   { value: "MEDICAL_MISINFO", label: "의료 오인(약 권유·효과 주장)" },
@@ -41,6 +43,8 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
   const [topic, setTopic] = useState<CommunityTopic | undefined>(undefined);
   const [sort, setSort] = useState<"latest" | "popular" | "mine">("popular");
   const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [draft, setDraft] = useState("");
   const [draftTitle, setDraftTitle] = useState("");
   const [draftTopic, setDraftTopic] = useState<CommunityTopic>("FREE");
@@ -62,12 +66,20 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
     try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
   // 좋아요순은 서버 sort=popular(같으면 최신순). 누를 때마다 자리가 튀지 않게 불러올 때만 순서가 바뀐다.
-  // '내가 쓴 글'은 서버 필터가 없어 최신순으로 불러온 뒤 내 글만 남긴다.
-  // shortcut: 불러온 한 쪽(20개) 안에서만 거른다. 내 글이 더 뒤에 있으면 안 보임 → 필요하면 서버에 mine=true 필터 추가
+  // '내가 쓴 글'은 서버 필터가 없어 최신순으로 한 번에(서버 최대 50개) 불러온 뒤 내 글만 남긴다. 쪽 번호는 두지 않는다.
+  // shortcut: 최근 50개 안에서만 거른다. 내 글이 더 뒤에 있으면 안 보임 → 필요하면 서버에 mine=true 필터 추가
   const reload = useCallback(() => run(async () => {
-    const items = (await api.listPosts(topic, sort === "mine" ? "latest" : sort)).items;
-    setPosts(sort === "mine" ? items.filter((p) => p.is_mine) : items);
-  }), [topic, sort]);
+    if (sort === "mine") {
+      setPosts((await api.listPosts(topic, "latest", 1, 50)).items.filter((p) => p.is_mine));
+      setTotal(0);
+      return;
+    }
+    const r = await api.listPosts(topic, sort, page, PAGE_SIZE);
+    // 글이 지워져 마지막 쪽이 비면 한 쪽 앞으로
+    if (r.items.length === 0 && page > 1) return setPage(page - 1);
+    setPosts(r.items);
+    setTotal(r.total);
+  }), [topic, sort, page]);
 
   const [closed, setClosed] = useState(false);
   useEffect(() => {
@@ -92,14 +104,25 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
       ok = true;
       setDraft("");
       setDraftTitle("");
-      openPost(created.post_id, true); // 좋아요순이면 새 글이 아래에 붙으니 글 창으로 올라간 걸 보여 준다 (쓰기 창은 주소가 바뀌며 닫힌다)
-      if (topic && topic !== draftTopic) setTopic(draftTopic); else await reload();
+      openPost(created.post_id, true); // 새 글을 글 창으로 바로 보여 준다 (쓰기 창은 주소가 바뀌며 닫힌다)
+      // 새 글이 목록에 있어야 창이 뜬다: 좋아요순이면 맨 뒤 쪽에 붙으니 최신순 1쪽으로 옮긴다
+      const moved = (topic && topic !== draftTopic) || sort === "popular" || page !== 1;
+      if (topic && topic !== draftTopic) setTopic(draftTopic);
+      if (sort === "popular") setSort("latest");
+      setPage(1);
+      if (!moved) await reload();
     });
     return ok;
   };
 
-  // 불러온 글 중 좋아요가 있는 글 5개가 1~5위 (최신순일 때도 같은 기준, 동점이면 최신 글 먼저)
-  const top = posts.filter((p) => p.like_count > 0 && !p.is_deleted).sort((a, b) => b.like_count - a.like_count).slice(0, 5);
+  // 불러온 글 중 좋아요가 있는 글 5개가 1~5위 (최신순일 때도 같은 기준, 동점이면 최신 글 먼저). 1쪽에서만 찍는다
+  const pages = Math.ceil(total / PAGE_SIZE);
+  // 쪽 번호는 지금 쪽 둘레로 5개까지만 (글이 많아져도 한 줄)
+  const first = Math.max(1, Math.min(page - 2, pages - 4));
+  const pageNums = Array.from({ length: Math.min(5, pages) }, (_, i) => first + i);
+  // 쪽을 넘기면 일기장 표지가 보이는 위치로 올린다
+  const goPage = (n: number) => { setPage(n); document.querySelector(".diary-cover")?.scrollIntoView({ block: "start" }); };
+  const top = page > 1 ? [] : posts.filter((p) => p.like_count > 0 && !p.is_deleted).sort((a, b) => b.like_count - a.like_count).slice(0, 5);
 
   // 앱 피드 배치: 다른 사람 글은 위, 글쓰기 칸은 아래(탭바 위)에 고정한다.
   return (
@@ -107,11 +130,11 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
       {/* 일기장 표지: 맨 위 안내 → 이름표 → 주제·정렬 드롭다운(한 줄) → 증상 주제 119 안내 (2026-12-21) */}
       <DiaryCover top={notices}>
       <div className="sorttabs">
-        <select value={topic ?? ""} onChange={(e) => setTopic((e.target.value || undefined) as CommunityTopic | undefined)} aria-label="글 주제">
+        <select value={topic ?? ""} onChange={(e) => { setTopic((e.target.value || undefined) as CommunityTopic | undefined); setPage(1); }} aria-label="글 주제">
           <option value="">전체</option>
           {TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
-        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="글 정렬">
+        <select value={sort} onChange={(e) => { setSort(e.target.value as typeof sort); setPage(1); }} aria-label="글 정렬">
           <option value="popular">좋아요순</option>
           <option value="latest">최신순</option>
           <option value="mine">내가 쓴 글</option>
@@ -135,6 +158,15 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
           />
         ))}
       </div>
+      {pages > 1 && (
+        <nav className="pager" aria-label="일기장 쪽">
+          <button disabled={page === 1} onClick={() => goPage(page - 1)} aria-label="앞 쪽">‹</button>
+          {pageNums.map((n) => (
+            <button key={n} className={n === page ? "on" : ""} aria-current={n === page ? "page" : undefined} onClick={() => goPage(n)}>{n}</button>
+          ))}
+          <button disabled={page === pages} onClick={() => goPage(page + 1)} aria-label="다음 쪽">›</button>
+        </nav>
+      )}
       <BlockList onChanged={reload} />
       <Composer
         topic={draftTopic} onTopic={setDraftTopic} title={draftTitle} onTitle={setDraftTitle} value={draft} onChange={setDraft}

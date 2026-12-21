@@ -414,6 +414,11 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .comment-write textarea { width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #fff; color: var(--ink); font-family: "Gowun Dodum", sans-serif; font-size: var(--fs-sm); }
 .comment-write div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .comment-write .primary { padding: 8px 16px; }
+/* 일기장 쪽 번호 (한 쪽 10개, 2026-12-21). 손가락으로 누르기 쉽게 36px 동그라미 */
+.pager { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 0 0 12px; }
+.pager button { min-width: 36px; height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); font-size: var(--fs-sm); }
+.pager button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.pager button:disabled { opacity: .35; cursor: default; }
 /* 맨 밑 차단한 사용자: 자주 쓰지 않아 작게 (2026-12-21) */
 .blocklist { padding: 8px 12px; font-size: var(--fs-sm); }
 .blocklist > summary { color: var(--muted); cursor: pointer; }
