@@ -423,16 +423,16 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
       <div className="mb-rules">
         <h3>이렇게 놀아요</h3>
         <div className="mb-flow" aria-label="던지는 순서: 하루 무료 3번, 보너스 구슬, 모은 구슬">
-          <span><Dot kind="white" size="1em" />하루 무료 {FREE}번</span>
-          <i aria-hidden>→</i>
-          <span><Dot kind="win" size="1em" />보너스 구슬</span>
-          <i aria-hidden>→</i>
-          <span>모은 구슬</span>
+          {/* 두 줄로 내려갈 때 화살표가 줄 끝에 혼자 남지 않게, 화살표는 다음 칸과 묶는다 */}
+          <span className="step"><Dot kind="white" size="1em" />하루 무료 {FREE}번</span>
+          <span className="next"><i aria-hidden>→</i><span className="step"><Dot kind="win" size="1em" />보너스 구슬</span></span>
+          <span className="next"><i aria-hidden>→</i><span className="step">모은 구슬</span></span>
         </div>
         <ol>
           <li><span>동그라미 안 구슬이 다 나가면 한 판이 끝나요.</span></li>
           <li><span>컴퓨터보다 많이 내보내면 <b>보너스 구슬 +1</b></span></li>
-          <li><span>모은 구슬은 던져도 줄지 않아요. (지금 {collected}개)</span></li>
+          {/* 던진 구슬은 구슬치기의 쓸 수 있는 구슬에서만 빠지고, 생활통지표의 모은 구슬(누적)은 줄지 않는다 (#258 리뷰) */}
+          <li><span>던진 구슬은 구슬치기에서만 줄고, 생활통지표의 모은 구슬({collected}개)은 줄지 않아요.</span></li>
         </ol>
         <p className="sub">주간 기록은 월요일, 월간 기록은 매달 1일에 새로 세요. 기록은 이 기기에만 저장돼요.</p>
       </div>

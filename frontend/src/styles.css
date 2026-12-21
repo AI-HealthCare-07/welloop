@@ -486,8 +486,8 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 
 /* 구슬치기 (MarbleGame.tsx) 2026-12-21: 구슬 고르기 한 줄, 한 판 결과 창, 구슬을 다 썼을 때 안내, 놀이 방법 */
 .mb-ball { display: inline-block; flex: none; border-radius: 50%; vertical-align: middle; }
-/* 보통 글자 크기에서는 한 줄. "아주 크게"처럼 넓은 화면에서 넘치면 그때만 두 줄로 */
-.marble-kinds { flex-wrap: wrap; justify-content: space-between; gap: 3px; font-size: min(var(--fs-xs), 3.2vw); }
+/* 글자 크기 설정을 그대로 따른다(화면 폭으로 줄이지 않음). 한 줄에 안 들어가면 두 줄로 (#258 리뷰) */
+.marble-kinds { flex-wrap: wrap; justify-content: flex-start; gap: 6px; font-size: var(--fs-xs); }
 .marble-kinds .pill { display: inline-flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; padding: 4px 6px; font-size: inherit; }
 .mb-shade { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(30,18,8,.6); padding: 20px; }
 .mb-pop { width: min(300px, 100%); max-height: 100%; overflow: auto; background: var(--card); border-radius: 22px; padding: 22px 20px 18px; text-align: center; box-shadow: 0 12px 30px rgba(0,0,0,.35); }
@@ -510,8 +510,9 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .mb-go:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .mb-rules { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
 .mb-rules h3 { margin: 0 0 10px; font-size: var(--fs-base); }
-.mb-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px; font-size: min(var(--fs-xs), 3.4vw); }
-.mb-flow span { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 5px 7px; font-weight: 500; }
+.mb-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px; font-size: var(--fs-xs); }
+.mb-flow .next { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.mb-flow .step { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 5px 7px; font-weight: 500; }
 .mb-flow i { flex: none; font-style: normal; font-weight: 700; color: var(--muted); }
 .mb-rules ol { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: mb; display: grid; gap: 8px; }
 .mb-rules li { counter-increment: mb; display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; font-size: var(--fs-md); }
