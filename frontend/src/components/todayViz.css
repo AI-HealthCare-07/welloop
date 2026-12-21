@@ -156,8 +156,6 @@
 .fold-hint.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .fold-hint.muted { background: var(--line); color: var(--muted); }
 
-/* 2026-12-17: 검진 결과 수정·추가 버튼 (카드 맨 아래, 가로 꽉) */
-
 /* 2026-12-18 멘토링: 설정 > AI 예측 안내 목록 */
 .ai-notice-list { margin: 6px 0 0; padding-left: 18px; list-style: disc; font-size: var(--fs-sm); line-height: 1.6; color: var(--muted); }
 
