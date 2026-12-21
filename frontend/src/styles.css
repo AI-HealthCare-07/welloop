@@ -35,7 +35,9 @@
   --warn-bg: #fbecc9;
   --warn-ink: #7a5a12;
   --radius: 14px;
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  /* 앱 기본 글꼴. 테마 글꼴을 쓰는 곳 안에서도 읽는 글(본문·입력칸)은 이걸로 되돌린다 */
+  --font-base: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  font-family: var(--font-base);
   color: var(--ink);
 }
 * { box-sizing: border-box; }
@@ -322,15 +324,13 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .dc-body .notice { margin-bottom: 0; }
 .dc-body .infobox .notice { background: #fffdf8; } /* 분홍 표지 위에서 묻히지 않게 */
 .diary-cover::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 18px; background: #bf838b; border-right: 2px dashed rgba(255, 255, 255, .7); box-shadow: 1px 0 3px rgba(58, 42, 34, .1); }
-.diary-cover::after { content: "🌼"; position: absolute; top: 8px; right: 12px; font-size: 1.2rem; transform: rotate(12deg); }
-.dc-label { max-width: 280px; margin: 0 auto; padding: 10px 16px 10px; text-align: center; background: #fffdf8; border: 1.5px solid #bf838b; outline: 1px solid #bf838b; outline-offset: 2px; border-radius: 6px; }
-.dc-label h1 { margin: 0; font-family: "Jua", "Gowun Dodum", sans-serif; font-weight: 400; font-size: 1.85rem; line-height: 1.2; letter-spacing: .5em; padding-left: .5em; color: #94505b; } /* 글자 사이를 띄우고, 마지막 글자 뒤 간격만큼 왼쪽을 채워 가운데 맞춤 */
-.dc-label p { margin: 2px 0 0; font-family: "Gowun Dodum", sans-serif; font-size: var(--fs-sm); color: var(--muted); }
+.dc-label { max-width: 240px; margin: 0 auto; padding: 6px 14px; text-align: center; background: #fffdf8; border: 1.5px solid #bf838b; outline: 1px solid #bf838b; outline-offset: 2px; border-radius: 6px; }
+.dc-label h1 { margin: 0; font-family: "Jua", "Gowun Dodum", sans-serif; font-weight: 400; font-size: 1.6rem; line-height: 1.2; letter-spacing: .5em; padding-left: .5em; color: #94505b; } /* 글자 사이를 띄우고, 마지막 글자 뒤 간격만큼 왼쪽을 채워 가운데 맞춤 */
 .dc-name { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 6px 0 0; font-family: "Gowun Batang", serif; font-size: var(--fs-xs); color: var(--muted); }
 .dc-name u { display: inline-block; min-width: 2.4em; padding: 0 4px; text-decoration: none; border-bottom: 1px solid #a8787d; color: var(--ink); font-family: "Nanum Pen Script", cursive; font-size: var(--fs-lg); line-height: 1.1; text-align: center; }
 /* 커뮤니티 게시판: 그림일기장 틀(날짜 줄·오늘의 중요한 일 칸·쓴 시각·줄 공책·댓글 칸·좋아요 도장)은 그대로 두고,
    색은 앱 기본 테마(복숭아·로즈)에 맞춘다 (2026-12-21). 손글씨(Nanum Pen Script)는 날짜·제목·이름 같은 짧은 글에만 쓰고,
-   본문·댓글·입력칸은 읽기 쉬운 고운돋움으로 (긴 손글씨는 40~60대가 읽기 힘들다) */
+   본문·입력칸은 앱 기본 글꼴, 목록·댓글은 고운돋움 (긴 손글씨는 40~60대가 읽기 힘들다, #253 리뷰) */
 /* 공책 한 쪽: 앱 카드와 같은 바탕·모서리, 칸 선은 연한 로즈 베이지 */
 .feed {
   --ink-faint: #dcc3b6; --rule: 32px; --top-bg: color-mix(in srgb, var(--accent-soft) 40%, var(--card));
@@ -366,15 +366,15 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .diary-date { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 14px 2px 6px; font-size: var(--fs-xs); color: var(--muted); border-bottom: 1px solid var(--ink-faint); }
 .diary u, .diary-time u { text-decoration: none; font-family: "Nanum Pen Script", cursive; font-size: var(--fs-xl); color: var(--ink); padding: 0 3px; }
 .diary-box { display: flex; align-items: stretch; border-bottom: 1px solid var(--ink-faint); }
-.diary-label { flex: none; display: grid; place-items: center; width: 62px; padding: 6px 2px; border-right: 1px solid var(--ink-faint); font-size: var(--fs-xs); line-height: 1.3; text-align: center; color: var(--muted); }
+.diary-label { flex: none; display: grid; place-items: center; width: 5em; /* 글자 배율을 따라 넓어져 "중요한 일"이 세 줄로 안 깨지게 */ padding: 6px 2px; border-right: 1px solid var(--ink-faint); font-size: var(--fs-xs); line-height: 1.3; text-align: center; color: var(--muted); }
 .diary-title { flex: 1; min-width: 0; padding: 8px 10px; font-family: "Nanum Pen Script", cursive; font-weight: 400; font-size: var(--fs-2xl); line-height: 1.2; overflow-wrap: anywhere; }
 /* 주제(왼쪽)·정렬(오른쪽) 드롭다운 한 줄. 글자 배율이 커져 넘치면 줄바꿈 */
 .sorttabs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 6px 0 8px; font-size: var(--fs-xs); }
 .sorttabs select { min-height: 36px; padding: 4px 28px 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: var(--fs-xs); }
 .diary-time { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 2px; font-size: var(--fs-xs); color: var(--muted); border-bottom: 1px solid var(--ink-faint); }
-/* 본문: 줄 공책 위에 쓴 것처럼 (줄 간격 = 배경 줄 간격). 글자는 손으로 쓴 느낌의 나눔손글씨 펜 (2026-12-21 요청, 손글씨는 작으면 읽기 힘들어 한 단계 크게) */
+/* 본문: 줄 공책 위에 쓴 것처럼 (줄 간격 = 배경 줄 간격). 글자는 가독성 높은 앱 기본 글꼴 (#253 시윤님 리뷰, 40~60대 기준) */
 .post-body {
-  margin: 6px 0 10px; padding: 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: "Nanum Pen Script", cursive; font-size: var(--fs-2xl); line-height: var(--rule);
+  margin: 6px 0 10px; padding: 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-base); font-size: var(--fs-base); line-height: var(--rule);
   background: repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), var(--line) calc(var(--rule) - 1px) var(--rule));
 }
 .post-actions { display: flex; gap: 6px; }
@@ -383,7 +383,7 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .post-actions .post-more { margin-left: auto; }
 .post-menu { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 6px; }
 /* 댓글: 아래쪽 '오늘의 반성' 칸처럼 왼쪽 이름표 + 내용 */
-.comments { display: grid; grid-template-columns: 62px 1fr; margin-top: 10px; border: 1px solid var(--ink-faint); border-radius: 8px; overflow: hidden; }
+.comments { display: grid; grid-template-columns: 5em 1fr; margin-top: 10px; border: 1px solid var(--ink-faint); border-radius: 8px; overflow: hidden; }
 .comments > .diary-label { grid-row: 1 / span 99; }
 .comments > :not(.diary-label) { grid-column: 2; padding: 8px 10px; }
 .comment { border-bottom: 1px dashed var(--line); }
@@ -392,11 +392,11 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .composer-pop { --ink-faint: #dcc3b6; --rule: 32px; display: flex; flex-direction: column; gap: 8px; font-family: "Gowun Dodum", sans-serif; }
 .composer-pop .notice { margin: 0; }
 .composer-pop .diary-date { padding-top: 4px; }
-.dc-topic { border: 0; border-bottom: 1px solid var(--ink-faint); background: none; padding: 0 2px; color: var(--ink); font-family: "Nanum Pen Script", cursive; font-size: var(--fs-xl); }
-.diary-title-input { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 10px; color: var(--ink); font-family: "Nanum Pen Script", cursive; font-size: var(--fs-2xl); }
+.dc-topic { border: 0; border-bottom: 1px solid var(--ink-faint); background: none; padding: 0 2px; color: var(--ink); font-family: var(--font-base); font-size: var(--fs-sm); }
+.diary-title-input { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 10px; color: var(--ink); font-family: var(--font-base); font-size: var(--fs-lg); font-weight: 600; }
 .composer-body {
   width: 100%; min-height: calc(var(--rule) * 7); resize: vertical; border: 0; border-bottom: 1px solid var(--ink-faint); padding: 0 2px; color: var(--ink);
-  font-family: "Nanum Pen Script", cursive; font-size: var(--fs-2xl); line-height: var(--rule);
+  font-family: var(--font-base); font-size: var(--fs-base); line-height: var(--rule);
   background: repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), var(--line) calc(var(--rule) - 1px) var(--rule)) local;
 }
 .diary-title-input:focus-visible, .composer-body:focus-visible, .dc-topic:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; border-radius: 4px; }

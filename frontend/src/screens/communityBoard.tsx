@@ -41,7 +41,8 @@ async function sendChecked<T>(send: (confirm: boolean) => Promise<T>): Promise<T
 export function CommunityBoard({ notices }: { notices?: ReactNode }) {
   const [nickname, setNickname] = useState<string | null | undefined>(undefined);
   const [topic, setTopic] = useState<CommunityTopic | undefined>(undefined);
-  const [sort, setSort] = useState<"latest" | "popular" | "mine">("popular");
+  // 기본은 최신순: 새 글이 묻히지 않게 (#253 시윤님 리뷰)
+  const [sort, setSort] = useState<"latest" | "popular" | "mine">("latest");
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -66,15 +67,9 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
     try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
   // 좋아요순은 서버 sort=popular(같으면 최신순). 누를 때마다 자리가 튀지 않게 불러올 때만 순서가 바뀐다.
-  // '내가 쓴 글'은 서버 필터가 없어 최신순으로 한 번에(서버 최대 50개) 불러온 뒤 내 글만 남긴다. 쪽 번호는 두지 않는다.
-  // shortcut: 최근 50개 안에서만 거른다. 내 글이 더 뒤에 있으면 안 보임 → 필요하면 서버에 mine=true 필터 추가
+  // '내가 쓴 글'은 서버 mine=true(최신순)로 내 글 전체를 쪽 번호로 본다 (#253 리뷰)
   const reload = useCallback(() => run(async () => {
-    if (sort === "mine") {
-      setPosts((await api.listPosts(topic, "latest", 1, 50)).items.filter((p) => p.is_mine));
-      setTotal(0);
-      return;
-    }
-    const r = await api.listPosts(topic, sort, page, PAGE_SIZE);
+    const r = sort === "mine" ? await api.listPosts(topic, "latest", page, PAGE_SIZE, true) : await api.listPosts(topic, sort, page, PAGE_SIZE);
     // 글이 지워져 마지막 쪽이 비면 한 쪽 앞으로
     if (r.items.length === 0 && page > 1) return setPage(page - 1);
     setPosts(r.items);
@@ -135,8 +130,8 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
           {TOPICS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
         <select value={sort} onChange={(e) => { setSort(e.target.value as typeof sort); setPage(1); }} aria-label="글 정렬">
-          <option value="popular">좋아요순</option>
           <option value="latest">최신순</option>
+          <option value="popular">좋아요순</option>
           <option value="mine">내가 쓴 글</option>
         </select>
       </div>
@@ -144,7 +139,7 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
       </DiaryCover>
       {error && <div className="notice warn" role="alert"><span>!</span><span>{error}</span></div>}
       <div className="feed">
-        {posts.length === 0 && <p className="sub feed-empty">{sort === "mine" ? "최근 글 중에 내가 쓴 글이 없어요." : "아직 글이 없어요. 아래에서 첫 글을 남겨 보세요."}</p>}
+        {posts.length === 0 && <p className="sub feed-empty">{sort === "mine" ? "아직 내가 쓴 글이 없어요." : "아직 글이 없어요. 아래에서 첫 글을 남겨 보세요."}</p>}
         {posts.map((p) => (
           <PostCard
             key={p.post_id}
@@ -184,7 +179,6 @@ export function DiaryCover({ top, children }: { top?: ReactNode; children?: Reac
       {top && <div className="dc-body dc-top">{top}</div>}
       <div className="dc-label">
         <h1>일기장</h1>
-        <p>우리 반 이야기 나눔 공책</p>
       </div>
       <p className="dc-name"><span><u>well</u> 학년</span><span><u>loop</u> 반</span><span><u>모두의 일기</u></span></p>
       {children && <div className="dc-body">{children}</div>}
