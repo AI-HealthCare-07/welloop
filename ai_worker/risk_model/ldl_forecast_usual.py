@@ -25,7 +25,9 @@
        "평소 LDL-C 추정값 간 변화량"(출발도 평소값 = 이전 + 이번 평균으로 놓은 변화) R²도 낸다. 오른 몫이 측정 흔들림 보정인지 보려는 것이다.
     6. 개인 범위: 폴드 밖 오차 10·90번째를 경과 연수 + 출발 LDL-C의 1차식으로(v0.1.1과 같은 방식).
        평소값 기준 범위와 한 번 측정값 기준 범위를 따로 저장한다(화면에 검사 점을 찍으면 점은 한 번 측정값이라 더 넓은 범위가 맞다).
-    7. 후보 파일 저장. 화면·서버에는 연결하지 않았다.
+    7. 후보 파일 저장(v0.3). 화면·서버에는 연결하지 않았다.
+    8. 화면 후보(v0.3.1, 2026-12-21): prior 입력만 쓴 판(BMI 제외)을 따로 저장한다. 앱 그래프가 이전 검사 기록이 있을 때 쓴다
+       (frontend/src/logic/ldlForecast.ts forecastLdlPrior, 팀 채택 전). 결과 문서 7절.
 
 한계
     - 사람 단위 교차검증만 했다. 홀드아웃 참여자(모델 1·2 합집합)는 빼고 열어 보지 않았다. 홀드아웃은 이미 한 번 써서(DR-019) 독립 검증이 없다(DR-026).
@@ -64,6 +66,11 @@ USUAL_MIN = 2  # 평소값은 측정 2개 이상
 CHECKUP = ["bmi", "hdl", "tg", "glucose"]  # tg·glucose는 로그
 VARIANTS = {"prior": ["prior"], "lite": ["prior", "bmi"], "full": ["prior", *CHECKUP]}
 EXPORT = "lite"  # full은 lite보다 나아지지 않아(3년 변화량 R² 차이 95% -0.004~+0.004) 저장하지 않는다
+# 화면 후보(2026-12-21): 이전 LDL-C 평균만 더한 판. BMI는 뺀다. 체중은 사용자가 바꿀 수 있는 값이라 선이 움직이면
+# 생활습관 효과처럼 읽힐 수 있고(DR-031·SR-028~029), 더해도 거의 나아지지 않는다(lite − prior 3년 변화량 R² 95% -0.001~+0.024).
+SCREEN = "prior"
+SCREEN_OUT = lf.ARTIFACTS / "ldl_forecast_prior_candidate_v0.3.1.json"
+SCREEN_VERSION = "ldl-forecast-v0.3.1-candidate"
 YEARS = range(1, 6)
 SEED = 20261218
 N_BOOT = 500
@@ -262,20 +269,26 @@ def _plane(b: tuple) -> dict[str, float]:
     return {"intercept": round(b[0], 3), "slope_h": round(b[1], 4), "slope_ldl": round(b[2], 5)}
 
 
-def export_candidate(m: pd.DataFrame, band: dict[str, tuple], summary: dict) -> dict:
+def export_candidate(
+    m: pd.DataFrame, band: dict[str, tuple], summary: dict, variant: str = EXPORT, version: str = CANDIDATE_VERSION
+) -> dict:
     """전체 쌍으로 적합한 계수와 개인 범위를 저장한다. 집계 수치만 들어간다."""
-    cols = VARIANTS[EXPORT]
+    cols = VARIANTS[variant]
+    screen = variant == SCREEN
     fit = LinearRegression().fit(design(m, cols), m.usual_t)
-    s3, b3 = summary[(EXPORT, "3년")], summary[("v0.1 입력·한 번 측정 목표", "3년")]
+    s3, b3 = summary[(variant, "3년")], summary[("v0.1 입력·한 번 측정 목표", "3년")]
     keys = ("chg_usual", "chg_single", "true_chg", "r2_usual", "mae_usual", "mae_single")
     model = {
-        "version": CANDIDATE_VERSION,
-        "status": "탐색 후보. 서비스·화면에 쓰지 않는다. 사람 단위 교차검증만 했고 독립 검증이 없다",
+        "version": version,
+        "status": "화면 후보(이전 검사가 있는 사용자의 그래프, 팀 채택 전). 사람 단위 교차검증만 했고 독립 검증이 없다"
+        if screen
+        else "탐색 후보. 서비스·화면에 쓰지 않는다. 사람 단위 교차검증만 했고 독립 검증이 없다",
         "target": f"도착 나이 ±{USUAL_WINDOW}년 안 LDL-C 측정 {USUAL_MIN}개 이상의 평균(평소 LDL-C). 한 번 측정값이 아니다",
         "formula": "예측 평소 LDL-C = intercept + Σ coef[i] × features[i]. 범위 = 예측 + band.lo ~ 예측 + band.hi "
         "(band = intercept + slope_h × 경과 연수 + slope_ldl × 이번 LDL-C)",
         "inputs": cols,
-        "inputs_note": "prior = 이전 검사 LDL-C 평균(가장 최근 3개까지), bmi = 이번 검사 때 체중(kg) ÷ 키(m)²",
+        "inputs_note": "prior = 이전 검사 LDL-C 평균(가장 최근 3개까지)"
+        + (", bmi = 이번 검사 때 체중(kg) ÷ 키(m)²" if "bmi" in cols else ""),
         "features": features(cols),
         "coef": [round(float(c), 6) for c in fit.coef_],
         "intercept": round(float(fit.intercept_), 4),
@@ -291,7 +304,17 @@ def export_candidate(m: pd.DataFrame, band: dict[str, tuple], summary: dict) -> 
             "end_age_max": lf.END_AGE_MAX,
             "years": [1, 7],
             "prior": f"출발 검사 {PRIOR_GAP[0]}~{PRIOR_GAP[1]}년 전 LDL-C (약·호르몬제 사용 전), 가장 최근 {PRIOR_MAX}개까지 평균",
-            "bmi_range_p1_p99": [round(float(v), 1) for v in np.percentile(m.bmi, [1, 99])],
+            **(
+                {"bmi_range_p1_p99": [round(float(v), 1) for v in np.percentile(m.bmi, [1, 99])]}
+                if "bmi" in cols
+                else {}
+            ),
+            # 화면에서 이전 평균이 이번 값과 너무 다르면(학습 자료의 1~99번째 밖) 이 모델을 쓰지 않고 v0.1.1로 돌아간다
+            **(
+                {"prior_minus_ldl_p1_p99": [round(float(v)) for v in np.percentile(m.prior - m.ldl, [1, 99])]}
+                if screen
+                else {}
+            ),
         },
         "train": {
             "pairs": len(m),
@@ -299,17 +322,18 @@ def export_candidate(m: pd.DataFrame, band: dict[str, tuple], summary: dict) -> 
             "excluded_holdout_ids": "모델 1·2 홀드아웃 합집합",
         },
     }
-    MODEL_OUT.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    out = SCREEN_OUT if screen else MODEL_OUT
+    out.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return model
 
 
 def forecast(
-    model: dict, age: int, stage: str, ldl: float, prior: float, bmi: float, band: str = "band_usual"
+    model: dict, age: int, stage: str, ldl: float, prior: float, bmi: float | None = None, band: str = "band_usual"
 ) -> list[dict[str, float]]:
-    """1~7년 뒤 평소 LDL-C 예측과 범위. ldl_forecast.forecast와 같은 모양."""
+    """1~7년 뒤 평소 LDL-C 예측과 범위. ldl_forecast.forecast와 같은 모양. bmi는 모델 입력에 있을 때만 쓴다."""
     v = model
     st = [1.0 if stage == s else 0.0 for s in lf.STAGES]
-    e = [float(prior), float(bmi)]
+    e = [float(prior), *([float(bmi)] if "bmi" in model["inputs"] else [])]  # type: ignore[arg-type]
     out = []
     for yr in range(model["applicability"]["years"][0], model["applicability"]["years"][1] + 1):
         if age + yr > model["applicability"]["end_age_max"]:
@@ -337,6 +361,19 @@ def main() -> None:
         print(
             f"  이전 평균 {pv}: 평소값 {forecast(model, 47, 'early', 137, pv, 23)[2]}, "
             f"한 번 측정 범위 {forecast(model, 47, 'early', 137, pv, 23, 'band_single')[2]}"
+        )
+
+    band_s = report_band(m, pred[SCREEN], SCREEN)
+    screen = export_candidate(m, band_s, summary, SCREEN, SCREEN_VERSION)
+    print(f"\n=== 5. 화면 후보 저장 ({SCREEN_VERSION}, BMI 제외) → {SCREEN_OUT.name} ===")
+    for pv in (117, 137, 157):
+        print(f"  이전 평균 {pv}: 한 번 측정 범위 {forecast(screen, 47, 'early', 137, pv, band='band_single')[2]}")
+    k3 = np.round(m.h.to_numpy(float)) == 3
+    for c in range(1, PRIOR_MAX + 1):
+        k = k3 & (m.prior_n == c).to_numpy()
+        s = scores(m[k], pred[SCREEN][k])
+        print(
+            f"  [3년, 이전 검사 {c}개] 변화량 R² 평소값 {s['chg_usual']:.3f} / 한 번 측정 {s['chg_single']:.3f} (쌍 {int(k.sum()):,})"
         )
 
 

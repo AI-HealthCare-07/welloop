@@ -13,6 +13,10 @@ export const scenarios: { label: string; patch: (a: Assessment) => Assessment }[
   { label: "LDL 118", patch: () => ({ ...base, cycle_change: "CHANGED", checkup: { ...base.checkup!, ldl: 118 } }) },
   { label: "LDL 205", patch: () => ({ ...base, cycle_change: "CHANGED", checkup: { ...base.checkup!, ldl: 205 } }) },
   { label: "LDL 172", patch: () => ({ ...base, cycle_change: "CHANGED", checkup: { ...base.checkup!, ldl: 172 } }) },
+  // 지난 검사 3번을 함께 쓰는 그래프 확인용 (2026-12-21, ldl-forecast-v0.3.1-candidate)
+  { label: "지난 검사 3번 · 그래프에 반영", patch: () => ({ ...base, cycle_change: "CHANGED", checkup_history: [
+    { ...base.checkup!, ldl: 124, exam_date: "2024-06-10" }, { ...base.checkup!, ldl: 119, exam_date: "2022-05-30" }, { ...base.checkup!, ldl: 127, exam_date: "2021-06-02" },
+  ] }) },
   { label: "폐경 단계 판정 불가", patch: () => ({ ...base, cycle_change: "UNKNOWN" }) },
   { label: "콜레스테롤 약 복용", patch: () => ({ ...base, cycle_change: "CHANGED", lipid_med: "YES" }) },
   { label: "건강정보 미동의", patch: () => ({ ...base, consent_health_data: false }) },

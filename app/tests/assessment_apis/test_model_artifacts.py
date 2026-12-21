@@ -16,6 +16,8 @@ COPIES = {
     "unified_pct_candidate_v0.2.json": ("ai_worker/risk_model/artifacts", "app/ai/artifacts", "frontend/src/data"),
     "ldl_pct_by_age_v2.json": ("ai_worker/risk_model/artifacts", "app/ai/artifacts", "frontend/src/data"),
     "ldl_forecast_candidate_v0.1.json": ("ai_worker/risk_model/artifacts", "frontend/src/data"),
+    # 이전 검사가 있는 사용자의 그래프에 쓰는 화면 후보 (교차검증만, 홀드아웃 평가 없음)
+    "ldl_forecast_prior_candidate_v0.3.1.json": ("ai_worker/risk_model/artifacts", "frontend/src/data"),
 }
 
 # LDL-C 값 예측 홀드아웃(#188)에서 1회 평가한 파일. 바뀌면 검증한 모델이 아니다(DR-019·026).
@@ -39,6 +41,9 @@ def test_versions() -> None:
     assert unified["version"] == "unified-pct-v0.2-candidate"
     # 파일 이름은 v0.1이지만 안의 버전은 v0.1.1이다(범위 띠를 출발 LDL-C에 맞춘 판).
     assert forecast["version"] == "ldl-forecast-v0.1.1-candidate"
+    prior = json.loads((ROOT / "frontend/src/data/ldl_forecast_prior_candidate_v0.3.1.json").read_text(encoding="utf-8"))
+    assert prior["version"] == "ldl-forecast-v0.3.1-candidate"
+    assert prior["inputs"] == ["prior"]  # 검사 값만 입력. 체중·생활 기록은 넣지 않는다(DR-031)
 
 
 def test_ldl_forecast_is_the_evaluated_file() -> None:

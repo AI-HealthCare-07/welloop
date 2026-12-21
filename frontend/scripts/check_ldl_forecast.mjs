@@ -23,4 +23,16 @@ for (const c of cases) {
   }
 }
 console.log(`${cases.length}개 중 다름 ${bad}개, 160 이상 가능성 최대 차이 ${maxP.toExponential(2)}`);
-process.exit(bad ? 1 : 0);
+
+// 이전 검사 평균을 더한 화면 후보 (ldl-forecast-v0.3.1-candidate). 기대값: scripts/ldl_forecast_prior_expected.json
+const prior = JSON.parse(readFileSync("scripts/ldl_forecast_prior_expected.json", "utf8")).cases;
+let badPrior = 0;
+for (const c of prior) {
+  const rows = mod.forecastLdlPrior(c.in.age, c.in.stage, c.in.ldl, c.in.prior);
+  if (JSON.stringify(rows) !== JSON.stringify(c.rows)) {
+    badPrior++;
+    if (badPrior <= 5) console.log("다름(이전 검사 판):", c.in, rows, c.rows);
+  }
+}
+console.log(`이전 검사 판 ${prior.length}개 중 다름 ${badPrior}개`);
+process.exit(bad || badPrior ? 1 : 0);
