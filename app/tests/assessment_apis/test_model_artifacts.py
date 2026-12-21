@@ -41,7 +41,9 @@ def test_versions() -> None:
     assert unified["version"] == "unified-pct-v0.2-candidate"
     # 파일 이름은 v0.1이지만 안의 버전은 v0.1.1이다(범위 띠를 출발 LDL-C에 맞춘 판).
     assert forecast["version"] == "ldl-forecast-v0.1.1-candidate"
-    prior = json.loads((ROOT / "frontend/src/data/ldl_forecast_prior_candidate_v0.3.1.json").read_text(encoding="utf-8"))
+    prior = json.loads(
+        (ROOT / "frontend/src/data/ldl_forecast_prior_candidate_v0.3.1.json").read_text(encoding="utf-8")
+    )
     assert prior["version"] == "ldl-forecast-v0.3.1-candidate"
     assert prior["inputs"] == ["prior"]  # 검사 값만 입력. 체중·생활 기록은 넣지 않는다(DR-031)
 
