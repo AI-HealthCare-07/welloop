@@ -1,5 +1,7 @@
 import { useId } from "react";
 import { glassDailyCap } from "../logic/challenges";
+import { useApp } from "../state/AppState";
+import { isDemo } from "../state/views";
 import { BackBar } from "./Challenges";
 import { MarbleGame, useMarblePocket } from "./MarbleGame";
 
@@ -70,8 +72,11 @@ function JarSvg({ counts }: { counts: Record<MarbleKind, number> }) {
  * 구슬 왕 (예전 데모 디자인). 순위는 서로 수락한 친구 안에서, 무료 던지기로 동그라미 밖에 보낸 구슬 수
  * (주간: 월요일 0시, 월간: 1일 0시 한국 시간 초기화)로 정한다. 승리구슬·사용 가능 구슬 던지기는 빼고 센다 (설계서 6.6, #160·#175).
  * 친구·순위 기능이 아직 없어 "아직 없어요"만 보여 준다.
+ * TODO(데모 체크용, 나중에 지움): 시연(isDemo)에서만 예시 구슬 왕을 보여 준다. 서버·DB에는 구슬치기 기록이 없어 실제 순위가 아니다
  */
 function MarbleKing() {
+  const { live, auth } = useApp();
+  const demo = isDemo(live, auth.email);
   return (
     <div className="card king">
       <svg className="crown" viewBox="0 0 48 32" aria-hidden>
@@ -80,7 +85,7 @@ function MarbleKing() {
       </svg>
       <div>
         <div className="kkick">이번 주 구슬 왕</div>
-        <div className="kname">아직 없어요</div>
+        <div className="kname">{demo ? <>햇살님 <span className="kcount">밖으로 보낸 구슬 14개</span></> : "아직 없어요"}</div>
         <div className="kprize"><span>주간 1등 👑 구슬 왕</span><span>월간 1등 🏅 왕구슬·상장</span></div>
       </div>
     </div>
