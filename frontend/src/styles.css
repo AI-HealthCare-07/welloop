@@ -181,7 +181,7 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 .upload { display: block; cursor: pointer; text-align: left; }
 .hero { text-align: center; padding: 18px 0 10px; }
 .hero-logo { display: flex; justify-content: center; margin: 0 auto 12px; }
-.hero-logo .logo-mark { width: calc(72px * var(--ui-scale)); height: calc(72px * var(--ui-scale)); border-radius: 18px; box-shadow: 0 6px 18px rgba(74, 37, 88, .18); }
+.hero-logo .logo-mark { width: calc(72px * var(--ui-scale)); height: calc(72px * var(--ui-scale)); border-radius: 18px; box-shadow: 0 6px 18px rgba(171, 73, 88, .18); }
 .social { border: 0; border-radius: 12px; padding: 13px; font-weight: 700; }
 .social.kakao { background: #fee500; color: #191600; }
 .social.naver { background: #03c75a; color: #fff; }

@@ -1,7 +1,8 @@
-// WELLOOP 로고 (와이어프레임 브랜드 시안, 2026-12-21): 이어지는 고리(순환) 안의 하트, 연보라 바탕.
-// public/favicon.svg도 같은 그림이라 바꿀 때 함께 바꾼다.
-const BG = "#dcbce8";
-const RING = "#7a3a8c";
+// WELLOOP 로고 (와이어프레임 브랜드 시안, 2026-12-21): 이어지는 고리(순환) 안의 하트.
+// 색은 앱 기본 주색(styles.css --accent-soft 바탕·--accent 고리). 학교 테마(retro.css)는 바탕이 옅어 흰 하트가 안 보여서
+// 변수 대신 값을 고정한다. public/favicon.svg도 같은 값이라 바꿀 때 함께 바꾼다.
+const BG = "#f2c9d1";
+const RING = "#ab4958";
 
 export function LogoMark({ size = 28 }: { size?: number }) {
   return (
