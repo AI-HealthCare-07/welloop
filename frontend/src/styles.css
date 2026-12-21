@@ -25,6 +25,8 @@
      연한 색은 맑은 핑크 #f2c9d1: 흰색을 섞은 색(#f2e2e4·#e7ccd0)은 회색빛이 돌아 박스·아이콘 칸이 흐려 보여서 채도를 살림 (12-21) */
   --accent: #ab4958;
   --accent-soft: #f2c9d1;
+  /* 2026-12-21: 글이 들어가는 일반 안내 박스(.notice)는 핑크가 넓게 깔려 읽기 부담스러워서 배경과 같은 계열의 웜 베이지로 따로. 아이콘 칸·막대는 accent-soft 그대로 */
+  --notice-bg: #f4ece5;
   --sage: #4f7a5c;
   --board: #4d6b57;
   --board-frame: #a8754c;
@@ -60,7 +62,7 @@ h2 { font-size: var(--fs-base); margin: 0 0 10px; } /* 카드 제목: 본문(14~
 .sub { color: var(--muted); font-size: var(--fs-xs); margin: -6px 0 12px; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
-.notice { display: flex; gap: 8px; background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; font-size: var(--fs-xs); line-height: 1.5; margin-bottom: 8px; }
+.notice { display: flex; gap: 8px; background: var(--notice-bg); border-radius: 10px; padding: 10px 12px; font-size: var(--fs-xs); line-height: 1.5; margin-bottom: 8px; }
 .notice.warn { background: var(--warn-bg); color: var(--warn-ink); }
 /* 건강관리 안내의 주의 항목: 붉은색. 주황(warn)은 '주의 안내' 상자 등 시인성용으로 남긴다 (2026-12-17) */
 .notice.alert { background: #f4cfc2; color: #8a3a24; /* 일반 안내(accent-soft)보다 한 단계 진하게 (#230 리뷰) */ font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
