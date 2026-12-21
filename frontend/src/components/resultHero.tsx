@@ -42,7 +42,8 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
   const Title = embedded ? "h3" : "h2";
   return (
     <div className={embedded ? "hero-embedded" : "card"}>
-      <Title style={{ margin: "0 0 4px" }}>AI 예측 (교육용)</Title>
+      {/* 제목 크기는 "내 검사 결과"·"내 LDL 콜레스테롤, 검사일부터 3년"(lr-title)과 같게 (2026-12-21) */}
+      <Title className={embedded ? undefined : "lr-title"} style={{ margin: "0 0 4px" }}>AI 예측 (교육용)</Title>
       <p className="hero-say" aria-label={`검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 ${p.toFixed(1)}%`}>
         검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성{" "}
         <span className="hero-pct" aria-hidden="true"><b>{shown.toFixed(1)}</b>%</span>

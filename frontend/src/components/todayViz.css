@@ -91,8 +91,8 @@
 .hero-num span { font-size: var(--fs-lg); color: var(--muted); font-weight: 700; }
 .hero-say { font-size: var(--fs-base); line-height: 1.5; margin: 6px 0 4px; color: var(--ink); }
 /* 2026-12-21: 확률은 문장 끝에 조금 크고 굵게 (큰 숫자 따로 두지 않음). 색은 중립(SR-012) */
-.hero-pct { white-space: nowrap; font-size: var(--fs-lg); font-weight: 700; }
-.hero-pct b { font-size: calc(28px * var(--ui-scale)); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.hero-pct { white-space: nowrap; font-size: var(--fs-xl); font-weight: 700; } /* 숫자 40px: 눈에 잘 띄되 실측 LDL 숫자(46px)보다는 작게 */
+.hero-pct b { font-size: calc(40px * var(--ui-scale)); line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .hero-note { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 8px; }
 .hero-preview { position: relative; }
 .hero-preview .ldl-traj, .hero-preview .hero-pct { opacity: .7; }
