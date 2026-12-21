@@ -8,7 +8,7 @@ import act11Still from "../assets/videos/act11-loop-poster.jpg";
 import act12Still from "../assets/videos/act12-loop-poster.jpg";
 import act13Still from "../assets/videos/act13-loop-poster.jpg";
 
-// 잠금 화면 배경: 방법 영상(act1x.mp4) 앞 5초를 자막 없이 잘라 소리 없이 반복한다 (2026-12-21).
+// 잠금 화면 배경: 제목·자막 없는 배경 전용 원본(은지님, 12/21)을 360×640으로 줄여 소리 없이 반복한다.
 // 영상이 못 뜨면(저전력 모드·동작 줄이기·불러오기 실패) 뒤에 깐 멈춘 그림이 보인다
 const LOOP: Record<MotionCode, [string, string]> = { "ACT-11": [act11Loop, act11Still], "ACT-12": [act12Loop, act12Still], "ACT-13": [act13Loop, act13Still] };
 /** React는 muted를 HTML 속성으로 안 써서 아이폰 자동 재생이 막힐 수 있어 직접 켠다. 움직임 줄이기 설정이면 첫 장면에서 멈춰 둔다 */
