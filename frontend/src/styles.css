@@ -130,7 +130,8 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 10px; paddi
 .board h1 { margin: 0; color: #fff; }
 
 .bottom-nav {
-  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--app-w);
+  /* z-index: 칠판(retro.css .classroom, z 1~2)처럼 층을 가진 본문이 스크롤될 때 탭바를 덮지 않게. 일기 쓰기 버튼(5)보다 위, 창(.sheet-bg 10)보다 아래 */
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--app-w); z-index: 8;
   display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: 1px solid var(--line);
   padding: 6px 0 calc(8px + env(safe-area-inset-bottom, 0px));
   height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
