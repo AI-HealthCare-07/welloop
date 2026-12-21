@@ -419,10 +419,10 @@ export function AiNoticePage() {
       <button type="button" className="ck-back" onClick={() => goBack(nav)}>‹ 뒤로</button>
       <h1>AI 예측 안내</h1>
       <div className="card">
-        <p className="sub" style={{ margin: "0 0 6px" }}>오늘 화면의 교육용 AI 연구 계산과 LDL 흐름 그래프에 대한 안내예요.</p>
+        <p className="sub" style={{ margin: "0 0 6px" }}>오늘 화면의 AI 예측 (교육용)과 LDL 흐름 그래프에 대한 안내예요.</p>
         {/* MSG-018 항목 전부 (REQ-PRED-006, 2026-12-18 개정: 결과 카드 대신 여기에 모아 보여 준다) */}
         <section className="set-sec">
-          <h3>3년 가능성 숫자 (교육용 AI 연구 계산)</h3>
+          <h3>AI 예측 (교육용) · 3년 가능성 숫자</h3>
           {/* 오늘 화면 "계산에 사용된 정보"를 옮겨 왔다 (2026-12-18 멘토링). 내 값은 오늘 화면 "자세히 보기"의 "무엇이 계산값을 움직였나요?"에서 */}
           <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
             LDL 콜레스테롤 검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성을, 아래 세 가지 정보로 계산해요.

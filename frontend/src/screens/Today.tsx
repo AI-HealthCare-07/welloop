@@ -84,6 +84,15 @@ export default function Today() {
         <TodayHeader consent={assessment.consent_health_data} />
         {/* 2026-12-16 오늘 화면 정리: 가장 먼저 할 행동(오늘 챌린지)을 맨 위로. 맨 아래 버튼·추이 카드 버튼은 이것과 겹쳐 뺐다 */}
         <TodayPlan rate={weekRate} started={started} onGo={goChallenges} />
+        {/* 2026-12-18: 검진 결과 수정·추가는 챌린지 카드 밑에 따로 한 줄 버튼으로 (검사 결과 카드 사이에 끼어 어색하다는 의견, 시윤님).
+            1년에 한두 번 쓰는 버튼이라 꽉 찬 주황 버튼 대신, 주황 테두리·글자로 눈에 띄는 목록 줄 모양. 검사 결과가 없으면 "검사 결과를 넣어 보세요" 카드를 쓴다 */}
+        {hasLdl && (
+          <button type="button" className="card list-row edit-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav("/checkup")}>
+            <div className="ico" aria-hidden="true">🩺</div>
+            <div><div className="t">검진 결과 수정·추가</div><div className="d">결과지 사진·PDF 또는 직접 입력</div></div>
+            <span className="edit-row-go" aria-hidden="true">›</span>
+          </button>
+        )}
         {/* 2026-12-10 사용자 의견: 내 검사 결과를 맨 위에 크게, 같은 나이 그래프를 이 카드 안에 */}
         {hasLdl && (
           <LdlResultCard
@@ -96,7 +105,6 @@ export default function Today() {
             chart={heroOk && !showFuture ? <LdlTrajectory points={[{ age: ageAtExam!, ldl: c!.ldl! }]} /> : undefined}
             showWindow={profile.sex === "FEMALE" && (j?.branch === "B" || expired)}
             onReport={() => nav("/report")}
-            onEdit={() => nav("/checkup")}
           />
         )}
         {showFuture && (
@@ -106,7 +114,7 @@ export default function Today() {
             ldl={c!.ldl!}
           />
         )}
-        {/* 교육용 AI 연구 계산: 3년 그래프 바로 아래, 접힌 카드 하나 (2026-12-16 사용자 요청, #218 리뷰 1). LDL 추이 카드 안에 넣던 것(#178 4절)도 여기로.
+        {/* AI 예측 (교육용): 3년 그래프 바로 아래, 접힌 카드 하나 (2026-12-16 사용자 요청, #218 리뷰 1). LDL 추이 카드 안에 넣던 것(#178 4절)도 여기로.
             B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
         {showCalc
           ? riskHero(false)
@@ -218,7 +226,7 @@ function ResearchSection({ j, onCheckup, onReport, onSettings }: { j: UserJudgme
   const fixable = j.reasons.filter((r) => FIXABLE_REASONS.includes(r)).length;
   return (
     <details className="card fold">
-      <summary className="fold-sum"><h2 style={{ margin: 0 }}>교육용 AI 연구 계산 (3년)</h2>{fixable > 0 ? <span className="fold-hint warn">확인 필요 {fixable}</span> : <span className="fold-hint muted">이번엔 계산 안 해요</span>}</summary>
+      <summary className="fold-sum"><h2 style={{ margin: 0 }}>AI 예측 (교육용)</h2>{fixable > 0 ? <span className="fold-hint warn">확인 필요 {fixable}</span> : <span className="fold-hint muted">이번엔 계산 안 해요</span>}</summary>
       {/* 2026-12-10: 사유 글머리표 → 계산 조건 목록. 사유 문구는 그대로, 바꿀 수 있는 답은 바로 고치러 가기 */}
       <p className="sub" style={{ margin: "0 0 6px" }}>아래 조건이 모두 맞을 때만 계산해요.</p>
       <CalcChecklist

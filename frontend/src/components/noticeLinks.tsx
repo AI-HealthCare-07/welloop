@@ -29,7 +29,7 @@ export function NoticeLinks({ ai = true, basis = true, footer = false }: {
       <h2>안내</h2>
       {ai && (
         <button type="button" className="set-row" onClick={() => nav("/settings/ai-notice")}>
-          <span><b>AI 예측 안내</b><small>교육용 AI 연구 계산과 LDL 흐름 그래프</small></span><span aria-hidden="true">›</span>
+          <span><b>AI 예측 안내</b><small>AI 예측 (교육용)과 LDL 흐름 그래프</small></span><span aria-hidden="true">›</span>
         </button>
       )}
       {basis && (
