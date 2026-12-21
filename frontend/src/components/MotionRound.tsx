@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { createMotionCounter, MOTION_RULES, type MotionCode, type Vec3 } from "../logic/motionCounter";
 import "./motionRound.css";
+import act11Loop from "../assets/videos/act11-loop.mp4";
+import act12Loop from "../assets/videos/act12-loop.mp4";
+import act13Loop from "../assets/videos/act13-loop.mp4";
+
+// 잠금 화면 배경: 방법 영상(act1x.mp4) 앞 5초를 자막 없이 잘라 소리 없이 반복한다 (2026-12-21)
+const LOOP: Record<MotionCode, string> = { "ACT-11": act11Loop, "ACT-12": act12Loop, "ACT-13": act13Loop };
+/** React는 muted를 HTML 속성으로 안 써서 아이폰 자동 재생이 막힐 수 있어 직접 켠다. 움직임 줄이기 설정이면 첫 장면에서 멈춰 둔다 */
+function bgPlay(v: HTMLVideoElement | null) {
+  if (!v) return;
+  v.defaultMuted = v.muted = true;
+  if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) void v.play().catch(() => {});
+}
 
 // 집 운동 센서 게임 한 판 (챌린지 설계서 v0.3 5.2.2):
 // 제자리 걷기(ACT-11)·의자에 앉았다 일어나기(ACT-12)는 휴대폰을 바지 주머니에, 앉아서 팔 들기(ACT-13)는 손에 쥐고(한 손이나 두 손). 횟수는 소리로.
@@ -236,6 +248,7 @@ export function MotionRound({ code, roundSec, onFinish, onStop, onNoSensor }: Pr
   const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, "0");
   return (
     <div className="motion-lock" role="dialog" aria-label="운동 중 잠금 화면" onContextMenu={(e) => e.preventDefault()}>
+      <video className="motion-bg" src={LOOP[code]} muted loop playsInline preload="auto" aria-hidden tabIndex={-1} ref={bgPlay} />
       <span className="motion-pill">운동 중 · 화면이 눌려도 멈추지 않아요</span>
       <Prop code={code} reps={reps} />
       {playing ? (
