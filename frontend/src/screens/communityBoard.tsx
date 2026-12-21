@@ -347,8 +347,9 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
     <div className="sheet-bg center" onClick={onToggle}>
     <article className="sheet post-sheet diary" role="dialog" aria-modal="true" aria-labelledby={`post-${post.post_id}-head`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && onToggle()}>
       <div className="post-sheet-head">
-        {/* 창 제목: 쓴 사람 닉네임 (그래서 아래 쓴 시각 줄에 쓴 사람을 다시 적지 않는다) */}
-        <h2 id={`post-${post.post_id}-head`}><span className="sheet-name">{post.nickname ?? "탈퇴한 사용자"}</span>의 일기</h2>
+        {/* 창 제목: 쓴 사람 닉네임 (그래서 아래 쓴 시각 줄에 쓴 사람을 다시 적지 않는다).
+            지운 글은 서버가 닉네임을 null로 보내므로(services/community.py) 탈퇴한 사용자와 나눠 "삭제된 글"로 (#253 리뷰) */}
+        <h2 id={`post-${post.post_id}-head`}>{post.is_deleted ? "삭제된 글" : <><span className="sheet-name">{post.nickname ?? "탈퇴한 사용자"}</span>의 일기</>}</h2>
         <button className="post-back" autoFocus onClick={onToggle}>나가기</button>
       </div>
       <div className="diary-date">
