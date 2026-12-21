@@ -557,25 +557,10 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .pick-lines li.warn { color: var(--warn-ink); }
 .pick-lines li.strong { font-weight: 600; }
 
-/* 로그인 화면 첫머리 소개 (components/LoginIntro.tsx, 2026-12-21) */
-.intro { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 14px; margin-bottom: 16px; }
-.intro-persona { display: flex; gap: 12px; align-items: flex-start; background: var(--accent-soft); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
-.intro-avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 26px; }
-.intro-who { margin: 0 0 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
-.intro-quote { margin: 0; font-size: var(--fs-sm); line-height: 1.5; }
-.intro-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.intro-steps li { display: flex; gap: 10px; }
-.intro-steps b { font-size: var(--fs-base); }
-.intro-steps p { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.5; }
-.intro-no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: var(--fs-xs); font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
-.intro-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.intro-chips span { font-size: var(--fs-xs); background: var(--bg); border-radius: 99px; padding: 3px 10px; }
-.intro-bar { position: relative; height: 8px; margin: 10px 4px 2px; border-radius: 99px; background: linear-gradient(90deg, #f6e3e6, var(--accent-soft), var(--accent)); }
-.intro-mark { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); transform: translate(-50%, -50%); }
-.intro-graph { margin: 10px 0 14px 34px; }
-.intro-graph .card { margin: 0; }
-.intro-graph .lr-title { font-size: var(--fs-base); }
-.intro-graph .fu > .sub { display: none; } /* 그래프 안에 "예시 화면 · 실제 계산 아님"이 이미 있어 두 번 쓰지 않는다 */
-.intro-cta { width: 100%; margin-top: 16px; }
+/* 로그인 화면 첫머리 소개 (components/LoginIntro.tsx, 2026-12-21): 그림 한 장 + 가입 버튼 */
+.intro { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 16px; }
+.intro-who { margin: 0 0 8px; text-align: center; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
+.intro-art { display: block; width: 100%; height: auto; }
+.intro-cta { width: 100%; margin-top: 12px; }
 .intro-fine { margin: 8px 0 0; text-align: center; font-size: var(--fs-xs); color: var(--muted); }
 .intro-login { margin: 4px 0 8px; }
