@@ -19,6 +19,9 @@
   열(x) 위치로 구분하며, 참고치 열에 있으면 채택하지 않는다(결과 칸이 비고 참고치 '120/80'만 있는 경우 등).
   표의 열을 추정할 수 없으면(결과 열을 신뢰할 수 없으면) 혈압을 추출하지 않고 보류한다.
   머리글이 있으면 아래 열 항목과 같은 머리글 검증을 거치고, 라벨 행의 결과 열에 서로 다른 혈압 값이 둘 이상이면 보류한다.
+  혈압이 plain·layout 불일치여도 layout이 '미검출'(다른 값이 아님)이면 _bp_layout_rescue로 한 번 더 판정한다.
+  layout 라벨 행 ±1행에 같은 쌍이 유일하게 보이고, C4 구조·의미 근거 검증과 판정 칸 수치 기준 검사를 모두 통과해야 한다.
+  값 불일치·한쪽만 불일치는 지금처럼 두 항목 모두 보류한다.
 - 허리둘레·LDL-C·TG: 좌표 열(column) 결과와 plain 텍스트 결과가 같을 때만 채택한다. column 실패 시 plain을 쓰지 않는다.
   · 열은 대상 라벨이 있는 페이지·표 영역에서만 추정한다. 표 영역은 라벨 위 가장 가까운 머리글 줄부터 다음 머리글 줄 전까지,
     그리고 라벨 위아래 REGION_HALF_HEIGHT 안으로 제한한다.
@@ -914,6 +917,38 @@ def _bp_precheck(  # noqa: C901 — 조건 순서대로 나열(진단 전용)
 # ---------------------------------------------------------------- 혈압 구조 재판정 (2-1: C4 보류에만 적용)
 
 
+def _bp_structure_review(
+    reader: PdfReader, lines: list[list[Piece]], bp: tuple[str, str], *, with_criteria: bool = False
+) -> tuple[bool, frozenset[int] | None]:
+    """벡터 경계선 구조 재판정 결과와 (with_criteria일 때만) 판정 칸 수치 기준 숫자. 라벨 페이지 선은 한 번만 수집한다.
+
+    구조 판정 기준은 _bp_structure_accepts와 같다. 상한 초과·수집 예외는 (False, None)으로 보류한다(원래 예외는 버린다).
+    수치 기준은 layout 미검출 재판정(_bp_layout_rescue)에서만 요청하며(기존 C4 경로는 추출하지 않는다), 구조가 채택일 때만
+    추출한다. 추출 실패는 구조 판정과 분리해 None(확인 불가 → 재판정에서 보류)으로만 돌려준다.
+    """
+    pattern = LABEL_PATTERNS["blood_pressure"]
+    anchor = next((line for line in lines if re.search(pattern, _joined(line)[0])), None)
+    if anchor is None:
+        return False, None
+    page = anchor[0].page
+    try:
+        rules, filled, exceeded = _collect_page_rules(reader, page)
+        if exceeded:
+            return False, None
+        check = _bp_precheck(lines, rules, {page: filled}, bp)
+    except Exception:  # 수집·구조 분석 실패는 원래 예외를 버리고 보류(기존 판정 유지)
+        return False, None
+    evidence = (check.checkbox, check.judgment_term, check.qualifier, check.other_line)
+    accepted = check.code == _PrecheckCode.STRUCTURE_OK and all(v is True for v in evidence)
+    criteria: frozenset[int] | None = None
+    if with_criteria and accepted:
+        try:
+            criteria = _judgment_criteria(lines, rules, {page: filled})
+        except Exception:  # 기준값 추출 실패는 원래 예외를 버리고 '확인 불가'로 둔다(구조 판정 결과는 그대로)
+            criteria = None
+    return accepted, criteria
+
+
 def _bp_structure_accepts(reader: PdfReader, lines: list[list[Piece]], bp: tuple[str, str]) -> bool:
     """C4 보류(숫자 쌍이 공통 결과 열 밖)인 혈압을 벡터 경계선 구조로 다시 확인한다. True일 때만 채택한다.
 
@@ -921,20 +956,119 @@ def _bp_structure_accepts(reader: PdfReader, lines: list[list[Piece]], bp: tuple
     판정 칸 의미 근거 4개(체크박스·판정 용어·기준 수식어·다른 줄 객체)를 모두 충족해야 한다. 상한 초과(S10)·수집 예외·
     조건 하나라도 미충족이면 False(기존 C4 보류 유지). 단위(mmHg)는 조건이 아니다.
     """
-    pattern = LABEL_PATTERNS["blood_pressure"]
-    anchor = next((line for line in lines if re.search(pattern, _joined(line)[0])), None)
-    if anchor is None:
-        return False
-    page = anchor[0].page
-    try:
-        rules, filled, exceeded = _collect_page_rules(reader, page)
-        if exceeded:
-            return False
-        check = _bp_precheck(lines, rules, {page: filled}, bp)
-    except Exception:  # 수집·구조 분석 실패는 원래 예외를 버리고 보류(기존 판정 유지)
-        return False
-    evidence = (check.checkbox, check.judgment_term, check.qualifier, check.other_line)
-    return check.code == _PrecheckCode.STRUCTURE_OK and all(v is True for v in evidence)
+    return _bp_structure_review(reader, lines, bp)[0]
+
+
+# ---------------------------------------------------------------- 혈압 layout 미검출 재판정 (C2)
+# plain과 layout이 불일치(MODE_MISMATCH)하되 layout이 '다른 값'이 아니라 '미검출'인 경우에만 적용한다. 다중 줄 라벨 칸에서
+# 값이 라벨 첫 줄 높이에 있으면 layout이 행 단위로 다시 그리면서 값과 '(수축기/이완기)'가 다른 행으로 갈려 미검출된다.
+# layout은 값 추출원이 아니라 확인용으로만 쓴다(라벨 행 ±1행에서 같은 쌍이 유일하게 보여야 함). 값은 plain에서 가져오며,
+# 기존 C4 구조·의미 근거 검증과 판정 칸 수치 기준 검사를 모두 통과해야 채택한다. 하나라도 미충족이면 MODE_MISMATCH 유지.
+
+LAYOUT_BP_WINDOW_ROWS = 1  # layout 원문에서 라벨 행 위아래로 확인할 행 수
+_CRITERION_QUALIFIER = r"(?:미만|이상|이하|초과)"
+BP_LAYOUT_QUALIFIED = re.compile(rf"\s*(?:{BP_UNIT})?\s*(?:{_CRITERION_QUALIFIER}|~|–|-)")
+# 판정 칸 수치 기준: 숫자에 붙은 기준 표기만 센다. 숫자 없는 '이상'·'미만'(판정어·설명문)은 기준으로 보지 않는다.
+BP_CRITERION_PATTERNS = (
+    re.compile(
+        rf"(?<![\d.])(\d{{2,3}})\s*/\s*(\d{{2,3}})(?![\d.])\s*(?:{BP_UNIT})?\s*(?:{_CRITERION_QUALIFIER}|~|–|-)"
+    ),
+    re.compile(rf"(?<![\d.])(\d{{2,3}})(?![\d.])\s*(?:{BP_UNIT})?\s*{_CRITERION_QUALIFIER}"),
+    re.compile(r"[<>≤≥＜＞]\s*(\d{2,3})(?:\s*/\s*(\d{2,3}))?"),
+    re.compile(r"(?<![\d.])(\d{2,3})\s*[~–-]\s*(\d{2,3})(?![\d.])"),
+)
+
+
+class _RescueCode(StrEnum):
+    """layout 미검출 재판정 결과(진단·테스트용 내부 코드). 응답·hold_reasons에는 쓰지 않는다."""
+
+    ACCEPTED = "ACCEPTED"
+    NOT_ELIGIBLE = "NOT_ELIGIBLE"  # plain 두 값 추출·layout 두 값 미검출이 아님(값 불일치·부분 불일치 포함)
+    LAYOUT_LABEL = "LAYOUT_LABEL"  # layout 원문에서 혈압 라벨 행이 정확히 하나가 아님
+    LAYOUT_CANDIDATE = "LAYOUT_CANDIDATE"  # 라벨 행 ±1행의 수식어 없는 쌍이 하나가 아니거나 plain 쌍과 다름
+    ASSESS = "ASSESS"  # _bp_assess가 채택·C4가 아닌 사유로 보류
+    STRUCTURE = "STRUCTURE"  # 구조 조건 S1~S10·의미 근거 4개 미충족(수집 예외·상한 초과 포함)
+    NO_CRITERION = "NO_CRITERION"  # 판정 칸 수치 기준을 확인할 수 없음(비교 불가)
+    CRITERION_MATCH = "CRITERION_MATCH"  # 수축기·이완기 모두 판정 칸 기준 숫자(참고치 오배치 의심)
+
+
+def _layout_bp_window(layout_raw: str) -> tuple[tuple[str, str], ...] | None:
+    """layout 원문(정규화 전)에서 혈압 라벨 행 ±LAYOUT_BP_WINDOW_ROWS행, 라벨 오른쪽에 있는 수식어 없는 혈압 형태 쌍들.
+
+    라벨 행이 정확히 하나가 아니면 None. 라벨 행에서는 라벨 뒤, 다른 행에서는 라벨 시작 열 오른쪽만 본다.
+    """
+    rows = layout_raw.splitlines()
+    hits = [(i, m) for i, row in enumerate(rows) if (m := re.search(LABEL_PATTERNS["blood_pressure"], row))]
+    if len(hits) != 1:
+        return None
+    index, label = hits[0]
+    pairs = []
+    for j in range(index - LAYOUT_BP_WINDOW_ROWS, index + LAYOUT_BP_WINDOW_ROWS + 1):
+        if not 0 <= j < len(rows):
+            continue
+        start = label.end() if j == index else label.start()
+        for m in BP_PAIR.finditer(rows[j]):
+            if m.start() >= start and BP_LAYOUT_QUALIFIED.match(rows[j], m.end()) is None:
+                pairs.append((m.group(1), m.group(2)))
+    return tuple(pairs)
+
+
+def _judgment_criteria(lines: list[list[Piece]], rules: list[Rule], filled: dict[int, int]) -> frozenset[int] | None:
+    """구조로 확정한 결과 칸 오른쪽의 닫힌 판정 칸에서 읽은 수치 기준 숫자(정수). 판정 칸을 확정하지 못하면 None.
+
+    정수로 바꿔 두어 앞자리 0('080')·전각 숫자('８０') 표기와 관계없이 측정값과 같은 값으로 비교한다
+    (re의 \\d는 유니코드 십진 숫자를 받고 int()도 같은 범위를 받는다).
+    """
+    geometry = _row_geometry(lines, rules, filled)
+    label, xs, index = geometry.label, geometry.xs, geometry.cell_index
+    if geometry.base.status != _BpRowStatus.RESOLVED or label is None or index + 3 >= len(xs):
+        return None
+    band = [p for ln in lines for p in ln if p.page == label.page and geometry.bottom < p.y < geometry.top]
+    cell = [p for p in band if xs[index + 2] <= p.x < xs[index + 3]]
+    text = "\n".join(_joined(ln)[0] for ln in _group_lines(cell))
+    return frozenset(int(g) for rx in BP_CRITERION_PATTERNS for m in rx.finditer(text) for g in m.groups() if g)
+
+
+def _bp_layout_rescue(
+    plain: dict[str, ItemResult],
+    layout: dict[str, ItemResult],
+    plain_flat: str,
+    lines: list[list[Piece]],
+    reader: PdfReader,
+    layout_window: tuple[tuple[str, str], ...] | None,
+) -> _RescueCode:
+    """MODE_MISMATCH인 혈압을 layout 미검출 경우에 한해 다시 판정한다. ACCEPTED일 때만 plain 값을 채택한다.
+
+    조건(순서대로, 비용이 낮은 것부터):
+    1) plain은 수축기·이완기 모두 extracted, layout은 모두 not_found(다른 값을 읽었거나 한쪽만 다르면 제외)
+    2) layout 원문에서 라벨 행이 하나이고, 라벨 행 ±1행의 수식어 없는 혈압 형태 쌍이 정확히 하나이며 plain 쌍과 같다
+    3) _bp_assess가 채택 또는 C4(NOT_IN_RESULT_COLUMN)
+    4) 기존 구조 재판정(S1~S10·의미 근거 4개) 통과 — _bp_assess가 채택이어도 반드시 확인한다
+    5) 판정 칸에 수치 기준이 있고(없거나 확인 불가면 보류), 수축기·이완기가 모두 기준 숫자는 아니다
+       — 문자열이 아니라 정수(plain 판정값)로 비교한다('080'·'１２０' 같은 표기로 기준 일치 검사를 우회하지 못하게)
+    """
+    keys = ("pressure_systolic", "pressure_diastolic")
+    eligible = all(plain[k].status == ExtractionStatus.EXTRACTED for k in keys) and all(
+        layout[k].status == ExtractionStatus.NOT_FOUND for k in keys
+    )
+    bp = _bp_tokens(plain_flat)
+    if not eligible or bp is None:
+        return _RescueCode.NOT_ELIGIBLE
+    if layout_window is None:
+        return _RescueCode.LAYOUT_LABEL
+    if layout_window != (bp,):
+        return _RescueCode.LAYOUT_CANDIDATE
+    assessment = _bp_assess(lines, *bp)
+    if assessment.reason is not None and assessment.detail != _BpDetail.NOT_IN_RESULT_COLUMN:
+        return _RescueCode.ASSESS
+    accepted, criteria = _bp_structure_review(reader, lines, bp, with_criteria=True)
+    if not accepted:
+        return _RescueCode.STRUCTURE
+    if not criteria:
+        return _RescueCode.NO_CRITERION
+    if plain[keys[0]].value in criteria and plain[keys[1]].value in criteria:
+        return _RescueCode.CRITERION_MATCH
+    return _RescueCode.ACCEPTED
 
 
 def _mad(values: list[float]) -> float:
@@ -1120,11 +1254,14 @@ def _text_cross(
     plain_flat: str,
     lines: list[list[Piece]],
     reader: PdfReader | None = None,
+    layout_window: tuple[tuple[str, str], ...] | None = None,
 ) -> tuple[dict[str, ItemResult], dict[str, HoldReason]]:
     """검진일·혈압: plain과 layout이 같으면 채택. 혈압은 추가로 라벨 행의 결과 칸에 온전히 있어야 한다(_bp_assess).
 
     _bp_assess가 C4(NOT_IN_RESULT_COLUMN)일 때만 벡터 경계선 구조 재판정(_bp_structure_accepts)을 하고, 통과하면 채택한다.
     다른 보류 사유는 재판정하지 않는다.
+    혈압이 MODE_MISMATCH이면 layout 미검출 재판정(_bp_layout_rescue)이 ACCEPTED일 때만 plain 값을 채택한다.
+    두 경로는 서로 배타적이므로(일치·불일치) 라벨 페이지 선 수집은 문서당 최대 한 번이다.
     """
     items: dict[str, ItemResult] = {}
     holds: dict[str, HoldReason] = {}
@@ -1133,12 +1270,23 @@ def _text_cross(
             items[key] = plain[key]
         else:
             items[key], holds[key] = _HELD, HoldReason.MODE_MISMATCH
-    if holds.keys() & {"pressure_systolic", "pressure_diastolic"}:
-        # 혈압은 한 쌍이다: 한쪽만 불일치해도 다른 쪽이 좌표 판정 없이 채택되지 않도록 둘 다 보류한다
-        for key in ("pressure_systolic", "pressure_diastolic"):
-            items[key], holds[key] = _HELD, HoldReason.MODE_MISMATCH
+    bp_keys = ("pressure_systolic", "pressure_diastolic")
+    if holds.keys() & set(bp_keys):
+        # 혈압은 한 쌍이다: 한쪽만 불일치해도 다른 쪽이 좌표 판정 없이 채택되지 않도록 둘 다 보류한다.
+        # 예외는 layout 미검출 재판정(C2)을 통과한 경우뿐이며, 그때는 두 항목 모두 plain 값을 쓴다.
+        rescued = (
+            reader is not None
+            and _bp_layout_rescue(plain, layout, plain_flat, lines, reader, layout_window) == _RescueCode.ACCEPTED
+        )
+        for key in bp_keys:
+            holds.pop(key, None)
+            if rescued:
+                items[key] = plain[key]
+            else:
+                items[key], holds[key] = _HELD, HoldReason.MODE_MISMATCH
+        return items, holds
     bp = _bp_tokens(plain_flat)
-    if bp is not None and not holds.keys() & {"pressure_systolic", "pressure_diastolic"}:
+    if bp is not None:
         assessment = _bp_assess(lines, *bp)
         problem = assessment.reason
         if (
@@ -1148,7 +1296,7 @@ def _text_cross(
         ):
             problem = None
         if problem is not None:
-            for key in ("pressure_systolic", "pressure_diastolic"):
+            for key in bp_keys:
                 items[key], holds[key] = _HELD, problem
     return items, holds
 
@@ -1156,14 +1304,17 @@ def _text_cross(
 def map_document(reader: PdfReader) -> ParseResult:
     """열린(복호화된) 문서에서 6개 항목을 혼합 방식으로 판정한다."""
     plain_flat = _normalize("\n".join(p.extract_text(extraction_mode="plain") or "" for p in reader.pages))
-    layout_flat = _normalize("\n".join(p.extract_text(extraction_mode="layout") or "" for p in reader.pages))
+    layout_raw = "\n".join(p.extract_text(extraction_mode="layout") or "" for p in reader.pages)
+    layout_flat = _normalize(layout_raw)
+    layout_window = _layout_bp_window(layout_raw)  # 행 구조는 정규화 전 원문에서만 볼 수 있다
+    del layout_raw
     if not plain_flat and not layout_flat:
         raise CheckupPdfError(ParseErrorCode.NO_TEXT_LAYER)
     lines = _group_lines(_collect_pieces(reader))
     _check_single_checkup([plain_flat, layout_flat], lines)
 
     plain, layout = _text_items(plain_flat), _text_items(layout_flat)
-    items, holds = _text_cross(plain, layout, plain_flat, lines, reader)
+    items, holds = _text_cross(plain, layout, plain_flat, lines, reader, layout_window)
     plain_tokens = _column_item_tokens(plain_flat)
     for label_key, key in COLUMN_ITEMS.items():
         pattern = LABEL_PATTERNS[label_key]
@@ -1171,7 +1322,7 @@ def map_document(reader: PdfReader) -> ParseResult:
         items[key], reason = _cross_column(key, column, plain_tokens[key])
         if reason:
             holds[key] = reason
-    del plain_flat, layout_flat, lines, plain_tokens  # 원문·TG 수치는 이 함수 밖으로 나가지 않는다
+    del plain_flat, layout_flat, layout_window, lines, plain_tokens  # 원문·TG 수치는 이 함수 밖으로 나가지 않는다
     return ParseResult(items={k: items[k] for k in ITEMS}, hold_reasons=holds)
 
 
