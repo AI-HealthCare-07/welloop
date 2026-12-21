@@ -45,10 +45,10 @@ export function LoginIntro({ onSignup }: { onSignup: () => void }) {
 
         {/* 배경: 은은한 원 + 로고(열린 고리 + 하트)를 크게. 하트는 고리 가운데에 옅게 깔아 휴대폰 둘레로 보이게 한다 */}
         <circle cx="170" cy="190" r="162" fill="url(#intro-bg)" />
-        <path d={RING} fill="none" stroke={A} strokeWidth="12" strokeLinecap="round" opacity=".9" />
+        <path d={RING} fill="none" stroke={A} strokeWidth="20" strokeLinecap="round" opacity=".9" />
         <use href="#intro-heart" fill={A} opacity=".3" />
         {/* 고리를 따라 도는 점 (움직임 줄이기면 CSS로 숨김) */}
-        <circle className="intro-dot" r="6" fill="#fff" stroke={A} strokeWidth="3">
+        <circle className="intro-dot" r="7" fill="#fff" stroke={A} strokeWidth="3">
           {/* 켜진 말풍선 옆을 지나가게 맞춘다: 결과지(고리의 0.87) → 위 틈을 건너 → 내 자리(0.17) → 3년(0.27) → 챌린지(0.63) */}
           <animateMotion dur="6s" repeatCount="indefinite" path={RING} calcMode="linear"
             keyPoints="0.87;1;0;0.17;0.27;0.63;0.87" keyTimes="0;0.1;0.1001;0.25;0.5;0.75;1" />
