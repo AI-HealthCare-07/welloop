@@ -216,7 +216,7 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
           if (f) void pick(f);
         }} />
       </label>
-      <p className="photo-note" style={{ margin: "6px 0 0" }}>음식 이름만 찾고 사진은 저장하지 않아요. 칼로리·점수는 매기지 않아요.</p>
+      <p className="photo-note" style={{ margin: "6px 0 0" }}>음식 이름만 찾고, 웰루프는 사진을 저장하지 않아요. 칼로리·점수는 매기지 않아요.</p>
       {error && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>{error}</span></div>}
     </>
   );

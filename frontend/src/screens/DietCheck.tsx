@@ -116,7 +116,7 @@ export default function DietCheck() {
           <div className="notice"><span>ⓘ</span><span>사진 인식은 건강정보 동의 후 쓸 수 있어요. 아래 항목은 직접 체크할 수 있어요.</span></div>
         ) : !assessment.consent_image_processing ? (
           <>
-            <p className="photo-lead" style={{ margin: "0 0 4px" }}>밥상 사진 한 장이면 음식 이름을 찾아 드려요. 사진은 저장하지 않아요.</p>
+            <p className="photo-lead" style={{ margin: "0 0 4px" }}>밥상 사진 한 장이면 음식 이름을 찾아 드려요. 웰루프는 사진을 저장하지 않아요.</p>
             <FoodPhotoNoticeMore />
             <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={() => (live ? req.run(() => sv.setConsent("IMAGE_PROCESSING", true)) : update("consent_image_processing", true))}>사진 처리에 동의하기</button>
           </>
