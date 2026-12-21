@@ -68,7 +68,7 @@ export default function Today() {
     const showCalc = !!j && j.branch === "B" && PREDICTION_ENABLED && !j.predictionDisabled && !j.failed && j.result?.probability != null;
     // 검사일부터 3년 카드 (2026-12-11, 3년은 #178 권고안): 연구 계산 대상(B)이고 예측 모델 학습 범위 안일 때만. 그래프는 이 카드로 옮기고 검사 결과 카드는 같은 나이 점 100개로
     const showFuture = showCalc && heroOk && canForecast(ageAtExam, j!.stage, c!.ldl!);
-    // 지난 검사로 그려 본 예측 vs 이번 값 (2026-12-21): 지난 검사 중 가장 최근이면서 견줄 수 있는 것 하나.
+    // 지난 검사 값으로 다시 계산한 참고 범위와 이번 값 (2026-12-21): 지난 검사 중 가장 최근이면서 조건(간격 1~3년, 중성지방 400 미만 확인 등)에 맞는 것 하나.
     // 3년 그래프가 나오는 사용자(B 분기, DR-031 적용 범위)에게만 그 카드 안에 접어 보여 준다 (#261 명석님 리뷰).
     // 이번 값이 160 이상인 C 분기는 진료 상담 안내를 받는 분이라 "참고 범위를 벗어났어요"가 건강 판단처럼 읽힐 수 있어 뺀다.
     const pastCheck = showFuture && profile.birth_date

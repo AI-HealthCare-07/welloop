@@ -17,7 +17,7 @@ export function FutureCard({ age, stage, ldl, past, example = false, risk }: {
   age: number;
   stage: Stage;
   ldl: number;
-  /** 지난 검사로 그려 본 예측과 이번 값 비교 (2026-12-21). 있으면 카드 아래에 접힌 한 줄로 */
+  /** 지난 검사 값으로 다시 계산한 참고 범위와 이번 값 (2026-12-21). 있으면 카드 아래에 접힌 한 줄로 */
   past?: PastCheck | null;
   /** 입력 전 미리보기 */
   example?: boolean;

@@ -55,24 +55,29 @@ export type PastCheck = {
   actual: number; inside: boolean;
 };
 
-/** 지난 예측과 견줄 수 있는 검사 간격(년). 건강검진은 보통 1~2년 간격이라 열 달~3년 남짓을 받는다.
- *  1년보다 조금 짧은 간격은 학습 간격(1년~) 바로 밖이지만 1차식이라 그대로 계산한다 */
-export const PAST_CHECK_YEARS: [number, number] = [0.75, 3.25];
+/** 지난 검사 값으로 다시 계산할 수 있는 검사 간격(년). 화면 그래프와 같은 1~3년만 받는다(FORECAST_YEARS, DR-031).
+ *  모델 학습 쌍은 0.5~8년 간격이지만, 화면이 보여 주는 기간 밖은 쓰지 않는다 (#261 시윤님 리뷰 3).
+ *  해마다 받는 검진 날짜가 조금씩 어긋나므로 양 끝에 한 달 여유를 둔다(11~37개월). 여유가 없으면 정확히 1년 뒤 검사도 윤년 계산으로 빠진다 */
+const PAST_CHECK_SLACK = 1 / 12;
+export const PAST_CHECK_YEARS: [number, number] = [1 - PAST_CHECK_SLACK, FORECAST_YEARS + PAST_CHECK_SLACK];
 
 /**
- * "지난 검사 값으로 그려 본 예측"과 이번 검사 값 비교 (2026-12-21).
- * 새 검사를 넣었을 때, 지난 검사 시점의 값으로 같은 모델(ldl-forecast)을 돌려 이번 값이 참고 범위에 들어왔는지 보여 준다.
+ * 지난 검사 값으로 다시 계산한 참고 범위와 이번 검사 값 (2026-12-21).
+ * 새 검사를 넣었을 때, 지난 검사 시점의 값으로 같은 모델(ldl-forecast)을 지금 다시 계산해 이번 값과 나란히 보여 준다.
+ * - 그때 사용자에게 보여 준 예측이 아니다(저장된 예측은 없다). 그래서 "예측이 맞았는지 확인"이나 모델 정확도의 근거로 쓰지 않는다 (#261 시윤님 리뷰 2).
+ * - 지난 검사도 지금과 같은 적용 조건을 지켜야 한다: 중성지방 400 미만으로 확인된 검사만(모름·400 이상은 제외, 통합 모델 B 분기와 같은 정책).
  * - 모델을 다시 학습하거나 고치지 않는다(DR-024). 같은 계수로 지난 시점부터 다시 계산만 한다.
  * - 폐경 단계는 지난 검사 때 값을 모르므로 지금 단계를 쓴다. 단계에 따른 차이는 3 mg/dL 안이다(계수 기준).
  * - 학습 범위 밖(지난 검사 때 만 42~56세·LDL-C 25~159가 아님, 이번 검사 때 만 59세 초과, 간격이 범위 밖)이면 null.
  * @param prevAge 지난 검사 당시 만 나이, curAge 이번 검사 당시 만 나이
  */
 export function pastForecastCheck(
-  prev: { ldl: number | null; exam_date: string | null }, prevAge: number | null,
+  prev: { ldl: number | null; exam_date: string | null; tg_status?: string }, prevAge: number | null,
   cur: { ldl: number | null; exam_date: string | null }, curAge: number | null,
   stage: Stage | null,
 ): PastCheck | null {
   if (prev.ldl == null || cur.ldl == null || !prev.exam_date || !cur.exam_date || curAge == null) return null;
+  if (prev.tg_status !== "LT_400") return null;
   if (!canForecast(prevAge, stage, prev.ldl) || curAge > model.applicability.end_age_max) return null;
   const h = (Date.parse(cur.exam_date) - Date.parse(prev.exam_date)) / (365.25 * 86400000);
   if (!(h >= PAST_CHECK_YEARS[0] && h <= PAST_CHECK_YEARS[1])) return null;
