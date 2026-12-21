@@ -24,7 +24,8 @@ export const WHY_NOTICE =
  * AI 예측 (교육용) 카드 (계산 대상 B만). 2026-12-18 제목을 '교육용 AI 연구 계산 (3년)'에서 줄이고 '가능성 숫자' 꼬리표를 뺐다
  *   (3년·연구용은 숫자 밑 문장과 '연구용 참고값 · 진단 아님' 줄에 있어서, 시윤님 의견).
  * - LDL 추이 카드(futureCard)를 보여 줄 때는 그 카드 안에 embedded로 넣는다. 그래프와 숫자를 함께, 위험 숫자는 이것 하나 (#178 4절, #189).
- * - 추이 카드가 없을 때(학습 범위 밖 등)는 따로 카드로, 검사 결과·건강관리 안내 아래에 둔다 (2026-12-10 사용자 의견: 교육용 계산은 더 아래로).
+ * - 2026-12-21: 접지 않고 내 검사 결과 바로 아래에 펼쳐 보여 준다(#178 4절 "접지 않음"과도 맞음). 확률은 큰 숫자 따로가 아니라
+ *   "…할 가능성 2.6%"처럼 문장 끝에 붙여 읽히게 한다. "자세히 보기"(넣은 값·SHAP)만 접는다.
  */
 export function ResultHero({ probability, unstable, details, embedded = false }: {
   /** 0~1 */
@@ -38,14 +39,13 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
 }) {
   const p = probability * 100;
   const shown = useCountUp(p);
+  const Title = embedded ? "h3" : "h2";
   return (
-    // 2026-12-16 사용자 요청: 제목만 보이게 접는다(처음엔 접힘). 숫자와 '연구용 참고값 · 진단 아님'은 펼친 안에 늘 함께 있다.
-    // #178 4절 "접지 않음"과 다르므로 팀 확인 필요.
-    <details className={`${embedded ? "hero-embedded" : "card"} fold`}>
-      <summary className="fold-sum">{embedded ? <h3 style={{ margin: 0 }}>AI 예측 (교육용)</h3> : <h2 style={{ margin: 0 }}>AI 예측 (교육용)</h2>}</summary>
-      <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
-      <p className="hero-say">
-        검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
+    <div className={embedded ? "hero-embedded" : "card"}>
+      <Title style={{ margin: "0 0 4px" }}>AI 예측 (교육용)</Title>
+      <p className="hero-say" aria-label={`검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 ${p.toFixed(1)}%`}>
+        검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성{" "}
+        <span className="hero-pct" aria-hidden="true"><b>{shown.toFixed(1)}</b>%</span>
       </p>
       <p className="hero-note">연구용 참고값 · 진단 아님</p>
       {unstable && <p className="sub" style={{ margin: "-4px 0 8px" }}>⚠ 지금 폐경 단계에서는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</p>}
@@ -55,7 +55,7 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
           {details}
         </details>
       )}
-    </details>
+    </div>
   );
 }
 
@@ -71,8 +71,11 @@ export function ResultPreview({ onCheckup }: { onCheckup: () => void }) {
     <details className="card hero-preview fold">
       <summary className="fold-sum"><h2 style={{ margin: 0 }}>검사 결과를 넣으면 이렇게 보여 드려요</h2><span className="fold-hint">예시</span></summary>
       <p className="sub" style={{ margin: "0 0 8px" }}>건강검진 결과지의 LDL 콜레스테롤과 같은 검사의 중성지방(400 미만인지)이 있으면 돼요. 아래는 예시 화면이에요.</p>
-      <div className="hero-num" aria-label={`예시 ${(SAMPLE_P * 100).toFixed(1)}%`}><b>{(SAMPLE_P * 100).toFixed(1)}</b><span>% · 예시</span></div>
-      <p className="hero-say" style={{ fontSize: "var(--fs-sm)" }}>검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 (예시 값)</p>
+      {/* 2026-12-21: 실제 카드와 같은 모양(문장 끝 숫자)으로 */}
+      <p className="hero-say" style={{ fontSize: "var(--fs-sm)" }} aria-label={`예시: 검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성 ${(SAMPLE_P * 100).toFixed(1)}%`}>
+        검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성{" "}
+        <span className="hero-pct" aria-hidden="true"><b>{(SAMPLE_P * 100).toFixed(1)}</b>% · 예시</span>
+      </p>
       <p className="hero-note">연구용 참고값 · 진단 아님</p>
       <LdlTrajectory points={[{ age: SAMPLE.age, ldl: SAMPLE.ldl }]} forecast={SAMPLE_FC} example yearAxis span={[SAMPLE.age, SAMPLE.age + SAMPLE_FC.length]} />
       <button className="primary" style={{ width: "100%", marginTop: 10, fontSize: "var(--fs-base)", padding: "14px 0" }} onClick={onCheckup}>내 결과 보기 · 검진 결과 넣기</button>
