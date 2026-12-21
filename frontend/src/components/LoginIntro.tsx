@@ -9,15 +9,19 @@ const SOFT = "#f2c9d1"; // --accent-soft
 const INK = "#3a2a22";
 const MUTED = "#725f56";
 
-/** 휴대폰 옆에 뜬 말풍선 */
-function Chip({ x, y, w, children }: { x: number; y: number; w: number; children: ReactNode }) {
+/** 휴대폰 옆에 뜬 말풍선. step 순서(0~3)대로 1.5초씩 돌아가며 강조된다(styles.css .intro-chip, 움직임 줄이기면 멈춤) */
+function Chip({ x, y, w, step, children }: { x: number; y: number; w: number; step: number; children: ReactNode }) {
   return (
     <g transform={`translate(${x} ${y})`} filter="url(#intro-shadow)">
-      <rect width={w} height="30" rx="15" fill="#fff" />
-      <text x={w / 2} y="19.5" textAnchor="middle" fontSize="10.5" fontWeight="700" fill={INK}>{children}</text>
+      <g className="intro-chip" style={{ animationDelay: `${step * 1.5}s` }}>
+        <rect width={w} height="30" rx="15" fill="#fff" style={{ animationDelay: `${step * 1.5}s` }} />
+        <text x={w / 2} y="19.5" textAnchor="middle" fontSize="10.5" fontWeight="700" fill={INK} style={{ animationDelay: `${step * 1.5}s` }}>{children}</text>
+      </g>
     </g>
   );
 }
+
+const RING = "M212 46A150 150 0 1 1 128 46";
 
 export function LoginIntro({ onSignup }: { onSignup: () => void }) {
   return (
@@ -41,8 +45,14 @@ export function LoginIntro({ onSignup }: { onSignup: () => void }) {
 
         {/* 배경: 은은한 원 + 로고(열린 고리 + 하트)를 크게. 하트는 고리 가운데에 옅게 깔아 휴대폰 둘레로 보이게 한다 */}
         <circle cx="170" cy="190" r="162" fill="url(#intro-bg)" />
-        <path d="M212 46A150 150 0 1 1 128 46" fill="none" stroke={A} strokeWidth="12" strokeLinecap="round" opacity=".9" />
+        <path d={RING} fill="none" stroke={A} strokeWidth="12" strokeLinecap="round" opacity=".9" />
         <use href="#intro-heart" fill={A} opacity=".3" />
+        {/* 고리를 따라 도는 점 (움직임 줄이기면 CSS로 숨김) */}
+        <circle className="intro-dot" r="6" fill="#fff" stroke={A} strokeWidth="3">
+          {/* 켜진 말풍선 옆을 지나가게 맞춘다: 결과지(고리의 0.87) → 위 틈을 건너 → 내 자리(0.17) → 3년(0.27) → 챌린지(0.63) */}
+          <animateMotion dur="6s" repeatCount="indefinite" path={RING} calcMode="linear"
+            keyPoints="0.87;1;0;0.17;0.27;0.63;0.87" keyTimes="0;0.1;0.1001;0.25;0.5;0.75;1" />
+        </circle>
         <g transform="translate(0 30)">
 
         {/* 휴대폰 */}
@@ -91,10 +101,11 @@ export function LoginIntro({ onSignup }: { onSignup: () => void }) {
         <text x="200" y="280.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#fff">1분 ✓</text>
 
         {/* 기능 말풍선 */}
-        <Chip x={4} y={58} w={104}>📄 결과지 사진·PDF</Chip>
-        <Chip x={218} y={104} w={118}>👭 같은 나이 중 내 자리</Chip>
-        <Chip x={2} y={176} w={100}>📈 3년 흐름 보기</Chip>
-        <Chip x={226} y={256} w={110}>🔮 하루 1분 챌린지</Chip>
+        {/* 시계 방향으로 한 바퀴: 왼쪽 위 → 오른쪽 위 → 오른쪽 아래 → 왼쪽 아래 */}
+        <Chip x={4} y={58} w={104} step={0}>📄 결과지 사진·PDF</Chip>
+        <Chip x={218} y={104} w={118} step={1}>👭 같은 나이 중 내 자리</Chip>
+        <Chip x={236} y={182} w={100} step={2}>📈 3년 흐름 보기</Chip>
+        <Chip x={2} y={250} w={110} step={3}>🔮 하루 1분 챌린지</Chip>
         </g>
       </svg>
 
