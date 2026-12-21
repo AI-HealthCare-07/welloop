@@ -121,6 +121,17 @@ export function bpHoldLockText(reason: BpHoldReason): string {
     : "혈압이 안정될 때까지 몸을 움직이는 챌린지는 쉬어요";
 }
 
+/** 추천 이유. 서버 REASON_BY_CODE(app/services/challenge_rules.py)와 같은 문구를 코드별 표로 둔다 (#258 리뷰).
+ *  Record<Code, …>라 챌린지가 늘면 이유를 적기 전까지 타입 검사가 막아, 다른 운동의 문구가 잘못 붙지 않는다.
+ *  제자리 걷기만 유산소라 주 150분에 들어가고, 의자·팔 들기는 근력 운동이라 일수로 센다 (설계서 v0.3 5.2, 12.7) */
+const REASON_BY_CODE: Record<Code, string> = {
+  "DIT-10": "식습관이 LDL 관리의 기본이라 먼저 권해요",
+  "SMK-10": "흡연 중이라 금연을 함께 권해요",
+  "ACT-11": "권장 운동량(주 150분)을 조금씩 채워요",
+  "ACT-12": "근력 운동은 차차 주 2일 이상으로 늘려요",
+  "ACT-13": "앉아서 할 수 있는 가벼운 운동이에요",
+};
+
 export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): ChallengeView[] {
   const allowed = allowedByRestriction[a.exercise_restriction];
   const noExercise = allowed.length === 0;
@@ -137,10 +148,10 @@ export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): Chall
   const views: ChallengeView[] = [];
   for (const c of challenges) {
     if (c.code === "DIT-10") {
-      views.push({ ...c, reason: "식습관이 LDL 관리의 기본이라 먼저 권해요", recommended: true, preselect: true, locked: null });
+      views.push({ ...c, reason: REASON_BY_CODE[c.code], recommended: true, preselect: true, locked: null });
     } else if (c.code === "SMK-10") {
       if (!a.smoking) continue; // 흡연자에게만 보임. 금연 의향은 시작 화면에서 묻는다 (설계서 v0.3 4.1 ②, 5.3)
-      views.push({ ...c, reason: "흡연 중이라 금연을 함께 권해요", recommended: true, preselect: false, locked: null });
+      views.push({ ...c, reason: REASON_BY_CODE[c.code], recommended: true, preselect: false, locked: null });
     } else {
       let locked: string | null = null;
       let lockKind: ChallengeView["lockKind"];
@@ -152,8 +163,7 @@ export function recommend(a: Assessment, p: Profile, logs?: PracticeLogs): Chall
       }
       views.push({
         ...c,
-        // 제자리 걷기만 유산소라 주 150분에 들어간다. 의자·팔 들기는 근력 운동이라 일수로 센다 (설계서 v0.3 5.2, 12.7)
-        reason: locked ? null : c.code === "ACT-11" ? "권장 운동량(주 150분)을 조금씩 채워요" : c.code === "ACT-12" ? "근력 운동은 차차 주 2일 이상으로 늘려요" : "앉아서 할 수 있는 가벼운 운동이에요",
+        reason: locked ? null : REASON_BY_CODE[c.code],
         recommended: !locked && suggested.includes(c.code),
         preselect: false,
         locked,
