@@ -145,7 +145,7 @@
 .fu-risk { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
 .fu-risk h3 { font-size: var(--fs-md); color: var(--ink); }
 
-/* 교육용 AI 연구 계산 접기 (2026-12-16) */
+/* AI 예측 (교육용) 카드 접기 (2026-12-16) */
 /* 119 카드처럼 왼쪽 ▶ (#218 리뷰 5). 제목 옆 힌트는 접힌 채로도 뭐가 들었는지 보이게 (리뷰 1·4). 글자는 em이라 글자 크기 단계를 따라간다 */
 .fold > .fold-sum { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 32px; }
 .fold > .fold-sum::-webkit-details-marker { display: none; }
