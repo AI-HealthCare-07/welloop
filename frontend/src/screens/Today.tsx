@@ -19,7 +19,6 @@ import { LdlTrajectory } from "../components/ldlTrajectory";
 import { FutureCard } from "../components/futureCard";
 import { NoticeLinks } from "../components/noticeLinks";
 import { canForecast, pastForecastCheck } from "../logic/ldlForecast";
-import { ForecastCheckCard } from "../components/forecastCheck";
 import { overallWeekRate } from "../logic/notiStreak";
 import { todayKey, weekKeys } from "../logic/dates";
 
@@ -70,11 +69,11 @@ export default function Today() {
     // 검사일부터 3년 카드 (2026-12-11, 3년은 #178 권고안): 연구 계산 대상(B)이고 예측 모델 학습 범위 안일 때만. 그래프는 이 카드로 옮기고 검사 결과 카드는 같은 나이 점 100개로
     const showFuture = showCalc && heroOk && canForecast(ageAtExam, j!.stage, c!.ldl!);
     // 지난 검사로 그려 본 예측 vs 이번 값 (2026-12-21): 지난 검사 중 가장 최근이면서 견줄 수 있는 것 하나.
-    // 여성·건강정보 동의·폐경 단계 판정됨·콜레스테롤 약 복용 아님일 때만 (약을 쓰면 값이 약 때문에 달라져 견줄 수 없다, 모델 제외 조건).
-    // 이번 값이 160 이상이라 3년 그래프가 안 나오는 사람에게도 보인다 (지난 값이 학습 범위 안이면).
-    const pastCheck = hasLdl && female && PREDICTION_ENABLED && j?.stage && assessment.lipid_med !== "YES" && profile.birth_date
+    // 3년 그래프가 나오는 사용자(B 분기, DR-031 적용 범위)에게만 그 카드 안에 접어 보여 준다 (#261 명석님 리뷰).
+    // 이번 값이 160 이상인 C 분기는 진료 상담 안내를 받는 분이라 "참고 범위를 벗어났어요"가 건강 판단처럼 읽힐 수 있어 뺀다.
+    const pastCheck = showFuture && profile.birth_date
       ? (assessment.checkup_history ?? [])
-          .map((h) => pastForecastCheck(h, h.exam_date ? ageOn(profile.birth_date!, fromKey(h.exam_date)) : null, c!, ageAtExam, j.stage))
+          .map((h) => pastForecastCheck(h, h.exam_date ? ageOn(profile.birth_date!, fromKey(h.exam_date)) : null, c!, ageAtExam, j!.stage))
           .find((r) => r != null) ?? null
       : null;
     // 3년 확률 카드 (unified-pct-v0.2-candidate). 화면의 위험 숫자는 이것 하나다 (#178 병행 규칙 1).
@@ -121,9 +120,9 @@ export default function Today() {
             age={ageAtExam!}
             stage={j!.stage}
             ldl={c!.ldl!}
+            past={pastCheck}
           />
         )}
-        {pastCheck && <ForecastCheckCard check={pastCheck} />}
         {/* AI 예측 (교육용): 3년 그래프 바로 아래, 접힌 카드 하나 (2026-12-16 사용자 요청, #218 리뷰 1). LDL 추이 카드 안에 넣던 것(#178 4절)도 여기로.
             B는 큰 숫자 카드, C·실패는 기존 조건 목록 */}
         {showCalc

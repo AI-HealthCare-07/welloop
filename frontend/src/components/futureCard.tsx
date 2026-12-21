@@ -9,13 +9,16 @@
 import type { ReactNode } from "react";
 import { LdlTrajectory } from "./ldlTrajectory";
 import type { Stage } from "../logic/demoPredict";
-import { forecastLdl } from "../logic/ldlForecast";
+import { forecastLdl, type PastCheck } from "../logic/ldlForecast";
+import { ForecastCheckFold } from "./forecastCheck";
 
-export function FutureCard({ age, stage, ldl, example = false, risk }: {
+export function FutureCard({ age, stage, ldl, past, example = false, risk }: {
   /** LDL-C 검사 당시 만 나이 */
   age: number;
   stage: Stage;
   ldl: number;
+  /** 지난 검사로 그려 본 예측과 이번 값 비교 (2026-12-21). 있으면 카드 아래에 접힌 한 줄로 */
+  past?: PastCheck | null;
   /** 입력 전 미리보기 */
   example?: boolean;
   /** 3년 확률 카드 (ResultHero embedded). 화면의 위험 숫자는 이것 하나 */
@@ -49,6 +52,7 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
         </div>
       </div>
 
+      {past && <div className="fu-past"><ForecastCheckFold check={past} /></div>}
       {risk && <div className="fu-risk">{risk}</div>}
     </div>
   );

@@ -179,6 +179,9 @@
 .edit-row-go { margin-left: auto; font-size: 26px; font-weight: 700; color: var(--accent); }
 
 /* 지난 검사로 그려 본 예측 vs 이번 검사 값 (2026-12-21). 색은 3년 그래프와 같게, 값·범위 안팎에 따라 바꾸지 않는다(SR-012) */
+/* 3년 그래프 카드 안에 접힌 한 줄로 (#261 리뷰). 확률 카드(fu-risk)와 같은 점선 구분 */
+.fu-past { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.fu-past .fold-sum { font-size: var(--fs-md); color: var(--ink); }
 .fc-bar { position: relative; height: 74px; margin: 10px 18px 2px; }
 .fc-bar-track { position: absolute; top: 34px; left: -12px; right: -12px; height: 10px; border-radius: 5px; background: var(--line); }
 .fc-bar-band { position: absolute; top: 30px; height: 18px; border-radius: 9px; background: linear-gradient(#5aa0ef88, #257de033); border: 1px solid #257de055; box-sizing: border-box; }
