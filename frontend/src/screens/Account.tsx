@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented, TopBar } from "../components/ui";
 import { LoginIntro } from "../components/LoginIntro";
+import { LogoMark, Wordmark } from "../components/Logo";
 import { FONT_SCALES, loadFontScale, saveFontScale } from "../logic/fontScale";
 import { NicknameSetting } from "./communityBoard";
 import { notiIcon } from "../logic/notiRules";
@@ -80,7 +81,10 @@ export function Login() {
     <div className="phone">
       <TopBar onBack={() => nav("/")} />
       <div className="content">
-        <div className="hero"><h1>로그인</h1></div>
+        <div className="hero">
+          <div className="login-logo"><LogoMark size={72} /><Wordmark /></div>
+          <h1>로그인</h1>
+        </div>
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (email && pw) done(email, "EMAIL"); }}>
           <label className="field">이메일<input type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="field" style={{ marginTop: 10 }}>비밀번호<PasswordInput autoComplete="current-password" value={pw} onChange={setPw} /></label>
