@@ -11,6 +11,20 @@ import { shrinkPhoto } from "../logic/shrinkPhoto";
 // - 칼로리·양·점수는 보여 주지 않는다. 사진은 서버에서도 바로 지우고, 화면의 미리보기도 확인·취소하면 지운다.
 // - 데모(서버 없음)에서는 예시 결과를 보여 준다.
 
+/** IN-008 음식 사진 외부 인식 고지 문안 (12/18 은지님 문안). 동의 버튼 위 "사진은 어디로 가나요?"와 설정에서 같은 글을 보여 준다.
+ *  2026-12-21: 화면에 긴 글이 그대로 깔려 읽는 데 지친다는 의견으로 기본은 접어 두고, 펼치면 전체 문안을 그대로 보여 준다 */
+export const FOOD_PHOTO_NOTICE =
+  "음식 사진을 올리면 위치 등 사진 정보를 지우고 작게 줄인 뒤, 미국의 외부 AI 서비스(OpenAI)로 보내 음식 이름만 찾아요. 웰루프는 사진을 저장하지 않고 바로 지워요. OpenAI는 이 사진을 학습에 쓰지 않고, 남용 감시를 위해 최대 30일 보관한 뒤 지워요. 동의하지 않아도 음식 이름을 직접 적어 기록할 수 있어요.";
+
+export function FoodPhotoNoticeMore({ label = "사진은 어디로 가나요?" }: { label?: string }) {
+  return (
+    <details style={{ marginTop: 6 }}>
+      <summary className="sub" style={{ cursor: "pointer", padding: "6px 0" }}>{label}</summary>
+      <p className="sub" style={{ lineHeight: 1.6, margin: "4px 0 0" }}>{FOOD_PHOTO_NOTICE}</p>
+    </details>
+  );
+}
+
 export const itemLabels: Record<string, string> = {
   "DIT-01": "기름진 고기 대신 살코기·생선·콩",
   "DIT-03": "잡곡밥·통곡물 한 끼",
@@ -202,7 +216,7 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
           if (f) void pick(f);
         }} />
       </label>
-      <p className="photo-note" style={{ margin: "6px 0 0" }}>사진은 위치 등 사진 정보를 지우고 작게 줄인 뒤 미국의 외부 AI 서비스(OpenAI)로 보내 음식 이름만 찾아요. 웰루프는 사진을 바로 지우고, OpenAI는 학습에 쓰지 않으며 남용 감시용으로 최대 30일 보관해요. 칼로리·점수는 매기지 않아요.</p>
+      <p className="photo-note" style={{ margin: "6px 0 0" }}>음식 이름만 찾고, 웰루프는 사진을 저장하지 않아요. 칼로리·점수는 매기지 않아요.</p>
       {error && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>{error}</span></div>}
     </>
   );
