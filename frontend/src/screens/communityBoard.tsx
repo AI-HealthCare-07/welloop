@@ -117,7 +117,8 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
   const pageNums = Array.from({ length: Math.min(5, pages) }, (_, i) => first + i);
   // 쪽을 넘기면 일기장 표지가 보이는 위치로 올린다
   const goPage = (n: number) => { setPage(n); document.querySelector(".diary-cover")?.scrollIntoView({ block: "start" }); };
-  const top = page > 1 ? [] : posts.filter((p) => p.like_count > 0 && !p.is_deleted).sort((a, b) => b.like_count - a.like_count).slice(0, 5);
+  // '내가 쓴 글'은 내 글만 불러오므로 순위 도장을 찍지 않는다 (전체 인기 글처럼 보이지 않게)
+  const top = page > 1 || sort === "mine" ? [] : posts.filter((p) => p.like_count > 0 && !p.is_deleted).sort((a, b) => b.like_count - a.like_count).slice(0, 5);
 
   // 앱 피드 배치: 다른 사람 글은 위, 글쓰기 칸은 아래(탭바 위)에 고정한다.
   return (
