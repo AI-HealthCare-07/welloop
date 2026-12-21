@@ -15,7 +15,7 @@ import Community from "./screens/Community";
 import Marbles from "./screens/Marbles";
 import MyHealth from "./screens/MyHealth";
 import DemoMode from "./screens/DemoMode";
-import { AiNoticePage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings } from "./screens/Account";
+import { AiNoticePage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings, Welcome } from "./screens/Account";
 import { CheckupInput, Report } from "./screens/Checkup";
 import { RequireActive, RestrictedRecords } from "./screens/Restricted";
 
@@ -57,7 +57,8 @@ function RecordsRoute() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Login />} />
+      <Route path="/" element={<Welcome />} />
+      <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Onboarding />} />
       <Route path="/oauth/callback" element={<OAuthCallback />} />
       <Route element={<RequireAuth><MainLayout /></RequireAuth>}>

@@ -112,7 +112,7 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
       </svg>
 
       <button className="primary intro-cta" onClick={onSignup}>무료로 가입하고 내 결과 보기</button>
-      {/* 휴대폰 화면에서 로그인 칸이 첫 화면 밖으로 밀려서, 가입한 사람이 바로 로그인 칸으로 갈 길 */}
+      {/* 가입한 사람이 로그인 화면(/login)으로 가는 길 */}
       <button type="button" className="link intro-to-login" onClick={onLogin}>이미 가입했어요 · 로그인 ›</button>
     </section>
   );

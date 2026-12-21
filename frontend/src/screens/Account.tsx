@@ -26,7 +26,28 @@ function setFlash(text: string) { try { sessionStorage.setItem(FLASH_KEY, text);
 function peekFlash(): string | null { try { return sessionStorage.getItem(FLASH_KEY); } catch { return null; } }
 function clearFlash() { try { sessionStorage.removeItem(FLASH_KEY); } catch { /* 무시 */ } }
 
-// 로그인 (REQ-AUTH). 프로토타입 모드는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
+// 첫 화면 (/): 소개 그림 + 가입 버튼. 로그인 칸은 /login으로 나눴다 (PR #269 리뷰: 휴대폰에서 로그인 칸이 첫 화면 밖으로 밀림)
+export function Welcome() {
+  const nav = useNavigate();
+  const [flash] = useState(peekFlash);
+  useEffect(() => { clearFlash(); }, []); // 한 번 보여 주고 지운다 (새로고침하면 사라짐)
+  return (
+    <div className="phone">
+      <TopBar />
+      <div className="content">
+        <div className="hero">
+          <h1>갱년기 건강, 오늘부터 조금씩</h1>
+          <p className="sub" style={{ margin: 0 }}>LDL 콜레스테롤 관리를 위한 생활습관 챌린지</p>
+        </div>
+        {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
+        <LoginIntro onSignup={() => nav("/signup")} onLogin={() => nav("/login")} />
+        <button className="link" style={{ width: "100%" }} onClick={() => nav("/demo")}>교육용 AI 예측 시연 보기 ›</button>
+      </div>
+    </div>
+  );
+}
+
+// 로그인 (REQ-AUTH, /login). 프로토타입 모드는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
 // 서버 모드: 이메일은 /auth/login, 소셜은 /auth/oauth/{provider}/start → 카카오·네이버 → /oauth/callback.
 export function Login() {
   const nav = useNavigate();
@@ -34,8 +55,6 @@ export function Login() {
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
-  const [flash] = useState(peekFlash);
-  useEffect(() => { clearFlash(); }, []); // 한 번 보여 주고 지운다 (새로고침하면 사라짐)
   const req = useAsync();
 
   const done = (e: string, provider: Parameters<typeof login>[1]) => {
@@ -59,17 +78,11 @@ export function Login() {
 
   return (
     <div className="phone">
-      <TopBar />
+      <TopBar onBack={() => nav("/")} />
       <div className="content">
-        <div className="hero">
-          <h1>갱년기 건강, 오늘부터 조금씩</h1>
-          <p className="sub" style={{ margin: 0 }}>LDL 콜레스테롤 관리를 위한 생활습관 챌린지</p>
-        </div>
-        {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
-        <LoginIntro onSignup={() => nav("/signup")} onLogin={() => document.getElementById("login-email")?.focus()} />
-        <h2 className="intro-login">이미 가입했어요</h2>
+        <div className="hero"><h1>로그인</h1></div>
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (email && pw) done(email, "EMAIL"); }}>
-          <label className="field">이메일<input id="login-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="field">이메일<input type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="field" style={{ marginTop: 10 }}>비밀번호<PasswordInput autoComplete="current-password" value={pw} onChange={setPw} /></label>
           <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!email || !pw || req.busy}>로그인</button>
           <ApiNotice error={req.error} />
@@ -88,7 +101,6 @@ export function Login() {
           <button className="social naver" disabled={req.busy} onClick={() => done("naver-user@example.com", "NAVER")}>네이버로 계속하기</button>
         </div>
         <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요.{live ? "" : " 지금은 프로토타입이라 어떤 값을 넣어도 가짜로 로그인돼요."}</p>
-        <button className="link" style={{ width: "100%" }} onClick={() => nav("/demo")}>교육용 AI 예측 시연 보기 ›</button>
       </div>
     </div>
   );
@@ -126,7 +138,7 @@ export function OAuthCallback() {
           <div className="card">
             <h2>로그인하지 못했어요</h2>
             <p className="sub">{error}</p>
-            <button className="primary" style={{ width: "100%" }} onClick={() => nav("/", { replace: true })}>로그인 화면으로</button>
+            <button className="primary" style={{ width: "100%" }} onClick={() => nav("/login", { replace: true })}>로그인 화면으로</button>
           </div>
         ) : (
           <div className="card" role="status"><p className="sub" style={{ margin: 0 }}>로그인하는 중이에요…</p></div>
