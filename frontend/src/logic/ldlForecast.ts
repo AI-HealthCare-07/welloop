@@ -26,17 +26,59 @@ export function canForecast(age: number | null, stage: Stage | null, ldl: number
 
 /** 1~years년 뒤 예측(반올림 전 값). 끝 나이는 학습 범위(만 59세)까지만. */
 function raw(age: number, stage: Stage, ldl: number, years: number) {
-  const st = STAGES.map((s) => (stage === s ? 1 : 0));
   const [y0, y1] = model.applicability.years;
   const out: { age: number; mid: number; lo: number; hi: number }[] = [];
   for (let h = y0; h <= Math.min(y1, years); h++) {
     if (age + h > model.applicability.end_age_max) break;
-    const x = [ldl, age, h, ...st, ldl * h, age * h, ...st.map((s) => s * h)];
-    const mid = model.intercept + model.coef.reduce((acc, c, i) => acc + c * x[i], 0);
-    const { lo, hi } = model.band_plane;
-    out.push({ age: age + h, mid, lo: mid + lo.intercept + lo.slope_h * h + lo.slope_ldl * ldl, hi: mid + hi.intercept + hi.slope_h * h + hi.slope_ldl * ldl });
+    out.push({ age: age + h, ...at(age, stage, ldl, h) });
   }
   return out;
+}
+
+/** h년 뒤 한 시점의 예측(반올림 전). h는 소수도 된다(모델이 경과 연수의 1차식이라 사이 값을 그대로 계산) */
+function at(age: number, stage: Stage, ldl: number, h: number) {
+  const st = STAGES.map((s) => (stage === s ? 1 : 0));
+  const x = [ldl, age, h, ...st, ldl * h, age * h, ...st.map((s) => s * h)];
+  const mid = model.intercept + model.coef.reduce((acc, c, i) => acc + c * x[i], 0);
+  const { lo, hi } = model.band_plane;
+  return { mid, lo: mid + lo.intercept + lo.slope_h * h + lo.slope_ldl * ldl, hi: mid + hi.intercept + hi.slope_h * h + hi.slope_ldl * ldl };
+}
+
+export type PastCheck = {
+  /** 지난 검사일·값 */
+  prevDate: string; prevLdl: number;
+  /** 지난 검사부터 이번 검사까지 지난 해 (소수 1자리) */
+  years: number;
+  /** 지난 검사 값으로 그려 본 이번 시점의 평균 흐름·참고 범위 (반올림) */
+  mid: number; lo: number; hi: number;
+  /** 이번 검사 값과, 그 값이 참고 범위 안인지 */
+  actual: number; inside: boolean;
+};
+
+/** 지난 예측과 견줄 수 있는 검사 간격(년). 건강검진은 보통 1~2년 간격이라 열 달~3년 남짓을 받는다.
+ *  1년보다 조금 짧은 간격은 학습 간격(1년~) 바로 밖이지만 1차식이라 그대로 계산한다 */
+export const PAST_CHECK_YEARS: [number, number] = [0.75, 3.25];
+
+/**
+ * "지난 검사 값으로 그려 본 예측"과 이번 검사 값 비교 (2026-12-21).
+ * 새 검사를 넣었을 때, 지난 검사 시점의 값으로 같은 모델(ldl-forecast)을 돌려 이번 값이 참고 범위에 들어왔는지 보여 준다.
+ * - 모델을 다시 학습하거나 고치지 않는다(DR-024). 같은 계수로 지난 시점부터 다시 계산만 한다.
+ * - 폐경 단계는 지난 검사 때 값을 모르므로 지금 단계를 쓴다. 단계에 따른 차이는 3 mg/dL 안이다(계수 기준).
+ * - 학습 범위 밖(지난 검사 때 만 42~56세·LDL-C 25~159가 아님, 이번 검사 때 만 59세 초과, 간격이 범위 밖)이면 null.
+ * @param prevAge 지난 검사 당시 만 나이, curAge 이번 검사 당시 만 나이
+ */
+export function pastForecastCheck(
+  prev: { ldl: number | null; exam_date: string | null }, prevAge: number | null,
+  cur: { ldl: number | null; exam_date: string | null }, curAge: number | null,
+  stage: Stage | null,
+): PastCheck | null {
+  if (prev.ldl == null || cur.ldl == null || !prev.exam_date || !cur.exam_date || curAge == null) return null;
+  if (!canForecast(prevAge, stage, prev.ldl) || curAge > model.applicability.end_age_max) return null;
+  const h = (Date.parse(cur.exam_date) - Date.parse(prev.exam_date)) / (365.25 * 86400000);
+  if (!(h >= PAST_CHECK_YEARS[0] && h <= PAST_CHECK_YEARS[1])) return null;
+  const r = at(prevAge!, stage!, prev.ldl, h);
+  const lo = Math.round(r.lo), hi = Math.round(r.hi);
+  return { prevDate: prev.exam_date, prevLdl: prev.ldl, years: Math.round(h * 10) / 10, mid: Math.round(r.mid), lo, hi, actual: cur.ldl, inside: cur.ldl >= lo && cur.ldl <= hi };
 }
 
 /** 화면용 예측 곡선. 파이썬 forecast()와 같은 반올림 값 */
