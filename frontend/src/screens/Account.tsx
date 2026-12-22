@@ -108,7 +108,7 @@ export function Login() {
           <button className="social kakao" disabled={req.busy} onClick={() => done("kakao-user@example.com", "KAKAO")}>카카오로 계속하기</button>
           <button className="social naver" disabled={req.busy} onClick={() => done("naver-user@example.com", "NAVER")}>네이버로 계속하기</button>
         </div>
-        <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요.{live ? "" : " 지금은 프로토타입이라 어떤 값을 넣어도 가짜로 로그인돼요."}</p>
+        <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요.</p>
         {/* 로그인 전에 시연을 보는 길. 첫 화면(/)에서 옮겼다 (2026-12-22) */}
         <button className="link" style={{ width: "100%" }} onClick={() => nav("/demo")}>교육용 AI 예측 시연 보기 ›</button>
       </div>
