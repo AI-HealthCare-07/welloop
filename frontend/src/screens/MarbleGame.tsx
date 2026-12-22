@@ -338,7 +338,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
   const collected = KINDS.reduce((s, k) => s + counts[k], 0);
   const cell = (label: string, value: string | number, on = false) => (
     <div style={{ background: "var(--card, #fff8ec)", borderRadius: 12, padding: "6px 10px", boxShadow: on ? "inset 0 0 0 3px #2a7de1" : undefined }}>
-      <span className="sub" style={{ display: "block", fontSize: "var(--fs-xs)" }}>{label}</span>
+      <span className="sub" style={{ display: "block", margin: 0, wordBreak: "keep-all" }}>{label}</span>
       <b style={{ fontSize: "var(--fs-xl)" }}>{value}</b>
     </div>
   );

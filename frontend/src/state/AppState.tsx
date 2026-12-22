@@ -45,6 +45,8 @@ export interface ServerState {
   checkupItems: CheckupItem[];
   determination: Determination | null;
   recommendations: Recommendations | null;
+  /** 추천 조회가 404(마친 초기 평가 없음)였는지. 연결 실패로 못 받은 것과 구분한다 */
+  needsAssessment: boolean;
   active: ActiveList | null;
   marbles: Marbles | null;
   gamification: GamificationSummary | null;
@@ -165,7 +167,7 @@ const initial = (): Persisted => ({
 });
 
 const emptyServer = (booting = false): ServerState => ({
-  booting, user: null, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null,
+  booting, user: null, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null, needsAssessment: false,
   active: null, marbles: null, gamification: null, transition: null, notifications: null, ntfSettings: [], hold: null, consentStatus: "ok", holdStatus: "ok", dashboard: null,
   restrictedMsg: null,
 });
@@ -262,6 +264,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     );
     // 건강정보 목록은 서버에서 동의가 확인될 때만 새로 받는다 (마지막 확인 상태를 새 이용 권한으로 쓰지 않는다)
     const health = cd.fetchHealthData;
+    let needsAssessment = false;
     const [questionnaire, checkups, determination, bp, hl, sleep, holdRes, rec, active, marbles, gamification, transition, notifications, settings] = await Promise.all([
       health ? opt(asmtApi.getLatestQuestionnaire()) : null,
       health ? opt(asmtApi.listCheckups()) : null,
@@ -272,7 +275,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       health ? opt(logApi.listSleepLogs()) : null,
       // 안전 제한은 본인 것만 돌려주는 서버 값을 따른다. 철회가 확인된 경우만 건너뛴다(서버가 경보까지 파기)
       cd.fetchHold ? logApi.getHold().then((value) => ({ ok: true as const, value }), () => ({ ok: false as const })) : null,
-      health ? opt(chApi.getRecommendations()) : null,
+      health ? opt(chApi.getRecommendations().catch((e) => { needsAssessment = e instanceof ApiError && e.status === 404; throw e; })) : null,
       opt(chApi.getActive()),
       opt(chApi.getMarbles()),
       opt(chApi.getGamification()),
@@ -339,6 +342,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         checkupItems: keepHealth ? x.checkupItems : checkups?.items ?? [],
         determination: keepHealth ? x.determination : determination,
         recommendations: keepHealth ? x.recommendations : rec,
+        needsAssessment: keepHealth ? x.needsAssessment : needsAssessment,
         active, marbles, gamification, transition, notifications, ntfSettings: settings?.items ?? [],
         hold: hd.hold, consentStatus: cd.status, holdStatus: hd.status,
       };
@@ -428,7 +432,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         knownConsent.current = uid != null ? { userId: uid, health: false } : null;
         knownHold.current = uid != null ? { userId: uid, hold: null, bpHold: null } : null;
         setS((cur) => ({ ...cur, assessment: emptyAssessment(), logs: emptyLogs(), selectedChallenges: [], jar: { moved: 0, balance: 0 } }));
-        setServer((x) => ({ ...x, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null, hold: null, dashboard: null }));
+        setServer((x) => ({ ...x, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null, needsAssessment: false, hold: null, dashboard: null }));
       }
       await hydrate();
     },

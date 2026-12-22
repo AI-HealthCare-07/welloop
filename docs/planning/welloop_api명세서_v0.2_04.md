@@ -607,7 +607,7 @@
 
 ### 36-1. 식단 일일 식사 확인(`DIT-01~06`) 체크 상태 임시 저장 · P1
 * **Method / Endpoint**: `PUT /api/v1/challenges/active/{user_challenge_id}/checklist-items`
-* **Description**: `DIT-10`(양은 도시락 · 가정통신문 + 일일 식사 확인 표) 화면에서 당일·전날의 확인 항목(`DIT-01~06`) 중 사용자가 눌러 선택한 `KEPT` 항목을 `challenge_log_items`에 저장한다. **결재란 「오늘 확인 마치기」(`36-2번`) 도장을 찍기 전에는 확인 전 상태(`checklist_closed_at == null`)로 두며, 식단 사진 AI 인식에서 넘어온 체크 제안(`was_suggested: true`)만으로 달성을 자동 확정하지 않는다(`REQ-FOOD-003`).**
+* **Description**: `DIT-10`(양은 도시락 · 가정통신문 + 일일 식사 확인 표) 화면에서 당일·전날의 확인 항목(`DIT-01~06`) 중 사용자가 눌러 선택한 `KEPT` 항목을 `challenge_log_items`에 저장한다. **결재란 「오늘 확인 마치기」(`36-2번`) 도장을 찍기 전에는 확인 전 상태(`checklist_closed_at == null`)로 두며, 식단 사진 AI 인식에서 넘어온 체크 제안(`was_suggested: true`)만으로 달성을 자동 확정하지 않는다(`REQ-FOOD-003`).** 주간 생선 횟수(`weekly_fish_count`)는 하루 달성률에 넣지 않는 값이라, 도장을 찍기 전이라도 `DIT-05`를 누른 날을 바로 센다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `user_challenge_id` (bigint)
