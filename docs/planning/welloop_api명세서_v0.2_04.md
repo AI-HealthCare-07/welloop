@@ -365,6 +365,11 @@
       "total_days": 40,
       "best_streak_days": 15,
       "today_is_done": true,
+      "started_on": "2026-12-08",
+      "recent_days": [
+        { "log_date": "2026-12-07", "is_done": true },
+        { "log_date": "2026-12-08", "is_done": true }
+      ],
       "show_quit_support": false,
       "is_physical": false,
       "verify_method": "BUTTON",
