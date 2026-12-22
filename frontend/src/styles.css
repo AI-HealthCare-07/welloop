@@ -568,13 +568,13 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .login-logo p { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--muted); }
 .intro-to-login { display: block; width: 100%; min-height: 44px; margin-top: 4px; font-size: var(--fs-sm); font-weight: 700; color: var(--accent); }
 
-/* 소개 그림 말풍선 3개가 1.5초씩 차례로 켜지고, 점이 고리를 돈다 (4.5초 한 바퀴) */
-.intro-chip { transform-box: fill-box; transform-origin: center; animation: intro-pop 4.5s infinite; }
-.intro-chip rect { animation: intro-lit-bg 4.5s infinite; }
-.intro-chip text { animation: intro-lit-tx 4.5s infinite; }
-@keyframes intro-pop { 0%, 33%, 100% { transform: scale(1); } 5%, 28% { transform: scale(1.08); } }
-@keyframes intro-lit-bg { 0%, 33%, 100% { fill: #fff; } 5%, 28% { fill: #ab4958; } }
-@keyframes intro-lit-tx { 0%, 33%, 100% { fill: #3a2a22; } 5%, 28% { fill: #fff; } }
+/* 소개 그림 말풍선 4개가 1.5초씩 차례로 켜지고, 점이 고리를 돈다 (6초 한 바퀴) */
+.intro-chip { transform-box: fill-box; transform-origin: center; animation: intro-pop 6s infinite; }
+.intro-chip rect { animation: intro-lit-bg 6s infinite; }
+.intro-chip text { animation: intro-lit-tx 6s infinite; }
+@keyframes intro-pop { 0%, 25%, 100% { transform: scale(1); } 4%, 21% { transform: scale(1.08); } }
+@keyframes intro-lit-bg { 0%, 25%, 100% { fill: #fff; } 4%, 21% { fill: #ab4958; } }
+@keyframes intro-lit-tx { 0%, 25%, 100% { fill: #3a2a22; } 4%, 21% { fill: #fff; } }
 @media (prefers-reduced-motion: reduce) {
   .intro-chip, .intro-chip rect, .intro-chip text { animation: none; }
   .intro-dot { display: none; }

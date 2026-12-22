@@ -1,5 +1,5 @@
 // 로그인 화면 첫머리: 앱 화면을 담은 휴대폰 그림 한 장 + 기능 말풍선 4개로 흐름을 보여 주고 가입으로 이끈다 (2026-12-21).
-// 검진 결과 확인 → 매일 1분 챌린지 → 3년 흐름(다음 검진까지). 뒤의 큰 고리는 로고(이어지는 고리)에서 왔다.
+// 검진 결과지 PDF → 검진 결과 확인 → 매일 챌린지(우리 반 교실) → 3년 흐름 주기. 휴대폰 화면엔 일기장(커뮤니티)도 보인다. 뒤의 큰 고리는 로고(이어지는 고리)에서 왔다.
 // PR #269 리뷰(12/22): 예측보다 생활습관 관리를 앞세운다. 예측 말풍선은 '3년 흐름' 하나만, 휴대폰 화면도 챌린지 카드를 가운데로.
 // 페르소나 숫자는 팀 공용 가상 인물(demoPredict PERSONAS "48세 · 이행기 초기", LDL 138, 같은 나이 75번째쯤)과 같고,
 // 그림은 예시라 실제 계산이 아니다. 3년 확률 숫자는 넣지 않는다(로그인 전 화면에서 진단처럼 읽히지 않게).
@@ -9,8 +9,11 @@ const A = "#ab4958"; // --accent
 const SOFT = "#f2c9d1"; // --accent-soft
 const INK = "#3a2a22";
 const MUTED = "#725f56";
+const BOARD = "#2e4a3c"; // retro.css --board (우리 반 교실 칠판)
+const FRAME = "#8a6a43"; // retro.css --board-frame
+const CHALK = "#f3efe6";
 
-/** 휴대폰 옆에 뜬 말풍선. step 순서(0~2)대로 1.5초씩 돌아가며 강조된다(styles.css .intro-chip, 움직임 줄이기면 멈춤) */
+/** 휴대폰 옆에 뜬 말풍선. step 순서(0~3)대로 1.5초씩 돌아가며 강조된다(styles.css .intro-chip, 움직임 줄이기면 멈춤) */
 function Chip({ x, y, w, step, children }: { x: number; y: number; w: number; step: number; children: ReactNode }) {
   return (
     <g transform={`translate(${x} ${y})`} filter="url(#intro-shadow)">
@@ -31,7 +34,7 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
       <p className="intro-head">폐경 전후, 콜레스테롤도 달라져요<br /><b>결과 확인 → 매일 챌린지 → 다음 검진</b></p>
 
       <svg className="intro-art" viewBox="0 26 340 326" role="img"
-        aria-label="휴대폰 화면 예시: 검진 결과를 확인하고, 매일 1분 챌린지로 관리하며, 검사일부터 3년 흐름을 함께 봐요.">
+        aria-label="휴대폰 화면 예시: 검진 결과지 PDF를 올려 결과를 확인하고, 우리 반 교실에서 매일 챌린지를 하며, 일기장에 이야기를 나누고, 검사일부터 3년 흐름을 함께 봐요.">
         <defs>
           <filter id="intro-shadow" x="-20%" y="-20%" width="140%" height="160%">
             <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#ab4958" floodOpacity=".18" />
@@ -51,9 +54,9 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
         <use href="#intro-heart" fill={A} opacity=".3" />
         {/* 고리를 따라 도는 점 (움직임 줄이기면 CSS로 숨김) */}
         <circle className="intro-dot" r="7" fill="#fff" stroke={A} strokeWidth="3">
-          {/* 말풍선이 가장 밝을 때(각 1.5초 칸의 가운데) 그 옆을 지나게: 결과(고리의 0.86) → 위 틈을 건너 → 챌린지(0.24) → 3년(0.66), 4.5초 한 바퀴 */}
-          <animateMotion dur="4.5s" repeatCount="indefinite" path={RING} calcMode="linear"
-            keyPoints="0.7605;0.864;1;0;0.241;0.657;0.7605" keyTimes="0;0.1667;0.287;0.2871;0.5;0.8333;1" />
+          {/* 말풍선이 가장 밝을 때(각 1.5초 칸의 가운데) 그 옆을 지나게: PDF(고리의 0.94) → 위 틈을 건너 → 결과(0.12) → 챌린지(0.21) → 3년(0.64), 6초 한 바퀴 */}
+          <animateMotion dur="6s" repeatCount="indefinite" path={RING} calcMode="linear"
+            keyPoints="0.7895;0.936;1;0;0.124;0.2125;0.643;0.7895" keyTimes="0;0.125;0.2101;0.2102;0.375;0.625;0.875;1" />
         </circle>
         <g transform="translate(0 30)">
 
@@ -72,42 +75,52 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
         <text x="131" y="45.5" fontSize="8" fontWeight="800" fill={A}>WEL<tspan fill={INK}>LOOP</tspan></text>
 
         {/* 카드 1: 내 검사 결과 + 같은 나이 중 내 자리 */}
-        <rect x="111" y="57" width="118" height="78" rx="10" fill="#fff" fillOpacity=".86" />
-        <text x="120" y="72" fontSize="7.5" fill={MUTED}>내 검사 결과</text>
-        <text x="120" y="91" fontSize="15" fontWeight="800" fill={INK}>LDL <tspan fill={A}>138</tspan></text>
-        <text x="185" y="91" fontSize="7" fill={MUTED}>mg/dL</text>
+        <rect x="111" y="57" width="118" height="60" rx="10" fill="#fff" fillOpacity=".86" />
+        <text x="120" y="69" fontSize="7.5" fill={MUTED}>내 검사 결과</text>
+        <text x="120" y="86" fontSize="15" fontWeight="800" fill={INK}>LDL <tspan fill={A}>138</tspan></text>
+        <text x="185" y="86" fontSize="7" fill={MUTED}>mg/dL</text>
         {Array.from({ length: 20 }, (_, i) => (
-          <circle key={i} cx={122 + i * 5.2} cy="106" r={i === 14 ? 3.4 : 1.9} fill={i === 14 ? A : "#ead8cc"} />
+          <circle key={i} cx={122 + i * 5.2} cy="97" r={i === 14 ? 3.4 : 1.9} fill={i === 14 ? A : "#ead8cc"} />
         ))}
-        <text x="120" y="124" fontSize="7" fill={MUTED}>같은 나이 100명 중 <tspan fontWeight="800" fill={A}>75번째쯤</tspan></text>
+        <text x="120" y="111" fontSize="7" fill={MUTED}>같은 나이 100명 중 <tspan fontWeight="800" fill={A}>75번째쯤</tspan></text>
 
-        {/* 카드 2: 오늘의 챌린지 (생활습관 관리를 앞세워 가운데로) */}
-        <rect x="111" y="143" width="118" height="54" rx="10" fill="#fff" fillOpacity=".86" />
-        <text x="120" y="158" fontSize="7.5" fill={MUTED}>오늘의 챌린지</text>
-        <circle cx="128" cy="177" r="8.5" fill="url(#intro-m1)" />
-        <circle cx="146" cy="177" r="8.5" fill="url(#intro-m2)" />
-        <circle cx="164" cy="177" r="8.5" fill="url(#intro-m3)" />
-        <rect x="180" y="168" width="40" height="18" rx="9" fill={A} />
-        <text x="200" y="180.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#fff">1분 ✓</text>
+        {/* 카드 2: 챌린지 탭 '우리 반 교실' 칠판 (retro.css --board·--board-frame, 분필색) */}
+        <rect x="112.5" y="124.5" width="115" height="55" rx="6" fill={BOARD} stroke={FRAME} strokeWidth="3" />
+        <text x="120" y="139" fontSize="8" fontWeight="800" fill={CHALK}>우리 반 교실</text>
+        <text x="221" y="139" textAnchor="end" fontSize="6.5" fill={CHALK} opacity=".75">오늘의 할 일</text>
+        <circle cx="127" cy="158" r="7.5" fill="url(#intro-m1)" />
+        <circle cx="143" cy="158" r="7.5" fill="url(#intro-m2)" />
+        <circle cx="159" cy="158" r="7.5" fill="url(#intro-m3)" />
+        <rect x="180" y="150" width="40" height="16" rx="8" fill={CHALK} />
+        <text x="200" y="161" textAnchor="middle" fontSize="7.5" fontWeight="800" fill={BOARD}>1분 ✓</text>
+        <rect x="118" y="171" width="104" height="3" rx="1.5" fill={FRAME} opacity=".8" />
 
-        {/* 카드 3: 검사일부터 3년. 범위 띠는 실제 화면처럼 160 점선을 넘게 (모델 v0.1.1 기준 3년 뒤 약 114~169, 모양만 맞춤) */}
-        <rect x="111" y="205" width="118" height="92" rx="10" fill="#fff" fillOpacity=".86" />
-        <text x="120" y="220" fontSize="7.5" fill={MUTED}>검사일부터 3년</text>
-        <path d="M119 234h102" stroke={MUTED} strokeWidth=".8" strokeDasharray="3 2.5" opacity=".6" />
-        <text x="120" y="231" fontSize="6.5" fill={MUTED}>160</text>
-        <path d="M124 262 L216 224 L216 280Z" fill="#d7e6f7" />
-        <path d="M124 262 Q170 260 216 257" stroke="#5b9be0" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-        <circle cx="124" cy="262" r="4.8" fill="#f4a261" stroke="#fff" strokeWidth="1.6" />
-        <circle cx="216" cy="257" r="3.2" fill="#5b9be0" />
-        <text x="124" y="291" textAnchor="middle" fontSize="6.5" fill={MUTED}>검사 때</text>
-        <text x="214" y="291" textAnchor="middle" fontSize="6.5" fill={MUTED}>3년 뒤</text>
+        {/* 카드 3: 커뮤니티 '일기장' 공책 표지 (communityBoard.tsx .diary-cover 색) */}
+        <rect x="111" y="186" width="118" height="42" rx="8" fill="#f0cfcd" />
+        <rect x="111" y="186" width="7" height="42" rx="3" fill="#bf838b" />
+        <text x="124" y="199" fontSize="7.5" fontWeight="800" fill="#94505b">일기장</text>
+        <text x="221" y="199" textAnchor="end" fontSize="6.5" fill={MUTED}>♥ 12</text>
+        <text x="124" y="217" fontSize="8" fill={INK}>“오늘도 30분 걸었어요”</text>
+
+        {/* 카드 4: 검사일부터 3년. 범위 띠는 실제 화면처럼 160 점선을 넘게 (모델 v0.1.1 기준 3년 뒤 약 114~169, 모양만 맞춤) */}
+        <rect x="111" y="234" width="118" height="63" rx="10" fill="#fff" fillOpacity=".86" />
+        <text x="120" y="246" fontSize="7.5" fill={MUTED}>검사일부터 3년</text>
+        <path d="M119 258h102" stroke={MUTED} strokeWidth=".8" strokeDasharray="3 2.5" opacity=".6" />
+        <text x="120" y="255" fontSize="6.5" fill={MUTED}>160</text>
+        <path d="M124 278 L216 251 L216 286Z" fill="#d7e6f7" />
+        <path d="M124 278 Q170 276 216 275" stroke="#5b9be0" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        <circle cx="124" cy="278" r="4.8" fill="#f4a261" stroke="#fff" strokeWidth="1.6" />
+        <circle cx="216" cy="275" r="3.2" fill="#5b9be0" />
+        <text x="124" y="294" textAnchor="middle" fontSize="6.5" fill={MUTED}>검사 때</text>
+        <text x="214" y="294" textAnchor="middle" fontSize="6.5" fill={MUTED}>3년 뒤</text>
 
         {/* 기능 말풍선 */}
         {/* 시계 방향으로 한 바퀴: 왼쪽 위 → 오른쪽 위 → 오른쪽 아래 → 왼쪽 아래 */}
-        {/* 각 말풍선은 설명하는 카드 옆에: 결과(카드1) · 챌린지(카드2) · 3년(카드3) */}
-        <Chip x={0} y={79} w={112} step={0}>📄 검진 결과 확인</Chip>
-        <Chip x={224} y={153} w={116} step={1}>🔮 매일 1분 챌린지</Chip>
-        <Chip x={0} y={234} w={112} step={2}>📈 3년 흐름 보기</Chip>
+        {/* 시계 방향 한 바퀴: 결과지 PDF(왼쪽 위) → 결과 확인(카드1 옆) → 매일 챌린지(교실 옆) → 3년 흐름(카드4 옆) */}
+        <Chip x={0} y={0} w={122} step={0}>📄 검진 결과지 PDF</Chip>
+        <Chip x={222} y={70} w={118} step={1}>🔎 검진 결과 확인</Chip>
+        <Chip x={228} y={135} w={112} step={2}>🏫 매일 챌린지</Chip>
+        <Chip x={0} y={248} w={112} step={3}>📈 3년 흐름 보기</Chip>
         </g>
       </svg>
       {/* 로그인 전 첫 화면이라 실제 내 값으로 읽히지 않게 (#264 구슬 왕의 (예시)와 같은 이유). 휴대폰 안 6px 글자 대신 그림 밖에 읽히는 크기로 */}
