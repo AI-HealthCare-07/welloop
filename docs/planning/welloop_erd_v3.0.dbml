@@ -1077,7 +1077,7 @@ Table challenge_log_items {
     (id) [pk]
     (challenge_log_id, item_code) [unique]
   }
-  Note: '챌린지 설계서 v0.3 5.1·9장 요청. 지난 날의 도시락 그림은 이 기록으로 다시 그림(사진·앨범 없음). 사진 인식 → 체크 제안 → 사용자 확인 항목만 저장(v0.3 제안, TBD-036)'
+  Note: '챌린지 설계서 v0.3 5.1·9장 요청. 지난 날의 도시락 그림 다시 보기는 아직 화면에 없음. 넣게 되면 이 기록으로 다시 그림(사진·앨범 없음, TBD-036 2026-12-21). 사진 인식 → 체크 제안 → 사용자 확인 항목만 저장(v0.3 제안, TBD-036)'
 }
 
 Table weekly_challenge_results {
