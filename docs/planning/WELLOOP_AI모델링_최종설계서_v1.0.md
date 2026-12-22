@@ -415,6 +415,7 @@ uv run python -m ai_worker.risk_model.ldl_forecast
 | 종합 재검증 | [MODEL_AUDIT_REPORT](model_audit/MODEL_AUDIT_REPORT.md) · [FINAL_MODEL_RECOMMENDATION](model_audit/FINAL_MODEL_RECOMMENDATION.md) · [v0.2 재검증 결과](model_audit/v02_재검증_01_결과.md) |
 | 외부 점검 | [CHARLS 외부검증 결과](WELLOOP_CHARLS_외부검증_결과.md) |
 | 추가 탐색 | [안 해 본 스물여섯 가지 12/22](WELLOOP_모델_추가탐색_1222_결과.md) (채택 아님, 모델 불변) |
+| 참고 대조 | [KoGES 교육용 추적 자료 12/22](WELLOOP_KoGES_교육용자료_참고대조_1222.md) (변형된 교육용 자료, 검증 아님, 모델 불변) |
 | 값 예측 | [탐색 결과](WELLOOP_LDL값예측_탐색_결과.md) · [채택 권고안](WELLOOP_LDL값예측_채택권고안.md) · [홀드아웃 사전기록](WELLOOP_LDL값예측_홀드아웃검증_사전기록.md) · [홀드아웃 결과](WELLOOP_LDL값예측_홀드아웃검증_결과.md) · [직전검사 후보](WELLOOP_LDL값예측_직전검사_후보_결과.md) · [평소값 후보 v0.3](WELLOOP_LDL값예측_평소값_후보_결과.md) · [가중치·R² 상한 탐색](WELLOOP_LDL값예측_가중치_R2상한_탐색_결과.md) |
 | 자료 탐색 | [LDL 반복측정 자료 재점검](WELLOOP_LDL반복측정_자료_재점검_결과.md) · [폐경기 LDL 예측요인 문헌조사](WELLOOP_폐경기LDL_예측요인_문헌조사.md) · [앱 데이터 예측후보 문헌조사](WELLOOP_앱데이터_예측후보_문헌조사.md) |
 | 모델 1·2 (이력) | [설계 v0.2~v0.7](WELLOOP_AI모델링_설계_v0.7.md) · [모델 1 홀드아웃](WELLOOP_홀드아웃_검증_결과.md) · [모델 2 홀드아웃](WELLOOP_모델2_홀드아웃_검증_결과.md) |
