@@ -51,8 +51,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; flex-direction: column; position: relative;
 }
 .topbar { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
-.logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: var(--fs-xs); }
-.brand { font-weight: 800; letter-spacing: .08em; font-size: var(--fs-xs); flex: 1; }
+.logo-mark { display: block; flex: none; }
+.brand { font-weight: 800; letter-spacing: .06em; font-size: var(--fs-sm); flex: 1; }
 .home-link { display: flex; align-items: center; gap: 8px; flex: 1; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .icon-btn { width: 40px; height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; }
 .progress { display: grid; gap: 4px; padding: 6px 16px 10px; }
@@ -141,9 +141,8 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 10px; paddi
 .bottom-nav a { text-align: center; text-decoration: none; color: var(--muted); font-size: var(--fs-xs); display: grid; gap: 2px; padding-top: 4px; border-top: 2px solid transparent; }
 .bottom-nav a.active { color: var(--accent); border-top-color: var(--accent); font-weight: 600; }
 /* 아이콘 칸 높이를 고정해 작은 아이콘(.sm)이 있어도 탭 글자 줄이 맞는다 */
-.bottom-nav .ic { font-size: var(--fs-lg); height: calc(24px * var(--ui-scale)); display: grid; place-items: center; }
-.bottom-nav .ic.sm { font-size: var(--fs-sm); }
-.bottom-nav .ic.narrow { transform: scaleX(.45); } /* 막대 세 글자라 옆으로 넓어서 폭만 줄인다 */
+.bottom-nav .ic { height: calc(24px * var(--ui-scale)); display: grid; place-items: center; }
+.bottom-nav .ic svg { width: calc(24px * var(--ui-scale)); height: calc(24px * var(--ui-scale)); }
 
 .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
@@ -181,7 +180,11 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 .badge { position: absolute; top: -5px; right: -5px; min-width: 1.5em; height: 1.5em; border-radius: 999px; background: var(--accent); color: #fff; font-size: var(--fs-2xs); display: grid; place-items: center; padding: 0 4px; }
 .upload { display: block; cursor: pointer; text-align: left; }
 .hero { text-align: center; padding: 18px 0 10px; }
-.logo.big { width: 56px; height: 56px; border-radius: 16px; font-size: var(--fs-2xl); margin: 0 auto 10px; }
+/* 첫 화면(/) 서비스 소개 문구: 제목은 크게, 핵심 낱말은 로즈색·형광펜 밑줄로 */
+.welcome-title { margin: 0 0 10px; font-size: calc(28px * var(--ui-scale)); font-weight: 800; line-height: 1.3; letter-spacing: -.01em; color: var(--ink); }
+.welcome-title span { color: var(--accent); }
+.welcome-sub { margin: 0; font-size: var(--fs-base); color: var(--ink); }
+.welcome-sub b { font-weight: 800; background: linear-gradient(transparent 58%, var(--accent-soft) 58%); padding: 0 2px; }
 .social { border: 0; border-radius: 12px; padding: 13px; font-weight: 700; }
 .social.kakao { background: #fee500; color: #191600; }
 .social.naver { background: #03c75a; color: #fff; }
@@ -556,3 +559,27 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .pick-lines li::before { content: "•"; }
 .pick-lines li.warn { color: var(--warn-ink); }
 .pick-lines li.strong { font-weight: 600; }
+
+/* 로그인 화면 첫머리 소개 (components/LoginIntro.tsx, 2026-12-21): 그림 한 장 + 가입 버튼 */
+.intro { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 16px; }
+.intro-head { margin: 0 0 6px; text-align: center; font-size: var(--fs-base); line-height: 1.5; color: var(--muted); }
+.intro-head b { color: var(--ink); font-size: var(--fs-lg); }
+.intro-art { display: block; width: 100%; height: auto; }
+.intro-cta { width: 100%; margin-top: 12px; }
+.login-logo { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 28px 0 22px; }
+.login-logo h1 { margin: 0; line-height: 1.1; }
+.login-logo .brand { font-size: 30px; letter-spacing: .04em; }
+.login-logo p { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.intro-to-login { display: block; width: 100%; min-height: 44px; margin-top: 4px; font-size: var(--fs-sm); font-weight: 700; color: var(--accent); }
+
+/* 소개 그림 말풍선 5개가 1.5초씩 차례로 켜지고, 점이 고리를 돈다 (7.5초 한 바퀴) */
+.intro-chip { transform-box: fill-box; transform-origin: center; animation: intro-pop 7.5s infinite; }
+.intro-chip rect { animation: intro-lit-bg 7.5s infinite; }
+.intro-chip text { animation: intro-lit-tx 7.5s infinite; }
+@keyframes intro-pop { 0%, 20%, 100% { transform: scale(1); } 3%, 17% { transform: scale(1.08); } }
+@keyframes intro-lit-bg { 0%, 20%, 100% { fill: #fff; } 3%, 17% { fill: #ab4958; } }
+@keyframes intro-lit-tx { 0%, 20%, 100% { fill: #3a2a22; } 3%, 17% { fill: #fff; } }
+@media (prefers-reduced-motion: reduce) {
+  .intro-chip, .intro-chip rect, .intro-chip text { animation: none; }
+  .intro-dot { display: none; }
+}

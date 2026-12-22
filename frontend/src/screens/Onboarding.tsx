@@ -354,7 +354,7 @@ export default function Onboarding() {
         )}
         {step === 0 ? (
           <div className="links">
-            <button className="link" onClick={() => nav("/")}>이미 계정이 있어요 · 로그인 ›</button>
+            <button className="link" onClick={() => nav("/login")}>이미 계정이 있어요 · 로그인 ›</button>
           </div>
         ) : step === 1 ? null : ( // 건강정보 미동의 시작은 위 주 버튼("건강정보 없이 시작하기")으로 합쳤다
           <>

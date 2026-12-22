@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented, TopBar } from "../components/ui";
+import { LoginIntro } from "../components/LoginIntro";
+import { LogoMark, Wordmark } from "../components/Logo";
 import { FONT_SCALES, loadFontScale, saveFontScale } from "../logic/fontScale";
 import { NicknameSetting } from "./communityBoard";
 import { notiIcon } from "../logic/notiRules";
@@ -25,7 +27,28 @@ function setFlash(text: string) { try { sessionStorage.setItem(FLASH_KEY, text);
 function peekFlash(): string | null { try { return sessionStorage.getItem(FLASH_KEY); } catch { return null; } }
 function clearFlash() { try { sessionStorage.removeItem(FLASH_KEY); } catch { /* 무시 */ } }
 
-// 로그인 (REQ-AUTH). 프로토타입 모드는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
+// 첫 화면 (/): 소개 그림 + 가입 버튼. 로그인 칸과 교육용 시연 링크는 /login으로 나눴다 (PR #269 리뷰: 휴대폰에서 로그인 칸이 첫 화면 밖으로 밀림)
+export function Welcome() {
+  const nav = useNavigate();
+  const [flash] = useState(peekFlash);
+  useEffect(() => { clearFlash(); }, []); // 한 번 보여 주고 지운다 (새로고침하면 사라짐)
+  return (
+    <div className="phone">
+      <TopBar />
+      <div className="content">
+        <div className="hero">
+          {/* 서비스를 한 줄로 설명하는 문구라 첫 화면에서 가장 크게 (2026-12-22) */}
+          <h1 className="welcome-title"><span>갱년기 건강</span>,<br />오늘부터 조금씩</h1>
+          <p className="welcome-sub"><b>LDL 콜레스테롤</b> 관리를 위한 <b>생활습관 챌린지</b></p>
+        </div>
+        {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
+        <LoginIntro onSignup={() => nav("/signup")} onLogin={() => nav("/login")} />
+      </div>
+    </div>
+  );
+}
+
+// 로그인 (REQ-AUTH, /login). 프로토타입 모드는 가짜로 로그인한다. 소셜 로그인은 카카오·네이버만 (REQ-AUTH-007).
 // 서버 모드: 이메일은 /auth/login, 소셜은 /auth/oauth/{provider}/start → 카카오·네이버 → /oauth/callback.
 export function Login() {
   const nav = useNavigate();
@@ -33,8 +56,6 @@ export function Login() {
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
-  const [flash] = useState(peekFlash);
-  useEffect(() => { clearFlash(); }, []); // 한 번 보여 주고 지운다 (새로고침하면 사라짐)
   const req = useAsync();
 
   const done = (e: string, provider: Parameters<typeof login>[1]) => {
@@ -58,16 +79,18 @@ export function Login() {
 
   return (
     <div className="phone">
-      <TopBar />
+      <TopBar onBack={() => nav("/")} />
       <div className="content">
-        <div className="hero">
-          <div className="logo big">W</div>
-          <h1>갱년기 건강, 오늘부터 조금씩</h1>
-          <p className="sub" style={{ margin: 0 }}>LDL 콜레스테롤 관리를 위한 생활습관 챌린지</p>
+        {/* 가로형 로고 (브랜드 시안): 왼쪽 마크 + 오른쪽 WELLOOP·한 줄 소개. 화면 제목은 읽어 주기용 이름으로만 둔다 */}
+        <div className="login-logo">
+          <LogoMark size={60} />
+          <div>
+            <h1 aria-label="WELLOOP 로그인"><Wordmark /></h1>
+            <p>순환하는 건강, 이어지는 케어</p>
+          </div>
         </div>
-        {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
         <form className="card" onSubmit={(e) => { e.preventDefault(); if (email && pw) done(email, "EMAIL"); }}>
-          <label className="field">이메일<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="field">이메일<input type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="field" style={{ marginTop: 10 }}>비밀번호<PasswordInput autoComplete="current-password" value={pw} onChange={setPw} /></label>
           <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!email || !pw || req.busy}>로그인</button>
           <ApiNotice error={req.error} />
@@ -85,7 +108,8 @@ export function Login() {
           <button className="social kakao" disabled={req.busy} onClick={() => done("kakao-user@example.com", "KAKAO")}>카카오로 계속하기</button>
           <button className="social naver" disabled={req.busy} onClick={() => done("naver-user@example.com", "NAVER")}>네이버로 계속하기</button>
         </div>
-        <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요.{live ? "" : " 지금은 프로토타입이라 어떤 값을 넣어도 가짜로 로그인돼요."}</p>
+        <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요.</p>
+        {/* 로그인 전에 시연을 보는 길. 첫 화면(/)에서 옮겼다 (2026-12-22) */}
         <button className="link" style={{ width: "100%" }} onClick={() => nav("/demo")}>교육용 AI 예측 시연 보기 ›</button>
       </div>
     </div>
@@ -124,7 +148,7 @@ export function OAuthCallback() {
           <div className="card">
             <h2>로그인하지 못했어요</h2>
             <p className="sub">{error}</p>
-            <button className="primary" style={{ width: "100%" }} onClick={() => nav("/", { replace: true })}>로그인 화면으로</button>
+            <button className="primary" style={{ width: "100%" }} onClick={() => nav("/login", { replace: true })}>로그인 화면으로</button>
           </div>
         ) : (
           <div className="card" role="status"><p className="sub" style={{ margin: 0 }}>로그인하는 중이에요…</p></div>
