@@ -174,3 +174,60 @@
 /* 등푸른 생선 +1회: ○/✕ 버튼과 같은 모서리 둥근 네모 상자, 글자는 한 줄 */
 .retro .pill.fishbtn { flex: none; white-space: nowrap; border-radius: 10px; border: 1px solid var(--line); background: #fffaf0; color: #b85a3e; font-weight: 700; font-size: var(--fs-sm); padding: 7px 14px; }
 .retro .pill.fishbtn.on { background: #f9e1d7; }
+
+/* 식단 기록 · 그날 식단 · 영양소 (dietRecord.tsx, 2026-12-21 데모) */
+.drec-row { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 60px; padding: 10px 2px; border-top: 1px dashed #cdbf9c; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #8a6a43; }
+.drec-row:hover { background: rgba(120, 95, 55, .06); }
+.drec-row:focus-visible, .drec-more:focus-visible, .dday-back:focus-visible { outline: 2px solid var(--board); outline-offset: 2px; }
+.drec-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.drec-main .t { display: flex; align-items: center; gap: 8px; }
+.drec-more { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 48px; border-top: 1px dashed #cdbf9c; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: var(--fs-md); font-weight: 700; color: var(--board); }
+.dday-head { display: flex; align-items: center; justify-content: space-between; }
+.dday-back { all: unset; cursor: pointer; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin-left: -10px; color: #2a241b; }
+.dday-meal { display: flex; gap: 16px; padding: 6px 0; font-size: var(--fs-base); line-height: 1.5; color: #2a241b; }
+.dday-ml { flex: 0 0 34px; font-weight: 700; color: #b8492e; }
+.dday-empty { color: #6b5d48; }
+.ntr { display: flex; flex-direction: column; gap: 12px; }
+.ntr h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.ntr-h3 { margin: 0; font-size: var(--fs-base); font-weight: 700; display: flex; align-items: center; gap: 8px; color: #2a241b; }
+.ntr-macro { display: flex; height: 36px; border-radius: 10px; overflow: hidden; border: 1.5px solid #d2c09a; }
+.ntr-macro > div { display: flex; align-items: center; justify-content: center; font-size: var(--fs-md); font-weight: 700; color: #2a241b; }
+.mc-carb { background: #e8c97f; } .mc-protein { background: #a9c495; } .mc-fat { background: #e2ad84; }
+.ntr-mrow { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); }
+.ntr-dot { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid #b9a77f; }
+.ntr-mname { flex: 1 1 auto; font-weight: 700; color: #2a241b; }
+.ntr-mname span { font-weight: 500; color: #5f5240; }
+.ntr-chip { flex: none; font-size: var(--fs-sm); font-weight: 700; border-radius: 999px; padding: 4px 11px; white-space: nowrap; }
+.ntr-chip.ok { background: #dde8d2; color: #2e4a3c; }
+.ntr-chip.watch { background: #f8dcbc; color: #8a4410; }
+.ntr-chip.low { background: #efe3c6; color: #6e5320; }
+.ntr-chip.none { background: #ece6da; color: #5f5240; font-weight: 500; }
+.ntr-group { border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+.ntr-group.more { background: #f4f7ee; border: 1.5px solid #d3dec6; }
+.ntr-group.more .ntr-h3 svg { color: #2e4a3c; }
+.ntr-group.less { background: #fcf4e6; border: 1.5px solid #ead6b4; }
+.ntr-group.less .ntr-h3 svg { color: #9a5a1c; }
+.ntr-row { display: flex; flex-direction: column; gap: 7px; }
+.ntr-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ntr-name { font-size: var(--fs-lg); font-weight: 700; color: #2a241b; }
+.ntr-track { position: relative; height: 14px; background: #ece2c8; border-radius: 7px; }
+.ntr-fill { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: #6f9a5c; }
+.ntr-fill.watch { background: #d9934a; } .ntr-fill.low, .ntr-fill.none { background: #c9b48a; }
+.ntr-mark { position: absolute; left: 66.6%; top: -5px; width: 3px; height: 24px; border-radius: 2px; background: #2a241b; }
+.ntr-detail { font-size: var(--fs-sm); color: #4a3e2e; }
+.ntr-legend { margin: -2px 0 0; font-size: var(--fs-xs); color: #4a3e2e; display: flex; align-items: center; gap: 6px; }
+.ntr-legend i { display: inline-block; width: 3px; height: 14px; border-radius: 2px; background: #2a241b; }
+.ntr-src { align-self: flex-start; min-height: 44px; font-size: var(--fs-md); color: var(--board); text-decoration: underline; }
+
+/* 양은 도시락 그림 (lunchbox.tsx). 지킨 항목의 칸이 위에서 떨어지듯 채워진다 */
+.lb { position: relative; width: 100%; aspect-ratio: 760 / 493; }
+.lb-base { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lb-food { position: absolute; opacity: 0; transform: translateY(-14%) scale(.85); transform-origin: 50% 100%; transition: opacity .3s ease, transform .55s cubic-bezier(.34, 1.56, .64, 1); }
+.lb-food.on { opacity: 1; transform: none; }
+.lb-hint { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: var(--fs-2xs); font-weight: 700; color: #6e5320; text-shadow: 0 1px 0 rgba(255, 245, 215, .6); transition: opacity .2s; }
+.lb-hint.lid { font-size: 11px; }
+.lb-hint.gone { opacity: 0; }
+.lb-stamp { position: absolute; width: 52px; height: 52px; border-radius: 50%; border: 3px solid #c0392b; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35), inset 0 0 0 4px #c0392b; background: rgba(255, 248, 235, .35); color: #c0392b; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; font-size: 10px; font-weight: 700; opacity: 0; transform: translate(-50%, -50%) scale(1.9) rotate(-25deg); transition: opacity .15s, transform .4s cubic-bezier(.34, 1.56, .64, 1); pointer-events: none; }
+.lb-stamp b { font-size: 11px; }
+.lb-stamp.on { opacity: .92; transform: translate(-50%, -50%) rotate(-12deg); }
+@media (prefers-reduced-motion: reduce) { .lb-food, .lb-hint, .lb-stamp { transition: none; } }

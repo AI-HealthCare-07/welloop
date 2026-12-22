@@ -3,7 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { dietItems } from "../mocks/data";
 import { weekKeys, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
-import { MealInput } from "./notiMealInput";
+import { MealInput, useMeals } from "./notiMealInput";
+import { DietDayView, DietRecordCard } from "./dietRecord";
+import { Lunchbox } from "./lunchbox";
 import type { MealEntry } from "../types";
 import { FoodPhotoCard, FoodPhotoNoticeMore, itemLabels, mealLabel } from "./foodPhoto";
 import { useActiveItem } from "../state/views";
@@ -22,13 +24,18 @@ const FISH = "DIT-05"; // 등푸른 생선: 주간 횟수만, 하루 달성률 �
 // 식단 사진 기록 DIT-10 (챌린지 설계서 v0.3 5.1).
 // - 사진은 음식명 인식(POST /diet-analyses/photo-recognize, 51-1)에만 쓰고 남기지 않는다.
 //   찾은 음식은 사용자가 고치고 끼니를 고른 뒤 한 번에 식사 기록으로 남기고, 체크 제안은 사용자가 켠 것만 확인 항목에 반영한다.
-// - 사용자가 확인한 항목만 달성으로 센다. 등급·칼로리·영양소를 계산하지 않는다.
+// - 사용자가 확인한 항목만 달성으로 센다. 등급·칼로리는 보여 주지 않는다.
+// - 순서 (2026-12-21 데모): 사진으로 음식 찾기 → 음식 이름 직접 적기 → 식단 기록(날짜별, 누르면 그날 식단·영양) →
+//   오늘의 확인 항목 → 양은 도시락 그림(지킨 칸이 채워짐) → 오늘 확인 마치기.
 export default function DietCheck() {
   const nav = useNavigate();
   const { logs, setLogs, assessment, update, live, sv } = useApp();
   const t = todayKey();
   const [photoNote, setPhotoNote] = useState<string | null>(null);
   const [photoMeal, setPhotoMeal] = useState<{ key: number; foods: string[]; meal: MealEntry["meal"] } | undefined>();
+  const meals = useMeals();
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  useEffect(() => { window.scrollTo(0, 0); }, [openDay]); // 그날 식단을 열고 닫을 때 맨 위부터
 
   // 서버 모드: GET /challenges/active/{id}/checklist → PUT checklist-items(지킨 항목) → POST checklist/close
   // 서버는 '지켰어요'만 받는다. '못 지켰어요'는 화면에서만 표시하고, 마감 때 나머지는 서버가 NOT_KEPT로 채운다.
@@ -81,7 +88,7 @@ export default function DietCheck() {
     const labels = codes.map((c) => itemLabels[c]).filter(Boolean);
     setPhotoNote(
       (labels.length ? `확인 항목 ${labels.length}개를 체크해 뒀어요(${labels.join(", ")}). ` : "") +
-      `${mealLabel(meal)} 기록은 아래 목록에서 확인할 수 있어요. 사진은 지웠어요.`,
+      `${mealLabel(meal)} 기록은 아래 식단 기록에서 확인할 수 있어요. 사진은 지웠어요.`,
     );
   };
 
@@ -100,6 +107,9 @@ export default function DietCheck() {
       </>
     );
   }
+
+  const opened = openDay ? meals.days.find((d) => d.day === openDay) : undefined;
+  if (opened) return <DietDayView day={opened} meals={meals} onBack={() => setOpenDay(null)} />;
 
   return (
     <div className="rpage readable">
@@ -126,7 +136,8 @@ export default function DietCheck() {
         {photoNote && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>{photoNote}</span></div>}
       </div>
 
-      <MealInput photo={photoMeal} />
+      <MealInput meals={meals} photo={photoMeal} />
+      <DietRecordCard days={meals.days} onOpen={setOpenDay} />
 
       <div className="card lunchbox">
         <h2 className="dbox">오늘의 확인 항목</h2>
@@ -158,14 +169,19 @@ export default function DietCheck() {
       </div>
 
       <ApiNotice error={req.error} />
-      {day.done ? (
-        <div className="card" style={{ textAlign: "center" }}>
-          <div style={{ fontSize: "calc(30px * var(--ui-scale))" }}>🍱</div>
-          <h2>오늘 확인한 항목 5개 중 {kept}개 지켰어요</h2>
+      <div className="card" style={{ textAlign: "center" }}>
+        <Lunchbox items={day.items} />
+        {day.done ? (
+          <>
+          <h2 style={{ marginTop: 10 }}>오늘 확인한 항목 5개 중 {kept}개 지켰어요</h2>
           <p className="sub" style={{ margin: "0 0 10px" }}>초록 사이다 구슬 1개를 받았어요. 오늘 도시락에 담아 뒀어요.</p>
           {live ? <p className="sub" style={{ margin: 0 }}>확인을 마친 날은 고칠 수 없어요.</p> : <button className="link" onClick={() => setLogs((l) => ({ ...l, diet: { ...l.diet, [t]: { ...day, done: false } } }))}>오늘 기록 고치기</button>}
-        </div>
-      ) : (
+          </>
+        ) : (
+          <p className="sub" style={{ margin: "8px 0 0" }}>지킨 항목만큼 도시락이 채워져요</p>
+        )}
+      </div>
+      {!day.done && (
         <button className="primary" style={{ width: "100%" }} disabled={req.busy} onClick={finish}>
           오늘 확인 마치기
         </button>
