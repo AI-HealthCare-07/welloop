@@ -91,3 +91,12 @@ export function emergencyHoldFromRejection<H extends HoldDtoLike>(alert: Rejecte
   const since = prev?.held && prev.reason === "EMERGENCY" && prev.since ? prev.since : nowIso;
   return { held: true, reason: "EMERGENCY", since, hold_physical_challenges: true, hold_all_challenges: true };
 }
+
+/**
+ * 서버에 아직 남기지 못한 응급 제한(logic/pendingEmergency.ts)이 있으면, 서버가 "제한 없음"이나 더 약한 제한이라고 답해도 응급 제한을 유지한다.
+ * 서버는 그 증상을 모르기 때문이다. 서버가 이미 응급 제한이면 서버 값을 그대로 쓴다.
+ */
+export function keepPendingEmergency<H extends HoldDtoLike>(hold: H | null, pending: { since: string } | null): H | HoldDtoLike | null {
+  if (!pending || (hold?.held && hold.reason === "EMERGENCY")) return hold;
+  return { held: true, reason: "EMERGENCY", since: pending.since, hold_physical_challenges: true, hold_all_challenges: true };
+}

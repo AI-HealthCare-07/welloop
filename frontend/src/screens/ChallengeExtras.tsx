@@ -9,6 +9,7 @@ import { useChallengeViews, useMarbles } from "../state/views";
 import { BackBar, BoardTitle, boardName, useBoardProgress } from "./Challenges";
 import { weeklyRatesFromDashboard } from "../api/engagement";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import { EmergencyUnsentNotice } from "../components/syncStatusNotice";
 
 // 생활통지표 (설계서 v0.3 5.8, 6.6). 내 기록만 보여주고 다른 사람과 비교하지 않는다 (REQ-GAME-003).
 export function ReportCard() {
@@ -203,6 +204,7 @@ export function Emergency() {
         <span>⏸</span>
         <span>몸을 움직이는 챌린지와 실천 독려는 잠시 멈춰요. 의료진이 활동을 다시 해도 된다고 안내하면 기록 탭이나 챌린지 고르기에서 다시 시작할 수 있어요.</span>
       </div>
+      <EmergencyUnsentNotice />
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/today")}>홈으로 돌아가기</button>
     </>
   );

@@ -13,7 +13,8 @@ import type {
   NotificationSetting, Questionnaire, Recommendations, SleepLogRequest, TransitionList, UserInfo,
 } from "../api/types";
 import { addDays, ageOn, todayKey } from "../logic/dates";
-import { createSessionGuard, decideConsent, decideHold, emergencyHoldFromRejection, newlyWithdrawn, type CheckStatus, type KnownConsent, type KnownHold } from "../logic/hydrateSafety";
+import { clearPendingEmergency, getPendingEmergency, markPendingEmergency, type EmergencySource } from "../logic/pendingEmergency";
+import { createSessionGuard, decideConsent, decideHold, emergencyHoldFromRejection, keepPendingEmergency, newlyWithdrawn, type CheckStatus, type KnownConsent, type KnownHold } from "../logic/hydrateSafety";
 
 // 앱 상태.
 // - 기본(VITE_USE_MOCK 미설정): 백엔드 없이 이 브라우저의 localStorage에만 저장하는 프로토타입 가짜 데이터.
@@ -64,6 +65,8 @@ export interface ServerState {
    * stale: 같은 계정의 마지막 확인 제한을 유지 중. unknown: 제한 여부 미확인 — 제한 없음으로 보지 않는다 (SR-035).
    */
   holdStatus: CheckStatus;
+  /** 응급 제한을 서버에 보내지 못했다. 기기에서는 계속 잠겨 있고, 다시 보내기를 안내한다 (SR-035) */
+  emergencyUnsent: boolean;
   dashboard: Dashboard | null;
   /** 마지막으로 받은 403 USER_RESTRICTED 서버 문구 (제한 안내 화면에 그대로 보여 준다) */
   restrictedMsg: string | null;
@@ -91,7 +94,9 @@ export interface ServerActions {
   saveSleep: (body: SleepLogRequest) => Promise<void>;
   resumeHold: () => Promise<void>;
   /** 응급 의심 증상을 고른 즉시: 화면 제한을 먼저 걸고 서버에 남긴다 (SR-035) */
-  reportEmergency: (source: "BP_LOG" | "EXERCISE_LOG") => Promise<void>;
+  reportEmergency: (source: EmergencySource) => Promise<void>;
+  /** 아직 서버에 남기지 못한 응급 제한을 다시 보낸다 */
+  retryEmergency: () => Promise<void>;
   commitChallenges: (codes: Code[]) => Promise<void>;
   startSmoking: (quitIntent: boolean, startedOn: string) => Promise<void>;
   logActivity: (body: ActivityLogRequest) => Promise<ActivityLogResponse>;
@@ -168,7 +173,7 @@ const initial = (): Persisted => ({
 
 const emptyServer = (booting = false): ServerState => ({
   booting, user: null, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null, needsAssessment: false,
-  active: null, marbles: null, gamification: null, transition: null, notifications: null, ntfSettings: [], hold: null, consentStatus: "ok", holdStatus: "ok", dashboard: null,
+  active: null, marbles: null, gamification: null, transition: null, notifications: null, ntfSettings: [], hold: null, consentStatus: "ok", holdStatus: "ok", emergencyUnsent: false, dashboard: null,
   restrictedMsg: null,
 });
 
@@ -213,9 +218,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
    * 혈압 저장·정정·제한 해제 응답의 안전 제한(서버 확인값)을 화면과 마지막 확인 상태에 함께 반영한다.
    * 그보다 먼저 시작된 제한 조회 결과로는 되돌아가지 않는다(guard.markHold). 세션이 바뀌었으면 반영하지 않는다.
    */
-  const applyServerHold = (dto: BpHoldDto, alive: () => boolean, extra?: Partial<PracticeLogs>) => {
+  const applyServerHold = (res: BpHoldDto, alive: () => boolean, extra?: Partial<PracticeLogs>) => {
     const uid = serverRef.current.user?.id;
     if (!alive() || uid == null) return;
+    const dto = keepPendingEmergency(res, getPendingEmergency(uid)) ?? res;
     const bpHold = logApi.holdFromDto(dto);
     knownHold.current = { userId: uid, hold: dto, bpHold };
     guard.markHold();
@@ -286,7 +292,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     // 그사이 로그아웃·계정 전환·동의 철회가 있었거나 더 새 불러오기가 시작됐으면 이 결과는 버린다
     if (!current()) return sRef.current;
     // 그사이 저장·정정·해제 응답으로 더 새 제한 상태를 받았으면 이 조회 결과로 되돌리지 않는다
-    const hd = decideHold(holdRes, knownHold.current, user.id, (h: BpHoldDto) => logApi.holdFromDto(h), holdSuperseded());
+    const hd0 = decideHold(holdRes, knownHold.current, user.id, (h: BpHoldDto) => logApi.holdFromDto(h), holdSuperseded());
+    // 건강정보 철회가 확인되면 서버가 경보까지 파기하므로 못 보낸 응급 제한도 지운다. 아니면 서버가 받을 때까지 잠가 둔다
+    if (cd.status === "ok" && !cd.health) clearPendingEmergency(user.id);
+    const pendingEmergency = getPendingEmergency(user.id);
+    const hold = keepPendingEmergency(hd0.hold, pendingEmergency);
+    const hd = pendingEmergency ? { hold, bpHold: logApi.holdFromDto(hold), status: "ok" as const } : hd0;
     // 서버가 새로 미동의라고 답했으면(다른 기기에서 철회 등) 그 전에 시작된 요청 결과로 건강정보가 되살아나지 않게 끊는다
     if (newlyWithdrawn(cd, knownConsent.current, user.id)) guard.bump();
     if (cd.status === "ok") knownConsent.current = { userId: user.id, health: cd.health };
@@ -348,7 +359,50 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       };
     });
     setS(next);
+    if (pendingEmergency) void sendPendingEmergency(user.id);
     return next;
+  }, []);
+
+  /**
+   * 서버에 남기지 못한 응급 제한을 보낸다. 성공하면 기기 표시를 지우고, 모두 실패하면 잠근 채로 안내를 띄운다(components/syncStatusNotice.tsx).
+   * 서버는 이미 응급 제한 중이면 새로 쌓지 않아 여러 번 보내도 된다.
+   */
+  const sending = useRef<(() => boolean) | null>(null);
+  const sendPendingEmergency = async (uid: number, waits: number[] = [0]) => {
+    if (sending.current?.()) return; // 이 세션에서 이미 보내는 중
+    const alive = sameSession();
+    sending.current = alive;
+    try {
+      for (const wait of waits) {
+        if (wait) await new Promise((r) => setTimeout(r, wait));
+        const pending = getPendingEmergency(uid);
+        if (!alive() || !pending) return;
+        try {
+          const hold = await logApi.reportEmergencySymptom(pending.source);
+          clearPendingEmergency(uid);
+          if (!alive()) return;
+          applyServerHold(hold, alive);
+          setServer((x) => ({ ...x, emergencyUnsent: false }));
+          await hydrate().catch(() => undefined);
+          return;
+        } catch (e) {
+          if (e instanceof ApiError && e.status >= 400 && e.status < 500) break; // 곧바로 다시 보내도 같은 결과
+        }
+      }
+      if (alive()) setServer((x) => ({ ...x, emergencyUnsent: true }));
+    } finally {
+      if (sending.current === alive) sending.current = null;
+    }
+  };
+  // 연결이 돌아오면 바로 다시 보낸다
+  useEffect(() => {
+    if (USE_MOCK) return;
+    const online = () => {
+      const uid = serverRef.current.user?.id;
+      if (uid != null && getPendingEmergency(uid)) void sendPendingEmergency(uid);
+    };
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
   }, []);
 
   useEffect(() => {
@@ -429,10 +483,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (type === "HEALTH_DATA" && !agreed) {
         guard.bump();
         const uid = serverRef.current.user?.id;
+        if (uid != null) clearPendingEmergency(uid);
         knownConsent.current = uid != null ? { userId: uid, health: false } : null;
         knownHold.current = uid != null ? { userId: uid, hold: null, bpHold: null } : null;
         setS((cur) => ({ ...cur, assessment: emptyAssessment(), logs: emptyLogs(), selectedChallenges: [], jar: { moved: 0, balance: 0 } }));
-        setServer((x) => ({ ...x, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null, needsAssessment: false, hold: null, dashboard: null }));
+        setServer((x) => ({ ...x, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null, needsAssessment: false, hold: null, emergencyUnsent: false, dashboard: null }));
       }
       await hydrate();
     },
@@ -510,24 +565,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setS((cur) => ({ ...cur, logs: { ...cur.logs, sleepLog: { ...(cur.logs.sleepLog ?? {}), [r.log_date]: logApi.sleepEntryFromDto(r) } } }));
     },
     reportEmergency: async (source) => {
+      const uid = serverRef.current.user?.id;
+      if (uid == null) return;
       const alive = sameSession();
+      markPendingEmergency(uid, source, new Date().toISOString()); // 서버가 받을 때까지 기기에 남긴다
       applyRejectedEmergency({ alert_type: "EMERGENCY_119" }, alive); // 응답을 기다리지 않고 바로 잠근다
-      // 연결이 잠깐 끊겨도 제한이 빠지지 않게 몇 번 더 보낸다 (서버는 이미 제한 중이면 새로 쌓지 않는다)
-      for (const wait of [0, 3000, 10000]) {
-        if (wait) await new Promise((r) => setTimeout(r, wait));
-        if (!alive()) return;
-        try {
-          applyServerHold(await logApi.reportEmergencySymptom(source), alive);
-          if (alive()) await hydrate().catch(() => undefined);
-          return;
-        } catch (e) {
-          if (e instanceof ApiError && e.status >= 400 && e.status < 500) return; // 다시 보내도 같은 결과
-        }
-      }
+      await sendPendingEmergency(uid, [0, 3000, 10000]); // 연결이 잠깐 끊긴 것이면 몇 번 더 보낸다
+    },
+    retryEmergency: async () => {
+      const uid = serverRef.current.user?.id;
+      if (uid != null) await sendPendingEmergency(uid);
     },
     resumeHold: async () => {
       const alive = sameSession();
+      const uid = serverRef.current.user?.id; // 기다리는 동안 계정이 바뀌어도 이 계정 표시만 지운다
       const h = await logApi.resumeConfirm();
+      if (uid != null) clearPendingEmergency(uid); // 의료진 확인으로 풀었으니 못 보낸 제한도 다시 걸지 않는다
+      if (alive()) setServer((x) => ({ ...x, emergencyUnsent: false }));
       // 해제 응답(서버 확인값)을 마지막 확인 상태에도 반영해, 뒤이은 조회가 실패해도 이전 제한으로 되돌아가지 않게 한다
       applyServerHold(h, alive, { bpResumeConfirmedOn: todayKey() });
       if (alive()) await hydrate();
@@ -604,7 +658,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       await hydrate(); // 나이가 바뀌면 판정이 바뀔 수 있다
     },
     withdrawAccount: async (password) => {
+      const uid = serverRef.current.user?.id;
       await authApi.deleteMe(password);
+      if (uid != null) clearPendingEmergency(uid);
       clearSession(); // 서버가 계정·건강정보를 파기했으니 기기에 남은 토큰·화면 상태도 비운다
     },
     loadDashboard: async () => {
