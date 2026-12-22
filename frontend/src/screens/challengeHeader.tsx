@@ -13,14 +13,14 @@ export const boardName: Record<Code, [string, string]> = {
   "ACT-13": ["칠판 지우기", "앉아서 팔 들기"],
 };
 
-/** 챌린지 아이콘: 집 운동 세 개는 놀이 이름에 맞춘 그림(연탄·딱지·칠판지우개), 나머지는 이모지 */
+/** 챌린지 아이콘: 집 운동 세 개는 놀이 이름에 맞춘 그림(연탄·딱지·칠판지우개), 식단·금연도 그림(양은 도시락·출석부). 이모지는 쓰지 않는다 */
 const ICON: Record<Code, React.ReactNode> = {
-  // 양은 도시락: 위에서 본 은색 통 + 밥 칸(콩 박힌 잡곡밥) + 나물·김치 칸 (식단 화면 도시락 그림과 같은 구성)
+  // 양은 도시락: 위에서 본 은색 통 + 밥 칸(콩 박힌 잡곡밥, 작게 보면 주사위 같아 콩은 3개만 · #274 리뷰) + 나물·김치 칸 (식단 화면 도시락 그림과 같은 구성)
   "DIT-10": (
     <svg viewBox="0 0 24 24" width="1.4em" height="1.4em" style={{ verticalAlign: "-0.3em" }} aria-hidden>
       <rect x="2" y="4.5" width="20" height="15" rx="2.2" fill="#c3c7cb" stroke="#e9e2cf" strokeWidth="1" />
       <rect x="3.6" y="6" width="9.4" height="12" rx="1.2" fill="#f3eee2" />
-      {[[6, 9], [9.5, 8.4], [7.6, 12], [10.6, 13.4], [5.8, 15.2], [9, 16]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="0.75" fill="#4a3a32" />)}
+      {[[6.4, 9.6], [9.8, 12.4], [7, 15.2]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="0.75" fill="#4a3a32" />)}
       <rect x="14.2" y="6" width="6.2" height="5.4" rx="1" fill="#7fa65a" />
       <rect x="14.2" y="12.6" width="6.2" height="5.4" rx="1" fill="#c8553d" />
     </svg>
