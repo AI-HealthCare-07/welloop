@@ -130,3 +130,9 @@ export function PasswordInput({ value, onChange, ...input }: { value: string; on
     </span>
   );
 }
+
+/** 나중에 받는 화면을 받는 동안 (App.tsx lazy). phone이면 휴대폰 틀까지 그린다 (위 막대·아래 탭 밖에서 쓸 때) */
+export function ScreenLoading({ phone = false }: { phone?: boolean }) {
+  const text = <p className="sub" role="status">불러오는 중…</p>;
+  return phone ? <div className="phone"><div className="content">{text}</div></div> : text;
+}

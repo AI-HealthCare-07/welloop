@@ -1,24 +1,30 @@
-import type { ReactNode } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { useApp } from "./state/AppState";
-import Onboarding from "./screens/Onboarding";
 import MainLayout from "./screens/MainLayout";
 import Today from "./screens/Today";
 import Challenges from "./screens/Challenges";
 import ChallengePicker from "./screens/ChallengePicker";
-import ExerciseGame from "./screens/ExerciseGame";
-import DietCheck from "./screens/DietCheck";
-import Smoking, { SmokingHelp } from "./screens/Smoking";
 import { ChallengeGuide, Emergency, ReportCard } from "./screens/ChallengeExtras";
 import Records from "./screens/Records";
-import RecordHistory from "./screens/RecordHistory";
-import Community from "./screens/Community";
-import Marbles from "./screens/Marbles";
 import MyHealth from "./screens/MyHealth";
-import DemoMode from "./screens/DemoMode";
 import { AiNoticePage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings, Welcome } from "./screens/Account";
-import { CheckupInput, Report } from "./screens/Checkup";
 import { RequireActive, RestrictedRecords } from "./screens/Restricted";
+import { ScreenLoading } from "./components/ui";
+
+// 첫 화면에 필요 없는 화면은 들어갈 때 받는다 (12/22 성능 점검: 한 파일 538 kB → 첫 화면 받는 양 줄이기).
+// 가입(검진 넣기 포함)·게임·식단·금연·커뮤니티·구슬치기·기록 내역·리포트·데모
+const Onboarding = lazy(() => import("./screens/Onboarding"));
+const ExerciseGame = lazy(() => import("./screens/ExerciseGame"));
+const DietCheck = lazy(() => import("./screens/DietCheck"));
+const Smoking = lazy(() => import("./screens/Smoking"));
+const SmokingHelp = lazy(() => import("./screens/Smoking").then((m) => ({ default: m.SmokingHelp })));
+const RecordHistory = lazy(() => import("./screens/RecordHistory"));
+const Community = lazy(() => import("./screens/Community"));
+const Marbles = lazy(() => import("./screens/Marbles"));
+const DemoMode = lazy(() => import("./screens/DemoMode"));
+const CheckupInput = lazy(() => import("./screens/Checkup").then((m) => ({ default: m.CheckupInput })));
+const Report = lazy(() => import("./screens/Checkup").then((m) => ({ default: m.Report })));
 
 // 로그인한 사용자만 개인 기능에 들어간다 (REQ-AUTH-002). 백엔드 연결 전에는 가짜 로그인 상태로 확인한다.
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -89,6 +95,7 @@ function RecordHistoryRoute() {
 
 export default function App() {
   return (
+    <Suspense fallback={<ScreenLoading phone />}>
     <Routes>
       <Route path="/" element={<RedirectIfSignedIn><Welcome /></RedirectIfSignedIn>} />
       <Route path="/login" element={<RedirectIfSignedIn><Login /></RedirectIfSignedIn>} />
@@ -122,5 +129,6 @@ export default function App() {
       <Route path="/demo" element={<DemoMode />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }
