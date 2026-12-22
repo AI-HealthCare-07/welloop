@@ -79,6 +79,7 @@ export default function Records() {
           : `이번 주 혈압을 ${wk.need}일 더 재면 평균을 볼 수 있어요.`}</span>
       </div>
       <BpHoldCard />
+      <button className="ghost" style={{ width: "100%", marginBottom: 12 }} onClick={() => nav("/checkup")}>🩺 검진 결과 넣기 (사진·PDF·직접)</button>
       {/* 입력은 눌러서 들어간 화면에서 한다 (혈압 · 허리둘레 · 체중 따로). 위 요약은 그대로 */}
       <div className="card entry-list">
         <EntryRow ico="♥" t="혈압 기록하기" to="/records/bp" />
@@ -88,7 +89,6 @@ export default function Records() {
         <EntryRow ico="💊" t="콜레스테롤 약" to="/records/med" d={MED_LABEL[assessment.lipid_med] ?? "기록 없음"} />
         <EntryRow ico="🕒" t="수면·기상 시간" to="/records/sleep" d={sleepStatusText(logs.sleepLog, true)} />
       </div>
-      <button className="ghost" style={{ width: "100%", marginBottom: 12 }} onClick={() => nav("/checkup")}>🩺 검진 결과 넣기 (사진·PDF·직접)</button>
     </>
   );
 }
