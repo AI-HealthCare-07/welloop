@@ -293,7 +293,7 @@ function HomeBpCard() {
           is_remeasure: recheck, // 사용자가 고른 재측정 여부 (ERD 정합 7, #179)
           confirm_extreme_value: confirm,
           // 극심한 수치는 서버가 수치로 판정한다. 여기서는 사용자가 답한 증상만 보낸다.
-          // 추가 문진(acute)은 SR-035 개정으로 없앴다. 서버 bp_safety.py 개정 전까지 null로 보낸다.
+          // 추가 문진(acute)은 SR-035 개정으로 없앴다. 서버도 '방금' 값은 acute 없이 판정한다 (bp_safety.py, 2026-12-22).
           has_emergency_symptom: symptomYes,
           high_bp_symptom: !askHigh || q1 == null ? null : q1 === "YES",
           high_bp_symptom_acute: null,

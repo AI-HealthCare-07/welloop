@@ -35,6 +35,7 @@ from app.services.bp_safety import (
     BpSymptoms,
     apply_bp_safety,
     bp_level,
+    bp_mixed,
     evaluate_bp_safety,
     get_bp_hold,
     is_emergency,
@@ -370,6 +371,21 @@ class BloodPressureLogService:
             )
         return out.warnings
 
+    async def _reject_mixed_remeasure(self, user: User, sbp: int, dbp: int, symptoms: BpSymptoms) -> None:
+        """다시 재도 고·저혈압 동시 충족이면 저장하지 않고 진료를 권한다 (§3.5, NFR-103).
+
+        입력·저장 제한과 안전 대응은 독립이다: 응급 의심이면 119 안내·응급 제한을 붙이고,
+        이미 걸린 제한(처음 잰 값의 일시 제한 등)은 그대로 둔다 (SR-035 동시 충족 예외).
+        """
+        if not bp_mixed(sbp, dbp):
+            return
+        raise_validation_error(
+            "다시 재도 위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 저장하지 않았어요. "
+            "의료진 상담이나 진료를 받아 보세요.",
+            ["pressure_systolic", "pressure_diastolic"],
+            await _rejected_safety_extra(user, is_emergency(sbp, dbp, BpMeasureTiming.JUST_NOW, symptoms)),
+        )
+
     async def _saved_response(
         self,
         user: User,
@@ -434,6 +450,8 @@ class BloodPressureLogService:
             symptoms,
             enforce_lookback=True,
         )
+        if data.measure_timing == BpMeasureTiming.JUST_NOW and data.is_remeasure:
+            await self._reject_mixed_remeasure(user, data.pressure_systolic, data.pressure_diastolic, symptoms)
         log = await self.repo.create(
             user.id,
             {
