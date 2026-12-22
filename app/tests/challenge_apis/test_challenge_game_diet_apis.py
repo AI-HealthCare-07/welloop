@@ -9,6 +9,7 @@ from tortoise.contrib.test import TestCase
 from app.core import config
 from app.main import app
 from app.models.assessments import ExerciseRestriction
+from app.models.challenges import WeeklySummary
 from app.tests.challenge_apis.helpers import TODAY, fixed_today, give_consent, make_questionnaire, seed_master, signup
 
 BASE = "http://test"
@@ -142,6 +143,9 @@ class TestGamification(TestCase):
                 assert item["current_level"] == 2 and item["week_level"] == 1
                 res = await client.get("/api/v1/gamification/summary", headers=headers)
                 assert res.json()["challenge_streak"]["current_weeks"] == 2
+                # 끝난 두 주의 주간 요약에 기록한 날(운동 기록 1일씩)이 남는다 (알림 「기록한 날 N일」)
+                rows = await WeeklySummary.filter(user_id=user.id).order_by("week_start")
+                assert [(r.week_start, r.recorded_days) for r in rows] == [(start, 1), (start + timedelta(days=7), 1)]
 
 
 class TestExerciseTypes(TestCase):

@@ -63,6 +63,8 @@ class GamificationService:
         current_ws = rules.week_start_of(today)
         run = best = 0
         if ctx.ucs:
+            # 기록한 날 = 챌린지 기록일 ∪ 운동 기록일 (알림 문구 fallback·리포트와 같은 기준)
+            log_dates = {d for logs in ctx.logs.values() for d in logs} | {e.log_date for e in ctx.exercise_logs}
             first_ws = rules.week_start_of(min(uc.started_on for uc in ctx.ucs))
             first_ws = max(first_ws, current_ws - timedelta(days=7 * MAX_HISTORY_WEEKS))
             ws = first_ws
@@ -70,7 +72,8 @@ class GamificationService:
                 rate, result = ctx.overall(ws)
                 run = run + 1 if rate is not None and rate >= rules.CONTINUOUS_WEEK_THRESHOLD else 0
                 best = max(best, run)
-                await self.repo.upsert_weekly_summary(user.id, ws, rate, result, run, now)
+                days = sum(1 for i in range(7) if ws + timedelta(days=i) in log_dates)
+                await self.repo.upsert_weekly_summary(user.id, ws, rate, result, run, days, now)
                 ws += timedelta(days=7)
         streak = await self.repo.get_or_create_streak(user.id)
         streak.current_weeks = run

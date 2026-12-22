@@ -159,10 +159,23 @@ class ChallengeRepository:
         return row
 
     async def upsert_weekly_summary(
-        self, user_id: int, week_start: date, rate: int | None, result: WeeklyResult, streak_weeks: int, now: datetime
+        self,
+        user_id: int,
+        week_start: date,
+        rate: int | None,
+        result: WeeklyResult,
+        streak_weeks: int,
+        recorded_days: int,
+        now: datetime,
     ) -> None:
         await WeeklySummary.update_or_create(
-            defaults={"overall_rate": rate, "result": result, "streak_weeks": streak_weeks, "computed_at": now},
+            defaults={
+                "overall_rate": rate,
+                "result": result,
+                "streak_weeks": streak_weeks,
+                "recorded_days": recorded_days,
+                "computed_at": now,
+            },
             user_id=user_id,
             week_start=week_start,
         )
