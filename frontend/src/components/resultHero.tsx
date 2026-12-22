@@ -23,8 +23,9 @@ export const WHY_NOTICE =
 /**
  * AI 예측 (교육용) 카드 (계산 대상 B만). 2026-12-18 제목을 '교육용 AI 연구 계산 (3년)'에서 줄이고 '가능성 숫자' 꼬리표를 뺐다
  *   (3년·연구용은 숫자 밑 문장과 '연구용 참고값 · 진단 아님' 줄에 있어서, 시윤님 의견).
- * - LDL 추이 카드(futureCard)를 보여 줄 때는 그 카드 안에 embedded로 넣는다. 그래프와 숫자를 함께, 위험 숫자는 이것 하나 (#178 4절, #189).
- * - 추이 카드가 없을 때(학습 범위 밖 등)는 따로 카드로, 검사 결과·건강관리 안내 아래에 둔다 (2026-12-10 사용자 의견: 교육용 계산은 더 아래로).
+ * - 화면의 위험 숫자는 이것 하나 (#178 4절, #189). 오늘 화면은 따로 카드로 쓴다(embedded는 다른 카드 안에 넣을 때만).
+ * - 2026-12-21: 접지 않고 내 검사 결과 바로 아래에 펼쳐 보여 준다(#178 4절 "접지 않음"과도 맞음). "자세히 보기"(넣은 값·SHAP)만 접는다.
+ *   확률을 문장 끝에 붙여 보기도 했으나, 큰 숫자 때문에 줄 간격이 들쭉날쭉해져 숫자 위·문장 아래 배치로 되돌렸다.
  */
 export function ResultHero({ probability, unstable, details, embedded = false }: {
   /** 0~1 */
@@ -38,11 +39,11 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
 }) {
   const p = probability * 100;
   const shown = useCountUp(p);
+  const Title = embedded ? "h3" : "h2";
   return (
-    // 2026-12-16 사용자 요청: 제목만 보이게 접는다(처음엔 접힘). 숫자와 '연구용 참고값 · 진단 아님'은 펼친 안에 늘 함께 있다.
-    // #178 4절 "접지 않음"과 다르므로 팀 확인 필요.
-    <details className={`${embedded ? "hero-embedded" : "card"} fold`}>
-      <summary className="fold-sum">{embedded ? <h3 style={{ margin: 0 }}>AI 예측 (교육용)</h3> : <h2 style={{ margin: 0 }}>AI 예측 (교육용)</h2>}</summary>
+    <div className={embedded ? "hero-embedded" : "card"}>
+      {/* 제목 크기·아래 간격은 "내 검사 결과"·"내 LDL 콜레스테롤, 검사일부터 3년"(lr-title)과 같게 (2026-12-21) */}
+      <Title className={embedded ? undefined : "lr-title"} style={embedded ? { margin: "0 0 4px" } : undefined}>AI 예측 (교육용)</Title>
       <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
       <p className="hero-say">
         검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
@@ -55,7 +56,7 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
           {details}
         </details>
       )}
-    </details>
+    </div>
   );
 }
 

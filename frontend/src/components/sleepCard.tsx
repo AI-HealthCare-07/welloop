@@ -7,6 +7,16 @@ import { checkSleep, durationLabel, latestSleep, manualSleep, markSlept, markWok
 
 // 기록 탭 수면·기상 시간 카드 (IN-067, REQ-LOG-007, 챌린지 설계서 v0.3 8장). 목표 시간·구슬·달성률은 두지 않는다.
 // 가짜 데이터 모드는 이 기기에, 서버 모드는 API 28-5(POST /sleep-logs)에 저장한다 (2026-12-21, 501 → 서버 연결).
+/** 수면 기록 상태 한 줄: 자는 중 / 마지막 기록 / 기록 없음 (기록 탭 목록 줄에도 쓴다) */
+export function sleepStatusText(log: Record<string, SleepEntry> | undefined, short = false): string {
+  const pending = pendingSleep(log);
+  const last = latestSleep(log);
+  const mins = last ? sleepMinutes(last.entry) : null;
+  if (pending) return short ? `${timeLabel(pending.entry.slept_at!)}부터 자는 중` : `${timeLabel(pending.entry.slept_at!)}에 잠들었어요. 깨면 '일어났어요'를 눌러 주세요.`;
+  if (last && mins != null) return short ? `${shortLabel(last.date)} · ${durationLabel(mins)}` : `${shortLabel(last.date)} · ${timeLabel(last.entry.slept_at!)} 잠 → ${timeLabel(last.entry.woke_at!)} 기상 · ${durationLabel(mins)}`;
+  return "기록 없음";
+}
+
 export function SleepCard() {
   const { logs, setLogs, live, sv } = useApp();
   const [busy, setBusy] = useState(false);
@@ -16,14 +26,7 @@ export function SleepCard() {
   const [err, setErr] = useState<string | null>(null);
   const log = logs.sleepLog;
   const pending = pendingSleep(log);
-  const last = latestSleep(log);
-  const mins = last ? sleepMinutes(last.entry) : null;
-
-  const status = pending
-    ? `${timeLabel(pending.entry.slept_at!)}에 잠들었어요. 깨면 '일어났어요'를 눌러 주세요.`
-    : last && mins != null
-      ? `${shortLabel(last.date)} · ${timeLabel(last.entry.slept_at!)} 잠 → ${timeLabel(last.entry.woke_at!)} 기상 · ${durationLabel(mins)}`
-      : "기록 없음";
+  const status = sleepStatusText(log);
 
   // 한 줄(일어난 날 기준) 저장: 서버 모드면 서버에 보내고 응답으로 바꾸고, 가짜 데이터 모드면 기기에만 둔다
   const commit = async (date: string, entry: SleepEntry): Promise<boolean> => {
@@ -67,10 +70,8 @@ export function SleepCard() {
 
   return (
     <div className="card">
-      <div className="list-row" style={{ marginBottom: 10 }}>
-        <div className="ico">🕒</div>
-        <div><div className="t">수면·기상 시간</div><div className="d">{status}</div></div>
-      </div>
+      {/* 제목은 입력 화면(h1 "수면·기상 시간")에 있어서 상태만 */}
+      <p className="sub" style={{ margin: "0 0 10px" }}>{status}</p>
       <div className="grid2">
         <button className={pending ? "primary" : "ghost"} disabled={busy} onClick={sleepNow} aria-pressed={!!pending}>{pending ? "자는 중 · 다시 누르면 지금으로" : "잘게요"}</button>
         <button className="ghost" disabled={busy} onClick={wakeNow}>일어났어요</button>

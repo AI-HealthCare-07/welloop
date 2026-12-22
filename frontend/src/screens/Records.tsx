@@ -5,27 +5,37 @@ import { BpHoldCard } from "./ChallengePicker";
 import { bpBand, bpBandExtreme, bpBandSide, bpMixed, latestHomeBp, type BpBandKind } from "../logic/challenges";
 import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
+import { latestWaist } from "../logic/bodyTrends";
 import type { BpHold, BpTiming, PracticeLogs, YesNoUnknown } from "../types";
 import { ApiError, type SafetyAlertLike } from "../api/client";
 import { ApiNotice, SafetyAlertNotice, useAsync } from "../components/apiNotice";
 import { TIMING_TO_DTO, measuredAt } from "../api/healthLogs";
 import type { BpLogSaved } from "../api/types";
 import { BpBand, HIGH_BP_SYMPTOMS, LOW_BP_SYMPTOMS, RemeasureTimer, SymptomChips } from "../components/bpViz";
-import { SleepCard } from "../components/sleepCard";
+import { SleepCard, sleepStatusText } from "../components/sleepCard";
+import { weeklyHomeBp } from "../logic/bpStats";
 
 // 기록 탭: 혈압·허리둘레·체중·증상(MRS)·LDL, 복약, 수면. 수면은 챌린지가 아닌 건강 기록이다.
 // 기록이 없는 지표는 목업 값 대신 "기록 없음"으로 보여 준다 (REQ-LOG-006, REQ-DASH-005).
 export default function Records() {
   const nav = useNavigate();
-  const { assessment, logs, update, live, sv } = useApp();
-  const med = useAsync();
+  const { assessment, logs, live, server } = useApp();
   const t = todayKey();
   const bp = latestHomeBp(logs);
-  const waist = latestOf(logs.waistLog);
+  const waist = latestWaist(logs, assessment).now; // 직접 잰 값·검진값 중 실제 측정일이 가장 늦은 값 (IN-063)
   const weight = latestOf(logs.weightLog);
   const ck = assessment.checkup;
 
   if (!assessment.consent_health_data) {
+    // 동의 조회 실패(이전 상태 없음)는 미동의가 아니다 — 공통 안내(MainLayout)에서 다시 불러온다
+    if (live && server.consentStatus === "unknown") {
+      return (
+        <>
+          <h1>기록</h1>
+          <div className="notice"><span>ⓘ</span><span>건강정보 동의 상태를 확인하지 못해 기록을 열지 않았어요. 위 안내에서 다시 불러와 주세요.</span></div>
+        </>
+      );
+    }
     return (
       <>
         <h1>기록</h1>
@@ -35,15 +45,16 @@ export default function Records() {
     );
   }
 
-  // 이번 주 가정혈압 평균: 최소 관측 3일 (TBD-013 제안, 평균 방식 TBD-024)
-  const weekBp = weekKeys().map((k) => logs.homeBp?.[k]).filter((v): v is NonNullable<typeof v> => !!v);
-  const avg = weekBp.length >= 3
-    ? `${Math.round(weekBp.reduce((s, v) => s + v.sbp, 0) / weekBp.length)}/${Math.round(weekBp.reduce((s, v) => s + v.dbp, 0) / weekBp.length)}`
-    : null;
+  // 이번 주 가정혈압 평균: 잰 날 5일 이상, 그 주 첫 측정일은 빼고 같은 날 여러 번 잰 값도 모두 (설계서 8장 G9, logic/bpStats.ts)
+  const wk = weeklyHomeBp(logs, weekKeys());
 
   return (
     <>
-      <h1>기록</h1>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <h1>기록</h1>
+        {/* 지난 혈압·허리둘레·체중 기록 열람·정정·삭제 (REQ-LOG-005, SR-037) */}
+        <button className="pill" onClick={() => nav("/records/history")}>기록 내역</button>
+      </div>
       <div className="stat-grid">
         {bp ? (
           <Stat ico="♥" k={bp.date === t ? "혈압 (오늘)" : `혈압 (${shortLabel(bp.date)})`} v={`${bp.sbp}/${bp.dbp}`} u="mmHg" />
@@ -53,9 +64,7 @@ export default function Records() {
           <Stat ico="♥" k="혈압" v="기록 없음" u="" />
         )}
         {waist ? (
-          <Stat ico="📏" k={`허리둘레 (${shortLabel(waist.date)})`} v={String(waist.v)} u="cm" />
-        ) : ck?.waist_cm != null ? (
-          <Stat ico="📏" k="허리둘레 (검진)" v={String(ck.waist_cm)} u="cm" />
+          <Stat ico="📏" k={`허리둘레 (${waist.date ? `${shortLabel(waist.date)} ` : ""}${waist.source === "checkup" ? "검진" : "실측"})`} v={String(waist.v)} u="cm" />
         ) : (
           <Stat ico="📏" k="허리둘레" v="기록 없음" u="" />
         )}
@@ -65,24 +74,21 @@ export default function Records() {
       </div>
       <div className="notice">
         <span>ⓘ</span>
-        <span>{avg ? `이번 주 가정혈압 평균 ${avg} mmHg (${weekBp.length}일)` : `평균을 내려면 이번 주에 ${3 - weekBp.length}일 더 재 주세요`}</span>
+        <span>{wk.avg
+          ? `이번 주 가정혈압 평균 ${wk.avg.sbp}/${wk.avg.dbp} mmHg`
+          : `이번 주 혈압을 ${wk.need}일 더 재면 평균을 볼 수 있어요.`}</span>
       </div>
       <BpHoldCard />
-      <HomeBpCard />
-      <BodyCard weight={weight} />
       <button className="ghost" style={{ width: "100%", marginBottom: 12 }} onClick={() => nav("/checkup")}>🩺 검진 결과 넣기 (사진·PDF·직접)</button>
-      <div className="card">
-        <div className="list-row" style={{ marginBottom: 10 }}><div className="ico">💊</div><div className="t">콜레스테롤 약</div></div>
-        {/* 현재 복용 여부만 IN-027(assessment.lipid_med)에 갱신한다. 이력·약 이름은 받지 않는다 (REQ-LOG-008) */}
-        <Segmented<YesNoUnknown>
-          options={[{ value: "YES", label: "먹어요" }, { value: "NO", label: "안 먹어요" }, { value: "UNKNOWN", label: "모름" }]}
-          value={assessment.lipid_med}
-          onChange={(v) => (live ? med.run(() => sv.setMedication(v)) : update("lipid_med", v))} // 서버: PATCH /medication-status
-        />
-        <ApiNotice error={med.error} />
-        <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>지금 먹는지만 남겨요. 약을 바꾸거나 끊는 건 의료진과 상의해요.</p>
+      {/* 입력은 눌러서 들어간 화면에서 한다 (혈압 · 허리둘레 · 체중 따로). 위 요약은 그대로 */}
+      <div className="card entry-list">
+        <EntryRow ico="♥" t="혈압 기록하기" to="/records/bp" />
+        <EntryRow ico="📏" t="허리둘레 기록하기" to="/records/waist" />
+        <EntryRow ico="⚖" t="체중 기록하기" to="/records/weight" d={weight ? `최근 ${weight.v}kg (${shortLabel(weight.date)})` : "기록 없음"} />
+        {/* 복약·수면도 누르면 바로 저장되던 칸이라, 화면을 스치다 잘못 눌리지 않게 들어가서 바꾼다 */}
+        <EntryRow ico="💊" t="콜레스테롤 약" to="/records/med" d={MED_LABEL[assessment.lipid_med] ?? "기록 없음"} />
+        <EntryRow ico="🕒" t="수면·기상 시간" to="/records/sleep" d={sleepStatusText(logs.sleepLog, true)} />
       </div>
-      <SleepCard />
     </>
   );
 }
@@ -102,6 +108,66 @@ function Stat({ ico, k, v, u }: { ico: string; k: string; v: string; u: string }
       <div className="k">{k}</div>
       <div className="v" style={u ? undefined : { fontSize: "var(--fs-md)", color: "var(--muted)" }}>{v}<span className="u">{u}</span></div>
     </div>
+  );
+}
+
+/** 기록 탭 항목 한 줄: 아이콘 · 이름 · (보조 설명) · › — 누르면 입력 화면 */
+function EntryRow({ ico, t, d, to }: { ico: string; t: string; d?: string; to: string }) {
+  const nav = useNavigate();
+  return (
+    <button type="button" className="entry-row" onClick={() => nav(to)} aria-label={`${t}${d ? `, ${d}` : ""}`}>
+      <div className="ico">{ico}</div>
+      <div className="et"><div className="t">{t}</div>{d && <div className="d">{d}</div>}</div>
+      <span className="chev" aria-hidden="true">›</span>
+    </button>
+  );
+}
+
+const MED_LABEL: Record<string, string> = { YES: "먹어요", NO: "안 먹어요", UNKNOWN: "모름" };
+
+/** 콜레스테롤 약: 고르고 "저장하기"를 눌러야 바뀐다 (예전엔 누르는 즉시 저장돼 잘못 눌리기 쉬웠다) */
+function MedCard() {
+  const { assessment, update, live, sv } = useApp();
+  const med = useAsync();
+  const [pick, setPick] = useState<YesNoUnknown>(assessment.lipid_med);
+  const [saved, setSaved] = useState(false);
+  const save = () => {
+    if (live) { med.run(async () => { await sv.setMedication(pick); setSaved(true); }); return; } // 서버: PATCH /medication-status
+    update("lipid_med", pick); setSaved(true);
+  };
+  return (
+    <div className="card">
+      {/* 현재 복용 여부만 IN-027(assessment.lipid_med)에 갱신한다. 이력·약 이름은 받지 않는다 (REQ-LOG-008) */}
+      <p className="sub" style={{ margin: "0 0 8px" }}>지금: {MED_LABEL[assessment.lipid_med] ?? "기록 없음"}</p>
+      <p style={{ margin: "0 0 6px", fontWeight: 700 }}>콜레스테롤 약을 지금 먹고 있나요?</p>
+      <Segmented<YesNoUnknown>
+        options={[{ value: "YES", label: "먹어요" }, { value: "NO", label: "안 먹어요" }, { value: "UNKNOWN", label: "모름" }]}
+        value={pick}
+        onChange={(v) => { setPick(v); setSaved(false); }}
+      />
+      <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>지금 먹는지만 남겨요. 약을 바꾸거나 끊는 건 의료진과 상의해요.</p>
+      <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={pick === assessment.lipid_med || med.busy} onClick={save}>저장하기</button>
+      <ApiNotice error={med.error} />
+      {saved && pick === assessment.lipid_med && <div className="notice" style={{ marginTop: 10 }}><span>✓</span><span>저장했어요.</span></div>}
+    </div>
+  );
+}
+
+/** 기록 입력 화면 (기록 탭에서 항목을 눌러 들어온다): 혈압 · 허리둘레 · 체중 · 콜레스테롤 약 · 수면을 따로 넣는다 */
+export function RecordEntry({ kind }: { kind: "bp" | "waist" | "weight" | "med" | "sleep" }) {
+  const nav = useNavigate();
+  const { assessment, logs } = useApp();
+  const title = { bp: "혈압 기록", waist: "허리둘레 기록", weight: "체중 기록", med: "콜레스테롤 약", sleep: "수면·기상 시간" }[kind];
+  return (
+    <>
+      <button type="button" className="ck-back" onClick={() => nav("/records")}>‹ 기록으로</button>
+      <h1>{title}</h1>
+      {kind === "bp" ? (<><BpHoldCard /><HomeBpCard /></>)
+        : kind === "waist" ? <BodyCard field="waist" last={latestWaist(logs, assessment).now} />
+        : kind === "weight" ? <BodyCard field="weight" last={latestOf(logs.weightLog)} />
+        : kind === "med" ? <MedCard />
+        : <SleepCard />}
+    </>
   );
 }
 
@@ -191,6 +257,8 @@ function HomeBpCard() {
   const [q2, setQ2] = useState<"YES" | "NO" | null>(null); // 저혈압 관련 증상
   // 처음 잰 값인지, 1~2분 쉬고 다시 잰 값인지. 사용자가 고른다 (혈압 쉼 카드의 "혈압 다시 재서 기록하기"로 오면 다시 잰 값)
   const [kind, setKind] = useState<"FIRST" | "RE">(() => (params.get("remeasure") === "1" ? "RE" : "FIRST"));
+  // 앱이 다시 재라고 안내한 뒤 들어온 경우 (혈압 쉼 카드의 링크, 저장 뒤 "다시 잰 값 넣기")
+  const [remeasureMode, setRemeasureMode] = useState(() => params.get("remeasure") === "1");
   const [result, setResult] = useState<BpResultState | null>(null);
 
   const sr = rangeCheck(sbp, [70, 250], [50, 300], false);
@@ -212,9 +280,15 @@ function HomeBpCard() {
   // 극심한 값: 측정 시점을 고르기 전에도 119 안내를 먼저(조건부 문구로) 보여 주고, "방금"이면 응급 제한을 건다. 지난 값이면 보여 주지 않는다.
   const extremeShown = bpBandExtreme(band) && (timing == null || timing === "NOW");
   const extremeNow = bpBandExtreme(band) && timing === "NOW";
-  // 다시 잰 값: 사용자가 고른 것만 본다 (#179). 극심한 값은 다시 재도 응급 대응 그대로다.
-  const recheck = timing === "NOW" && band != null && !bpBandExtreme(band) && kind === "RE";
-  // 다시 재도 고·저혈압 동시 충족: 저장하지 않는다 (NFR-103). 안전 안내·제한은 따로 적용한다.
+  // "어떤 측정인가요?"는 다시 재는 게 의미 있을 때만 묻는다 (#275 후속 ③).
+  // - 넣은 '방금' 값이 기준 밖이거나, 다시 잰 값으로 풀 수 있는 제한이 걸려 있거나, 앱 안내로 다시 재러 온 경우
+  // - 정상 값을 한 번 재는 대부분은 묻지 않고 처음 잰 값으로 저장한다. 극심한 값은 다시 재도 응급 대응이라 묻지 않는다.
+  // 재측정 여부는 같은 날 이전 기록이나 시간으로 추정하지 않고, 물었을 때 사용자가 고른 것만 본다 (§3.5 재측정 판단, #179).
+  const releasableHold = !!logs.bpHold && logs.bpHold.reason !== "EMERGENCY";
+  const askKind = timing === "NOW" && band != null && !bpBandExtreme(band) && (band !== "NORMAL" || releasableHold || remeasureMode);
+  const recheck = askKind && kind === "RE";
+  // 다시 재도 고·저혈압 동시 충족(수축기 ≥220·매우 높은 혈압이 섞인 값 포함): 저장하지 않는다 (NFR-103).
+  // 안전 안내·제한은 따로 적용한다. 서버도 같은 값을 400으로 거부하면서 안전 판정을 safety_alert로 붙인다 (#279).
   const mixedStill = recheck && bothNumbers && bpMixed(s, d);
   // 수축기 ≥220 동시 충족(이완기 <60)은 처음 잰 값부터 고혈압 증상을 먼저 묻는다 (#179, 바로 119 아님)
   const mixedSevere = timing === "NOW" && band === "MIXED_EXTREME_HIGH";
@@ -232,7 +306,9 @@ function HomeBpCard() {
 
   // 응급 의심 증상에 "있어요"라고 답하면 관련 챌린지·독려를 멈춘다 (SR-035). 저장 여부와 관계없고, 답을 바꿔도 풀지 않는다.
   useEffect(() => {
-    if (symptomYes && logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
+    if (!symptomYes) return;
+    if (live) { void sv.reportEmergency("BP_LOG"); return; } // 저장하지 않아도 서버에 제한을 남긴다
+    if (logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
   }, [symptomYes]); // eslint-disable-line react-hooks/exhaustive-deps
   // 수치로 거는 제한: 극심한 값은 응급 제한, 매우 높은 혈압·저혈압은 일시 제한. 저장과 관계없이 값을 넣는 즉시 건다 (SR-035 "최초 측정부터", #158 리뷰 1).
   // 이 카드가 건 제한은 기억해 두고, 저장 전에 값이 바뀌어 더 이상 그 구간이 아니면 걸기 전 상태(base)로 되돌린다.
@@ -257,13 +333,14 @@ function HomeBpCard() {
 
   const changed = () => { setResult(null); setSaved(null); setTypoOk(false); };
   // 저장 뒤 "다시 재서 넣기": 칸을 비우고 다시 잰 값으로 받는다
-  const startRemeasure = () => { setSbp(""); setDbp(""); setTiming("NOW"); setKind("RE"); changed(); };
+  const startRemeasure = () => { setSbp(""); setDbp(""); setTiming("NOW"); setKind("RE"); setRemeasureMode(true); changed(); };
 
   const save = (confirm = typoOk) => {
     if (!timing) return;
     // 저장하면 이 카드가 건 제한은 확정된 제한이 된다. 다음 값은 다시 "처음 잰 값"부터 (다시 잰 값이면 사용자가 고른다)
     auto.current = null;
     setKind("FIRST");
+    setRemeasureMode(false);
     const day = timing === "NOW" || timing === "TODAY" ? t : timing === "DAYS_1_2" ? addDays(t, -Number(pastDay)) : oldDate;
     if (live) {
       // POST /blood-pressure-logs. 증상 답은 판정에만 쓰고 저장하지 않는다. 안전 안내는 서버 safety_alert를 먼저 보여 준다.
@@ -281,7 +358,7 @@ function HomeBpCard() {
           is_remeasure: recheck, // 사용자가 고른 재측정 여부 (ERD 정합 7, #179)
           confirm_extreme_value: confirm,
           // 극심한 수치는 서버가 수치로 판정한다. 여기서는 사용자가 답한 증상만 보낸다.
-          // 추가 문진(acute)은 SR-035 개정으로 없앴다. 서버 bp_safety.py 개정 전까지 null로 보낸다.
+          // 추가 문진(acute)은 SR-035 개정으로 없앴다. 서버도 '방금' 값은 acute 없이 판정한다 (bp_safety.py, 2026-12-22).
           has_emergency_symptom: symptomYes,
           high_bp_symptom: !askHigh || q1 == null ? null : q1 === "YES",
           high_bp_symptom_acute: null,
@@ -303,6 +380,8 @@ function HomeBpCard() {
     setLogs((l: PracticeLogs) => ({
       ...l,
       homeBp: { ...(l.homeBp ?? {}), [day]: { sbp: s, dbp: d, at } },
+      // 같은 날 여러 번 잰 값은 모두 남긴다 (그래프·주간 평균, #275 후속). 안전·알림은 그날 마지막 값(homeBp)
+      homeBpAll: { ...(l.homeBpAll ?? {}), [day]: [...(l.homeBpAll?.[day] ?? (l.homeBp?.[day] ? [l.homeBp[day]] : [])), { sbp: s, dbp: d, at, remeasure: recheck }] },
       bpTiming: { ...(l.bpTiming ?? {}), [day]: timing },
       bpHold: hold,
     }));
@@ -315,7 +394,6 @@ function HomeBpCard() {
 
   return (
     <div className="card">
-      <h2>혈압 기록</h2>
       {(emergency || extremeShown) && (
         <div className="notice warn" style={{ marginBottom: 10 }}>
           <span>⚠</span>
@@ -332,14 +410,14 @@ function HomeBpCard() {
         </div>
       )}
       <div className="grid2">
-        <label className="field">수축기 (위)<input inputMode="numeric" value={sbp} onChange={(e) => { setSbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 128" /></label>
-        <label className="field">이완기 (아래)<input inputMode="numeric" value={dbp} onChange={(e) => { setDbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 82" /></label>
+        <label className="field">수축기압<input inputMode="numeric" value={sbp} onChange={(e) => { setSbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 128" /></label>
+        <label className="field">이완기압<input inputMode="numeric" value={dbp} onChange={(e) => { setDbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 82" /></label>
       </div>
       {(sr === "INVALID" || dr === "INVALID") && <div className="notice warn"><span>!</span><span>0보다 큰 숫자(mmHg)로 넣어 주세요.</span></div>}
       {(sr === "REJECT" || dr === "REJECT") && (
         <div className="notice warn"><span>!</span><span>입력할 수 있는 범위를 벗어났어요 (수축기 50~300, 이완기 20~200). 숫자를 다시 확인해 주세요.</span></div>
       )}
-      {swapped && <div className="notice warn"><span>!</span><span>수축기(위)가 이완기(아래)보다 커야 해요. 칸이 바뀌었을 수 있어요.</span></div>}
+      {swapped && <div className="notice warn"><span>!</span><span>수축기압이 이완기압보다 커야 해요. 칸이 바뀌었을 수 있어요.</span></div>}
       {needTypo && (
         <div className="notice warn">
           <span>?</span>
@@ -352,11 +430,11 @@ function HomeBpCard() {
         </div>
       )}
       {bothNumbers && !swapped && <BpBand sbp={s} dbp={d} />}
-      {lowPulse && <div className="notice"><span>ⓘ</span><span>위·아래 차이가 10 미만이에요. 한 번 더 확인해 주세요. 맞으면 그대로 저장할 수 있어요.</span></div>}
+      {lowPulse && <div className="notice"><span>ⓘ</span><span>수축기압과 이완기압 차이가 10 미만이에요. 한 번 더 확인해 주세요. 맞으면 그대로 저장할 수 있어요.</span></div>}
 
       <p style={{ margin: "10px 0 6px", fontWeight: 700 }}>언제 잰 혈압인가요?</p>
       <Segmented<BpTiming | ""> options={(Object.keys(timingLabel) as BpTiming[]).map((k) => ({ value: k, label: timingLabel[k] }))} value={timing ?? ""} onChange={(v) => { if (v) { setTiming(v); setResult(null); } }} />
-      {timing === "NOW" && (<>
+      {askKind && (<>
         <p style={{ margin: "10px 0 6px", fontWeight: 700 }}>어떤 측정인가요?</p>
         <Segmented<"FIRST" | "RE"> options={[{ value: "FIRST", label: "처음 잰 값" }, { value: "RE", label: "1~2분 쉬고 다시 잰 값" }]} value={kind} onChange={(v) => { setKind(v); setResult(null); }} />
         {kind === "RE" && <p className="sub" style={{ margin: "6px 0 0" }}>안내를 받고 다시 잰 값이에요. 처음 값과 같아도, 처음 값을 저장하지 않았어도 괜찮아요.</p>}
@@ -389,14 +467,15 @@ function HomeBpCard() {
       {mixedStill && (<>
         <div className="notice warn" style={{ marginTop: 10 }}>
           <span>!</span>
-          <span>다시 재도 위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 이 값은 저장하지 않아요. 혈압계와 재는 자세를 확인해 보시고, 의료진 상담이나 진료를 받아 보세요.</span>
+          <span>다시 재도 수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 이 값은 저장하지 않아요. 혈압계와 재는 자세를 확인해 보시고, 의료진 상담이나 진료를 받아 보세요.</span>
         </div>
         {/* 저장과 관계없이 그 값의 안전 안내는 그대로 보여 준다 (NFR-103 "입력·저장 제한과 안전 대응은 독립") */}
         {canSave0 && <BpResult r={{ band, timing: "NOW", released: false, emergencyHold: logs.bpHold?.reason === "EMERGENCY", recheck: true, held: !!logs.bpHold && logs.bpHold.reason !== "EMERGENCY", symptom: askHigh ? q1 : null }} />}
       </>)}
 
       <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave || req.busy} onClick={() => save()}>저장하기</button>
-      {(askHigh || askLow) && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
+      {/* 다시 재도 동시 충족이면 저장하지 않으니 "기록할 수 있어요"는 숨긴다 (#279 리뷰) */}
+      {(askHigh || askLow) && !mixedStill && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
 
       {result && <BpResult r={result} onRemeasure={startRemeasure} />}
       <SafetyAlertNotice alert={rejectAlert} onEmergency={() => nav("/emergency")} />
@@ -417,7 +496,7 @@ function LiveBpResult({ r, onEmergency }: { r: BpLogSaved; onEmergency: () => vo
         <span>✓</span>
         <span>
           {r.notice ?? "혈압을 기록했어요."}
-          {r.warnings.includes("LOW_PULSE_PRESSURE") && " 위·아래 차이가 10 미만이에요."}
+          {r.warnings.includes("LOW_PULSE_PRESSURE") && " 수축기압과 이완기압 차이가 10 미만이에요."}
           {r.hold_released && " 다시 잰 혈압이 기준 안이라 몸을 움직이는 챌린지를 다시 할 수 있어요."}
           {r.safety_hold.held && !a && " 혈압 안전 제한은 아직 유지 중이에요."}
         </span>
@@ -482,8 +561,8 @@ function BpResult({ r, onRemeasure }: { r: BpResultState; onRemeasure?: () => vo
   if (r.band === "MIXED") {
     const hold = r.held ? " 앞서 멈춘 몸을 움직이는 챌린지는 계속 쉬어요." : " 이 값으로 챌린지를 새로 멈추지는 않아요.";
     return r.recheck
-      ? warn("다시 재도 위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 의료진 상담이나 진료를 받아 보세요." + hold)
-      : warn("위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 숫자를 잘못 넣지 않았는지 확인하고, 1~2분 쉬고 다시 재 보세요." + hold, true);
+      ? warn("다시 재도 수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 의료진 상담이나 진료를 받아 보세요." + hold)
+      : warn("수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 숫자를 잘못 넣지 않았는지 확인하고, 1~2분 쉬고 다시 재 보세요." + hold, true);
   }
   if (r.band === "VERY_HIGH") {
     return r.recheck ? stillOut("매우 높아요")
@@ -519,67 +598,59 @@ function BpResult({ r, onRemeasure }: { r: BpResultState; onRemeasure?: () => vo
 
 // 허리둘레(실측)·체중 일상 기록 (REQ-LOG-002, IN-063, §3.6).
 // 키(IN-041)가 있으면 BMI 13 미만·50 초과, 허리둘레가 키의 80% 초과일 때 재확인한다. 키가 없으면 교차검증은 생략한다.
-function BodyCard({ weight }: { weight: { date: string; v: number } | null }) {
+/** 허리둘레 또는 체중 하나만 넣는 카드. 서버는 POST /health-logs 한 건에 다른 칸은 비워서 보낸다 */
+function BodyCard({ field, last }: { field: "waist" | "weight"; last: { date?: string | null; v: number; source?: string } | null }) {
   const { setLogs, assessment, live, sv } = useApp();
   const req = useAsync();
   const t = todayKey();
+  const isWaist = field === "waist";
   const [day, setDay] = useState(t);
-  const [waist, setWaist] = useState("");
-  const [kg, setKg] = useState("");
+  const [val, setVal] = useState("");
   const [typoOk, setTypoOk] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const wr = rangeCheck(waist, [55, 130], [40, 200], true);
-  const kr = rangeCheck(kg, [35, 150], [20, 300], true);
-  const bad = [wr, kr].some((x) => x === "INVALID" || x === "REJECT");
+  const rr = isWaist ? rangeCheck(val, [55, 130], [40, 200], true) : rangeCheck(val, [35, 150], [20, 300], true);
+  const bad = rr === "INVALID" || rr === "REJECT";
   const h = assessment.height_cm ?? null;
-  const bmi = h && kr !== "EMPTY" && !bad ? Number(kg) / (h / 100) ** 2 : null;
-  const crossOdd = (bmi != null && (bmi < 13 || bmi > 50)) || (h != null && wr !== "EMPTY" && !bad && Number(waist) > h * 0.8);
-  const needTypo = !bad && (wr === "CONFIRM" || kr === "CONFIRM" || crossOdd);
-  const any = wr !== "EMPTY" || kr !== "EMPTY";
+  const n = Number(val);
+  const bmi = !isWaist && h && rr !== "EMPTY" && !bad ? n / (h / 100) ** 2 : null;
+  const crossOdd = isWaist ? h != null && rr !== "EMPTY" && !bad && n > h * 0.8 : bmi != null && (bmi < 13 || bmi > 50);
+  const needTypo = !bad && (rr === "CONFIRM" || crossOdd);
   const dateOk = day >= addDays(t, -365) && day <= t;
-  const canSave = any && !bad && (!needTypo || typoOk) && dateOk;
+  const canSave = rr !== "EMPTY" && !bad && (!needTypo || typoOk) && dateOk;
 
   const save = (confirm = typoOk) => {
     if (live) {
-      // POST /health-logs (실측 허리둘레·체중). 오타 재확인·키 교차검증은 서버 CONFIRM_REQUIRED로도 온다.
+      // POST /health-logs (실측 허리둘레 또는 체중). 오타 재확인·키 교차검증은 서버 CONFIRM_REQUIRED로도 온다.
       req.run(async () => {
         try {
-          await sv.addHealthLog({
-            log_date: day,
-            waist_size: wr !== "EMPTY" ? Number(waist) : null,
-            weight: kr !== "EMPTY" ? Number(kg) : null,
-            confirm_extreme_value: confirm,
-          });
+          await sv.addHealthLog({ log_date: day, waist_size: isWaist ? n : null, weight: isWaist ? null : n, confirm_extreme_value: confirm });
         } catch (e) {
           if (e instanceof ApiError && e.needsConfirm) setTypoOk(false);
           throw e;
         }
-        setSaved(true); setWaist(""); setKg(""); setTypoOk(false);
+        setSaved(true); setVal(""); setTypoOk(false);
       });
       return;
     }
-    setLogs((l) => ({
-      ...l,
-      ...(wr !== "EMPTY" ? { waistLog: { ...(l.waistLog ?? {}), [day]: Number(waist) } } : {}),
-      ...(kr !== "EMPTY" ? { weightLog: { ...(l.weightLog ?? {}), [day]: Number(kg) } } : {}),
-    }));
-    setSaved(true); setWaist(""); setKg(""); setTypoOk(false);
+    setLogs((l) => (isWaist ? { ...l, waistLog: { ...(l.waistLog ?? {}), [day]: n } } : { ...l, weightLog: { ...(l.weightLog ?? {}), [day]: n } }));
+    setSaved(true); setVal(""); setTypoOk(false);
   };
-  const edit = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { set(e.target.value.replace(/[^\d.]/g, "")); setSaved(false); setTypoOk(false); };
+  const unit = isWaist ? "cm" : "kg";
+  const lastText = last ? `${last.v}${unit}${last.date ? ` (${shortLabel(last.date)}${last.source === "checkup" ? " 검진" : ""})` : last.source === "checkup" ? " (검진)" : ""}` : "기록 없음";
 
   return (
     <div className="card">
-      <h2>허리둘레 · 체중 기록</h2>
       <p className="sub" style={{ margin: "0 0 8px" }}>
-        최근 체중: {weight ? `${weight.v}kg (${shortLabel(weight.date)})` : "기록 없음"} · 허리둘레는 줄자로 잰 값만 넣어 주세요.
+        최근 {isWaist ? "허리둘레" : "체중"}: {lastText}
+        {isWaist && <><br />줄자로 잰 값만 넣어 주세요. 숨을 편히 내쉰 뒤 배꼽 높이에서 재요.</>}
       </p>
-      <div className="grid2">
-        <label className="field">허리둘레 (cm)<input inputMode="decimal" value={waist} onChange={edit(setWaist)} placeholder="예: 82.5" /></label>
-        <label className="field">체중 (kg)<input inputMode="decimal" value={kg} onChange={edit(setKg)} placeholder="예: 58.2" /></label>
-      </div>
+      <label className="field">{isWaist ? "허리둘레 (cm)" : "체중 (kg)"}
+        <input inputMode="decimal" value={val} placeholder={isWaist ? "예: 82.5" : "예: 58.2"}
+          onChange={(e) => { setVal(e.target.value.replace(/[^\d.]/g, "")); setSaved(false); setTypoOk(false); }} />
+      </label>
       <label className="field">잰 날 (최근 1년)<input type="date" value={day} min={addDays(t, -365)} max={t} onChange={(e) => { setDay(e.target.value); setSaved(false); }} /></label>
-      {bad && <div className="notice warn"><span>!</span><span>입력할 수 있는 범위를 벗어났어요 (허리둘레 40~200cm, 체중 20~300kg, 소수 첫째 자리까지).</span></div>}
+      {bad && <div className="notice warn"><span>!</span><span>입력할 수 있는 범위를 벗어났어요 ({isWaist ? "40~200cm" : "20~300kg"}, 소수 첫째 자리까지).</span></div>}
       {needTypo && (
         <div className="notice warn">
           <span>?</span>

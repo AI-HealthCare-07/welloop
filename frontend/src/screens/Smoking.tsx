@@ -20,9 +20,11 @@ export default function Smoking() {
   const t = todayKey();
   const yesterday = addDays(t, -1);
   // 서버 모드: 배정은 POST /challenges/active(SMK-10, 금연 의향·시작일), 출석은 POST /activity-logs {is_done}.
-  // 개근·정근은 GET /challenges/active 의 streak_days/total_days. 날짜별 출석 이력 조회 API가 없어 달력은 이번 접속에서 남긴 기록만 보여요.
+  // 개근·정근은 GET /challenges/active 의 streak_days/total_days, 이번 주 칸은 같은 응답의 recent_days(최근 7일)를 쓴다.
   const uc = useActiveItem("SMK-10");
   const req = useAsync();
+  const startedOn = live ? uc?.started_on : logs.smokingStartedOn; // 서버는 시작일 전 날짜의 기록을 받지 않는다
+  const notYet = !!startedOn && startedOn > t;
   const local = smokingStreak(logs);
   const { streak, total } = live ? { streak: uc?.streak_days ?? 0, total: uc?.total_days ?? 0 } : local;
   const week = weekKeys(t); // 출석부는 이번 주(월~일) 한 줄만 보여 준다
@@ -96,7 +98,7 @@ export default function Smoking() {
           <div><span className="dkick">정근</span><b>{total}<small>일</small></b></div>
           <div className="samber"><img src={amberImg} alt="" /><span>호박색 구슬 {marbles.amber}개</span></div>
         </div>
-        {logs.smokingStartedOn && logs.smokingStartedOn > t && <p className="sub" style={{ margin: "8px 0 0" }}>{logs.smokingStartedOn}부터 시작해요.</p>}
+        {notYet && <p className="sub" style={{ margin: "8px 0 0" }}>{startedOn}부터 시작해요.</p>}
       </div>
 
       <div className="sgrid" aria-label="이번 주 금연 출석부">
@@ -108,18 +110,30 @@ export default function Smoking() {
         ))}
       </div>
 
-      <div className="card">
+      {!notYet && <div className="card">
         <h2>오늘 담배(전자담배 포함)를 피우지 않았나요?</h2>
         {logs.smoking[t] ? (
-          <p className="sub" style={{ margin: 0 }}>
-            {logs.smoking[t] === "NO_SMOKE" ? "오늘 출석했어요." : "괜찮아요, 다시 시작해요. 지금까지 지킨 날(정근)은 그대로예요."}
+          // 기록 후: 결과를 한 줄로 크게 보여 주고, 고치기는 무엇으로 바뀌는지 보이는 테두리 버튼으로 (2026-12-21 가독성 개선안)
+          <div className="smk-done">
+            {logs.smoking[t] === "NO_SMOKE" ? (
+              <p className="smk-ok">
+                <span className="smk-check" aria-hidden>
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
+                </span>
+                오늘 출석했어요
+              </p>
+            ) : (
+              <p className="sub" style={{ margin: 0 }}>괜찮아요, 다시 시작해요. 지금까지 지킨 날(정근)은 그대로예요.</p>
+            )}
             {live ? (
               // 서버는 같은 날 다시 보내면 덮어쓴다
-              <button className="link" disabled={req.busy} onClick={() => mark(t, logs.smoking[t] === "NO_SMOKE" ? "SMOKED" : "NO_SMOKE")}>반대로 고치기</button>
+              <button className="ghost" disabled={req.busy} onClick={() => mark(t, logs.smoking[t] === "NO_SMOKE" ? "SMOKED" : "NO_SMOKE")}>
+                {logs.smoking[t] === "NO_SMOKE" ? "피웠어요로 고치기" : "안 피웠어요로 고치기"}
+              </button>
             ) : (
-              <button className="link" onClick={() => setLogs((l) => { const s = { ...l.smoking }; delete s[t]; return { ...l, smoking: s }; })}>고치기</button>
+              <button className="ghost" onClick={() => setLogs((l) => { const s = { ...l.smoking }; delete s[t]; return { ...l, smoking: s }; })}>고치기</button>
             )}
-          </p>
+          </div>
         ) : (
           <div className="grid2">
             <button className="primary" disabled={req.busy} onClick={() => mark(t, "NO_SMOKE")}>피우지 않았어요</button>
@@ -127,13 +141,15 @@ export default function Smoking() {
           </div>
         )}
         <ApiNotice error={req.error} />
-        {!logs.smoking[yesterday] && (
-          <p className="sub" style={{ marginTop: 10, marginBottom: 0 }}>
-            어제 기록이 비어 있어요. 오늘까지는 남길 수 있고, 그동안 개근은 이어져요.
-            <button className="link" onClick={() => mark(yesterday, "NO_SMOKE")}>어제 피우지 않았어요</button>
-          </p>
+        {!logs.smoking[yesterday] && (!startedOn || yesterday >= startedOn) && (
+          // 어제 기록 안내: 제목 한 줄 + 설명 한 줄 + 버튼. 위 큰 버튼("피우지 않았어요")과 말이 겹치지 않게 "어제 안 피웠어요"
+          <div className="smk-yday">
+            <p className="smk-yday-t">어제 기록이 비어 있어요</p>
+            <p className="smk-yday-d">오늘까지 남기면 개근이 이어져요.</p>
+            <button className="ghost" disabled={req.busy} onClick={() => mark(yesterday, "NO_SMOKE")}>어제 안 피웠어요</button>
+          </div>
         )}
-      </div>
+      </div>}
       <ChallengeStatus code="SMK-10" />
       {smokedRun && (
         <div className="notice">

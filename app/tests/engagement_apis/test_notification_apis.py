@@ -90,6 +90,34 @@ class TestNotificationSettingApis(TestCase):
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["code"] == "VALIDATION_ERROR"
 
+    async def test_concurrent_default_settings_creation_no_500(self):
+        """첫 로그인 시 두 요청이 동시에 '설정 없음'을 읽고 기본값 생성을 시도해도 500이 나지 않는다."""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
+            user, headers = await signup_and_login(client, "noti_concurrent@example.com")
+            await give_health_consent(user)
+
+            orig_get_settings = ns.NotificationRepository.get_settings
+            race_triggered = False
+
+            async def get_settings_with_race(repo_self: ns.NotificationRepository, uid: int):
+                nonlocal race_triggered
+                rows = await orig_get_settings(repo_self, uid)
+                if not rows and not race_triggered:
+                    race_triggered = True
+                    # 다른 동시 요청(예: GET /notifications)이 그사이 먼저 기본 행을 넣어버린 상황 재현
+                    for ntf_type in ns.SWITCHABLE_TYPES:
+                        await ns.NotificationSetting.create(
+                            user_id=uid, ntf_type=ntf_type, **ns.DEFAULT_SETTINGS[ntf_type]
+                        )
+                return rows  # 현재 요청에는 여전히 빈 목록을 돌려줘 중복 생성을 유도
+
+            with patch.object(ns.NotificationRepository, "get_settings", get_settings_with_race):
+                response = await client.get("/api/v1/users/me/notification-settings", headers=headers)
+
+        assert race_triggered is True
+        assert response.status_code == status.HTTP_200_OK
+        assert len(response.json()["items"]) == 6
+
 
 class TestNotificationApis(TestCase):
     async def _ldl_13_months_ago(self, user: Any) -> None:

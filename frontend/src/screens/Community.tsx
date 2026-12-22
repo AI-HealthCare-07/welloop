@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../state/AppState";
-import { CommunityBoard, Composer, DiaryCover } from "./communityBoard";
+import { CommunityBoard, DiaryCover } from "./communityBoard";
 
 // 커뮤니티 탭 (요구사항 4.13 REQ-COMM-001~005, P2 제안). 게시판(일기장)만 둔다.
 // - 서버 모드: 게시판(글·댓글·공감·닉네임·신고·차단)은 communityBoard.tsx(#146). 가짜 데이터 모드는 미리보기만 둔다.
@@ -67,8 +67,8 @@ function Board() {
             </select>
           </div>
         </DiaryCover>
+        {/* 목업은 글을 올릴 곳이 없어 '일기 쓰기' 버튼을 두지 않는다 (2026-12-22 UX 점검) */}
         <div className="feed"><p className="sub feed-empty">일기장은 서버에 연결했을 때 볼 수 있어요.</p></div>
-        <Composer topic={topic} onTopic={setTopic} title="" onTitle={() => {}} value="" onChange={() => {}} onSend={() => {}} canSend={false} placeholder="글쓰기는 준비 중이에요" disabled />
       </>}
     </>
   );

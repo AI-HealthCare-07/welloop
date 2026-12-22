@@ -6,9 +6,8 @@ import { useApp } from "../state/AppState";
 import { useBpHold, useChallengeViews } from "../state/views";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import { HoldFlow } from "../components/viz3";
-import { BackBar, BoardTitle } from "./challengeHeader";
+import { BackBar, BoardTitle, ChallengeIcon } from "./challengeHeader";
 
-export const challengeIcon = { DIET: "🍱", ACTIVITY: "🏃", SMOKING: "🚭" } as const;
 
 /** 안내서의 해당 챌린지 근거로 바로 이동 (REQ-CHAL-010). MemoryRouter에서도 되도록 hash 대신 navigate state를 쓴다. */
 export function EvidenceLink({ code }: { code: Code }) {
@@ -37,7 +36,7 @@ export function pausedText(v: ChallengeView): string {
  */
 export function BpHoldCard() {
   const nav = useNavigate();
-  const onRecords = useLocation().pathname === "/records"; // 기록 화면에서는 바로 아래 혈압 칸에 넣으면 된다
+  const onBpEntry = useLocation().pathname === "/records/bp"; // 혈압 기록 화면에서는 바로 아래 칸에 넣으면 된다
   const { setLogs, live, sv } = useApp();
   const req = useAsync();
   const [asking, setAsking] = useState(false);
@@ -68,7 +67,7 @@ export function BpHoldCard() {
           : "1~2분 쉬고 다시 재서 '다시 잰 값'으로 기록하면 다시 확인해요. 매우 높거나 낮지 않으면 다시 할 수 있어요. 다시 재도 같으면 오늘 의료진 상담이나 진료를 받아 보세요."}
       </p>
       {hold.reason !== "EMERGENCY" ? (
-        !onRecords && <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/records?remeasure=1")}>혈압 다시 재서 기록하기</button>
+        !onBpEntry && <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/records/bp?remeasure=1")}>혈압 다시 재서 기록하기</button>
       ) : asking ? (
         <>
           <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: "var(--fs-xs)" }}>의료진에게 활동을 다시 해도 된다는 안내를 받으셨나요?</p>
@@ -90,7 +89,7 @@ export function BpHoldCard() {
 // 동시에 하는 챌린지 수는 제한하지 않는다 (v0.3, TBD-012 제안).
 export default function ChallengePicker() {
   const nav = useNavigate();
-  const { selectedChallenges, toggleChallenge, setSelected, challengeNoticeSeen, markChallengeNotice, live, sv } = useApp();
+  const { selectedChallenges, toggleChallenge, setSelected, challengeNoticeSeen, markChallengeNotice, live, sv, server } = useApp();
   const list = useChallengeViews(); // 서버 모드: GET /challenges/recommendations (잠금 사유·근거 포함)
   const req = useAsync();
   // 서버 모드: 고른 대로 배정(POST /challenges/active)·뺀 것은 중단(PATCH STOP). SMK-10은 금연 출석부 시작 화면에서 배정한다.
@@ -110,6 +109,26 @@ export default function ChallengePicker() {
   const toggleAll = () => setSelected(allOn
     ? selectedChallenges.filter((c) => !selectable.includes(c))
     : [...new Set([...selectedChallenges, ...selectable])]);
+
+  // 고를 챌린지를 못 받았으면 빈 목록 대신 이유를 알린다: 초기 평가를 아직 안 했거나, 불러오지 못했거나
+  if (live && !list.length) {
+    return (
+      <div className="rpage readable">
+        <div className="dhead"><span className="titleback"><BackBar /><h1 className="dtitle">맞춤 챌린지</h1></span></div>
+        {server.booting ? <p className="sub" style={{ margin: 0 }}>불러오는 중…</p> : (
+          <div className="card">
+            <div className="notice"><span>ⓘ</span><span>{server.needsAssessment
+              ? "초기 평가를 마치면 나에게 맞는 챌린지를 고를 수 있어요."
+              : "챌린지 목록을 불러오지 못했어요. 잠시 뒤 다시 불러와 주세요."}</span></div>
+            {server.needsAssessment
+              ? <button className="primary" style={{ width: "100%" }} onClick={() => nav("/signup")}>초기 평가 하기</button>
+              : <button className="ghost" style={{ width: "100%" }} disabled={req.busy} onClick={() => req.run(() => sv.reload())}>다시 불러오기</button>}
+            <ApiNotice error={req.error} />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="rpage readable">
@@ -137,19 +156,16 @@ export default function ChallengePicker() {
         const on = selectedChallenges.includes(c.code);
         return (
           <div key={c.code} className={`card list-row ${c.locked ? "locked" : ""}`}>
-            <div className="ico">{c.locked ? "🔒" : challengeIcon[c.category]}</div>
+            <div className="ico">{c.locked ? "🔒" : <ChallengeIcon code={c.code} />}</div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="t"><BoardTitle code={c.code} /></div>
-              <div className="d">
-                {c.levels ? `주 ${c.levels[0]}${c.unit}부터` : "매일 하루 한 번 기록"}
-                {c.game && ` · ${c.game.name} (1분 한 판)`}
-              </div>
-              {c.locked ? (
-                <div className="d" style={{ color: "var(--warn-ink)" }}>{c.locked}</div>
-              ) : (
-                c.reason && <div className="d">{c.reason}</div>
-              )}
-              {c.locked && on && <div className="d" style={{ color: "var(--warn-ink)", fontWeight: 600 }}>고른 챌린지예요. {pausedText(c)}</div>}
+              {/* 설명은 • 한 줄씩 (2026-12-21): 처음 목표 → 하는 방법 → 권하는 이유(또는 잠긴 이유). 게임 이름은 제목에 있어 빼요 */}
+              <ul className="pick-lines">
+                <li>{c.levels ? `처음엔 일주일에 ${c.levels[0]}${c.unit}만 해도 돼요` : "매일 하루 한 번 기록해요"}</li>
+                {c.game && <li>1분이 한 판, 하고 싶은 만큼 해요</li>}
+                {c.locked ? <li className="warn">{c.locked}</li> : c.reason && <li>{c.reason}</li>}
+                {c.locked && on && <li className="warn strong">고른 챌린지예요. {pausedText(c)}</li>}
+              </ul>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
                 {!c.locked && !c.preselect && c.recommended && <span className="chip sage">함께 해 볼까요?</span>}
                 <EvidenceLink code={c.code} />

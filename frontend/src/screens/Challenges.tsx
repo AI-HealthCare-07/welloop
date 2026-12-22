@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useNavigate } from "react-router-dom";
-import { BpHoldCard, EvidenceLink, challengeIcon, pausedText } from "./ChallengePicker";
-import { boardName } from "./challengeHeader";
+import { BpHoldCard, EvidenceLink, pausedText } from "./ChallengePicker";
+import { boardName, ChallengeIcon } from "./challengeHeader";
 // 제목·뒤로가기는 challengeHeader.tsx로 옮겼다. ChallengePicker가 이 파일을 다시 가져오며 생기던 순환 import를 끊으려고.
 // 다른 화면의 import 경로는 그대로 두려고 여기서 다시 내보낸다.
 export { BackBar, BackToClass, BoardTitle, boardName } from "./challengeHeader";
@@ -26,7 +26,7 @@ const route: Record<Code, string> = {
   "ACT-13": "/challenges/play/ACT-13",
 };
 
-function BoardName({ code, icon }: { code: Code; icon: string }) {
+function BoardName({ code, icon }: { code: Code; icon: React.ReactNode }) {
   const [name, sub] = boardName[code];
   return <span className="cname">{icon} {name} <small className="cnamesub">{sub}</small></span>;
 }
@@ -48,7 +48,7 @@ function useTodayStatus() {
  * 교실·챌린지 화면에 보이는 진행. 금연은 이번 주(월~일) 출석일 ÷ 기록한 날로 보여 준다.
  * 기록하지 않은 날은 분자·분모에서 빼서 미달성으로 치지 않는다 (REQ-CHAL-006, 설계서 6.2 STREAK, #161 리뷰).
  * 기록이 하루도 없으면 rate는 null (0%가 아님, REQ-DASH-005).
- * 개근·정근 계산과 구슬은 그대로다. 서버 모드는 날짜별 출석 조회 API가 없어 이 기기에 남긴 기록만 센다.
+ * 개근·정근 계산과 구슬은 그대로다. 서버 모드의 출석은 GET /challenges/active 의 recent_days(최근 7일)다.
  */
 export function useBoardProgress(): (code: Code) => WeeklyProgress {
   const { logs } = useApp();
@@ -58,7 +58,8 @@ export function useBoardProgress(): (code: Code) => WeeklyProgress {
     const week = weekKeys();
     const days = week.filter((d) => logs.smoking[d] === "NO_SMOKE").length;
     const recorded = week.filter((d) => logs.smoking[d]).length;
-    if (!recorded) return { value: 0, target: null, rate: null, label: "이번 주 기록 전" };
+    // 상태 카드가 앞에 "이번 주"를 붙이므로 라벨에는 넣지 않는다 ("이번 주"가 두 번 나오지 않게)
+    if (!recorded) return { value: 0, target: null, rate: null, label: "아직 기록 없음" };
     return { value: days, target: recorded, rate: days / recorded, label: `${days}일 출석 / 기록한 ${recorded}일` };
   };
 }
@@ -67,7 +68,7 @@ export function useBoardProgress(): (code: Code) => WeeklyProgress {
 export function ChallengeStatus({ code }: { code: Code }) {
   const todayStatus = useTodayStatus();
   const p = useBoardProgress()(code);
-  const pct = Math.round((p.rate ?? 0) * 100);
+  const pct = p.rate == null ? null : Math.round(p.rate * 100); // 기록이 없으면 0%가 아니라 막대를 빼고 라벨로만 알린다 (REQ-CHAL-004)
   return (
     <div className="cstatus">
       <div className="cstatus-top">
@@ -75,7 +76,7 @@ export function ChallengeStatus({ code }: { code: Code }) {
         <EvidenceLink code={code} />
       </div>
       <div className="cstatus-week"><span className="dkick">이번 주</span>{p.label}</div>
-      {p.target != null && (
+      {p.target != null && pct != null && (
         <div className="cstatus-bar">
           <span className="cstatus-meter" aria-hidden><span style={{ width: `${pct}%` }} /></span>
           <b aria-label={`이번 주 목표의 ${pct}%`}>{pct}%</b>
@@ -90,7 +91,8 @@ export default function Challenges() {
   const nav = useNavigate();
   const { selectedChallenges } = useApp();
   const mine = useChallengeViews().filter((v) => selectedChallenges.includes(v.code));
-  const views = mine.filter((v) => !v.locked);
+  // 칠판 순서: 금연 출석부를 맨 위로 (매일 출석하는 것부터). 나머지는 원래 순서
+  const views = mine.filter((v) => !v.locked).sort((a, b) => Number(b.code === "SMK-10") - Number(a.code === "SMK-10"));
   const paused = mine.filter((v) => v.locked); // 안전 조건으로 잠긴 고른 챌린지: 조용히 빼지 않고 안내 (REQ-CHAL-008)
   const weeklyProgress = useBoardProgress(); // 서버 모드: GET /challenges/active (금연은 이번 주 출석)
 
@@ -111,16 +113,17 @@ export default function Challenges() {
                 <div key={v.code} className="crow" role="button" tabIndex={0}
                   onClick={() => nav(route[v.code])} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) nav(route[v.code]); }}>
                   <span className="grow">
-                    <BoardName code={v.code} icon={challengeIcon[v.category]} />
-                    {/* 이번 주(월~일) 목표 대비 진행률 */}
-                    {p.target != null && (
+                    <BoardName code={v.code} icon={<ChallengeIcon code={v.code} />} />
+                    {/* 이번 주(월~일) 목표 대비 진행률. 기록이 없으면 0%로 보이지 않게 글로 (REQ-CHAL-004) */}
+                    {(p.target != null || v.code === "SMK-10") && p.rate == null && <span className="csub cnone">아직 기록 없음</span>}
+                    {p.target != null && p.rate != null && (
                       <span className="cmeterrow">
-                        <span className="cmeter" aria-hidden><span style={{ width: `${(p.rate ?? 0) * 100}%` }} /></span>
-                        <span className="cpct" aria-label={`이번 주 목표의 ${Math.round((p.rate ?? 0) * 100)}%`}>{Math.round((p.rate ?? 0) * 100)}%</span>
+                        <span className="cmeter" aria-hidden><span style={{ width: `${p.rate * 100}%` }} /></span>
+                        <span className="cpct" aria-label={`이번 주 목표의 ${Math.round(p.rate * 100)}%`}>{Math.round(p.rate * 100)}%</span>
                       </span>
                     )}
                   </span>
-                  <span className="cchip">{v.game ? "한 판 하기" : v.code === "DIT-10" ? "기록하기" : "출석"}</span>
+                  <span className="cchip">{v.game ? "체육 시간" : v.code === "DIT-10" ? "식사 시간" : "출석 체크"}</span>
                 </div>
               );
             })}

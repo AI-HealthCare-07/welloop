@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
-import { bpSeries, records, weeklyRates } from "../mocks/data";
+import { weeklyRates } from "../mocks/data";
 import { checkBody, checkBpPair, checkExamDate, checkRange, mergeCheckup, parseNum, summarize } from "../logic/judgeInput";
 import { addDays, todayKey, weekKeys } from "../logic/dates";
 import { isExpired } from "../logic/judgeUser";
-import { hasHistoryBefore } from "../logic/notiStreak";
+import { hasHistoryBefore, overallWeekRate } from "../logic/notiStreak";
+import { averageBp, dayReadings } from "../logic/bpStats";
+import { waistSeries } from "../logic/bodyTrends";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
@@ -444,6 +446,8 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
   const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(null));
   const [ack, setAck] = useState(false);
   const [tried, setTried] = useState(false);
+  /** 검사 기록 지우기 전 확인 중인 기록 (REQ-LOG-005 확인 절차) */
+  const [delAsk, setDelAsk] = useState<number | null>(null);
   const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setAck(false); };
   // 지난 기록 중 어느 하나와 검사일이 같으면 그 기록 수정 → 신규 입력 기간(최근 2년) 제한을 두지 않는다 (§3.6)
   const knownDates = [assessment.checkup, ...(assessment.checkup_history ?? [])].map((c) => c?.exam_date).filter(Boolean);
@@ -502,6 +506,15 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
     nav("/today");
   };
 
+  if (!onboarding && !assessment.consent_health_data && live && server.consentStatus === "unknown") {
+    // 동의 조회 실패(이전 상태 없음)는 미동의가 아니다 — 공통 안내(MainLayout)에서 다시 불러온다
+    return (
+      <>
+        <h1>검진 결과 넣기</h1>
+        <div className="notice"><span>ⓘ</span><span>건강정보 동의 상태를 확인하지 못해 검진 결과 화면을 열지 않았어요. 위 안내에서 다시 불러와 주세요.</span></div>
+      </>
+    );
+  }
   if (!onboarding && !assessment.consent_health_data) {
     return (
       <>
@@ -553,9 +566,19 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
               <details className="card ck-history">
                 <summary><b>등록한 검사 기록</b> <span className="ck-history-n">{server.checkupItems.length}건</span></summary>
                 {server.checkupItems.map((r) => (
-                  <div key={r.record_id} className="diet-row">
+                  <div key={r.record_id} className="diet-row" style={delAsk === r.record_id ? { flexWrap: "wrap" } : undefined}>
                     <div className="t">{r.checkup_date} · LDL {r.ldl_cholesterol ?? "-"} mg/dL · 중성지방 {TG_LABEL[tgFromDto(r.tg_status)]}</div>
-                    <button className="link" disabled={req.busy} onClick={() => req.run(() => sv.deleteCheckup(r.record_id))}>지우기</button>
+                    {delAsk === r.record_id ? (
+                      <div style={{ width: "100%", marginTop: 6 }}>
+                        <div className="notice warn"><span>!</span><span>이 검사 기록을 지울까요? 지운 기록은 되돌릴 수 없고, 남은 검사 기록으로 모델 적용 조건을 다시 확인해요.</span></div>
+                        <div className="grid2" style={{ marginTop: 6 }}>
+                          <button className="pill on" disabled={req.busy} onClick={() => req.run(async () => { await sv.deleteCheckup(r.record_id); setDelAsk(null); })}>지우기</button>
+                          <button className="pill" disabled={req.busy} onClick={() => setDelAsk(null)}>취소</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button className="link" disabled={req.busy} onClick={() => setDelAsk(r.record_id)}>지우기</button>
+                    )}
                   </div>
                 ))}
                 <ApiNotice error={req.error} />
@@ -639,14 +662,21 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
 
 // 건강관리 리포트 (REQ-RPT-001·002). AI 예측 결과는 넣지 않는다. 미입력은 0·정상으로 쓰지 않는다.
 export function Report() {
-  const { assessment, live, logs } = useApp();
+  const { assessment, live, logs, selectedChallenges } = useApp();
   const [period, setPeriod] = useState<"1M" | "3M" | "6M" | "1Y">("1Y");
   const end = todayKey();
   const periodLabel = { "1M": "1개월", "3M": "3개월", "6M": "6개월", "1Y": "1년" }[period];
   const c = assessment.checkup;
-  const bp = bpSeries.filter((d) => d.sbp != null);
   const avg = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0) / xs.length);
-  const rated = weeklyRates().filter((w) => w.rate != null);
+  // 목업도 서버 리포트처럼 기간 안에 남긴 기록으로만 채운다 (고정 예시값 미사용, 미입력은 "미입력")
+  const from = addDays(end, -PERIOD_DAYS[period]);
+  const days = Array.from({ length: PERIOD_DAYS[period] + 1 }, (_, i) => addDays(from, i));
+  const bpDays = days.map((d) => dayReadings(logs, d)).filter((r) => r.length);
+  const bpAvg = averageBp(bpDays.flat());
+  const waists = waistSeries(logs, assessment).filter((m) => m.date >= from && m.date <= end);
+  const waistNow = waists.length ? waists[waists.length - 1] : null;
+  const waistDelta = waistNow && waists.length >= 2 ? Math.round((waistNow.v - waists[0].v) * 10) / 10 : null;
+  const rated = weeklyRates(overallWeekRate(selectedChallenges, logs, weekKeys(end))).filter((w) => w.rate != null);
 
   // 예시 주간 달성률은 이번 주 전 기록이 있는 가짜 사용자에게만 (#198 hasHistoryBefore와 같은 기준). 새 사용자는 "기록 없음"
   const weeks = hasHistoryBefore(logs, weekKeys(end)[0]) ? rated : [];
@@ -666,9 +696,9 @@ export function Report() {
           <tbody>
             <tr><td>LDL 콜레스테롤</td><td>{c?.ldl != null ? `${c.ldl} mg/dL (${c.exam_date ?? "검사일 미입력"})` : "미입력"}</td></tr>
             <tr><td>중성지방</td><td>{c ? { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" }[c.tg_status] : "미입력"}</td></tr>
-            <tr><td>혈압 (기록 {bp.length}일)</td><td>{bp.length ? `평균 ${avg(bp.map((d) => d.sbp!))}/${avg(bp.map((d) => d.dbp!))} mmHg` : "미입력"}</td></tr>
-            <tr><td>허리둘레</td><td>{records.waist_cm} cm ({records.waist_delta > 0 ? "+" : ""}{records.waist_delta} cm)</td></tr>
-            <tr><td>폐경 증상 (MRS)</td><td>{records.mrs_total} / 44</td></tr>
+            <tr><td>혈압 (기록 {bpDays.length}일)</td><td>{bpAvg ? `평균 ${Math.round(bpAvg.sbp)}/${Math.round(bpAvg.dbp)} mmHg` : "미입력"}</td></tr>
+            <tr><td>허리둘레</td><td>{waistNow ? `${waistNow.v} cm${waistDelta != null ? ` (${waistDelta > 0 ? "+" : ""}${waistDelta} cm)` : ""}` : "미입력"}</td></tr>
+            <tr><td>폐경 증상 (MRS)</td><td>미입력 (준비 중)</td></tr>
             <tr><td>콜레스테롤 약</td><td>{{ YES: "복용 중", NO: "복용 안 함", UNKNOWN: "모름" }[assessment.lipid_med]}</td></tr>
             <tr><td>챌린지 (기록한 주)</td><td>{weeks.length ? `${weeks.length}주 · 평균 ${avg(weeks.map((w) => w.rate!))}%` : "기록 없음"}</td></tr>
           </tbody>

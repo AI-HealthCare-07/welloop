@@ -53,8 +53,8 @@ export function checkBpPair(sbp: number | null, dbp: number | null): Check {
   if (sbp == null && dbp == null) return { level: "ok" };
   if (sbp == null || dbp == null) return { level: "reject", msg: "혈압은 수축기와 이완기를 둘 다 넣어 주세요. 하나만 있으면 비워 두세요." };
   if (Number.isNaN(sbp) || Number.isNaN(dbp)) return { level: "ok" }; // 숫자 오류는 checkRange가 알려 준다
-  if (sbp <= dbp) return { level: "reject", msg: "수축기(위) 혈압이 이완기(아래)보다 커야 해요. 두 칸이 바뀌지 않았는지 확인해 주세요." };
-  if (sbp - dbp < 10) return { level: "confirm", msg: `혈압 ${sbp}/${dbp} mmHg가 맞나요? 위아래 차이가 작아 한 번 더 확인해 주세요.` };
+  if (sbp <= dbp) return { level: "reject", msg: "수축기압이 이완기압보다 커야 해요. 두 칸이 바뀌지 않았는지 확인해 주세요." };
+  if (sbp - dbp < 10) return { level: "confirm", msg: `혈압 ${sbp}/${dbp} mmHg가 맞나요? 수축기압과 이완기압 차이가 작아 한 번 더 확인해 주세요.` };
   return { level: "ok" };
 }
 

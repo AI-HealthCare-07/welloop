@@ -134,7 +134,12 @@ class UserChallengeContext:
             day_rates = [rules.diet_day_rate(self._kept_codes(log)) for log in closed]
             extra["weekly_recorded_days"] = len(closed)
             extra["weekly_elapsed_days"] = max((end - start).days + 1, 0)
-            extra["weekly_fish_count"] = sum(1 for log in closed if rules.DIET_FISH_CODE in self._kept_codes(log))
+            # 생선은 하루 달성률에 안 들어가는 주간 횟수라, 「오늘 확인 마치기」 전이라도 먹었다고 누른 날을 센다
+            extra["weekly_fish_count"] = sum(
+                1
+                for d, log in self.logs.get(uc.id, {}).items()
+                if start <= d <= end and rules.DIET_FISH_CODE in self._kept_codes(log)
+            )
             today_log = self.logs.get(uc.id, {}).get(ref)
             extra["is_today_closed"] = bool(today_log and today_log.checklist_closed_at)
             if day_rates:

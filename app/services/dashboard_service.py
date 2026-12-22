@@ -28,8 +28,10 @@ PERIODS: dict[str, relativedelta] = {
 }
 DEFAULT_PERIOD = "3m"
 
-# 가정혈압 주간 평균: 한 주(월~일)에 잰 날이 3일 이상일 때만 (TBD-013 제안, 프론트 MyHealth·Records와 같은 기준)
-BP_WEEKLY_MIN_DAYS = 3
+# 가정혈압 주간 평균 (챌린지 설계서 v0.3 8장, G9 표 5): 한 주(월~일)에 잰 날이 5일 이상일 때만,
+# 그 주 첫 측정일 값은 빼고 나머지 날의 모든 측정값(같은 날 여러 번·다시 잰 값 포함) 평균.
+# 프론트 logic/bpStats.ts weeklyHomeBp 와 같은 기준이다. 바꾸면 두 곳을 같이 고친다 (#275 후속).
+BP_WEEKLY_MIN_DAYS = 5
 BP_REFERENCE = {"systolic": 135, "diastolic": 85}  # 가정혈압 일반 기준선 (챌린지 설계서 8장) — 진단 아님
 WAIST_REFERENCE_CM = {Sex.FEMALE: 85.0, Sex.MALE: 90.0}  # 국내 허리둘레 기준선 — 판정 표시 아님
 MODERATE_PLUS_AEROBIC_REFERENCE_MIN = 150
@@ -150,16 +152,17 @@ class DashboardService:
             by_week[week_start_of(to_kst(log.measured_at).date())].append(log)
         points = []
         for week, rows in sorted(by_week.items()):
-            days = {to_kst(r.measured_at).date() for r in rows}
+            days = sorted({to_kst(r.measured_at).date() for r in rows})
             if len(days) < BP_WEEKLY_MIN_DAYS:
                 continue  # 관측일 부족 주는 평균을 내지 않고 빈칸으로 둔다
+            used = [r for r in rows if to_kst(r.measured_at).date() != days[0]]  # 그 주 첫 측정일은 뺀다
             points.append(
                 {
                     "week_start": week,
                     "measured_days": len(days),
-                    "avg_systolic": round(sum(r.pressure_systolic for r in rows) / len(rows), 1),
-                    "avg_diastolic": round(sum(r.pressure_diastolic for r in rows) / len(rows), 1),
-                    "first_day_excluded": False,
+                    "avg_systolic": round(sum(r.pressure_systolic for r in used) / len(used), 1),
+                    "avg_diastolic": round(sum(r.pressure_diastolic for r in used) / len(used), 1),
+                    "first_day_excluded": True,
                 }
             )
         return {

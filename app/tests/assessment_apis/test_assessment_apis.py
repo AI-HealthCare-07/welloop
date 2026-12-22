@@ -13,7 +13,7 @@ from app.main import app
 from app.models.assessments import CheckupInputSource, CheckupRecord, Questionnaire, RecordChangeLog, TgStatus
 from app.models.health_logs import SafetyAlert
 from app.models.predictions import ModelDetermination, RiskPrediction
-from app.models.users import User
+from app.models.users import User, UserStatus
 from app.services.prediction_determinations import age_on
 
 PASSWORD = "Password123!"
@@ -290,6 +290,52 @@ class TestCheckupApis(TestCase):
         assert await RecordChangeLog.filter(record_id=rid, change_type="DELETE").exists()
         assert latest.json()["branch"] == "A" and latest.json()["reason_codes"] == ["LDL_MISSING"]
         assert again.status_code == status.HTTP_404_NOT_FOUND
+
+    async def test_ldl_correction_rechecks_to_c(self) -> None:
+        """검진 LDL 정정 → 모델 적용 조건 재판정 (REQ-LOG-005, REQ-PRED-005)."""
+        async with client() as c:
+            headers = await ready_user(c, "asmt_c_ldlfix@example.com")
+            created = await c.post("/api/v1/checkups", json=checkup_body(), headers=headers)
+            rid = created.json()["record_id"]
+            resp = await c.patch(
+                f"/api/v1/checkups/{rid}", json={"ldl_cholesterol": 170, "is_user_confirmed": True}, headers=headers
+            )
+        assert created.json()["determination"]["branch"] == "B"
+        assert resp.status_code == status.HTTP_200_OK, resp.text
+        assert resp.json()["branch_recheck_triggered"] is True
+        det = resp.json()["determination"]
+        assert det["branch"] == "C" and "LDL_OVER_160" in det["reason_codes"]
+
+    async def test_delete_latest_falls_back_to_previous_checkup(self) -> None:
+        """최신 검진 삭제 → 남은 이전 검진으로 재판정 (REQ-LOG-005)."""
+        async with client() as c:
+            headers = await ready_user(c, "asmt_c_delprev@example.com")
+            older = (CHECKUP_DATE - timedelta(days=60)).isoformat()
+            await c.post(
+                "/api/v1/checkups", json=checkup_body(checkup_date=older, ldl_cholesterol=170), headers=headers
+            )
+            newer = await c.post("/api/v1/checkups", json=checkup_body(), headers=headers)
+            assert newer.json()["determination"]["branch"] == "B"
+            await c.delete(f"/api/v1/checkups/{newer.json()['record_id']}", headers=headers)
+            latest = await c.get("/api/v1/determinations/latest", headers=headers)
+        assert latest.json()["branch"] == "C" and "LDL_OVER_160" in latest.json()["reason_codes"]
+
+    async def test_restricted_user_checkup_delete_without_redetermination(self) -> None:
+        """제한 계정도 검진 정정·삭제는 가능하지만 재판정은 하지 않는다 (REQ-AUTH-004, SR-037)."""
+        async with client() as c:
+            headers = await ready_user(c, "asmt_c_restricted@example.com")
+            rid = (await c.post("/api/v1/checkups", json=checkup_body(), headers=headers)).json()["record_id"]
+            user = await User.get(email="asmt_c_restricted@example.com")
+            before = await ModelDetermination.filter(user_id=user.id).count()
+            await User.filter(id=user.id).update(status=UserStatus.RESTRICTED)
+            patched = await c.patch(
+                f"/api/v1/checkups/{rid}", json={"ldl_cholesterol": 140, "is_user_confirmed": True}, headers=headers
+            )
+            deleted = await c.delete(f"/api/v1/checkups/{rid}", headers=headers)
+        assert patched.status_code == status.HTTP_200_OK, patched.text
+        assert patched.json()["determination"] is None
+        assert deleted.status_code == status.HTTP_204_NO_CONTENT
+        assert await ModelDetermination.filter(user_id=user.id).count() == before
 
     async def test_parse_not_ready(self) -> None:
         # PDF 인식은 6-3에서 연결했고(test_checkup_parse_api.py), 사진 인식은 아직 501

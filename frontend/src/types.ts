@@ -61,6 +61,9 @@ export interface Challenge {
   evidence: string;
 }
 
+/** 가정혈압 한 번 잰 값. at은 '방금' 잰 값의 시각(HH:MM), 지난 값은 "" */
+export interface BpReading { sbp: number; dbp: number; at: string; remeasure?: boolean }
+
 /** 날짜 키 YYYY-MM-DD 기준 실천 기록 (백엔드 challenge_logs 연결 전 화면 확인용) */
 export interface PracticeLogs {
   rounds: Record<string, Partial<Record<Challenge["code"], number>>>; // 1분을 채운 판 수
@@ -68,7 +71,8 @@ export interface PracticeLogs {
   diet: Record<string, { items: Record<string, boolean | null>; done: boolean }>;
   fish: Record<string, number>; // DIT-05 등푸른 생선 (주간 횟수)
   smoking: Record<string, "NO_SMOKE" | "SMOKED">;
-  homeBp?: Record<string, { sbp: number; dbp: number; at: string }>; // 가정혈압 (그날 마지막 측정, SR-035)
+  homeBp?: Record<string, BpReading>; // 가정혈압 (그날 마지막 측정, SR-035). 챌린지 안전·알림은 이 값을 쓴다
+  homeBpAll?: Record<string, BpReading[]>; // 같은 날 잰 가정혈압 전부 (시간순). 그래프·주간 평균용 (logic/bpStats.ts, #275 후속)
   smokingStartedOn?: string; // SMK-10 시작일 YYYY-MM-DD (시작 화면에서 고름, 설계서 v0.3 5.3)
   meals?: Record<string, MealEntry[]>; // REQ-FOOD-002 음식명 직접 입력 (섭취 날짜 키). 섭취량은 받지 않고 구슬·달성과 무관
   bpTiming?: Record<string, BpTiming>; // 가정혈압 측정 시점 (§3.5, IN-064). 키는 homeBp와 같은 실제 측정일

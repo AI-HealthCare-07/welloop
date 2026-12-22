@@ -1,6 +1,6 @@
 """건강지표 기록 서비스 — 체중·실측 허리둘레, 가정혈압 (REQ-LOG-002·005, NFR-103, §3.5·3.6, SR-035)."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, NoReturn
 
@@ -22,7 +22,7 @@ from app.dtos.health_log import (
     SafetyAlertResponse,
 )
 from app.models.assessments import RecordChangeType
-from app.models.health_logs import BloodPressureLog, BpMeasureTiming, HealthLog, SafetyAlert
+from app.models.health_logs import AlertType, BloodPressureLog, BpMeasureTiming, HealthLog, SafetyAlert
 from app.models.users import User
 from app.repositories.health_log_repository import (
     BloodPressureLogRepository,
@@ -34,6 +34,8 @@ from app.services.bp_safety import (
     BpSafetyDecision,
     BpSymptoms,
     apply_bp_safety,
+    bp_level,
+    bp_mixed,
     evaluate_bp_safety,
     get_bp_hold,
     is_emergency,
@@ -200,9 +202,14 @@ def _symptoms(data: BpSymptomFields) -> BpSymptoms:
     )
 
 
-def _check_timing_date(measured_date: date, timing: BpMeasureTiming, *, enforce_lookback: bool) -> None:
-    """측정 시점 분류와 측정일이 맞는지 (§3.5, IN-064). 방금·오늘=오늘, 1~2일 전, 3일 이상 전."""
-    today = today_kst()
+def _check_timing_date(
+    measured_date: date, timing: BpMeasureTiming, *, enforce_lookback: bool, reference: date | None = None
+) -> None:
+    """측정 시점 분류와 측정일이 맞는지 (§3.5, IN-064). 방금·오늘=기준일, 1~2일 전, 3일 이상 전.
+
+    reference: 시점 분류의 기준일. 신규 기록은 오늘, 기존 기록 정정은 기록 생성일(KST) — 분류는 기록한 때 기준이다.
+    """
+    today = reference or today_kst()
     ok = {
         BpMeasureTiming.JUST_NOW: measured_date == today,
         BpMeasureTiming.TODAY: measured_date == today,
@@ -213,6 +220,49 @@ def _check_timing_date(measured_date: date, timing: BpMeasureTiming, *, enforce_
         raise_validation_error("측정 시점과 측정 일시가 맞지 않아요.", ["measured_at", "measure_timing"])
     if enforce_lookback and measured_date < today - timedelta(days=RECORD_LOOKBACK_DAYS):
         raise_validation_error("최근 1년 안에 잰 혈압만 새로 기록할 수 있어요.", ["measured_at"])
+
+
+def _timing_for_correction(log: BloodPressureLog, measured: datetime) -> BpMeasureTiming:
+    """정정한 측정 일시와 기록 생성일(KST)로 측정 시점 분류를 다시 정한다 (REQ-LOG-005, SR-035).
+
+    정정은 새 측정이 아니므로 다른 분류를 '방금'으로 바꾸지 않는다. 생성일 당일이면 기존 '방금'·'오늘'은 유지한다.
+    """
+    created = to_kst(log.created_at)
+    if measured > created + FUTURE_TOLERANCE:
+        raise_validation_error("기록한 때보다 뒤의 일시로는 고칠 수 없어요.", ["measured_at"])
+    days = (created.date() - measured.date()).days
+    if days == 0:
+        if log.measure_timing in (BpMeasureTiming.JUST_NOW, BpMeasureTiming.TODAY):
+            return log.measure_timing
+        return BpMeasureTiming.TODAY
+    if days <= 2:
+        return BpMeasureTiming.ONE_TWO_DAYS_AGO
+    return BpMeasureTiming.THREE_PLUS_DAYS_AGO
+
+
+async def _rejected_safety_extra(user: User, emergency: bool) -> dict[str, Any] | None:
+    """입력을 거부해도 응급 의심이면 119 안내·응급 제한을 남기고 오류 본문에 붙인다 (NFR-103, §3.5)."""
+    if not emergency:
+        return None
+    alert = await record_emergency_from_rejected_input(user.id)
+    guide = get_guide(alert.alert_type, alert.reason_code)
+    return {
+        "safety_alert": {
+            "safety_alert_id": alert.id,
+            "alert_type": alert.alert_type.value,
+            "reason_code": alert.reason_code,
+            "restricts_challenge": True,
+            "template_code": guide["template_code"],
+            "title": guide["title"],
+            "message": "혈압 값은 저장하지 못했지만, 응급 의심 증상이 있으면 즉시 119에 연락하세요.",
+        }
+    }
+
+
+CORRECTION_NOTICE = (
+    "기록을 고쳤어요. 지난 기록을 고친 것으로는 지금 상태를 판단하지 않아요. 지금 혈압은 새로 재서 기록해 주세요."
+)
+CORRECTION_OUT_OF_RANGE_NOTICE = " 고친 값이 기준 밖 수치예요. 걱정되면 의료진과 상담해 보세요."
 
 
 def _alert_response(alert: SafetyAlert | None, decision: BpSafetyDecision | None) -> SafetyAlertResponse | None:
@@ -242,10 +292,15 @@ def _bp_response(log: BloodPressureLog) -> BloodPressureLogResponse:
 
 
 def _collect_bp_changes(log: BloodPressureLog, data: BloodPressureLogUpdateRequest) -> dict[str, Any]:
-    """PATCH 본문에서 실제로 바뀐 컬럼만 모은다. 필수 항목을 null 로 비우는 것은 거부."""
+    """PATCH 본문에서 실제로 바뀐 컬럼만 모은다. 필수 항목을 null 로 비우는 것은 거부.
+
+    재측정 여부(is_remeasure)는 정정 대상이 아니다 — 다른 값으로 바꾸려 하면 거부한다 (SR-035 재측정 판단).
+    """
     sent = data.model_fields_set
+    if "is_remeasure" in sent and data.is_remeasure != log.is_remeasure:
+        raise_validation_error("재측정 여부는 고칠 수 없어요. 다시 잰 혈압은 새로 기록해 주세요.", ["is_remeasure"])
     changes: dict[str, Any] = {}
-    for name in ("pressure_systolic", "pressure_diastolic", "measure_timing", "is_remeasure"):
+    for name in ("pressure_systolic", "pressure_diastolic", "measure_timing"):
         if name in sent:
             value = getattr(data, name)
             if value is None:
@@ -278,26 +333,19 @@ class BloodPressureLogService:
         symptoms: BpSymptoms,
         *,
         enforce_lookback: bool,
+        check_timing: bool = True,
+        timing_reference: date | None = None,
+        current_measurement: bool = True,
     ) -> list[str]:
-        """NFR-103 검증. 거부·오타 확인이어도 응급 의심이면 119 안내와 제한을 함께 돌려준다 (§3.5)."""
-        emergency = is_emergency(sbp, dbp, timing, symptoms)
+        """NFR-103 검증. 거부·오타 확인이어도 응급 의심이면 119 안내와 제한을 함께 돌려준다 (§3.5).
+
+        check_timing·timing_reference: 시점 분류 검사 여부와 기준일 (신규 기록은 오늘, 정정은 기록 생성일).
+        current_measurement=False(기존 기록 정정): 저장된 '방금' 분류를 지금 측정으로 보지 않고 응급 여부를 본다.
+        """
+        emergency = is_emergency(sbp, dbp, timing if current_measurement else None, symptoms)
 
         async def safety_extra() -> dict[str, Any] | None:
-            if not emergency:
-                return None
-            alert = await record_emergency_from_rejected_input(user.id)
-            guide = get_guide(alert.alert_type, alert.reason_code)
-            return {
-                "safety_alert": {
-                    "safety_alert_id": alert.id,
-                    "alert_type": alert.alert_type.value,
-                    "reason_code": alert.reason_code,
-                    "restricts_challenge": True,
-                    "template_code": guide["template_code"],
-                    "title": guide["title"],
-                    "message": "혈압 값은 저장하지 못했지만, 응급 의심 증상이 있으면 즉시 119에 연락하세요.",
-                }
-            }
+            return await _rejected_safety_extra(user, emergency)
 
         out = validate_bp_values(sbp, dbp)
         if out.rejected:
@@ -305,7 +353,10 @@ class BloodPressureLogService:
         if future:
             raise_validation_error("미래 일시로는 기록할 수 없어요.", ["measured_at"], await safety_extra())
         try:
-            _check_timing_date(measured_at_kst_date, timing, enforce_lookback=enforce_lookback)
+            if check_timing:
+                _check_timing_date(
+                    measured_at_kst_date, timing, enforce_lookback=enforce_lookback, reference=timing_reference
+                )
         except HTTPException as e:
             extra = await safety_extra()
             if extra and isinstance(e.detail, dict):
@@ -320,20 +371,74 @@ class BloodPressureLogService:
             )
         return out.warnings
 
+    async def _reject_mixed_remeasure(self, user: User, sbp: int, dbp: int, symptoms: BpSymptoms) -> None:
+        """다시 재도 고·저혈압 동시 충족이면 저장하지 않는다 (§3.5, NFR-103). 수축기 ≥220·매우 높은 혈압이 섞인 값도 포함.
+
+        입력·저장 제한과 의료적 안전 대응은 독립이다 (SR-035, #279 리뷰): 저장은 거부하되 그 값의 안전 판정
+        (응급 의심 119, 극심한 고혈압 동시 충족은 긴급한 의료진 평가, 매우 높은 혈압은 증상별 안내, 일시 제한 유지)은
+        그대로 적용하고 400 본문에 safety_alert 로 붙인다. 제한을 풀지는 않는다.
+        """
+        if not bp_mixed(sbp, dbp):
+            return
+        decision = evaluate_bp_safety(sbp, dbp, BpMeasureTiming.JUST_NOW, True, symptoms)
+        alert, _ = await apply_bp_safety(user.id, decision, is_latest_record=False)
+        message = "다시 재도 수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 저장하지 않았어요."
+        extra: dict[str, Any] | None = None
+        if alert is not None and decision.alert_type is not None:
+            # 저장 안내 문장("혈압 기록은 저장했고")이 섞이지 않게, 거부 본문의 안내는 따로 쓴다
+            guide = (
+                "응급 의심 증상이 있으니 즉시 119에 연락하세요. 몸을 움직이는 챌린지와 실천 독려는 멈춰요."
+                if decision.alert_type == AlertType.EMERGENCY_119
+                else decision.message or ""
+            )
+            message += " " + guide
+            extra = {
+                "safety_alert": {
+                    "safety_alert_id": alert.id,
+                    "alert_type": alert.alert_type.value,
+                    "reason_code": alert.reason_code,
+                    "restricts_challenge": alert.restricts_challenge,
+                    "template_code": decision.template_code,
+                    "title": decision.title,
+                    "message": guide,
+                }
+            }
+        else:
+            message += " 혈압계와 재는 자세를 확인해 보시고, 의료진 상담이나 진료를 받아 보세요."
+        raise_validation_error(message.strip(), ["pressure_systolic", "pressure_diastolic"], extra)
+
     async def _saved_response(
-        self, user: User, log: BloodPressureLog, warnings: list[str], symptoms: BpSymptoms, evaluate: bool
+        self,
+        user: User,
+        log: BloodPressureLog,
+        warnings: list[str],
+        symptoms: BpSymptoms,
+        evaluate: bool,
+        *,
+        correction: bool = False,
     ) -> BloodPressureLogSavedResponse:
+        """correction=True(기존 기록 정정): 정정 안내를 붙이고, 판정은 지난 기록 기준으로만 한다 (SR-035, 명세 28-3).
+
+        정정한 값은 지금 측정이 아니므로 저장된 '방금'·재측정 표시와 관계없이 '3일 이상 전' 값처럼 판정한다.
+        그러면 현재 응급 의심 증상(119)만 대응하고, 수치로 제한을 새로 걸거나 재측정 정상으로 풀지 않는다.
+        """
         alert: SafetyAlert | None = None
         decision: BpSafetyDecision | None = None
         released = False
         if evaluate:
-            decision = evaluate_bp_safety(
-                log.pressure_systolic, log.pressure_diastolic, log.measure_timing, log.is_remeasure, symptoms
-            )
-            latest_id = await self.repo.latest_id(user.id)
-            alert, released = await apply_bp_safety(user.id, decision, is_latest_record=latest_id == log.id)
+            if correction:
+                timing, is_remeasure = BpMeasureTiming.THREE_PLUS_DAYS_AGO, False
+            else:
+                timing, is_remeasure = log.measure_timing, log.is_remeasure
+            decision = evaluate_bp_safety(log.pressure_systolic, log.pressure_diastolic, timing, is_remeasure, symptoms)
+            is_latest = False if correction else (await self.repo.latest_id(user.id)) == log.id
+            alert, released = await apply_bp_safety(user.id, decision, is_latest_record=is_latest)
         hold = await get_bp_hold(user.id)
         notice = decision.notice if decision else None
+        if correction and alert is None:
+            notice = CORRECTION_NOTICE
+            if bp_level(log.pressure_systolic, log.pressure_diastolic) != "OK":
+                notice += CORRECTION_OUT_OF_RANGE_NOTICE
         if released and not hold["held"]:
             notice = (notice or "혈압을 기록했어요.") + (
                 " 다시 잰 혈압이 기준 안이라 몸을 움직이는 챌린지를 다시 할 수 있어요."
@@ -366,6 +471,8 @@ class BloodPressureLogService:
             symptoms,
             enforce_lookback=True,
         )
+        if data.measure_timing == BpMeasureTiming.JUST_NOW and data.is_remeasure:
+            await self._reject_mixed_remeasure(user, data.pressure_systolic, data.pressure_diastolic, symptoms)
         log = await self.repo.create(
             user.id,
             {
@@ -387,17 +494,41 @@ class BloodPressureLogService:
     async def update(
         self, user: User, bp_log_id: int, data: BloodPressureLogUpdateRequest
     ) -> BloodPressureLogSavedResponse:
+        """기존 기록 정정 (REQ-LOG-005). 정정은 새 측정·재측정이 아니다 (SR-035, 명세 28-3).
+
+        - 기간 제한 없이 고칠 수 있다 (§3.6). 수치 검증·오타 확인·미래 일시 거부는 신규 기록과 같다 (NFR-103).
+        - 측정 시점 분류는 정정한 측정 일시와 기록 생성일로 서버가 정한다. 따로 바꾸거나 '방금'으로 바꿀 수 없다.
+        - 정정만으로 지금 상태를 판정하지 않는다: 안전 제한을 새로 걸거나 풀지 않는다.
+          증상 답으로 응급 의심이 확인되면 수치·저장과 관계없이 119 안내·응급 제한을 적용한다.
+        """
         await ensure_health_data_consent(user, allow_restricted=True)  # 정정 권리 (SR-037)
         log = await self.repo.get_own(user.id, bp_log_id)
         if log is None:
             _not_found("혈압 기록을 찾을 수 없어요.")
         sent = data.model_fields_set
-        changes = _collect_bp_changes(log, data)
+        symptoms = _symptoms(data)
+        # 정정 요청 거부(빈 값·재측정 여부 변경·시점 불일치 등)에도 현재 응급 의심 증상 대응은 빠뜨리지 않는다 (NFR-103).
+        # 지난 기록이므로 저장된 '방금' 분류를 지금 측정으로 보지 않는다(timing=None).
+        try:
+            changes = _collect_bp_changes(log, data)
+            measured = to_kst(changes.get("measured_at", log.measured_at))
+            timing = _timing_for_correction(log, measured) if "measured_at" in changes else log.measure_timing
+            if "measure_timing" in sent and data.measure_timing != timing:
+                raise_validation_error(
+                    "측정 시점은 측정 일시에 맞춰 정해져요. 지금 잰 혈압은 새로 기록해 주세요.", ["measure_timing"]
+                )
+        except HTTPException as e:
+            sbp0 = data.pressure_systolic if data.pressure_systolic is not None else log.pressure_systolic
+            dbp0 = data.pressure_diastolic if data.pressure_diastolic is not None else log.pressure_diastolic
+            extra = await _rejected_safety_extra(user, is_emergency(sbp0, dbp0, None, symptoms))
+            if extra and isinstance(e.detail, dict):
+                e.detail.update(extra)
+            raise
         sbp = changes.get("pressure_systolic", log.pressure_systolic)
         dbp = changes.get("pressure_diastolic", log.pressure_diastolic)
-        timing = changes.get("measure_timing", log.measure_timing)
-        measured = to_kst(changes.get("measured_at", log.measured_at))
-        symptoms = _symptoms(data)
+        changes.pop("measure_timing", None)
+        if timing != log.measure_timing:
+            changes["measure_timing"] = timing
         warnings: list[str] = []
         if changes:
             confirmed = data.confirm_extreme_value or not (
@@ -413,6 +544,10 @@ class BloodPressureLogService:
                 confirmed,
                 symptoms,
                 enforce_lookback=False,  # 기존 기록 수정은 기간 제한 없음 (§3.6)
+                # 시점 분류는 기록한 때 기준 — 일시를 고친 경우에만 생성일 기준으로 다시 맞춰 본다
+                check_timing="measured_at" in changes,
+                timing_reference=to_kst(log.created_at).date(),
+                current_measurement=False,  # 저장된 '방금'을 지금 측정으로 보지 않는다
             )
             async with in_transaction():
                 for name, value in changes.items():
@@ -420,7 +555,7 @@ class BloodPressureLogService:
                 await self.repo.save(log, list(changes))
                 await self.change_repo.add(user.id, BP_LOG_TABLE, log.id, RecordChangeType.UPDATE, sorted(changes))
             await log.refresh_from_db()
-        # 수치·시점이 바뀌었거나 증상 답을 새로 보낸 경우에만 안전 상태 재확인 (SR-035)
+        # 증상 답으로 응급 의심이 확인될 때만 안전 대응을 적용한다. 수치 정정만으로는 판정하지 않는다 (SR-035)
         symptom_sent = bool(
             sent
             & {
@@ -431,10 +566,9 @@ class BloodPressureLogService:
                 "low_bp_symptom_acute",
             }
         )
-        evaluate = symptom_sent or bool(
-            set(changes) & {"pressure_systolic", "pressure_diastolic", "measure_timing", "is_remeasure"}
-        )
-        return await self._saved_response(user, log, warnings, symptoms, evaluate=evaluate)
+        # 지난 기록이므로 저장된 '방금' 분류를 지금 측정으로 보지 않는다(timing=None)
+        evaluate = symptom_sent and is_emergency(log.pressure_systolic, log.pressure_diastolic, None, symptoms)
+        return await self._saved_response(user, log, warnings, symptoms, evaluate=evaluate, correction=True)
 
     async def delete(self, user: User, bp_log_id: int) -> None:
         """삭제해도 이미 남은 안전 제한(safety_alerts)은 풀지 않는다 — 해제는 재측정 정상 또는 재개 확인으로만."""

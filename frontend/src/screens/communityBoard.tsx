@@ -1,6 +1,7 @@
 // 커뮤니티 게시판 (요구사항 4.13 REQ-COMM-001~005). 서버 모드(VITE_USE_MOCK=false)에서만 쓴다.
 // 작성자는 닉네임만 보이고, 서비스는 건강 기록·구슬 수를 자동으로 올리지 않는다(REQ-COMM-002).
 // 커뮤니티 활동에는 구슬·배지·순위를 주지 않는다(REQ-GAME-003·005).
+import { askConfirm, tell } from "../components/confirmDialog";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, errorText } from "../api/client";
@@ -31,7 +32,7 @@ async function sendChecked<T>(send: (confirm: boolean) => Promise<T>): Promise<T
     return await send(false);
   } catch (e) {
     if (e instanceof ApiError && e.needsConfirm) {
-      return window.confirm(`${e.detail}\n그래도 올릴까요?`) ? send(true) : null;
+      return (await askConfirm(`${e.detail}\n그래도 올릴까요?`, { ok: "올리기" })) ? send(true) : null;
     }
     throw e;
   }
@@ -151,6 +152,7 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
             onChanged={(next) => setPosts((list) => next ? list.map((x) => (x.post_id === next.post_id ? { ...x, ...next } : x)) : list)}
             onGone={() => { if (openId === p.post_id) closePost(); void reload(); }}
             onError={setError}
+            error={openId === p.post_id ? error : ""}
           />
         ))}
       </div>
@@ -166,7 +168,7 @@ export function CommunityBoard({ notices }: { notices?: ReactNode }) {
       <BlockList onChanged={reload} />
       <Composer
         topic={draftTopic} onTopic={setDraftTopic} title={draftTitle} onTitle={setDraftTitle} value={draft} onChange={setDraft}
-        onSend={submit} canSend={!busy && !!(draftTitle.trim() || draft.trim())} placeholder={`${nickname}(으)로 경험 나누기 (길게 써도 돼요)`}
+        error={error} onSend={submit} canSend={!busy && !!(draftTitle.trim() || draft.trim())} placeholder={`${nickname}(으)로 경험 나누기 (길게 써도 돼요)`}
       />
     </>
   );
@@ -189,9 +191,9 @@ export function DiaryCover({ top, children }: { top?: ReactNode; children?: Reac
 
 /** 아래 고정 '일기 쓰기' 버튼 → 누르면 가운데 뜨는 창에 글쓰기 칸(주제·제목 + 본문)이 열린다 (2026-12-21, 글 보기 창과 같은 방식).
  *  올리면 닫히고, 닫아도(나가기·바깥·Esc) 쓰던 글은 남는다. 미리보기 모드는 disabled로 같은 모양을 쓴다. */
-export function Composer({ topic, onTopic, title, onTitle, value, onChange, onSend, canSend, placeholder, disabled }: {
+export function Composer({ topic, onTopic, title, onTitle, value, onChange, onSend, canSend, placeholder, disabled, error }: {
   topic: CommunityTopic; onTopic: (t: CommunityTopic) => void; title: string; onTitle: (v: string) => void; value: string; onChange: (v: string) => void;
-  onSend: () => Promise<boolean> | void; canSend: boolean; placeholder: string; disabled?: boolean;
+  onSend: () => Promise<boolean> | void; canSend: boolean; placeholder: string; disabled?: boolean; error?: string;
 }) {
   // 열림 여부는 주소(?write=1)에 둔다: 글 보기 창처럼 폰·브라우저 '뒤로'로도 닫힌다
   const [params, setParams] = useSearchParams();
@@ -233,6 +235,7 @@ export function Composer({ topic, onTopic, title, onTitle, value, onChange, onSe
           <textarea className="composer-body" rows={8} maxLength={2000} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label="글 내용" />
           {/* REQ-COMM-002 작성 화면 고정 안내 */}
           <p className="composer-note">검사 수치·약 이름·진단·연락처를 쓰면 다른 사람이 볼 수 있어요.</p>
+          {error && <div className="notice warn" role="alert"><span>!</span><span>{error}</span></div>}
           <button className="primary" disabled={disabled || !canSend} onClick={() => void onSend()}>올리기</button>
         </div>
       </div>
@@ -297,9 +300,11 @@ export function NicknameSetting() {
   );
 }
 
-function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
+function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError, error }: {
   post: CommunityPost; rank: number; open: boolean; onToggle: () => void;
   onChanged: (p: Partial<CommunityPost> & { post_id: number }) => void; onGone: () => void; onError: (m: string) => void;
+  /** 창이 목록의 오류 안내를 가리므로 창 안에도 보여 준다 */
+  error: string;
 }) {
   const [detail, setDetail] = useState<CommunityPostDetail | null>(null);
   const [editing, setEditing] = useState<{ title: string; content: string } | null>(null);
@@ -384,11 +389,13 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
         <div className="post-menu">
           {canEdit && <>
             <button className="link" onClick={() => { setMenu(false); setEditing(post.title || lines[0].length <= 40 ? { title, content: body } : { title: "", content: post.content }); }}>고치기</button>
-            <button className="link" onClick={() => window.confirm("글을 지울까요? 지운 글은 되돌릴 수 없어요.") && act(async () => { await api.deletePost(post.post_id); onGone(); })}>지우기</button>
+            <button className="link" onClick={async () => (await askConfirm("글을 지울까요? 지운 글은 되돌릴 수 없어요.", { ok: "지우기", danger: true })) && act(async () => { await api.deletePost(post.post_id); onGone(); })}>지우기</button>
           </>}
           {canModerate && <Moderate target={{ post_id: post.post_id }} onDone={onGone} onError={onError} />}
         </div>
       )}
+
+      {error && <div className="notice warn" role="alert"><span>!</span><span>{error}</span></div>}
 
       {open && detail && (
         <div className="comments">
@@ -400,7 +407,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError }: {
                 <span className="sub" style={{ margin: 0, fontSize: "var(--fs-xs)" }}>{when(c.created_at)}{c.edited ? " · 수정됨" : ""}{c.is_hidden ? " · 신고로 숨겨짐(나에게만 보여요)" : ""}</span>
                 <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
                   {c.is_mine
-                    ? <button className="link" onClick={() => window.confirm("댓글을 지울까요?") && act(async () => { await api.deleteComment(c.comment_id); if (detail.is_deleted && detail.comments.length === 1) onGone(); else apply(await api.getPost(post.post_id)); })}>지우기</button>
+                    ? <button className="link" onClick={async () => (await askConfirm("댓글을 지울까요?", { ok: "지우기", danger: true })) && act(async () => { await api.deleteComment(c.comment_id); if (detail.is_deleted && detail.comments.length === 1) onGone(); else apply(await api.getPost(post.post_id)); })}>지우기</button>
                     : <Moderate target={{ comment_id: c.comment_id }} onDone={() => api.getPost(post.post_id).then(apply).catch(() => onGone())} onError={onError} />}
                 </span>
               </div>
@@ -430,7 +437,7 @@ function Moderate({ target, onDone, onError }: { target: { post_id: number } | {
   const [reporting, setReporting] = useState(false);
   const act = async (fn: () => Promise<unknown>, msg: string) => {
     onError("");
-    try { await fn(); window.alert(msg); onDone(); } catch (e) { onError(errorText(e)); }
+    try { await fn(); await tell(msg); onDone(); } catch (e) { onError(errorText(e)); }
   };
   if (reporting) {
     return (
@@ -442,7 +449,7 @@ function Moderate({ target, onDone, onError }: { target: { post_id: number } | {
   }
   return <>
     <button className="link" onClick={() => setReporting(true)}>신고</button>
-    <button className="link" onClick={() => window.confirm("이 사용자를 차단할까요? 서로의 글과 댓글이 보이지 않아요.") && act(() => api.blockAuthor(target), "차단했어요. 아래 '차단한 사용자'에서 풀 수 있어요.")}>차단</button>
+    <button className="link" onClick={async () => (await askConfirm("이 사용자를 차단할까요? 서로의 글과 댓글이 보이지 않아요.", { ok: "차단", danger: true })) && act(() => api.blockAuthor(target), "차단했어요. 아래 '차단한 사용자'에서 풀 수 있어요.")}>차단</button>
   </>;
 }
 

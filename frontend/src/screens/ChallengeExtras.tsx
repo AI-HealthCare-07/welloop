@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { challengeIcon } from "./ChallengePicker";
+import { ChallengeIcon } from "./challengeHeader";
 import { challenges, weeklyRates } from "../mocks/data";
 import { todayKey, weekKeys } from "../logic/dates";
-import { hasHistoryBefore } from "../logic/notiStreak";
+import { hasHistoryBefore, overallWeekRate } from "../logic/notiStreak";
 import { useApp } from "../state/AppState";
 import { useChallengeViews, useMarbles } from "../state/views";
 import { BackBar, BoardTitle, boardName, useBoardProgress } from "./Challenges";
 import { weeklyRatesFromDashboard } from "../api/engagement";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import { EmergencyUnsentNotice } from "../components/syncStatusNotice";
 
 // 생활통지표 (설계서 v0.3 5.8, 6.6). 내 기록만 보여주고 다른 사람과 비교하지 않는다 (REQ-GAME-003).
 export function ReportCard() {
@@ -22,7 +23,7 @@ export function ReportCard() {
   // 서버 모드: 주간 달성률 이력은 대시보드(challenge_achievement_trends)에서, 단계 조정 제안은 GET /challenges/weekly-transition
   useEffect(() => { if (live && !server.dashboard) sv.loadDashboard().catch(() => { /* 없으면 빈칸 */ }); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   // 목업 예시 달성률은 지난 기록이 있는 가짜 사용자에게만. 새 사용자로 시작하면 같은 주들을 기록 없음(빈칸)으로 둔다
-  const rates = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? weeklyRates() : weeklyRates().map((w) => ({ ...w, rate: null }));
+  const rates = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? weeklyRates(overallWeekRate(selectedChallenges, logs, weekKeys(todayKey()))) : weeklyRates(null).map((w) => ({ ...w, rate: null }));
   const recorded = rates.filter((w) => w.rate != null).length;
   const suggestions = (server.transition?.items ?? []).filter((i) => i.suggestion_type && i.suggestion_type !== "MAINTAIN");
 
@@ -89,9 +90,7 @@ export function ReportCard() {
         </table>
         <p className="tj-foot">지난 {rates.length}주 중 {recorded}주를 기록했어요. 기록하지 않은 주는 빈칸으로 남겨요.</p>
       </div>
-      {!live ? (
-        <p className="sub">단계 조정(3단계 100% 4주 → 유지 모드 등)은 주간 판정 로직이 연결되면 여기에 보여요.</p>
-      ) : suggestions.length === 0 ? (
+      {!live ? null : suggestions.length === 0 ? (
         <p className="sub">이번 주 단계 조정 제안은 없어요. 새 단계는 제안을 받아들이면 다음 주 월요일부터 적용돼요.</p>
       ) : (
         <div className="card">
@@ -132,7 +131,7 @@ export function ChallengeGuide() {
       {challenges.map((c) => (
         <div key={c.code} id={`guide-${c.code}`} className="card" style={{ scrollMarginTop: 12, ...(hi === c.code ? { outline: "2px solid var(--accent)" } : {}) }}>
           <div className="list-row" style={{ marginBottom: 8 }}>
-            <div className="ico">{challengeIcon[c.category]}</div>
+            <div className="ico"><ChallengeIcon code={c.code} /></div>
             <div><div className="t"><BoardTitle code={c.code} /></div><div className="d">{c.levels ? `주 ${c.levels.join(" → ")}${c.unit} (1→3단계)` : "단계 없음 · 매일"}</div></div>
           </div>
           <p style={{ fontSize: "var(--fs-xs)", margin: "0 0 6px", lineHeight: 1.6 }}>{c.how}</p>
@@ -145,10 +144,24 @@ export function ChallengeGuide() {
           </div>
         </div>
       ))}
+      {/* 식단 기록의 "오늘의 영양소" ⓘ 근거 보기가 여기로 온다 (dietRecord.tsx, 설계서 5.1) */}
+      <div id="guide-nutrition" className="card" style={{ scrollMarginTop: 12, ...(hi === "nutrition" ? { outline: "2px solid var(--accent)" } : {}) }}>
+        <h2>식단 영양 안내</h2>
+        <p style={{ fontSize: "var(--fs-xs)", margin: 0, lineHeight: 1.6 }}>
+          남긴 음식마다 1인분을 먹었다고 보고 어림한 값이에요. 정확한 섭취량이나 영양 상태 진단이 아니에요.
+          가입 정보의 성별·나이에 맞는 「2025 한국인 영양소 섭취기준」과 비교하고, 칼로리·점수는 보여 드리지 않아요.
+          단백질·칼슘은 평균필요량보다 적을 때 “부족해 보여요”라고 알려 드려요. 식이섬유는 평균필요량이 정해져 있지 않아 기준의 몇 %인지만 알려 드려요.
+          이렇게 나누는 방식은 식습관을 돌아보도록 웰루프가 정한 안내 기준이고, 공식 영양 판정 기준이 아니에요.
+          기록하지 않은 끼니나 영양 정보를 찾지 못한 음식이 있는 날은 부족한지, 기준 안인지 판단하지 않아요. 일부 영양소 값만 없으면 그 영양소만 판단하지 않아요.
+        </p>
+        <div className="gmeta">
+          <div className="gmrow"><span className="gmtag">근거</span><span>G19 보건복지부·한국영양학회, 2025 한국인 영양소 섭취기준 · G20 식품의약품안전처, 전국통합식품영양성분정보(음식) 표준데이터</span></div>
+        </div>
+      </div>
       <div className="card">
         <h2>출처</h2>
         <p className="sub" style={{ margin: 0, lineHeight: 1.7 }}>
-          G1 한국지질·동맥경화학회, 이상지질혈증 진료지침 제5판(2022) · G2 보건복지부·한국영양학회, 한국인 영양소 섭취기준(2020) ·
+          G1 한국지질·동맥경화학회, 이상지질혈증 진료지침 제5판(2022) · G2 보건복지부·한국영양학회, 한국인 영양소 섭취기준(2020) · G19 같은 기관, 2025 한국인 영양소 섭취기준 ·
           G5~G7 신체활동 지침 · 자세한 목록은 챌린지 설계서 11장
         </p>
       </div>
@@ -161,9 +174,10 @@ export function ChallengeGuide() {
 // 운동 중·혈압 기록 중 어느 쪽에서 와도 맞는 문구를 쓴다. 들어오면 몸을 움직이는 챌린지·독려를 멈춘다(재개는 의료진 확인 표시 후).
 export function Emergency() {
   const nav = useNavigate();
-  const { logs, setLogs } = useApp();
+  const { logs, setLogs, live } = useApp();
+  // 서버 모드에서는 화면을 열기만 해서는 제한하지 않는다. 증상을 고른 곳(운동·혈압)이 sv.reportEmergency로 건다
   useEffect(() => {
-    if (logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
+    if (!live && logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
@@ -182,12 +196,13 @@ export function Emergency() {
           <li>한쪽 얼굴·팔·다리에 힘이 빠지거나 말이 어눌함</li>
           <li>갑자기 앞이 잘 안 보이거나 심한 두통</li>
         </ul>
-        <p className="sub" style={{ margin: 0 }}>출처: 질병관리청 심뇌혈관질환 조기증상, 미국심장협회·뇌졸중협회 경고 증상 (설계서 G14~G16)</p>
+        <p className="sub" style={{ margin: 0 }}>출처: 질병관리청 심뇌혈관질환 조기증상, 미국심장협회·뇌졸중협회 경고 증상</p>
       </div>
       <div className="notice">
         <span>⏸</span>
         <span>몸을 움직이는 챌린지와 실천 독려는 잠시 멈춰요. 의료진이 활동을 다시 해도 된다고 안내하면 기록 탭이나 챌린지 고르기에서 다시 시작할 수 있어요.</span>
       </div>
+      <EmergencyUnsentNotice />
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/today")}>홈으로 돌아가기</button>
     </>
   );

@@ -90,7 +90,8 @@ class SafetyAlert(models.Model):
         "models.User", related_name="safety_alerts", source_field="user_id"
     )
     alert_type = fields.CharEnumField(enum_type=AlertType)
-    reason_code = fields.CharField(max_length=50)  # 예: BP_HIGH_180_120, BP_LOW_90_60, EMERGENCY_SYMPTOM
+    # 예: BP_HIGH_180_120, BP_LOW_90_60, BP_EXTREME_HIGH_220, BP_EXTREME_LOW_80, EMERGENCY_SYMPTOM
+    reason_code = fields.CharField(max_length=50)
     source = fields.CharEnumField(enum_type=AlertSource)
     restricts_challenge = fields.BooleanField(default=False)  # true면 관련 user_challenges → SAFETY_HOLD
     cleared_at = fields.DatetimeField(null=True)

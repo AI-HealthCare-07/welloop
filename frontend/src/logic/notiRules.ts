@@ -4,7 +4,9 @@
 import { challenges, notifications as templates, type NotiKind } from "../mocks/data";
 import type { Assessment, Challenge, PracticeLogs } from "../types";
 import { bpHoldInfo } from "./challenges";
+import { BP_WEEK_MIN_DAYS, weeklyHomeBp } from "./bpStats";
 import { addDays, shortLabel, todayKey, weekKeys } from "./dates";
+import { boardName } from "../screens/challengeHeader";
 import { hasAnyRecord, hasHistoryBefore, lastWeek, recordedDays, weekRate, weekStage, weekStreak } from "./notiStreak";
 
 /** 배너에서 글 대신 그림으로 보여 줄 값 (2026-12-10 인터페이스 개선). 없으면 text만 보여 준다(서버 모드 등). */
@@ -80,10 +82,10 @@ export function buildNotifications({ assessment, logs, selected, settings }: Ctx
     }
 
     if (tpl.kind === "RECORD") {
-      // 가정혈압 주 평균은 3일 이상 재야 보인다(MyHealth). 이번 주 잰 날 수로 문구를 채우고, 3일을 채우면 알림을 거둔다.
-      const measured = weekKeys(t).filter((d) => d <= t && logs.homeBp?.[d]).length;
-      if (measured >= 3) continue;
-      text = measured === 0 ? "이번 주 혈압을 3일 재면 평균을 볼 수 있어요." : `이번 주 혈압을 ${3 - measured}일 더 재면 평균을 볼 수 있어요.`;
+      // 가정혈압 주 평균은 잰 날 5일 이상이어야 보인다(첫날 빼고, logic/bpStats.ts). 이번 주 잰 날 수로 문구를 채우고, 다 채우면 알림을 거둔다.
+      const { measuredDays: measured, need } = weeklyHomeBp(logs, weekKeys(t), t);
+      if (need === 0) continue;
+      text = measured === 0 ? `이번 주 혈압을 ${BP_WEEK_MIN_DAYS}일 재면 평균을 볼 수 있어요.` : `이번 주 혈압을 ${need}일 더 재면 평균을 볼 수 있어요.`;
       at = "이번 주";
     }
 
@@ -95,12 +97,15 @@ export function buildNotifications({ assessment, logs, selected, settings }: Ctx
       const judged = selected.length ? selected : (["DIT-10"] as Challenge["code"][]);
       const days = recordedDays(logs, w);
       if (days === 0) {
-        text = "지난주 생활통지표가 나왔어요. 이번 주 기록이 없어요. 다음 주는 가볍게 다시 시작해요.";
+        text = "지난주 생활통지표가 나왔어요. 지난주는 기록이 없어요. 이번 주에 가볍게 다시 시작해요.";
       } else {
-        const stages = judged.map((c) => `${challenges.find((x) => x.code === c)!.title} ${weekStage(weekRate(c, logs, w))}`).join(" · ");
+        // 문장으로 읽히게: "양은 도시락은 시작했고, 7일 기록했어요. 이번 주에 다시 이어 가요." (2026-12-22 UX 점검)
+        const stageOf = (c: Challenge["code"]) => weekStage(weekRate(c, logs, w));
+        const stages = judged.map((c) => `${boardName[c][0]} ${stageOf(c)}`).join(" · ");
+        const said = judged.map((c) => `${topicOf(boardName[c][0])} ${STAGE_VERB[stageOf(c)] ?? "기록했고"}`).join(", ");
         const { current } = weekStreak(judged, logs, addDays(w[0], 6));
         const streak = current > 0 ? `${current}주째 이어가는 중` : "다시 시작해요";
-        text = `지난주 생활통지표가 나왔어요. ${stages} · ${streak} · 기록한 날 ${days}일`;
+        text = `지난주 생활통지표가 나왔어요. ${said}, ${days}일 기록했어요. ${current > 0 ? `${current}주째 이어 가고 있어요.` : "이번 주에 다시 이어 가요."}`;
         viz = { type: "week", days: w.map((d) => hasAnyRecord(logs, d)), count: days, summary: `${stages} · ${streak}` };
       }
       at = `${shortLabel(weekKeys(t)[0])} (월)`;
@@ -118,3 +123,11 @@ export function bannerNotifications(list: AppNotification[], read: number[]): Ap
 
 export const notiIcon = (k: NotiKind) =>
   k === "CHALLENGE" ? "⚑" : k === "RECORD" ? "♥" : k === "CHECKUP" ? "🩺" : k === "WEEKLY" ? "📒" : k === "ACHIEVEMENT" ? "🏅" : "💬";
+
+/** 주 끝 단계(weekStage) → 알림 문장용 말 */
+const STAGE_VERB: Record<string, string> = { "달성": "달성했고", "거의 달성": "거의 달성했고", "시작함": "시작했고", "쉬어 간 주": "쉬어 갔고", "이번 주 기록이 없어요": "기록이 없었고" };
+/** 받침이 있으면 "은", 없으면 "는" */
+function topicOf(name: string): string {
+  const code = name.charCodeAt(name.length - 1) - 0xac00;
+  return name + (code >= 0 && code < 11172 && code % 28 !== 0 ? "은" : "는");
+}

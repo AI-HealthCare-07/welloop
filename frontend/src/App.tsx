@@ -6,16 +6,18 @@ import MainLayout from "./screens/MainLayout";
 import Today from "./screens/Today";
 import Challenges from "./screens/Challenges";
 import ChallengePicker from "./screens/ChallengePicker";
+import { ConfirmHost } from "./components/confirmDialog";
 import ExerciseGame from "./screens/ExerciseGame";
 import DietCheck from "./screens/DietCheck";
 import Smoking, { SmokingHelp } from "./screens/Smoking";
 import { ChallengeGuide, Emergency, ReportCard } from "./screens/ChallengeExtras";
-import Records from "./screens/Records";
+import Records, { RecordEntry } from "./screens/Records";
+import RecordHistory from "./screens/RecordHistory";
 import Community from "./screens/Community";
 import Marbles from "./screens/Marbles";
 import MyHealth from "./screens/MyHealth";
 import DemoMode from "./screens/DemoMode";
-import { AiNoticePage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings } from "./screens/Account";
+import { AiNoticePage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings, Welcome } from "./screens/Account";
 import { CheckupInput, Report } from "./screens/Checkup";
 import { RequireActive, RestrictedRecords } from "./screens/Restricted";
 
@@ -27,12 +29,37 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return auth.email ? <>{children}</> : <Navigate to="/" replace />;
 }
 
+// 가입을 마치고 로그인된 기기에서는 첫 화면·로그인 화면 대신 오늘 화면으로 보낸다.
+// 여기서 가입 버튼을 누르면 이메일 칸 없는 가입 화면이 열려 로그인된 계정의 성별·생년월일·동의가 바뀌었다 (12/22 은지님 제보)
+function RedirectIfSignedIn({ children }: { children: ReactNode }) {
+  const { auth, onboarded, server } = useApp();
+  if (server.booting) return <div className="phone"><div className="content"><p className="sub">불러오는 중…</p></div></div>;
+  return auth.email && onboarded ? <Navigate to="/today" replace /> : <>{children}</>;
+}
+
+// 가입 화면은 내 정보를 다 불러온 뒤에 연다. 새로고침 직후에는 onboarded가 아직 false라
+// 가입을 마친 계정을 새 가입으로 보고 건강정보 미동의(=기록 파기)를 보낼 수 있다 (#280 태은님 리뷰)
+function AfterBoot({ children }: { children: ReactNode }) {
+  const { server } = useApp();
+  if (server.booting) return <div className="phone"><div className="content"><p className="sub">불러오는 중…</p></div></div>;
+  return <>{children}</>;
+}
+
 // 건강정보 미동의 시 제한하는 화면 (REQ-AUTH-003, SR-036): 맞춤 챌린지 추천·챌린지(교실)·내 건강·리포트.
 // 제한되는 기능을 알리고 동의를 강제하지 않는다. 기록·검진 입력·식단은 각 화면이 자체 안내를 보여 준다.
 function RequireHealthConsent({ children, name }: { children: ReactNode; name: string }) {
-  const { assessment } = useApp();
+  const { assessment, server } = useApp();
   const nav = useNavigate();
   if (assessment.consent_health_data) return <>{children}</>;
+  // 동의 조회 실패(이전 상태 없음)는 미동의가 아니다: 동의를 권하지 않고 확인하지 못했다고 알린다 (위 공통 안내에 다시 불러오기)
+  if (server.consentStatus === "unknown") {
+    return (
+      <>
+        <h1>{name}</h1>
+        <div className="notice"><span>ⓘ</span><span>건강정보 동의 상태를 확인하지 못해 {name} 화면을 열지 않았어요. 위 안내에서 다시 불러와 주세요.</span></div>
+      </>
+    );
+  }
   return (
     <>
       <h1>{name}</h1>
@@ -54,11 +81,27 @@ function RecordsRoute() {
   return restricted ? <RestrictedRecords /> : <Records />;
 }
 
+// 기록 내역: 지난 기록 보기·고치기·지우기 (REQ-LOG-005): 제한 계정은 기록 탭에서 같은 목록을 쓰므로 그쪽으로 보낸다
+function RecordHistoryRoute() {
+  const { restricted } = useApp();
+  if (restricted) return <Navigate to="/records" replace />;
+  return <RequireHealthConsent name="기록 내역"><RecordHistory /></RequireHealthConsent>;
+}
+
+// 기록 입력 화면 (혈압·허리둘레·체중·콜레스테롤 약·수면): 제한 계정은 새 기록을 넣지 않으므로 기록 탭으로 보낸다 (SR-037)
+function RecordEntryRoute({ kind }: { kind: "bp" | "waist" | "weight" | "med" | "sleep" }) {
+  const { restricted } = useApp();
+  if (restricted) return <Navigate to="/records" replace />;
+  return <RequireHealthConsent name="기록"><RecordEntry kind={kind} /></RequireHealthConsent>;
+}
+
 export default function App() {
-  return (
+  return (<>
+    <ConfirmHost />
     <Routes>
-      <Route path="/" element={<Login />} />
-      <Route path="/signup" element={<Onboarding />} />
+      <Route path="/" element={<RedirectIfSignedIn><Welcome /></RedirectIfSignedIn>} />
+      <Route path="/login" element={<RedirectIfSignedIn><Login /></RedirectIfSignedIn>} />
+      <Route path="/signup" element={<AfterBoot><Onboarding /></AfterBoot>} />
       <Route path="/oauth/callback" element={<OAuthCallback />} />
       <Route element={<RequireAuth><MainLayout /></RequireAuth>}>
         {/* 제한 계정(REQ-AUTH-004)은 개인 기능 대신 안내를 본다. 기록 탭은 열람·삭제 전용, 설정·응급 안내는 그대로 */}
@@ -73,6 +116,12 @@ export default function App() {
         <Route path="/challenges/guide" element={<ChallengeGuide />} />
         <Route path="/challenges/marbles" element={<RequireActive name="구슬치기"><Marbles /></RequireActive>} />
         <Route path="/records" element={<RecordsRoute />} />
+        <Route path="/records/history" element={<RecordHistoryRoute />} />
+        <Route path="/records/bp" element={<RecordEntryRoute kind="bp" />} />
+        <Route path="/records/waist" element={<RecordEntryRoute kind="waist" />} />
+        <Route path="/records/weight" element={<RecordEntryRoute kind="weight" />} />
+        <Route path="/records/med" element={<RecordEntryRoute kind="med" />} />
+        <Route path="/records/sleep" element={<RecordEntryRoute kind="sleep" />} />
         <Route path="/checkup" element={<RequireActive name="검진 결과 넣기"><CheckupInput /></RequireActive>} />
         <Route path="/community" element={<Community />} />
         <Route path="/my-health" element={<RequireActive name="내 건강"><RequireHealthConsent name="내 건강"><MyHealth /></RequireHealthConsent></RequireActive>} />
@@ -87,5 +136,5 @@ export default function App() {
       <Route path="/demo" element={<DemoMode />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-  );
+  </>);
 }

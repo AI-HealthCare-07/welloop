@@ -4,9 +4,11 @@ import { BottomNav, TopBar } from "../components/ui";
 import { scenarios } from "../mocks/scenarios";
 import { NotiBanner, useNotifications } from "./notiBanner";
 import { useApp } from "../state/AppState";
+import { SyncStatusNotice } from "../components/syncStatusNotice";
 
 // 접속 배너는 하단 5탭 첫 화면에서만 보여준다 (게임·응급 안내 화면은 가리지 않게).
-const bannerTabs = ["/today", "/challenges", "/records", "/community", "/my-health"];
+// 접속 배너는 오늘·내 건강 탭에만 (다섯 탭 모두에 뜨면 반복돼 보임, 2026-12-22 UX 점검)
+const bannerTabs = ["/today", "/my-health"];
 
 // 하단 5탭 공통 틀. ▷ 버튼은 개발용 "데모 상황 고르기"와 교육용 시연 모드 진입점이다.
 export default function MainLayout() {
@@ -32,6 +34,8 @@ export default function MainLayout() {
       />
       {/* 뉴트로 테마는 챌린지 탭 화면에만 (설계서 v0.3 5.8, retro.css) */}
       <div className={`content with-nav${pathname.startsWith("/challenges") ? " retro" : ""}`}>
+        {/* 동의·혈압 안전 제한을 확인하지 못했을 때: 화면 가드에 가려지지 않게 모든 화면 위에 (SR-035) */}
+        <SyncStatusNotice />
         {bannerTabs.includes(pathname) && !restricted && <NotiBanner />}
         <Outlet />
       </div>

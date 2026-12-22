@@ -169,14 +169,9 @@ class NotificationSettingService:
 
     async def get_settings_map(self, user_id: int) -> dict[NotificationType, dict[str, Any]]:
         """설정 행이 없으면 기본값으로 만든다 (SERVICE_NOTICE 행은 만들지 않음)."""
-        rows = {s.ntf_type: s for s in await self.repo.get_settings(user_id)}
-        result: dict[NotificationType, dict[str, Any]] = {}
-        for ntf_type in SWITCHABLE_TYPES:
-            row = rows.get(ntf_type)
-            if row is None:
-                row = await self.repo.create_setting(user_id, ntf_type, **DEFAULT_SETTINGS[ntf_type])
-            result[ntf_type] = _setting_to_dict(row)
-        return result
+        defaults = {t: DEFAULT_SETTINGS[t] for t in SWITCHABLE_TYPES}
+        rows = await self.repo.ensure_settings(user_id, defaults)
+        return {t: _setting_to_dict(rows[t]) for t in SWITCHABLE_TYPES}
 
     async def list_settings(self, user: User) -> NotificationSettingListResponse:
         settings = await self.get_settings_map(user.id)

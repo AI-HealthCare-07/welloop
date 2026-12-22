@@ -23,6 +23,7 @@ from app.dtos.challenge import (
     ModifyResponse,
     RecommendationResponse,
     RecommendedItem,
+    SmokingDay,
 )
 from app.models.assessments import ExerciseRestriction, Questionnaire, SmokingStatus
 from app.models.challenges import (
@@ -373,6 +374,12 @@ class ChallengeService:
             item.total_days = total
             item.best_streak_days = rules.best_smoking_streak(done)
             item.today_is_done = done.get(ref)
+            item.started_on = uc.started_on
+            item.recent_days = [
+                SmokingDay(log_date=d, is_done=v)
+                for d, v in sorted(done.items())
+                if ref - timedelta(days=6) <= d <= ref
+            ]
             item.show_quit_support = rules.show_quit_support(done, ref)
         return item
 

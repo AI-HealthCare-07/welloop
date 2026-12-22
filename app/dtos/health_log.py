@@ -142,6 +142,10 @@ class BloodPressureLogListResponse(BaseModel):
 # ---------- 안전 제한·안내 ----------
 
 
+class EmergencySymptomRequest(BaseModel):
+    source: Literal["BP_LOG", "EXERCISE_LOG"] = Field(..., description="응급 의심 증상을 고른 화면")
+
+
 class ResumeConfirmRequest(BaseModel):
     confirmed: Literal[True] = Field(..., description="의료진에게 활동 재개 안내를 받았다는 사용자 표시")
 

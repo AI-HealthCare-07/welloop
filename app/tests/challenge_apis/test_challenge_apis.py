@@ -268,6 +268,11 @@ class TestAssignAndProgress(TestCase):
                 res = await client.get("/api/v1/challenges/active", headers=headers)
                 smk = res.json()["items"][0]
                 assert smk["total_days"] == 1 and smk["today_is_done"] is False
+                assert smk["started_on"] == str(TODAY - timedelta(days=1))
+                assert smk["recent_days"] == [
+                    {"log_date": str(TODAY - timedelta(days=1)), "is_done": True},
+                    {"log_date": str(TODAY), "is_done": False},
+                ]
                 assert smk["achievement_rate"] is None  # 기록 3일 미만 미집계
                 assert smk["included_in_overall_avg"] is False
 
@@ -401,6 +406,7 @@ class TestDietChecklist(TestCase):
                 assert res.status_code == status.HTTP_200_OK, res.text
                 assert res.json()["is_closed"] is False
                 assert res.json()["daily_achievement_rate"] is None  # 확인 전은 계산하지 않음
+                assert res.json()["weekly_fish_count"] == 1  # 생선(DIT-05)은 마치기 전에도 바로 센다
                 res = await client.put(
                     f"{base}/checklist-items",
                     json={"log_date": str(TODAY), "kept_item_codes": ["DIT-99"]},
