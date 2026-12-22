@@ -4,6 +4,7 @@
 // - LDL-C·검진 혈압은 검사(검진)마다 하나. 새 검사를 넣어도 이전 검사는 checkup_history에 남는다 (REQ-LOG-003).
 // - BMI는 키(IN-041)와 체중(IN-042·IN-063)으로 계산한 파생값이다. 판정·등급으로 쓰지 않는다 (SR-021 참고 기준).
 import type { Assessment, Checkup, PracticeLogs } from "../types";
+import { fromKey } from "./dates";
 
 /** 날짜가 있는 검사만, 검사일 오름차순. 같은 날 검사가 여럿이면 앞(최신 등록)을 남긴다 */
 export function datedCheckups(a: Pick<Assessment, "checkup" | "checkup_history">): (Checkup & { exam_date: string })[] {
@@ -45,3 +46,16 @@ export function bmiOf(heightCm: number | null | undefined, weightKg: number | nu
 
 /** "2026-06-12" → "26.06.12" */
 export const dotDate = (k: string) => k.slice(2).split("-").join(".");
+
+/** 검사일부터 오늘까지 지난 기간 (REQ-DASH-001 경과 기간): "오늘 검사", "12일 전", "5개월 전", "1년 3개월 전" */
+export function elapsedLabel(date: string, today: string): string {
+  const a = fromKey(date), b = fromKey(today);
+  const days = Math.round((b.getTime() - a.getTime()) / 86400000);
+  if (days <= 0) return "오늘 검사";
+  let months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+  if (b.getDate() < a.getDate()) months -= 1;
+  if (months < 1) return `${days}일 전`;
+  if (months < 12) return `${months}개월 전`;
+  const y = Math.floor(months / 12), m = months % 12;
+  return m ? `${y}년 ${m}개월 전` : `${y}년 전`;
+}

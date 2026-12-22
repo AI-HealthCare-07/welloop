@@ -4,8 +4,8 @@ import { GuidanceCard } from "../components/ui";
 import { useReveal } from "../components/motion";
 import { weeklyRatesFromDashboard } from "../api/engagement";
 import { buildGuidance } from "../logic/guidance";
-import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
-import { bmiOf, datedCheckups, dotDate, latestWaist, latestWeight, waistSeries, type Measured } from "../logic/bodyTrends";
+import { addDays, fromKey, shortLabel, todayKey, weekKeys } from "../logic/dates";
+import { bmiOf, datedCheckups, dotDate, elapsedLabel, latestWaist, latestWeight, waistSeries, type Measured } from "../logic/bodyTrends";
 import { weeklyRates as w0 } from "../mocks/data";
 import { useApp } from "../state/AppState";
 import { hasHistoryBefore } from "../logic/notiStreak";
@@ -40,16 +40,17 @@ export default function MyHealth() {
     const v = logs.homeBp?.[k];
     return { date: shortLabel(k), sbp: v?.sbp ?? null, dbp: v?.dbp ?? null };
   });
+  // 검진 혈압은 위(수축기)만 있어도 보여 준다. 검진 API가 아래(이완기)를 아직 저장·응답하지 않는다 (#271 서버 모드 확인)
   const bpMarks = checkups
-    .filter((c) => c.sbp != null && c.dbp != null && keys.includes(c.exam_date))
-    .map((c) => ({ i: keys.indexOf(c.exam_date), sbp: c.sbp!, dbp: c.dbp! }));
+    .filter((c) => c.sbp != null && keys.includes(c.exam_date))
+    .map((c) => ({ i: keys.indexOf(c.exam_date), sbp: c.sbp!, dbp: c.dbp ?? null }));
   const hasBp = bp.some((d) => d.sbp != null) || bpMarks.length > 0;
   const weekBp = weekKeys().map((k) => logs.homeBp?.[k]).filter((v): v is NonNullable<typeof v> => !!v);
   const weekAvg = weekBp.length >= 3 // 최소 관측 3일 (TBD-013 제안, 평균 방식 TBD-024)
     ? `${Math.round(weekBp.reduce((s, v) => s + v.sbp, 0) / weekBp.length)}/${Math.round(weekBp.reduce((s, v) => s + v.dbp, 0) / weekBp.length)}`
     : null;
   const ck = assessment.checkup;
-  const lastCkBp = [...checkups].reverse().find((c) => c.sbp != null && c.dbp != null) ?? (ck?.sbp != null && ck.dbp != null ? ck : null);
+  const lastCkBp = [...checkups].reverse().find((c) => c.sbp != null) ?? (ck?.sbp != null ? ck : null);
 
   const ldl = checkups.filter((c) => c.ldl != null).map((c) => ({ date: c.exam_date, v: c.ldl! }));
   const undatedLdl = ldl.length === 0 && ck?.ldl != null ? ck.ldl : null;
@@ -92,7 +93,7 @@ export default function MyHealth() {
           <>
             <LdlChart points={ldl} />
             <p className="sub" style={{ margin: "6px 0 0" }}>
-              최근 검사: <b>{ldl[ldl.length - 1].v} mg/dL</b> · {dotDate(ldl[ldl.length - 1].date)}
+              최근 검사: <b>{ldl[ldl.length - 1].v} mg/dL</b> · {dotDate(ldl[ldl.length - 1].date)} ({elapsedLabel(ldl[ldl.length - 1].date, t)})
               {ldl.length >= 2 && <> · 지난 검사({dotDate(ldl[ldl.length - 2].date)})보다 {signed(ldl[ldl.length - 1].v - ldl[ldl.length - 2].v)} mg/dL</>}
             </p>
             {ldl.length === 1 && <p className="sub" style={{ margin: "4px 0 0" }}>검사 결과가 2번 이상 쌓이면 변화가 보여요.</p>}
@@ -132,7 +133,7 @@ export default function MyHealth() {
         {/* 검진 혈압은 출처를 나눠 보여 주고 가정혈압 평균에는 넣지 않는다 (IN-064, REQ-LOG-002) */}
         {lastCkBp && (
           <p className="sub" style={{ margin: "4px 0 0" }}>
-            최근 검진 혈압: {lastCkBp.sbp}/{lastCkBp.dbp} mmHg{lastCkBp.exam_date ? ` · ${dotDate(lastCkBp.exam_date)} 검진` : ""}
+            최근 검진 혈압: {bpText(lastCkBp.sbp!, lastCkBp.dbp)}{lastCkBp.exam_date ? ` · ${dotDate(lastCkBp.exam_date)} 검진` : ""}
             {lastCkBp.exam_date && !keys.includes(lastCkBp.exam_date) ? " (그래프 기간 밖)" : ""} · 위 평균에는 넣지 않아요
           </p>
         )}
@@ -174,6 +175,8 @@ export default function MyHealth() {
   );
 }
 
+/** 검진 혈압 글자: 아래 값이 없으면 위 값만 "위 128 mmHg" */
+const bpText = (sbp: number, dbp: number | null | undefined) => (dbp != null ? `${sbp}/${dbp} mmHg` : `위 ${sbp} mmHg`);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 /** 측정일·출처: "12/18 실측", "6/12 검진", "가입 때 입력" */
 function measuredLabel(m: Measured): string {
@@ -182,26 +185,58 @@ function measuredLabel(m: Measured): string {
   return `${shortLabel(m.date)} ${m.source === "checkup" ? "검진" : "실측"}`;
 }
 
-// LDL-C 검사값: 검사마다 점 하나와 값. 검사 사이를 잇지 않는다 (REQ-DASH-005). 160·190 상담 안내는 검사 결과 카드(오늘 화면)에 있다.
+// LDL-C 검사값: 검사마다 점 하나. 검사 사이를 잇지 않는다 (REQ-DASH-005). 160·190 상담 안내는 검사 결과 카드(오늘 화면)에 있다.
+// - 가로 위치는 검사일 간격에 맞춘다 (1년 간격과 1달 간격이 같은 거리로 보이지 않게, #271 시윤 리뷰).
+// - 검사가 많아 글자가 겹치면 값·날짜 글자를 일부만 쓰고(최근 검사는 항상), 점을 누르면 그 검사의 값을 아래에 보여 준다.
 function LdlChart({ points }: { points: { date: string; v: number }[] }) {
-  const W = 300, H = 104;
+  const W = 300, H = 108, L = 30, R = W - 30;
   const vals = points.map((p) => p.v);
   const lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = Math.max(10, (hi - lo) * 0.2);
   const min = lo - pad, max = hi + pad;
-  const x = (i: number) => (points.length === 1 ? W / 2 : 28 + (i * (W - 56)) / (points.length - 1));
-  const y = (v: number) => H - 22 - ((v - min) / (max - min)) * (H - 44);
+  const ms = points.map((p) => fromKey(p.date).getTime());
+  const span = ms[ms.length - 1] - ms[0];
+  const xs = points.map((_, i) => (points.length === 1 || span === 0 ? (L + R) / 2 : L + ((ms[i] - ms[0]) / span) * (R - L)));
+  const y = (v: number) => H - 24 - ((v - min) / (max - min)) * (H - 46);
+  // 오른쪽(최근)부터 글자를 놓고, 이미 놓은 글자와 너무 가까우면 건너뛴다
+  const keep = (gap: number) => {
+    const out = new Set<number>();
+    let lastX = Infinity;
+    for (let i = points.length - 1; i >= 0; i--) if (lastX - xs[i] >= gap) { out.add(i); lastX = xs[i]; }
+    return out;
+  };
+  const valueAt = keep(26), dateAt = keep(46);
+  const last = points.length - 1;
+  const [pick, setPick] = useState<number | null>(null);
+  const picked = pick != null ? points[pick] : null;
+  const dense = valueAt.size < points.length;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
-      <line x1="8" x2={W - 8} y1={H - 18} y2={H - 18} stroke="var(--line)" />
-      {points.map((p, i) => (
-        <g key={p.date}>
-          <circle cx={x(i)} cy={y(p.v)} r={i === points.length - 1 ? 5 : 4} fill={i === points.length - 1 ? "var(--accent)" : "var(--card)"} stroke="var(--accent)" strokeWidth="2" />
-          <text x={x(i)} y={y(p.v) - 9} fontSize="11" fontWeight={i === points.length - 1 ? 700 : 400} fill="var(--ink)" textAnchor="middle">{p.v}</text>
-          <text x={x(i)} y={H - 4} fontSize="10" fill="var(--muted)" textAnchor="middle">{dotDate(p.date)}</text>
-        </g>
-      ))}
-    </svg>
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
+        <line x1="8" x2={W - 8} y1={H - 20} y2={H - 20} stroke="var(--line)" />
+        {points.map((p, i) => (
+          <g key={p.date} onClick={() => setPick(pick === i ? null : i)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
+            aria-label={`${dotDate(p.date)} 검사 ${p.v} mg/dL`}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPick(pick === i ? null : i); } }}>
+            {/* 누르는 범위: 이웃 검사와의 가운데까지 (가까운 검사끼리 겹치지 않게) */}
+            <rect x={i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2} y="0" width={(i === last ? xs[i] + 14 : (xs[i] + xs[i + 1]) / 2) - (i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2)} height={H - 20} fill="transparent" />
+            <circle cx={xs[i]} cy={y(p.v)} r={i === last || pick === i ? 5 : 4} fill={i === last ? "var(--accent)" : "var(--card)"} stroke="var(--accent)" strokeWidth="2" />
+            {(valueAt.has(i) || pick === i) && (
+              <text x={xs[i]} y={y(p.v) - 9} fontSize="11" fontWeight={i === last ? 700 : 400} fill="var(--ink)" textAnchor="middle">{p.v}</text>
+            )}
+            {dateAt.has(i) && (
+              <text x={xs[i]} y={H - 5} fontSize="10" fill="var(--muted)" textAnchor={points.length > 1 && i === 0 ? "start" : i === last && points.length > 1 ? "end" : "middle"}
+                dx={points.length > 1 && i === 0 ? -8 : i === last && points.length > 1 ? 8 : 0}>{dotDate(p.date)}</text>
+            )}
+          </g>
+        ))}
+      </svg>
+      {(dense || pick != null) && (
+        <p className="sub" style={{ margin: "2px 0 0", minHeight: 18 }} aria-live="polite">
+          {picked ? <><b>{dotDate(picked.date)}</b> 검사 · {picked.v} mg/dL</> : "점을 누르면 그 검사의 값을 볼 수 있어요."}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -259,7 +294,7 @@ function SeriesChart({ data, unit, color, name }: { data: { label: string; v: nu
 // 기록 없는 날은 선을 끊는다 (임의로 이어 그리지 않음, REQ-DASH-005)
 // 기간이 바뀌면 선을 왼쪽부터 다시 그린다. 점(30일 이하)을 누르면 그날 값을 보여 준다.
 // marks: 검진에서 잰 혈압 (네모 점, 가정혈압 선과 잇지 않음)
-function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | null; dbp: number | null }[]; marks?: { i: number; sbp: number; dbp: number }[] }) {
+function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | null; dbp: number | null }[]; marks?: { i: number; sbp: number; dbp: number | null }[] }) {
   // 세로축은 기본 60~170이고, 그보다 높거나 낮은 값이 있으면 넓힌다. 190/55·230 같은 안전 관련 값이 그래프 밖으로 나가지 않게.
   const W = 300, H = 110;
   const vals = [...data.flatMap((d) => [d.sbp, d.dbp]), ...marks.flatMap((m) => [m.sbp, m.dbp])].filter((v): v is number => v != null);
@@ -320,10 +355,10 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
         ))}
         {marks.map((m) => (
           <g key={`m${m.i}`} onClick={() => toggle(m.i)} style={{ cursor: "pointer" }}
-            role="button" tabIndex={0} aria-label={`${data[m.i].date} 검진 혈압 ${m.sbp}/${m.dbp} mmHg`} onKeyDown={onKey(m.i)}>
+            role="button" tabIndex={0} aria-label={`${data[m.i].date} 검진 혈압 ${bpText(m.sbp, m.dbp)}`} onKeyDown={onKey(m.i)}>
             {hit(m.i)}
             <rect x={x(m.i) - 4} y={y(m.sbp) - 4} width="8" height="8" fill="var(--card)" stroke="var(--accent)" strokeWidth="2" />
-            <rect x={x(m.i) - 4} y={y(m.dbp) - 4} width="8" height="8" fill="var(--card)" stroke="var(--sage)" strokeWidth="2" />
+            {m.dbp != null && <rect x={x(m.i) - 4} y={y(m.dbp) - 4} width="8" height="8" fill="var(--card)" stroke="var(--sage)" strokeWidth="2" />}
           </g>
         ))}
         {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
@@ -335,7 +370,7 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
           <>
             <b>{picked.date}</b>
             {picked.sbp != null && <> · 가정 {picked.sbp}/{picked.dbp} mmHg</>}
-            {pickedMark && <> · 검진 {pickedMark.sbp}/{pickedMark.dbp} mmHg</>}
+            {pickedMark && <> · 검진 {bpText(pickedMark.sbp, pickedMark.dbp)}</>}
           </>
         ) : dots || marks.length ? "점을 누르면 그날 값을 볼 수 있어요." : ""}
       </p>

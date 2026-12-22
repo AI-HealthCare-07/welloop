@@ -4,7 +4,23 @@ import type { BpHoldDto, BpLog, BpLogRequest, BpLogSaved, BpTimingDto, HealthLog
 import type { BpHold, BpTiming, PracticeLogs, SleepEntry } from "../types";
 import { toKey } from "../logic/dates";
 
-export const listHealthLogs = () => http.get<Page<HealthLog>>("/health-logs", { size: 100 });
+/** 목록 API는 한 번에 100건까지라(SizeQ le=100) 끝까지 이어 받는다. 너무 많으면 2,000건에서 멈춘다.
+ *  내 건강 그래프가 1년까지 보여 주므로 100건만 받으면 오래된 기록이 "기록 없음"처럼 비어 보인다 (#271 시윤 리뷰) */
+async function allPages<T>(path: string, fromDate?: string): Promise<Page<T>> {
+  const size = 100;
+  const items: T[] = [];
+  let total = 0;
+  for (let page = 1; page <= 20; page++) {
+    const r = await http.get<Page<T>>(path, { page, size, from_date: fromDate });
+    items.push(...r.items);
+    total = r.total;
+    if (r.items.length < size || items.length >= total) break;
+  }
+  return { items, total, page: 1, size: items.length };
+}
+
+/** fromDate(YYYY-MM-DD)를 주면 그날부터, 없으면 전체 */
+export const listHealthLogs = (fromDate?: string) => allPages<HealthLog>("/health-logs", fromDate);
 export const createHealthLog = (body: { log_date: string; weight?: number | null; waist_size?: number | null; confirm_extreme_value?: boolean }) =>
   http.post<HealthLog>("/health-logs", body);
 
@@ -15,7 +31,7 @@ export const sleepEntryFromDto = (d: SleepLogDto): SleepEntry => ({ slept_at: d.
 export const sleepFromServer = (items: SleepLogDto[]): Record<string, SleepEntry> =>
   Object.fromEntries(items.map((d) => [d.log_date, sleepEntryFromDto(d)]));
 
-export const listBpLogs = () => http.get<Page<BpLog>>("/blood-pressure-logs", { size: 100 });
+export const listBpLogs = (fromDate?: string) => allPages<BpLog>("/blood-pressure-logs", fromDate);
 export const createBpLog = (body: BpLogRequest) => http.post<BpLogSaved>("/blood-pressure-logs", body);
 
 // 본인 기록 정정·삭제: 제한 계정(REQ-AUTH-004)도 정보주체 권리로 열람·정정·삭제는 계속 할 수 있다 (SR-037)
