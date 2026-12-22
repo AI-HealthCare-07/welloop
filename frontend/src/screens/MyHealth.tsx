@@ -8,7 +8,7 @@ import { addDays, fromKey, shortLabel, todayKey, weekKeys } from "../logic/dates
 import { bmiOf, datedCheckups, dotDate, elapsedLabel, latestWaist, latestWeight, waistSeries, type Measured } from "../logic/bodyTrends";
 import { weeklyRates as w0 } from "../mocks/data";
 import { useApp } from "../state/AppState";
-import { hasHistoryBefore } from "../logic/notiStreak";
+import { hasHistoryBefore, overallWeekRate } from "../logic/notiStreak";
 import { BP_WEEK_MIN_DAYS, averageBp, dayReadings, weeklyHomeBp } from "../logic/bpStats";
 import type { BpReading } from "../types";
 
@@ -23,14 +23,14 @@ const PERIODS: { d: Period; label: string }[] = [{ d: 14, label: "2주" }, { d: 
 
 export default function MyHealth() {
   const nav = useNavigate();
-  const { assessment, profile, logs, live, server, sv } = useApp();
+  const { assessment, profile, logs, live, server, sv, selectedChallenges } = useApp();
   // 서버 모드: GET /dashboard 의 challenge_achievement_trends. 목업 모드: 시드 주간 달성률
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (live) sv.loadDashboard().catch((e) => setErr(e?.detail ?? "대시보드를 불러오지 못했어요."));
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   // 목업 예시 달성률은 지난 기록이 있는 가짜 사용자에게만 (새 사용자로 시작하면 빈칸)
-  const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? w0() : [];
+  const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? w0(overallWeekRate(selectedChallenges, logs, weekKeys(todayKey()))) : [];
 
   const t = todayKey();
   // 기간 버튼: 2주·1달·3달·1년. 혈압·허리둘레·체중 그래프에 함께 적용 (LDL은 검사가 드물어 전체 이력)
