@@ -59,7 +59,7 @@ export type MacroRow = { key: string; name: string; pct: number; tone: Tone; wor
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
 
-export function judge(day: DayNutrition, ref: Ref) {
+export function judge(day: DayNutrition, ref: Ref, isToday: boolean) {
   const quiet = day.partial || day.missingFoods > 0; // 빠진 끼니·음식이 있으면 부족은 판단하지 않는다 (TBD-036 ⑦)
   const more = (key: keyof Ref, name: string, v: number, r: number, unit: string): NutrientRow => {
     const pct = Math.round((v / r) * 100);
@@ -89,7 +89,7 @@ export function judge(day: DayNutrition, ref: Ref) {
     return { key, name, pct, tone, word };
   };
   const macro = [macroRow("carb", "탄수화물"), macroRow("protein", "단백질"), macroRow("fat", "지방")];
-  return { quiet, more: moreRows, less: lessRows, macro, guide: guideText(day, moreRows, lessRows) };
+  return { quiet, more: moreRows, less: lessRows, macro, guide: guideText(day, moreRows, lessRows, isToday) };
 }
 
 // 안내 문장: 설계서 5.1 예시 문장. 특정 식품이 콜레스테롤을 낮춘다는 표현·보충제 권유는 쓰지 않는다 (검토서 6.5.3)
@@ -102,12 +102,14 @@ const TIPS: Record<string, string> = {
   cholesterol: "콜레스테롤이 많아 보여요. 다음 끼니는 살코기·생선·콩으로 바꿔 보세요.",
 };
 
-function guideText(day: DayNutrition, more: NutrientRow[], less: NutrientRow[]): string {
+function guideText(day: DayNutrition, more: NutrientRow[], less: NutrientRow[], isToday: boolean): string {
   const lines: string[] = [];
-  if (day.partial) lines.push("아직 기록하지 않은 끼니가 있어 지금까지 드신 것으로만 봤어요.");
+  if (day.partial) lines.push(isToday ? "아직 기록하지 않은 끼니가 있어 지금까지 드신 것으로만 봤어요." : "기록하지 않은 끼니가 있어 남긴 음식으로만 봤어요.");
   const high = less.filter((r) => r.tone === "watch");
   const low = more.filter((r) => r.tone === "low");
-  if (high.length === 0 && low.length === 0) lines.push("오늘은 고르게 드셨어요.");
+  // 부족 판단을 보류한 날은 "고르게"라고 말할 수 없다
+  const quiet = day.partial || day.missingFoods > 0;
+  if (high.length === 0 && low.length === 0) lines.push(quiet ? "많아 보이는 영양소는 없어요." : isToday ? "오늘은 고르게 드셨어요." : "이날은 고르게 드셨어요.");
   // 포화지방·콜레스테롤 문장이 같으면 한 번만
   const tips = [...high, ...low].map((r) => TIPS[r.key]);
   lines.push(...tips.filter((t, i) => tips.indexOf(t) === i));

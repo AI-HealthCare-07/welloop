@@ -4,6 +4,7 @@ import { fromKey, todayKey } from "../logic/dates";
 import { ageOn, judge, kdriFor, type MacroRow, type NutrientRow } from "../logic/nutrition";
 import { sampleNutrition } from "../mocks/nutrition";
 import { useApp } from "../state/AppState";
+import { ApiNotice } from "../components/apiNotice";
 import { MEAL_ORDER, mealLabels, type DayMeals, type Meals } from "./notiMealInput";
 
 // 식단 기록 (REQ-FOOD-002·004·005, 챌린지 설계서 v0.3 5.1). 데모(2026-12-21 은지) 그대로:
@@ -65,24 +66,25 @@ export function DietDayView({ day, meals, onBack }: { day: DayMeals; meals: Meal
   const medDiet = assessment.diet_restriction === "YES" || assessment.diet_restriction === "UNKNOWN";
   const [editing, setEditing] = useState(false);
   const isToday = day.day === todayKey();
+  const when = isToday ? "오늘" : "그날";
   const ref = kdriFor(profile.sex, profile.birth_date ? ageOn(profile.birth_date, day.day) : null);
   const eatenMeals = MEAL_ORDER.filter((m) => day.entries.some((e) => e.meal === m));
   // 하루 영양 합계 API가 생기면 서버 모드에서 그 값을 넣는다 (TBD-036)
   const data = live ? null : sampleNutrition(day.day, eatenMeals);
-  const r = data && ref ? judge(data, ref) : null;
+  const r = data && ref ? judge(data, ref, isToday) : null;
 
   return (
     <div className="rpage readable">
       <div className="dday-head">
         <span className="titleback">
           <button className="dday-back" aria-label="식단 화면으로" onClick={onBack}><Chevron d="M13 4l-6 6 6 6" /></button>
-          <h1 className="dtitle">{isToday ? "오늘 식단" : "그날 식단"}</h1>
+          <h1 className="dtitle">{when} 식단</h1>
         </span>
         <span className="sub">{dayLabel(day.day)}</span>
       </div>
 
       <div className="card">
-        <h2>오늘 남긴 기록</h2>
+        <h2>{when} 남긴 기록</h2>
         {MEAL_ORDER.map((m) => {
           const foods = [...new Set(day.entries.filter((e) => e.meal === m).flatMap((e) => e.foods))];
           return (
@@ -106,10 +108,11 @@ export function DietDayView({ day, meals, onBack }: { day: DayMeals; meals: Meal
           </div>
         )}
         <button className="link" style={{ marginTop: 6, minHeight: 44 }} onClick={() => setEditing(!editing)}>{editing ? "다 지웠어요" : "기록 지우기"}</button>
+        <ApiNotice error={meals.req.error} />
       </div>
 
       <div className="card">
-        <h2>오늘의 영양안내</h2>
+        <h2>{when}의 영양안내</h2>
         {medDiet && <div className="notice"><span>ⓘ</span><span>의료진 안내를 먼저 따르세요.</span></div>}
         {!r ? (
           <div className="notice"><span>ⓘ</span><span>{!ref ? "가입 정보(성별·생년월일)가 있어야 기준과 비교할 수 있어요." : "영양 분석은 아직 연결 전이에요. 남긴 음식 이름은 그대로 기록돼 있어요."}</span></div>
@@ -127,7 +130,7 @@ export function DietDayView({ day, meals, onBack }: { day: DayMeals; meals: Meal
 
       {r && (
         <div className="card ntr">
-          <h2>오늘의 영양소 {!live && <span className="chip">예시 값</span>}</h2>
+          <h2>{when}의 영양소 {!live && <span className="chip">예시 값</span>}</h2>
           <h3 className="ntr-h3">탄수화물 · 단백질 · 지방 비율</h3>
           <div className="ntr-macro" role="img" aria-label={r.macro.map((m) => `${m.name} ${m.pct}%`).join(", ")}>
             {r.macro.map((m) => <div key={m.key} className={`mc-${m.key}`} style={{ width: `${m.pct}%` }}>{m.pct}%</div>)}

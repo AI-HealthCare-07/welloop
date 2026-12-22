@@ -35,6 +35,7 @@ export default function DietCheck() {
   const [photoMeal, setPhotoMeal] = useState<{ key: number; foods: string[]; meal: MealEntry["meal"] } | undefined>();
   const meals = useMeals();
   const [openDay, setOpenDay] = useState<string | null>(null);
+  const showDay = (d: string | null) => { meals.req.setError(null); setOpenDay(d); }; // 앞 화면의 오류 안내를 끌고 가지 않는다
   useEffect(() => { window.scrollTo(0, 0); }, [openDay]); // 그날 식단을 열고 닫을 때 맨 위부터
 
   // 서버 모드: GET /challenges/active/{id}/checklist → PUT checklist-items(지킨 항목) → POST checklist/close
@@ -109,7 +110,7 @@ export default function DietCheck() {
   }
 
   const opened = openDay ? meals.days.find((d) => d.day === openDay) : undefined;
-  if (opened) return <DietDayView day={opened} meals={meals} onBack={() => setOpenDay(null)} />;
+  if (opened) return <DietDayView day={opened} meals={meals} onBack={() => showDay(null)} />;
 
   return (
     <div className="rpage readable">
@@ -137,7 +138,7 @@ export default function DietCheck() {
       </div>
 
       <MealInput meals={meals} photo={photoMeal} />
-      <DietRecordCard days={meals.days} onOpen={setOpenDay} />
+      <DietRecordCard days={meals.days} onOpen={showDay} />
 
       <div className="card lunchbox">
         <h2 className="dbox">오늘의 확인 항목</h2>
