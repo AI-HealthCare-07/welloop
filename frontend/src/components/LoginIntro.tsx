@@ -1,6 +1,6 @@
-// 로그인 화면 첫머리: 앱 화면을 담은 휴대폰 그림 한 장 + 기능 말풍선 4개로 흐름을 보여 주고 가입으로 이끈다 (2026-12-21).
+// 첫 화면(/) 소개: 앱 화면을 담은 휴대폰 그림 한 장 + 기능 말풍선 5개로 흐름을 보여 주고 가입으로 이끈다 (2026-12-21).
 // 검진 결과지 PDF → 검진 결과 확인 → 매일 챌린지(우리 반 교실) → 3년 흐름 → 커뮤니티(일기장) 주기. 뒤의 큰 고리는 로고(이어지는 고리)에서 왔다.
-// PR #269 리뷰(12/22): 예측보다 생활습관 관리를 앞세운다. 예측 말풍선은 '3년 흐름' 하나만, 휴대폰 화면도 챌린지 카드를 가운데로.
+// PR #269 리뷰(12/22): 예측보다 생활습관 관리를 앞세운다. 예측 말풍선은 '3년 흐름' 하나만.
 // 페르소나 숫자는 팀 공용 가상 인물(demoPredict PERSONAS "48세 · 이행기 초기", LDL 138, 같은 나이 75번째쯤)과 같고,
 // 그림은 예시라 실제 계산이 아니다. 3년 확률 숫자는 넣지 않는다(로그인 전 화면에서 진단처럼 읽히지 않게).
 import type { ReactNode } from "react";
@@ -73,6 +73,8 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
         <rect x="113" y="35" width="13" height="13" rx="3.5" fill={SOFT} />
         <path d="M121.5 37.8A4.6 4.6 0 1 1 117.5 37.8" fill="none" stroke={A} strokeWidth="1.8" strokeLinecap="round" />
         <text x="131" y="45.5" fontSize="8" fontWeight="800" fill={A}>WEL<tspan fill={INK}>LOOP</tspan></text>
+        {/* 휴대폰 안 숫자가 실제 내 값으로 읽히지 않게 (#264 구슬 왕의 (예시)와 같은 이유). 머리말 오른쪽은 PDF 말풍선이 덮어 로고 옆에 둔다 */}
+        <text x="181" y="45.5" fontSize="9" fontWeight="700" fill={MUTED}>예시</text>
 
         {/* 카드 1: 내 검사 결과 + 같은 나이 중 내 자리 */}
         <rect x="111" y="57" width="118" height="60" rx="10" fill="#fff" fillOpacity=".86" />
