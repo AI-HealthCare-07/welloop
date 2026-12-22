@@ -5,6 +5,7 @@ import MainLayout from "./screens/MainLayout";
 import Today from "./screens/Today";
 import Challenges from "./screens/Challenges";
 import ChallengePicker from "./screens/ChallengePicker";
+import { ConfirmHost } from "./components/confirmDialog";
 import { ChallengeGuide, Emergency, ReportCard } from "./screens/ChallengeExtras";
 import Records from "./screens/Records";
 import MyHealth from "./screens/MyHealth";
@@ -94,7 +95,9 @@ function RecordHistoryRoute() {
 }
 
 export default function App() {
-  return (
+  // 확인창은 Suspense 밖에 둬서 나중에 받는 화면을 받는 동안에도 사라지지 않게 한다 (#290 은지님 리뷰)
+  return (<>
+    <ConfirmHost />
     <Suspense fallback={<ScreenLoading phone />}>
     <Routes>
       <Route path="/" element={<RedirectIfSignedIn><Welcome /></RedirectIfSignedIn>} />
@@ -130,5 +133,5 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
-  );
+  </>);
 }

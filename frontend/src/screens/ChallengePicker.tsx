@@ -89,7 +89,7 @@ export function BpHoldCard() {
 // 동시에 하는 챌린지 수는 제한하지 않는다 (v0.3, TBD-012 제안).
 export default function ChallengePicker() {
   const nav = useNavigate();
-  const { selectedChallenges, toggleChallenge, setSelected, challengeNoticeSeen, markChallengeNotice, live, sv } = useApp();
+  const { selectedChallenges, toggleChallenge, setSelected, challengeNoticeSeen, markChallengeNotice, live, sv, server } = useApp();
   const list = useChallengeViews(); // 서버 모드: GET /challenges/recommendations (잠금 사유·근거 포함)
   const req = useAsync();
   // 서버 모드: 고른 대로 배정(POST /challenges/active)·뺀 것은 중단(PATCH STOP). SMK-10은 금연 출석부 시작 화면에서 배정한다.
@@ -109,6 +109,26 @@ export default function ChallengePicker() {
   const toggleAll = () => setSelected(allOn
     ? selectedChallenges.filter((c) => !selectable.includes(c))
     : [...new Set([...selectedChallenges, ...selectable])]);
+
+  // 고를 챌린지를 못 받았으면 빈 목록 대신 이유를 알린다: 초기 평가를 아직 안 했거나, 불러오지 못했거나
+  if (live && !list.length) {
+    return (
+      <div className="rpage readable">
+        <div className="dhead"><span className="titleback"><BackBar /><h1 className="dtitle">맞춤 챌린지</h1></span></div>
+        {server.booting ? <p className="sub" style={{ margin: 0 }}>불러오는 중…</p> : (
+          <div className="card">
+            <div className="notice"><span>ⓘ</span><span>{server.needsAssessment
+              ? "초기 평가를 마치면 나에게 맞는 챌린지를 고를 수 있어요."
+              : "챌린지 목록을 불러오지 못했어요. 잠시 뒤 다시 불러와 주세요."}</span></div>
+            {server.needsAssessment
+              ? <button className="primary" style={{ width: "100%" }} onClick={() => nav("/signup")}>초기 평가 하기</button>
+              : <button className="ghost" style={{ width: "100%" }} disabled={req.busy} onClick={() => req.run(() => sv.reload())}>다시 불러오기</button>}
+            <ApiNotice error={req.error} />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="rpage readable">

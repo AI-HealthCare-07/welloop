@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented } from "../components/ui";
-import { bpSeries, records, weeklyRates } from "../mocks/data";
+import { weeklyRates } from "../mocks/data";
 import { checkBody, checkBpPair, checkExamDate, checkRange, mergeCheckup, parseNum, summarize } from "../logic/judgeInput";
 import { addDays, todayKey, weekKeys } from "../logic/dates";
 import { isExpired } from "../logic/judgeUser";
-import { hasHistoryBefore } from "../logic/notiStreak";
+import { hasHistoryBefore, overallWeekRate } from "../logic/notiStreak";
+import { averageBp, dayReadings } from "../logic/bpStats";
+import { waistSeries } from "../logic/bodyTrends";
 import { useApp } from "../state/AppState";
 import type { Checkup, TgStatus } from "../types";
 import { ApiNotice, useAsync } from "../components/apiNotice";
@@ -660,14 +662,21 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
 
 // 건강관리 리포트 (REQ-RPT-001·002). AI 예측 결과는 넣지 않는다. 미입력은 0·정상으로 쓰지 않는다.
 export function Report() {
-  const { assessment, live, logs } = useApp();
+  const { assessment, live, logs, selectedChallenges } = useApp();
   const [period, setPeriod] = useState<"1M" | "3M" | "6M" | "1Y">("1Y");
   const end = todayKey();
   const periodLabel = { "1M": "1개월", "3M": "3개월", "6M": "6개월", "1Y": "1년" }[period];
   const c = assessment.checkup;
-  const bp = bpSeries.filter((d) => d.sbp != null);
   const avg = (xs: number[]) => Math.round(xs.reduce((s, x) => s + x, 0) / xs.length);
-  const rated = weeklyRates().filter((w) => w.rate != null);
+  // 목업도 서버 리포트처럼 기간 안에 남긴 기록으로만 채운다 (고정 예시값 미사용, 미입력은 "미입력")
+  const from = addDays(end, -PERIOD_DAYS[period]);
+  const days = Array.from({ length: PERIOD_DAYS[period] + 1 }, (_, i) => addDays(from, i));
+  const bpDays = days.map((d) => dayReadings(logs, d)).filter((r) => r.length);
+  const bpAvg = averageBp(bpDays.flat());
+  const waists = waistSeries(logs, assessment).filter((m) => m.date >= from && m.date <= end);
+  const waistNow = waists.length ? waists[waists.length - 1] : null;
+  const waistDelta = waistNow && waists.length >= 2 ? Math.round((waistNow.v - waists[0].v) * 10) / 10 : null;
+  const rated = weeklyRates(overallWeekRate(selectedChallenges, logs, weekKeys(end))).filter((w) => w.rate != null);
 
   // 예시 주간 달성률은 이번 주 전 기록이 있는 가짜 사용자에게만 (#198 hasHistoryBefore와 같은 기준). 새 사용자는 "기록 없음"
   const weeks = hasHistoryBefore(logs, weekKeys(end)[0]) ? rated : [];
@@ -687,9 +696,9 @@ export function Report() {
           <tbody>
             <tr><td>LDL 콜레스테롤</td><td>{c?.ldl != null ? `${c.ldl} mg/dL (${c.exam_date ?? "검사일 미입력"})` : "미입력"}</td></tr>
             <tr><td>중성지방</td><td>{c ? { LT_400: "400 미만", GE_400: "400 이상", UNKNOWN: "미확인" }[c.tg_status] : "미입력"}</td></tr>
-            <tr><td>혈압 (기록 {bp.length}일)</td><td>{bp.length ? `평균 ${avg(bp.map((d) => d.sbp!))}/${avg(bp.map((d) => d.dbp!))} mmHg` : "미입력"}</td></tr>
-            <tr><td>허리둘레</td><td>{records.waist_cm} cm ({records.waist_delta > 0 ? "+" : ""}{records.waist_delta} cm)</td></tr>
-            <tr><td>폐경 증상 (MRS)</td><td>{records.mrs_total} / 44</td></tr>
+            <tr><td>혈압 (기록 {bpDays.length}일)</td><td>{bpAvg ? `평균 ${Math.round(bpAvg.sbp)}/${Math.round(bpAvg.dbp)} mmHg` : "미입력"}</td></tr>
+            <tr><td>허리둘레</td><td>{waistNow ? `${waistNow.v} cm${waistDelta != null ? ` (${waistDelta > 0 ? "+" : ""}${waistDelta} cm)` : ""}` : "미입력"}</td></tr>
+            <tr><td>폐경 증상 (MRS)</td><td>미입력 (준비 중)</td></tr>
             <tr><td>콜레스테롤 약</td><td>{{ YES: "복용 중", NO: "복용 안 함", UNKNOWN: "모름" }[assessment.lipid_med]}</td></tr>
             <tr><td>챌린지 (기록한 주)</td><td>{weeks.length ? `${weeks.length}주 · 평균 ${avg(weeks.map((w) => w.rate!))}%` : "기록 없음"}</td></tr>
           </tbody>

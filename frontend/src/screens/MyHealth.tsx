@@ -8,7 +8,7 @@ import { addDays, fromKey, shortLabel, todayKey, weekKeys } from "../logic/dates
 import { bmiOf, datedCheckups, dotDate, elapsedLabel, latestWaist, latestWeight, waistSeries, type Measured } from "../logic/bodyTrends";
 import { weeklyRates as w0 } from "../mocks/data";
 import { useApp } from "../state/AppState";
-import { hasHistoryBefore } from "../logic/notiStreak";
+import { hasHistoryBefore, overallWeekRate } from "../logic/notiStreak";
 import { BP_WEEK_MIN_DAYS, averageBp, dayReadings, weeklyHomeBp } from "../logic/bpStats";
 import type { BpReading } from "../types";
 
@@ -23,16 +23,18 @@ const PERIODS: { d: Period; label: string }[] = [{ d: 14, label: "2주" }, { d: 
 
 export default function MyHealth() {
   const nav = useNavigate();
-  const { assessment, profile, logs, live, server, sv } = useApp();
+  const { assessment, profile, logs, live, server, sv, selectedChallenges } = useApp();
   // 서버 모드: GET /dashboard 의 challenge_achievement_trends. 목업 모드: 시드 주간 달성률
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (live) sv.loadDashboard().catch((e) => setErr(e?.detail ?? "대시보드를 불러오지 못했어요."));
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   // 목업 예시 달성률은 지난 기록이 있는 가짜 사용자에게만 (새 사용자로 시작하면 빈칸)
-  const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? w0() : [];
+  const weekly = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? w0(overallWeekRate(selectedChallenges, logs, weekKeys(todayKey()))) : [];
 
   const t = todayKey();
+  // 이번 주 막대만 진하게. 서버 대시보드는 지난주까지라 그때는 강조 없이 '지난 N주'로 적는다 (2026-12-22 UX 점검)
+  const thisWeek = shortLabel(weekKeys(t)[0]);
   // 기간 버튼: 2주·1달·3달·1년. 혈압·허리둘레·체중 그래프에 함께 적용 (LDL은 검사가 드물어 전체 이력)
   const [days, setDays] = useState<Period>(14);
   const weekOn = useReveal([weekly.length]);
@@ -69,12 +71,12 @@ export default function MyHealth() {
       <h1>내 건강</h1>
       <GuidanceCard items={buildGuidance(assessment, profile.sex)} />
       <div className="card">
-        <h2>주간 달성률</h2>
+        <h2>주간 달성률{weekly.length > 0 && !weekly.some((w) => w.week === thisWeek) && <span className="sub" style={{ fontWeight: 400 }}> · 지난 {weekly.length}주</span>}</h2>
         {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}
         {!err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>기록 없음 · 챌린지를 시작하면 주마다 쌓여요.</p>}
         <div className="bars">
           {weekly.map((w, i) => (
-            <div key={w.week} className={`bar${i === weekly.length - 1 ? " now" : ""}`}>
+            <div key={w.week} className={`bar${w.week === thisWeek ? " now" : ""}`}>
               {w.rate == null ? (
                 <div className="b empty">-</div>
               ) : (
@@ -211,12 +213,16 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
   };
   const valueAt = keep(26), dateAt = keep(46);
   const last = points.length - 1;
+  // 겹쳐서 빠진 날짜는 둘째 줄에 (첫 검사 날짜가 안 보이던 문제, 2026-12-22 UX 점검)
+  const date2At = new Set<number>();
+  { let lastX = Infinity; for (let i = last; i >= 0; i--) if (!dateAt.has(i) && lastX - xs[i] >= 46) { date2At.add(i); lastX = xs[i]; } }
+  const VH = H + (date2At.size ? 12 : 0);
   const [pick, setPick] = useState<number | null>(null);
   const picked = pick != null ? points[pick] : null;
   const dense = valueAt.size < points.length;
   return (
     <>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
+      <svg viewBox={`0 0 ${W} ${VH}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
         <line x1="8" x2={W - 8} y1={H - 20} y2={H - 20} stroke="var(--line)" />
         {points.map((p, i) => (
           <g key={p.date} onClick={() => setPick(pick === i ? null : i)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
@@ -228,8 +234,8 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
             {(valueAt.has(i) || pick === i) && (
               <text x={xs[i]} y={y(p.v) - 9} fontSize="11" fontWeight={i === last ? 700 : 400} fill="var(--ink)" textAnchor="middle">{p.v}</text>
             )}
-            {dateAt.has(i) && (
-              <text x={xs[i]} y={H - 5} fontSize="10" fill="var(--muted)" textAnchor={points.length > 1 && i === 0 ? "start" : i === last && points.length > 1 ? "end" : "middle"}
+            {(dateAt.has(i) || date2At.has(i)) && (
+              <text x={xs[i]} y={date2At.has(i) ? H + 7 : H - 5} fontSize="10" fill="var(--muted)" textAnchor={points.length > 1 && i === 0 ? "start" : i === last && points.length > 1 ? "end" : "middle"}
                 dx={points.length > 1 && i === 0 ? -8 : i === last && points.length > 1 ? 8 : 0}>{dotDate(p.date)}</text>
             )}
           </g>

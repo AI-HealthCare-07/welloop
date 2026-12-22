@@ -48,6 +48,8 @@ export const deleteHealthLog = (id: number) => http.del(`/health-logs/${id}`);
 export const deleteBpLog = (id: number) => http.del(`/blood-pressure-logs/${id}`);
 
 export const getHold =() => http.get<BpHoldDto>("/safety/hold");
+/** 응급 의심 증상을 고른 즉시 응급 제한 (28-4-3). 기록 저장과 관계없다 */
+export const reportEmergencySymptom = (source: "BP_LOG" | "EXERCISE_LOG") => http.post<BpHoldDto>("/safety/emergency-symptom", { source });
 export const resumeConfirm = () => http.post<BpHoldDto & { cleared_count: number }>("/safety/hold/resume-confirm", { confirmed: true });
 
 export const TIMING_TO_DTO: Record<BpTiming, BpTimingDto> = { NOW: "JUST_NOW", TODAY: "TODAY", DAYS_1_2: "ONE_TWO_DAYS_AGO", DAYS_3_PLUS: "THREE_PLUS_DAYS_AGO" };

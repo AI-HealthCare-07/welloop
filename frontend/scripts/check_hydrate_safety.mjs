@@ -7,7 +7,7 @@
 import { build } from "esbuild";
 
 const out = await build({ entryPoints: ["src/logic/hydrateSafety.ts"], bundle: true, format: "esm", platform: "node", write: false });
-const { decideConsent, decideHold, createSessionGuard, newlyWithdrawn, emergencyHoldFromRejection } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { decideConsent, decideHold, createSessionGuard, newlyWithdrawn, emergencyHoldFromRejection, keepPendingEmergency } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 
 let bad = 0;
 function check(name, cond, detail) {
@@ -223,6 +223,18 @@ function app() {
   check("거부 응답 뒤 제한 조회 실패: 이전 '제한 없음'이 아니라 응급 제한 유지", toBpE(dto)?.reason === "EMERGENCY" && r.hd.bpHold?.reason === "EMERGENCY" && r.hd.status === "stale", r);
   const r2 = a.hydrate(1, fail, fail);
   check("동의·제한 둘 다 실패해도 응급 제한 유지", r2.hd.bpHold?.reason === "EMERGENCY", r2);
+}
+
+// 13) 서버에 보내지 못한 응급 제한은 서버가 "제한 없음"이라고 답해도 유지 (#286 시윤 리뷰)
+{
+  const P = { source: "BP_LOG", since: "2026-12-22T09:00:00+09:00" };
+  const e = keepPendingEmergency(FREE, P);
+  check("못 보낸 응급 + 서버 제한 없음 → 응급 제한 유지", e.held && e.reason === "EMERGENCY" && e.since === P.since, e);
+  check("못 보낸 응급 + 더 약한 제한 → 응급 제한", keepPendingEmergency(HELD, P).reason === "EMERGENCY");
+  check("못 보낸 응급 + 제한 조회 실패 → 응급 제한", keepPendingEmergency(null, P).reason === "EMERGENCY");
+  const S = { held: true, reason: "EMERGENCY", since: "2026-12-01T10:00:00+09:00" };
+  check("서버가 이미 응급 제한이면 서버 값 그대로", keepPendingEmergency(S, P) === S);
+  check("못 보낸 것이 없으면 서버 값 그대로", keepPendingEmergency(FREE, null) === FREE && keepPendingEmergency(null, null) === null);
 }
 
 console.log(bad ? `실패 ${bad}건` : "모두 통과");

@@ -25,10 +25,12 @@ export function TopBar({ right, onBack }: { right?: ReactNode; onBack?: () => vo
 
 export function Progress({ total, current }: { total: number; current: number }) {
   return (
-    <div className="progress" style={{ gridTemplateColumns: `repeat(${total}, 1fr)` }}>
+    <div className="progress" style={{ gridTemplateColumns: `repeat(${total}, 1fr) auto` }}>
       {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={i <= current ? "on" : ""} />
+        <span key={i} className={i <= current ? "on" : ""} aria-hidden />
       ))}
+      {/* 몇 번째 단계인지 숫자로도 (2026-12-22 UX 점검) */}
+      <b className="progress-n" aria-label={`전체 ${total}단계 중 ${current + 1}단계`}>{current + 1}/{total}</b>
     </div>
   );
 }

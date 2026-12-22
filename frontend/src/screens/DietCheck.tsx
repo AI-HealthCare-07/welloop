@@ -30,7 +30,7 @@ const FISH = "DIT-05"; // 등푸른 생선: 주간 횟수만, 하루 달성률 �
 //   오늘의 확인 항목 → 양은 도시락 그림(지킨 칸이 채워짐) → 오늘 확인 마치기.
 export default function DietCheck() {
   const nav = useNavigate();
-  const { logs, setLogs, assessment, update, live, sv } = useApp();
+  const { logs, setLogs, assessment, update, live, sv, server } = useApp();
   const t = todayKey();
   const [photoNote, setPhotoNote] = useState<string | null>(null);
   const [photoSaved, setPhotoSaved] = useState<string | null>(null);
@@ -123,11 +123,17 @@ export default function DietCheck() {
   };
 
   if (live && !uc) {
+    // 서버가 미동의라고 답한 때만 동의를 권한다. 동의를 확인하지 못했으면(unknown) 권하지 않는다
+    const noConsent = !assessment.consent_health_data && server.consentStatus === "ok";
     return (
       <>
         <div className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code="DIT-10" /></h1></div>
-        <div className="notice"><span>ⓘ</span><span>식단 확인(DIT-10) 챌린지를 아직 시작하지 않았어요. 챌린지 고르기에서 먼저 골라 주세요.</span></div>
-        <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges/pick")}>챌린지 고르기</button>
+        <div className="notice"><span>ⓘ</span><span>{noConsent
+          ? "식단 챌린지는 건강정보 수집·이용 동의가 있어야 쓸 수 있어요. 동의는 언제든 설정 › 동의 관리에서 할 수 있어요."
+          : "식단 확인(DIT-10) 챌린지를 아직 시작하지 않았어요. 챌린지 고르기에서 먼저 골라 주세요."}</span></div>
+        {noConsent
+          ? <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/settings")}>설정에서 동의하기</button>
+          : <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges/pick")}>챌린지 고르기</button>}
       </>
     );
   }

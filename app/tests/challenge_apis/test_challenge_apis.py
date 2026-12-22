@@ -406,6 +406,7 @@ class TestDietChecklist(TestCase):
                 assert res.status_code == status.HTTP_200_OK, res.text
                 assert res.json()["is_closed"] is False
                 assert res.json()["daily_achievement_rate"] is None  # 확인 전은 계산하지 않음
+                assert res.json()["weekly_fish_count"] == 1  # 생선(DIT-05)은 마치기 전에도 바로 센다
                 res = await client.put(
                     f"{base}/checklist-items",
                     json={"log_date": str(TODAY), "kept_item_codes": ["DIT-99"]},

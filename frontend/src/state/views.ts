@@ -1,12 +1,17 @@
 // 화면이 쓰는 계산값을 모드에 맞게 고른다.
 // mock: logic/*.ts가 기기 기록으로 계산 · live(VITE_USE_MOCK=false): 서버 응답(추천·진행 현황·구슬·안전 제한)을 매퍼로 바꿔 쓴다.
 import { useApp } from "./AppState";
-import { bpHoldInfo, marbleCounts, recommend, weeklyProgress, type BpHoldReason, type ChallengeView, type Code, type WeeklyProgress } from "../logic/challenges";
+import { bpHoldInfo, bpHoldLockText, marbleCounts, recommend, weeklyProgress, type BpHoldReason, type ChallengeView, type Code, type WeeklyProgress } from "../logic/challenges";
 import { marblesFromServer, progressFromActive, todayStatusFromActive, viewsFromServer } from "../api/challenges";
 
 export function useChallengeViews(): ChallengeView[] {
   const { live, server, assessment, profile, logs } = useApp();
-  return live ? viewsFromServer(server.recommendations, server.active) : recommend(assessment, profile, logs);
+  if (!live) return recommend(assessment, profile, logs);
+  const views = viewsFromServer(server.recommendations, server.active);
+  // 혈압·증상을 넣는 즉시 걸린 제한(logs.bpHold)은 서버 챌린지 상태를 다시 받기 전에도 잠근다 (SR-035)
+  const hold = logs.bpHold;
+  if (!hold) return views;
+  return views.map((v) => (v.locked || !v.code.startsWith("ACT-") ? v : { ...v, reason: null, recommended: false, preselect: false, locked: bpHoldLockText(hold.reason), lockKind: "BP" }));
 }
 
 export function useProgress(): (code: Code) => WeeklyProgress {
