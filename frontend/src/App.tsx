@@ -7,7 +7,7 @@ import Challenges from "./screens/Challenges";
 import ChallengePicker from "./screens/ChallengePicker";
 import { ConfirmHost } from "./components/confirmDialog";
 import { ChallengeGuide, Emergency, ReportCard } from "./screens/ChallengeExtras";
-import Records from "./screens/Records";
+import Records, { RecordEntry } from "./screens/Records";
 import MyHealth from "./screens/MyHealth";
 import { AiNoticePage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings, Welcome } from "./screens/Account";
 import { RequireActive, RestrictedRecords } from "./screens/Restricted";
@@ -94,6 +94,13 @@ function RecordHistoryRoute() {
   return <RequireHealthConsent name="기록 내역"><RecordHistory /></RequireHealthConsent>;
 }
 
+// 기록 입력 화면 (혈압·허리둘레·체중·콜레스테롤 약·수면): 제한 계정은 새 기록을 넣지 않으므로 기록 탭으로 보낸다 (SR-037)
+function RecordEntryRoute({ kind }: { kind: "bp" | "waist" | "weight" | "med" | "sleep" }) {
+  const { restricted } = useApp();
+  if (restricted) return <Navigate to="/records" replace />;
+  return <RequireHealthConsent name="기록"><RecordEntry kind={kind} /></RequireHealthConsent>;
+}
+
 export default function App() {
   // 확인창은 Suspense 밖에 둬서 나중에 받는 화면을 받는 동안에도 사라지지 않게 한다 (#290 은지님 리뷰)
   return (<>
@@ -118,6 +125,11 @@ export default function App() {
         <Route path="/challenges/marbles" element={<RequireActive name="구슬치기"><Marbles /></RequireActive>} />
         <Route path="/records" element={<RecordsRoute />} />
         <Route path="/records/history" element={<RecordHistoryRoute />} />
+        <Route path="/records/bp" element={<RecordEntryRoute kind="bp" />} />
+        <Route path="/records/waist" element={<RecordEntryRoute kind="waist" />} />
+        <Route path="/records/weight" element={<RecordEntryRoute kind="weight" />} />
+        <Route path="/records/med" element={<RecordEntryRoute kind="med" />} />
+        <Route path="/records/sleep" element={<RecordEntryRoute kind="sleep" />} />
         <Route path="/checkup" element={<RequireActive name="검진 결과 넣기"><CheckupInput /></RequireActive>} />
         <Route path="/community" element={<Community />} />
         <Route path="/my-health" element={<RequireActive name="내 건강"><RequireHealthConsent name="내 건강"><MyHealth /></RequireHealthConsent></RequireActive>} />

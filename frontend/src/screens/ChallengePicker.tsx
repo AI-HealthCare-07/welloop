@@ -36,7 +36,7 @@ export function pausedText(v: ChallengeView): string {
  */
 export function BpHoldCard() {
   const nav = useNavigate();
-  const onRecords = useLocation().pathname === "/records"; // 기록 화면에서는 바로 아래 혈압 칸에 넣으면 된다
+  const onBpEntry = useLocation().pathname === "/records/bp"; // 혈압 기록 화면에서는 바로 아래 칸에 넣으면 된다
   const { setLogs, live, sv } = useApp();
   const req = useAsync();
   const [asking, setAsking] = useState(false);
@@ -67,7 +67,7 @@ export function BpHoldCard() {
           : "1~2분 쉬고 다시 재서 '다시 잰 값'으로 기록하면 다시 확인해요. 매우 높거나 낮지 않으면 다시 할 수 있어요. 다시 재도 같으면 오늘 의료진 상담이나 진료를 받아 보세요."}
       </p>
       {hold.reason !== "EMERGENCY" ? (
-        !onRecords && <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/records?remeasure=1")}>혈압 다시 재서 기록하기</button>
+        !onBpEntry && <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/records/bp?remeasure=1")}>혈압 다시 재서 기록하기</button>
       ) : asking ? (
         <>
           <p style={{ margin: "0 0 6px", fontWeight: 700, fontSize: "var(--fs-xs)" }}>의료진에게 활동을 다시 해도 된다는 안내를 받으셨나요?</p>

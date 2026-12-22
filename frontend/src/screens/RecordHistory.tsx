@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { RecordManager } from "./recordManager";
 
 // 일반 계정의 지난 건강기록 보기·고치기·지우기 (REQ-LOG-005, REQ-LOG-002, SR-037).
-// 가정혈압·허리둘레·체중 기록을 기간 제한 없이 고치고 지운다. 새 측정·재측정은 기록 탭의 입력 카드로 넣는다.
+// 가정혈압·허리둘레·체중 기록을 기간 제한 없이 고치고 지운다. 새 측정·재측정은 기록 탭에서 항목을 눌러 들어간 입력 화면(/records/bp·waist·weight)으로 넣는다.
 // 검진 결과는 검진 결과 넣기 화면에서 고치고 지운다 (같은 검사일로 다시 넣으면 고쳐진다).
 export default function RecordHistory() {
   const nav = useNavigate();
