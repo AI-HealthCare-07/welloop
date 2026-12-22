@@ -36,6 +36,14 @@ function RedirectIfSignedIn({ children }: { children: ReactNode }) {
   return auth.email && onboarded ? <Navigate to="/today" replace /> : <>{children}</>;
 }
 
+// 가입 화면은 내 정보를 다 불러온 뒤에 연다. 새로고침 직후에는 onboarded가 아직 false라
+// 가입을 마친 계정을 새 가입으로 보고 건강정보 미동의(=기록 파기)를 보낼 수 있다 (#280 태은님 리뷰)
+function AfterBoot({ children }: { children: ReactNode }) {
+  const { server } = useApp();
+  if (server.booting) return <div className="phone"><div className="content"><p className="sub">불러오는 중…</p></div></div>;
+  return <>{children}</>;
+}
+
 // 건강정보 미동의 시 제한하는 화면 (REQ-AUTH-003, SR-036): 맞춤 챌린지 추천·챌린지(교실)·내 건강·리포트.
 // 제한되는 기능을 알리고 동의를 강제하지 않는다. 기록·검진 입력·식단은 각 화면이 자체 안내를 보여 준다.
 function RequireHealthConsent({ children, name }: { children: ReactNode; name: string }) {
@@ -84,7 +92,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<RedirectIfSignedIn><Welcome /></RedirectIfSignedIn>} />
       <Route path="/login" element={<RedirectIfSignedIn><Login /></RedirectIfSignedIn>} />
-      <Route path="/signup" element={<Onboarding />} />
+      <Route path="/signup" element={<AfterBoot><Onboarding /></AfterBoot>} />
       <Route path="/oauth/callback" element={<OAuthCallback />} />
       <Route element={<RequireAuth><MainLayout /></RequireAuth>}>
         {/* 제한 계정(REQ-AUTH-004)은 개인 기능 대신 안내를 본다. 기록 탭은 열람·삭제 전용, 설정·응급 안내는 그대로 */}
