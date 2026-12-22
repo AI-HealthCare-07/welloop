@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BottomNav, TopBar } from "../components/ui";
+import { BottomNav, ScreenLoading, TopBar } from "../components/ui";
 import { scenarios } from "../mocks/scenarios";
 import { NotiBanner, useNotifications } from "./notiBanner";
 import { useApp } from "../state/AppState";
@@ -37,7 +37,8 @@ export default function MainLayout() {
         {/* 동의·혈압 안전 제한을 확인하지 못했을 때: 화면 가드에 가려지지 않게 모든 화면 위에 (SR-035) */}
         <SyncStatusNotice />
         {bannerTabs.includes(pathname) && !restricted && <NotiBanner />}
-        <Outlet />
+        {/* 나중에 받는 화면(App.tsx lazy)을 받는 동안 위 막대·아래 탭은 그대로 둔다 */}
+        <Suspense fallback={<ScreenLoading />}><Outlet /></Suspense>
       </div>
       <BottomNav />
 
