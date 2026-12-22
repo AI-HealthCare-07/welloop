@@ -308,7 +308,7 @@ export function Settings() {
           <span>서비스 공지 (끌 수 없어요)</span>
           <input type="checkbox" checked disabled />
         </label>
-        <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>알림에는 건강 수치를 담지 않아요. 실천 알림 시각·요일 설정과 성취·커뮤니티 알림(P2)은 준비 중이에요. 혈압 안전 제한 중에는 운동 독려를 보내지 않아요.</p>
+        <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>알림에는 건강 수치를 담지 않아요. 실천 알림 시각·요일 설정과 성취·커뮤니티 알림은 준비 중이에요. 혈압 안전 제한 중에는 운동 독려를 보내지 않아요.</p>
       </div>}
       <div className="card">
         <h2>동의 관리</h2>

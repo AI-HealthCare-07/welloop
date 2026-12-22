@@ -89,9 +89,7 @@ export function ReportCard() {
         </table>
         <p className="tj-foot">지난 {rates.length}주 중 {recorded}주를 기록했어요. 기록하지 않은 주는 빈칸으로 남겨요.</p>
       </div>
-      {!live ? (
-        <p className="sub">단계 조정(3단계 100% 4주 → 유지 모드 등)은 주간 판정 로직이 연결되면 여기에 보여요.</p>
-      ) : suggestions.length === 0 ? (
+      {!live ? null : suggestions.length === 0 ? (
         <p className="sub">이번 주 단계 조정 제안은 없어요. 새 단계는 제안을 받아들이면 다음 주 월요일부터 적용돼요.</p>
       ) : (
         <div className="card">
@@ -196,7 +194,7 @@ export function Emergency() {
           <li>한쪽 얼굴·팔·다리에 힘이 빠지거나 말이 어눌함</li>
           <li>갑자기 앞이 잘 안 보이거나 심한 두통</li>
         </ul>
-        <p className="sub" style={{ margin: 0 }}>출처: 질병관리청 심뇌혈관질환 조기증상, 미국심장협회·뇌졸중협회 경고 증상 (설계서 G14~G16)</p>
+        <p className="sub" style={{ margin: 0 }}>출처: 질병관리청 심뇌혈관질환 조기증상, 미국심장협회·뇌졸중협회 경고 증상</p>
       </div>
       <div className="notice">
         <span>⏸</span>
