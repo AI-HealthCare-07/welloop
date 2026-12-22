@@ -15,9 +15,9 @@ function Chip({ x, y, w, step, children }: { x: number; y: number; w: number; st
   return (
     <g transform={`translate(${x} ${y})`} filter="url(#intro-shadow)">
       <g className="intro-chip" style={{ animationDelay: `${step * 1.5}s` }}>
-        <rect width={w} height="32" rx="16" fill="#fff" style={{ animationDelay: `${step * 1.5}s` }} />
-        {/* 375px 폭에서 약 11px로 보이게 (대상 연령 가독성, PR #269 리뷰) */}
-        <text x={w / 2} y="21" textAnchor="middle" fontSize="12" fontWeight="700" fill={INK} style={{ animationDelay: `${step * 1.5}s` }}>{children}</text>
+        <rect width={w} height="34" rx="17" fill="#fff" style={{ animationDelay: `${step * 1.5}s` }} />
+        {/* 375px 폭에서 약 12px로 보이게 (대상 연령 가독성, PR #269 리뷰) */}
+        <text x={w / 2} y="22" textAnchor="middle" fontSize="13" fontWeight="700" fill={INK} style={{ animationDelay: `${step * 1.5}s` }}>{children}</text>
       </g>
     </g>
   );
@@ -51,9 +51,9 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
         <use href="#intro-heart" fill={A} opacity=".3" />
         {/* 고리를 따라 도는 점 (움직임 줄이기면 CSS로 숨김) */}
         <circle className="intro-dot" r="7" fill="#fff" stroke={A} strokeWidth="3">
-          {/* 켜진 말풍선 옆을 지나가게 맞춘다: 결과지(고리의 0.87) → 위 틈을 건너 → 내 자리(0.17) → 3년(0.27) → 챌린지(0.63) */}
+          {/* 말풍선이 가장 밝을 때(각 1.5초 칸의 가운데) 그 옆을 지나게: 결과(고리의 0.86) → 위 틈을 건너 → 챌린지(0.24) → 기록(0.30) → 3년(0.65) */}
           <animateMotion dur="6s" repeatCount="indefinite" path={RING} calcMode="linear"
-            keyPoints="0.87;1;0;0.17;0.27;0.63;0.87" keyTimes="0;0.1;0.1001;0.25;0.5;0.75;1" />
+            keyPoints="0.755;0.86;1;0;0.24;0.30;0.65;0.755" keyTimes="0;0.125;0.2;0.2001;0.375;0.625;0.875;1" />
         </circle>
         <g transform="translate(0 30)">
 
@@ -82,32 +82,35 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
         <text x="120" y="124" fontSize="7" fill={MUTED}>같은 나이 100명 중 <tspan fontWeight="800" fill={A}>75번째쯤</tspan></text>
 
         {/* 카드 2: 오늘의 챌린지 (생활습관 관리를 앞세워 가운데로) */}
-        <rect x="111" y="143" width="118" height="54" rx="10" fill="#fff" fillOpacity=".86" />
+        <rect x="111" y="143" width="118" height="70" rx="10" fill="#fff" fillOpacity=".86" />
         <text x="120" y="158" fontSize="7.5" fill={MUTED}>오늘의 챌린지</text>
         <circle cx="128" cy="177" r="8.5" fill="url(#intro-m1)" />
         <circle cx="146" cy="177" r="8.5" fill="url(#intro-m2)" />
         <circle cx="164" cy="177" r="8.5" fill="url(#intro-m3)" />
         <rect x="180" y="168" width="40" height="18" rx="9" fill={A} />
         <text x="200" y="180.5" textAnchor="middle" fontSize="8" fontWeight="800" fill="#fff">1분 ✓</text>
+        <path d="M119 193h102" stroke="#ead8cc" strokeWidth=".8" />
+        <text x="120" y="205" fontSize="7" fill={MUTED}>👟 6,200걸음 · 🌙 7시간 잤어요</text>
 
         {/* 카드 3: 검사일부터 3년. 범위 띠는 실제 화면처럼 160 점선을 넘게 (모델 v0.1.1 기준 3년 뒤 약 114~169, 모양만 맞춤) */}
-        <rect x="111" y="205" width="118" height="92" rx="10" fill="#fff" fillOpacity=".86" />
-        <text x="120" y="220" fontSize="7.5" fill={MUTED}>검사일부터 3년</text>
-        <path d="M119 234h102" stroke={MUTED} strokeWidth=".8" strokeDasharray="3 2.5" opacity=".6" />
-        <text x="120" y="231" fontSize="6.5" fill={MUTED}>160</text>
-        <path d="M124 262 L216 224 L216 280Z" fill="#d7e6f7" />
-        <path d="M124 262 Q170 260 216 257" stroke="#5b9be0" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-        <circle cx="124" cy="262" r="4.8" fill="#f4a261" stroke="#fff" strokeWidth="1.6" />
-        <circle cx="216" cy="257" r="3.2" fill="#5b9be0" />
-        <text x="124" y="291" textAnchor="middle" fontSize="6.5" fill={MUTED}>검사 때</text>
-        <text x="214" y="291" textAnchor="middle" fontSize="6.5" fill={MUTED}>3년 뒤</text>
+        <rect x="111" y="221" width="118" height="76" rx="10" fill="#fff" fillOpacity=".86" />
+        <text x="120" y="235" fontSize="7.5" fill={MUTED}>검사일부터 3년</text>
+        <path d="M119 249h102" stroke={MUTED} strokeWidth=".8" strokeDasharray="3 2.5" opacity=".6" />
+        <text x="120" y="246" fontSize="6.5" fill={MUTED}>160</text>
+        <path d="M124 270 L216 241 L216 284Z" fill="#d7e6f7" />
+        <path d="M124 270 Q170 268 216 266" stroke="#5b9be0" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        <circle cx="124" cy="270" r="4.8" fill="#f4a261" stroke="#fff" strokeWidth="1.6" />
+        <circle cx="216" cy="266" r="3.2" fill="#5b9be0" />
+        <text x="124" y="293" textAnchor="middle" fontSize="6.5" fill={MUTED}>검사 때</text>
+        <text x="214" y="293" textAnchor="middle" fontSize="6.5" fill={MUTED}>3년 뒤</text>
 
         {/* 기능 말풍선 */}
         {/* 시계 방향으로 한 바퀴: 왼쪽 위 → 오른쪽 위 → 오른쪽 아래 → 왼쪽 아래 */}
-        <Chip x={2} y={58} w={108} step={0}>📄 검진 결과 확인</Chip>
-        <Chip x={220} y={104} w={118} step={1}>🔮 매일 1분 챌린지</Chip>
-        <Chip x={226} y={182} w={112} step={2}>📝 걸음·수면 기록</Chip>
-        <Chip x={2} y={250} w={108} step={3}>📈 3년 흐름 보기</Chip>
+        {/* 각 말풍선은 설명하는 카드 옆에: 결과(카드1) · 챌린지(카드2 위줄) · 기록(카드2 아랫줄) · 3년(카드3) */}
+        <Chip x={0} y={79} w={112} step={0}>📄 검진 결과 확인</Chip>
+        <Chip x={224} y={152} w={116} step={1}>🔮 매일 1분 챌린지</Chip>
+        <Chip x={224} y={192} w={116} step={2}>📝 걸음·수면 기록</Chip>
+        <Chip x={0} y={242} w={112} step={3}>📈 3년 흐름 보기</Chip>
         </g>
       </svg>
       {/* 로그인 전 첫 화면이라 실제 내 값으로 읽히지 않게 (#264 구슬 왕의 (예시)와 같은 이유). 휴대폰 안 6px 글자 대신 그림 밖에 읽히는 크기로 */}
