@@ -115,7 +115,7 @@ export default function Challenges() {
                   <span className="grow">
                     <BoardName code={v.code} icon={<ChallengeIcon code={v.code} />} />
                     {/* 이번 주(월~일) 목표 대비 진행률. 기록이 없으면 0%로 보이지 않게 글로 (REQ-CHAL-004) */}
-                    {(p.target != null || v.code === "SMK-10") && p.rate == null && <span className="csub">아직 기록 없음</span>}
+                    {(p.target != null || v.code === "SMK-10") && p.rate == null && <span className="csub cnone">아직 기록 없음</span>}
                     {p.target != null && p.rate != null && (
                       <span className="cmeterrow">
                         <span className="cmeter" aria-hidden><span style={{ width: `${p.rate * 100}%` }} /></span>
