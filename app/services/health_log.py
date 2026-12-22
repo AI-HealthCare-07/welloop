@@ -22,7 +22,7 @@ from app.dtos.health_log import (
     SafetyAlertResponse,
 )
 from app.models.assessments import RecordChangeType
-from app.models.health_logs import BloodPressureLog, BpMeasureTiming, HealthLog, SafetyAlert
+from app.models.health_logs import AlertType, BloodPressureLog, BpMeasureTiming, HealthLog, SafetyAlert
 from app.models.users import User
 from app.repositories.health_log_repository import (
     BloodPressureLogRepository,
@@ -372,19 +372,40 @@ class BloodPressureLogService:
         return out.warnings
 
     async def _reject_mixed_remeasure(self, user: User, sbp: int, dbp: int, symptoms: BpSymptoms) -> None:
-        """다시 재도 고·저혈압 동시 충족이면 저장하지 않고 진료를 권한다 (§3.5, NFR-103).
+        """다시 재도 고·저혈압 동시 충족이면 저장하지 않는다 (§3.5, NFR-103). 수축기 ≥220·매우 높은 혈압이 섞인 값도 포함.
 
-        입력·저장 제한과 안전 대응은 독립이다: 응급 의심이면 119 안내·응급 제한을 붙이고,
-        이미 걸린 제한(처음 잰 값의 일시 제한 등)은 그대로 둔다 (SR-035 동시 충족 예외).
+        입력·저장 제한과 의료적 안전 대응은 독립이다 (SR-035, #279 리뷰): 저장은 거부하되 그 값의 안전 판정
+        (응급 의심 119, 극심한 고혈압 동시 충족은 긴급한 의료진 평가, 매우 높은 혈압은 증상별 안내, 일시 제한 유지)은
+        그대로 적용하고 400 본문에 safety_alert 로 붙인다. 제한을 풀지는 않는다.
         """
         if not bp_mixed(sbp, dbp):
             return
-        raise_validation_error(
-            "다시 재도 위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 저장하지 않았어요. "
-            "의료진 상담이나 진료를 받아 보세요.",
-            ["pressure_systolic", "pressure_diastolic"],
-            await _rejected_safety_extra(user, is_emergency(sbp, dbp, BpMeasureTiming.JUST_NOW, symptoms)),
-        )
+        decision = evaluate_bp_safety(sbp, dbp, BpMeasureTiming.JUST_NOW, True, symptoms)
+        alert, _ = await apply_bp_safety(user.id, decision, is_latest_record=False)
+        message = "다시 재도 위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 저장하지 않았어요."
+        extra: dict[str, Any] | None = None
+        if alert is not None and decision.alert_type is not None:
+            # 저장 안내 문장("혈압 기록은 저장했고")이 섞이지 않게, 거부 본문의 안내는 따로 쓴다
+            guide = (
+                "응급 의심 증상이 있으니 즉시 119에 연락하세요. 몸을 움직이는 챌린지와 실천 독려는 멈춰요."
+                if decision.alert_type == AlertType.EMERGENCY_119
+                else decision.message or ""
+            )
+            message += " " + guide
+            extra = {
+                "safety_alert": {
+                    "safety_alert_id": alert.id,
+                    "alert_type": alert.alert_type.value,
+                    "reason_code": alert.reason_code,
+                    "restricts_challenge": alert.restricts_challenge,
+                    "template_code": decision.template_code,
+                    "title": decision.title,
+                    "message": guide,
+                }
+            }
+        else:
+            message += " 혈압계와 재는 자세를 확인해 보시고, 의료진 상담이나 진료를 받아 보세요."
+        raise_validation_error(message.strip(), ["pressure_systolic", "pressure_diastolic"], extra)
 
     async def _saved_response(
         self,

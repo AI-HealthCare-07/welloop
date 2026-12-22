@@ -287,7 +287,7 @@ def _mixed_extreme_high(d: BpSafetyDecision, is_remeasure: bool, symptoms: BpSym
             "증상이 없다고 보지 않아요. 되도록 빨리 의료진 평가를 받아 보세요",
             ("다시 재도 " if is_remeasure else "")
             + "수축기 혈압이 220 mmHg 이상이에요. 증상에 답하지 않으셔서 증상이 없다고 보지 않아요. "
-            + f"{CALL_IF_SYMPTOM} {REST_STILL}",
+            + f"{CALL_IF_SYMPTOM} 되도록 빨리 의료진 평가를 받아 보세요. {REST_STILL}",
         )
     if is_remeasure:
         return _alert(
@@ -295,7 +295,7 @@ def _mixed_extreme_high(d: BpSafetyDecision, is_remeasure: bool, symptoms: BpSym
             AlertType.CONTACT_CLINICIAN,
             REASON_HIGH,
             "오늘 바로 의료진 평가를 받아 보세요",
-            f"다시 재도 수축기 혈압이 220 mmHg 이상이에요. {CALL_IF_SYMPTOM} {REST_STILL}",
+            f"다시 재도 수축기 혈압이 220 mmHg 이상이에요. 오늘 바로 의료진 평가를 받아 보세요. {CALL_IF_SYMPTOM} {REST_STILL}",
         )
     return _alert(
         d,

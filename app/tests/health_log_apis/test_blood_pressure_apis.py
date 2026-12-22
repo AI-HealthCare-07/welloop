@@ -547,9 +547,12 @@ class TestBpSafetySr035(TestCase):
             assert no.json()["safety_hold"]["reason"] == "HIGH"
             unanswered = await client.post(URL, json=bp(225, 55), headers=h)
             assert unanswered.json()["safety_alert"]["alert_type"] == "CONTACT_CLINICIAN"
+            # 다시 재도 동시 충족: 저장은 거부하되 안전 판정(오늘 바로 의료진 평가, 제한 유지)은 붙인다 (#279 리뷰)
             again = await client.post(URL, json=bp(226, 56, is_remeasure=True, high_bp_symptom=False), headers=h)
             assert again.status_code == status.HTTP_400_BAD_REQUEST
-            assert "safety_alert" not in again.json()
+            assert again.json()["safety_alert"]["alert_type"] == "CONTACT_CLINICIAN"
+            assert "의료진 평가" in again.json()["detail"]
+            assert "저장했" not in again.json()["detail"]
             assert (await get_bp_hold(user.id))["reason"] == "HIGH"  # 저장하지 않아도 걸린 제한은 그대로
             yes = await client.post(URL, json=bp(225, 55, high_bp_symptom=True), headers=h)
             assert yes.json()["safety_alert"]["alert_type"] == "EMERGENCY_119"
@@ -557,6 +560,24 @@ class TestBpSafetySr035(TestCase):
             rejected = await client.post(URL, json=bp(225, 55, is_remeasure=True, high_bp_symptom=True), headers=h)
             assert rejected.status_code == status.HTTP_400_BAD_REQUEST
             assert rejected.json()["safety_alert"]["alert_type"] == "EMERGENCY_119"
+
+    async def test_very_high_mixed_remeasure_rejected_with_safety_guide(self):
+        """190/55(매우 높은 혈압이 섞인 동시 충족)를 다시 재도 같으면 저장 거부 + 매우 높은 혈압의 다시 잰 뒤 안내."""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
+            h = await signup_login(client, "bp_mixvh@example.com")
+            user = await User.get(email="bp_mixvh@example.com")
+            first = await client.post(URL, json=bp(190, 55), headers=h)
+            assert first.json()["safety_alert"]["alert_type"] == "REMEASURE"
+            no = await client.post(URL, json=bp(190, 55, is_remeasure=True, high_bp_symptom=False), headers=h)
+            assert no.status_code == status.HTTP_400_BAD_REQUEST
+            assert no.json()["safety_alert"]["alert_type"] == "CONTACT_CLINICIAN"
+            assert "오늘 의료진 상담" in no.json()["detail"]
+            yes = await client.post(URL, json=bp(190, 55, is_remeasure=True, high_bp_symptom=True), headers=h)
+            assert yes.status_code == status.HTTP_400_BAD_REQUEST
+            assert yes.json()["safety_alert"]["alert_type"] == "EMERGENCY_119"
+            assert "저장했" not in yes.json()["safety_alert"]["message"]
+        assert await BloodPressureLog.filter(user_id=user.id).count() == 1  # 처음 잰 값만 저장
+        assert (await get_bp_hold(user.id))["reason"] == "EMERGENCY"
 
     async def test_general_mixed_neither_holds_nor_releases(self):
         async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
@@ -573,6 +594,7 @@ class TestBpSafetySr035(TestCase):
             mixed_again = await client.post(URL, json=bp(150, 55, is_remeasure=True), headers=h)
             assert mixed_again.status_code == status.HTTP_400_BAD_REQUEST  # 다시 재도 동시 충족이면 저장 거부
             assert "의료진" in mixed_again.json()["detail"]
+            assert "safety_alert" not in mixed_again.json()  # 일반 동시 충족은 새 제한·경보 없음
         assert (await get_bp_hold(user.id))["reason"] == "HIGH"
 
     async def test_remeasure_to_high_or_elevated_releases(self):

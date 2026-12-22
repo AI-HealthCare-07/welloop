@@ -226,7 +226,8 @@ function HomeBpCard() {
   const extremeNow = bpBandExtreme(band) && timing === "NOW";
   // 다시 잰 값: 사용자가 고른 것만 본다 (#179). 극심한 값은 다시 재도 응급 대응 그대로다.
   const recheck = timing === "NOW" && band != null && !bpBandExtreme(band) && kind === "RE";
-  // 다시 재도 고·저혈압 동시 충족: 저장하지 않는다 (NFR-103). 안전 안내·제한은 따로 적용한다.
+  // 다시 재도 고·저혈압 동시 충족(수축기 ≥220·매우 높은 혈압이 섞인 값 포함): 저장하지 않는다 (NFR-103).
+  // 안전 안내·제한은 따로 적용한다. 서버도 같은 값을 400으로 거부하면서 안전 판정을 safety_alert로 붙인다 (#279).
   const mixedStill = recheck && bothNumbers && bpMixed(s, d);
   // 수축기 ≥220 동시 충족(이완기 <60)은 처음 잰 값부터 고혈압 증상을 먼저 묻는다 (#179, 바로 119 아님)
   const mixedSevere = timing === "NOW" && band === "MIXED_EXTREME_HIGH";
@@ -408,7 +409,8 @@ function HomeBpCard() {
       </>)}
 
       <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave || req.busy} onClick={() => save()}>저장하기</button>
-      {(askHigh || askLow) && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
+      {/* 다시 재도 동시 충족이면 저장하지 않으니 "기록할 수 있어요"는 숨긴다 (#279 리뷰) */}
+      {(askHigh || askLow) && !mixedStill && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
 
       {result && <BpResult r={result} onRemeasure={startRemeasure} />}
       <SafetyAlertNotice alert={rejectAlert} onEmergency={() => nav("/emergency")} />
