@@ -180,8 +180,8 @@ export default function MyHealth() {
 
 /** 검진 혈압 글자: 이완기압이 없으면 "수축기압 128 mmHg" */
 const bpText = (sbp: number, dbp: number | null | undefined) => (dbp != null ? `${sbp}/${dbp} mmHg` : `수축기압 ${sbp} mmHg`);
-/** 최근 값 - 그때 값 → "42 낮아졌어요" / "10 높아졌어요" / "같아요" */
-const changeText = (d: number) => (d === 0 ? "같아요" : `${Math.abs(Math.round(d * 10) / 10)} ${d < 0 ? "낮아졌어요" : "높아졌어요"}`);
+/** 이 값 - 비교 값 → "42 높아요" / "100 낮아요" / "같아요" */
+const diffText = (d: number) => (d === 0 ? "같아요" : `${Math.abs(Math.round(d * 10) / 10)} ${d < 0 ? "낮아요" : "높아요"}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 /** 측정일·출처: "12/18 실측", "6/12 검진", "가입 때 입력" */
 function measuredLabel(m: Measured): string {
@@ -218,16 +218,20 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
   const VH = H + (date2At.size ? 12 : 0);
   const [pick, setPick] = useState<number | null>(null);
   const latest = points[points.length - 1]; // 비교 기준: 가장 최근 검사
-  // 비교 대상: 누른 지난 검사, 아니면 바로 전 검사 (검사가 하나면 없음)
-  const base = pick != null && pick < points.length - 1 ? points[pick] : points.length >= 2 ? points[points.length - 2] : null;
+  // 누른 검사와 비교한다. 같은 점을 다시 눌러도 풀리지 않게(두 번 누르면 기본 비교로 돌아가 헷갈렸다), 최근 점을 누르면 기본으로
+  const choose = (i: number) => setPick(i === points.length - 1 ? null : i);
+  // 보여 줄 검사: 누른 검사, 안 눌렀으면 최근 검사.
+  // 비교: 지난 검사면 최근 검사와, 최근 검사면 바로 전 검사와 (검사가 하나면 비교 없음)
+  const shown = pick != null ? points[pick] : latest;
+  const other = pick != null ? latest : points.length >= 2 ? points[points.length - 2] : null;
   return (
     <>
       <svg viewBox={`0 0 ${W} ${VH}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
         <line x1="8" x2={W - 8} y1={H - 20} y2={H - 20} stroke="var(--line)" />
         {points.map((p, i) => (
-          <g key={p.date} onClick={() => setPick(pick === i ? null : i)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
-            aria-label={`${dotDate(p.date)} 검사 ${p.v} mg/dL`}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPick(pick === i ? null : i); } }}>
+          <g key={p.date} onClick={() => choose(i)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
+            aria-label={`${dotDate(p.date)} 검사 ${p.v} mg/dL${i === last ? " (최근)" : ""}`} aria-pressed={i === last ? pick == null : pick === i}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(i); } }}>
             {/* 누르는 범위: 이웃 검사와의 가운데까지 (가까운 검사끼리 겹치지 않게) */}
             <rect x={i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2} y="0" width={(i === last ? xs[i] + 14 : (xs[i] + xs[i + 1]) / 2) - (i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2)} height={H - 20} fill="transparent" />
             <circle cx={xs[i]} cy={y(p.v)} r={i === last || pick === i ? 5 : 4} fill={i === last ? "var(--accent)" : "var(--card)"} stroke="var(--accent)" strokeWidth="2" />
@@ -241,12 +245,11 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
           </g>
         ))}
       </svg>
-      {/* 최근 검사 값 + 비교 한 줄. 기본은 바로 전 검사, 다른 점을 누르면 그 검사와 비교한다 (최근 값이 주어) */}
+      {/* 첫 줄: 누른 검사(안 눌렀으면 최근 검사). 둘째 줄: 그 값이 비교 대상보다 얼마나 높은지/낮은지 */}
       <p className="sub" style={{ margin: "6px 0 0" }} aria-live="polite">
-        최근 검사 <b>{latest.v} mg/dL</b> · {dotDate(latest.date)}
-        {base && <><br /><b>{dotDate(base.date)}</b> 검사({base.v} mg/dL)보다 {changeText(latest.v - base.v)}</>}
+        <b>{dotDate(shown.date)}</b> 검사 <b>{shown.v} mg/dL</b>{shown === latest && points.length >= 2 ? " (최근)" : ""}
+        {other && <><br />{other === latest ? "최근 검사" : "바로 전 검사"}({dotDate(other.date)} · {other.v} mg/dL)보다 {diffText(shown.v - other.v)}</>}
       </p>
-      {points.length >= 3 && <p className="sub" style={{ margin: "2px 0 0", fontSize: "var(--fs-xs)" }}>다른 점을 누르면 그 검사와 비교해요.</p>}
     </>
   );
 }
