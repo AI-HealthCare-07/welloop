@@ -88,7 +88,8 @@ class UserChallengeContext:
         self.logs = defaultdict(dict)
         for log in await self.repo.logs_between(ids, date(2000, 1, 1), FAR_FUTURE):
             self.logs[log.user_challenge_id][log.log_date] = log  # type: ignore[attr-defined]
-        start = min(earliest, self.today - timedelta(days=14))
+        # 첫 주 월요일부터 읽는다 (주간 요약의 기록한 날에 시작일 전 같은 주 운동 기록도 들어가게)
+        start = min(rules.week_start_of(earliest), self.today - timedelta(days=14))
         self.exercise_logs = await self.repo.exercise_logs_between(self.user_id, start, FAR_FUTURE)
         self.weekly_rows = {
             (r.user_challenge_id, r.week_start): r  # type: ignore[attr-defined]
