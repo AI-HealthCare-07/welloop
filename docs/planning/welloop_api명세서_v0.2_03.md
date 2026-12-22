@@ -446,19 +446,17 @@
 ### 28-4-1. 현재 혈압·응급 안전 제한 상태 조회 · P0
 
 * **Method / Endpoint**: `GET /api/v1/safety/hold`
-* **Description**: 미해제된 `safety_alerts`(`restricts_challenge = true`, `cleared_at IS NULL`)를 기준으로 현재 신체활동(`is_physical`) 챌린지 안전 제한 상태와 제한 사유(`HIGH` | `LOW` | `EMERGENCY`), 제한 시작 시각을 조회한다(`SR-035`, `REQ-CHAL-002`, `#137`, `#138`). 안전 제한은 다음 날이 되어도 자동으로 풀리지 않는다.
+* **Description**: 미해제된 `safety_alerts`(`restricts_challenge = true`, `cleared_at IS NULL`)를 기준으로 현재 안전 제한 여부(`held`), 제한 사유(`reason`: `HIGH` | `LOW` | `EMERGENCY`), 제한 시작 시각(`since`), 제한 범위(`hold_physical_challenges`, 응급 제한 시 `hold_all_challenges = true`)를 조회한다(`SR-035`, `REQ-CHAL-002`, `#137`, `#138`). 안전 제한은 다음 날이 되어도 자동으로 풀리지 않는다.
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK`)**:
 ```json
 {
-  "is_held": true,
-  "hold_reason": "HIGH",
-  "is_emergency": false,
-  "alert_type": "REMEASURE",
-  "reason_code": "BP_HIGH_180_120",
+  "held": true,
+  "reason": "HIGH",
   "since": "2026-12-10T07:30:05+09:00",
-  "requires_clinician_confirmation": false
+  "hold_physical_challenges": true,
+  "hold_all_challenges": false
 }
 ```
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
@@ -482,13 +480,11 @@
 ```json
 {
   "cleared_count": 1,
-  "is_held": false,
-  "hold_reason": null,
-  "is_emergency": false,
-  "alert_type": null,
-  "reason_code": null,
+  "held": false,
+  "reason": null,
   "since": null,
-  "requires_clinician_confirmation": false
+  "hold_physical_challenges": false,
+  "hold_all_challenges": false
 }
 ```
 * **Status Code**: `200 OK` / `400 Bad Request` (`confirmed != true` 시 `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
