@@ -134,7 +134,17 @@ interface AppState extends Persisted {
 }
 
 const KEY = "welloop-proto-v2";
-const LIVE_UI_KEY = "welloop-live-ui"; // 서버 모드에서도 기기에만 두는 화면 설정(안내 확인 여부)
+const LIVE_UI_KEY = "welloop-live-ui"; // 서버 모드에서도 기기에만 두는 화면 설정
+/** 챌린지 첫 시작 안내(REQ-CHAL-009)를 확인한 계정 번호들. 같은 기기의 다른 계정에는 다시 보여 준다 */
+function noticeSeenBy(): number[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem(LIVE_UI_KEY) ?? "{}").challengeNoticeSeenBy;
+    return Array.isArray(ids) ? ids : [];
+  } catch { return []; }
+}
+function saveNoticeSeen(userId: number) {
+  try { localStorage.setItem(LIVE_UI_KEY, JSON.stringify({ challengeNoticeSeenBy: [...new Set([...noticeSeenBy(), userId])] })); } catch { /* 무시 */ }
+}
 
 const emptyLogs = (): PracticeLogs => ({ rounds: {}, manualExercise: {}, diet: {}, fish: {}, smoking: {} });
 /** 서버 모드 초기값: 가짜 기록 없이 빈 상태. 초기 평가 답은 화면에서 고르기 전 기본값만 둔다. */
@@ -159,12 +169,7 @@ const emptyServer = (booting = false): ServerState => ({
 });
 
 function load(): Persisted {
-  if (!USE_MOCK) {
-    try {
-      const ui = JSON.parse(localStorage.getItem(LIVE_UI_KEY) ?? "{}");
-      return { ...initial(), challengeNoticeSeen: !!ui.challengeNoticeSeen };
-    } catch { return initial(); }
-  }
+  if (!USE_MOCK) return initial();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return { ...initial(), ...JSON.parse(raw) };
@@ -186,10 +191,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   serverRef.current = server;
 
   useEffect(() => {
-    try {
-      if (USE_MOCK) localStorage.setItem(KEY, JSON.stringify(s));
-      else localStorage.setItem(LIVE_UI_KEY, JSON.stringify({ challengeNoticeSeen: s.challengeNoticeSeen }));
-    } catch { /* 무시 */ }
+    if (!USE_MOCK) return;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 무시 */ }
   }, [s]);
 
   const patch = (p: Partial<Persisted>) => setS((cur) => ({ ...cur, ...p }));
@@ -231,7 +234,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     knownHold.current = null;
     authApi.logout();
     setServer(emptyServer());
-    setS((cur) => ({ ...initial(), challengeNoticeSeen: cur.challengeNoticeSeen }));
+    setS(initial());
   }, []);
 
   // ── 서버에서 불러오기 (hydrate) ──
@@ -288,7 +291,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     // 서버가 미동의라고 답하면 동의 철회(setConsent) 때와 같이 건강정보·파생 상태를 비운다 (REQ-AUTH-005)
     const noHealth = cd.status === "ok" && !cd.health;
     const smk = active?.items.find((i) => i.code === "SMK-10" && i.status !== "ENDED");
-    const cur0 = switched ? { ...initial(), challengeNoticeSeen: sRef.current.challengeNoticeSeen } : sRef.current;
+    const cur0 = switched ? initial() : sRef.current;
     const cur = noHealth ? { ...cur0, logs: emptyLogs(), jar: { moved: 0, balance: 0 } } : cur0;
     const quitIntent = smk ? smk.quit_intention !== "NO" : null;
     const assessment = keepHealth
@@ -297,9 +300,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const activeCodes = (active?.items ?? []).filter((i) => i.status !== "ENDED").map((i) => i.code);
     // SMK-10은 금연 의향을 받는 시작 화면에서 배정하므로, 골랐지만 아직 시작 전이면 기기 선택에 남겨 둔다
     const pendingSmk = cur.selectedChallenges.includes("SMK-10") && !smk && assessment.smoking ? (["SMK-10"] as Code[]) : [];
-    const t = todayKey();
-    const smoking = { ...cur.logs.smoking };
-    if (smk?.today_is_done != null) smoking[t] = smk.today_is_done ? "NO_SMOKE" : "SMOKED";
+    // 금연 출석은 서버가 준 최근 7일을 그대로 쓴다. 현황을 못 받았으면 화면에 있던 값을 둔다
+    const smoking: PracticeLogs["smoking"] = smk?.recent_days
+      ? Object.fromEntries(smk.recent_days.map((d) => [d.log_date, d.is_done ? "NO_SMOKE" : "SMOKED"]))
+      : cur.logs.smoking;
     const healthLogs = keepHealth
       ? { homeBp: cur.logs.homeBp, bpTiming: cur.logs.bpTiming, waistLog: cur.logs.waistLog, weightLog: cur.logs.weightLog, sleepLog: cur.logs.sleepLog }
       : { ...logApi.logsFromServer(bp?.items ?? [], hl?.items ?? []), sleepLog: logApi.sleepFromServer(sleep?.items ?? []) };
@@ -318,6 +322,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       profile: authApi.profileFromUser(user),
       assessment,
       selectedChallenges: [...new Set([...activeCodes, ...pendingSmk])],
+      challengeNoticeSeen: cur.challengeNoticeSeen || noticeSeenBy().includes(user.id),
       logs,
       readNotifications: (notifications?.items ?? []).filter((n) => n.is_read).map((n) => n.notification_id),
       notificationSettings: settings ? engApi.settingsFromDto(settings.items) : cur.notificationSettings,
@@ -621,7 +626,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (!USE_MOCK) { clearSession(); return; }
       setS(opts?.blank ? { ...initial(), assessment: emptyAssessment(), selectedChallenges: [], logs: emptyLogs() } : initial());
     },
-    markChallengeNotice: () => patch({ challengeNoticeSeen: true }),
+    markChallengeNotice: () => {
+      const uid = serverRef.current.user?.id;
+      if (!USE_MOCK && uid != null) saveNoticeSeen(uid);
+      patch({ challengeNoticeSeen: true });
+    },
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

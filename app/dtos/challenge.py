@@ -98,6 +98,11 @@ class AssignResponse(BaseModel):
 # ── 34. 진행 현황 ──
 
 
+class SmokingDay(BaseModel):
+    log_date: date
+    is_done: bool  # true 피우지 않았어요 / false 피웠어요
+
+
 class ActiveItem(BaseModel):
     user_challenge_id: int
     challenge_id: int
@@ -132,6 +137,8 @@ class ActiveItem(BaseModel):
     total_days: int | None = None
     best_streak_days: int | None = None
     today_is_done: bool | None = None
+    started_on: date | None = None  # 이 날짜 전은 기록할 수 없다
+    recent_days: list[SmokingDay] | None = None  # 기준일까지 최근 7일 중 기록한 날만 (출석부 표시용)
     show_quit_support: bool | None = None
 
 
