@@ -166,7 +166,8 @@ ssh -i ~/.ssh/${ssh_key_file} ubuntu@${ec2_ip} \
   docker compose up -d --pull always --no-deps $DEPLOY_SERVICES
 
   # 위에서 올린 nginx 설정(default.conf)은 컨테이너를 다시 만들지 않으면 읽지 않아서 다시 읽게 해요.
-  docker compose exec -T nginx nginx -s reload || echo "nginx 설정을 다시 읽지 못했어요. docker compose logs nginx 를 확인하세요."
+  # exec는 표준입력을 가져가서, </dev/null이 없으면 아래 명령(이미지 정리)이 실행되지 않아요.
+  docker compose exec -T nginx nginx -s reload </dev/null || echo "nginx 설정을 다시 읽지 못했어요. docker compose logs nginx 를 확인하세요."
 
   docker image prune -af
 EOF
