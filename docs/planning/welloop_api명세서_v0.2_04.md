@@ -21,7 +21,7 @@
     * `WEEKLY_COUNT` / `ONCE` / `EVENT_RATIO` / `TOOL`: v0.3 MVP 미사용 (Enum 값만 유지)
   * `Exercise_log_source`:
     * `TIMER`: 집 운동 휴대폰 움직임 센서 게임(`ACT-11~13`)에서 「그만하기」 클릭 시 자동 생성 (`minutes = rounds × 1분` 고정, 판 사이 휴식 제외, 유리구슬 지급 원본)
-    * `MANUAL`: 사용자 운동 기록 직접 입력 (`IN-062` 종목·시간·체감 강도, 카메라 미사용 대체 수단 포함 — 챌린지 달성에는 반영하되 유리구슬 미지급)
+    * `MANUAL`: 사용자 운동 기록 직접 입력 (`IN-062` 종목·시간·체감 강도, 게임을 안 할 때 대체 수단 포함 — 챌린지 달성에는 반영하되 유리구슬 미지급)
   * `User_challenge_status`: `ACTIVE` (진행 중) / `MAINTENANCE` (유지 모드 — 주 1회 확인) / `PAUSED` (잠시 쉬기) / `SAFETY_HOLD` (안전 제한 `SR-035` — 실천 독려 알림 제외, 미달성 미처리) / `ENDED` (종료·변경 — 사유는 `end_reason`)
   * `Challenge_end_reason` (`REQ-CHAL-008`): `USER_STOPPED` / `ADMIN_DEACTIVATED` / `SAFETY_EXCLUDED` / `COMPLETED`
   * `Challenge_modify_action` *(`34-1번`, `#137`)*: `STOP` (중도 중단) / `PAUSE` (잠시 쉬기) / `RESUME` (다시 시작) / `CHANGE_LEVEL` (단계 변경 — 다음 주 월요일부터 적용) / `REPLACE` (다른 챌린지로 교체)
@@ -111,6 +111,7 @@
   * **동시 진행 개수 제한 없음 (`TBD-012`)**: 안전 제외 조건에 해당하지 않으면 개수 제한 없이(`max_selectable_count: null`) 모두 수락 가능하며, 1순위인 `DIT-10`만 미리 선택된 상태(`is_preselected: true`)로 반환한다(`SMK-10`은 흡연자에게 추천하되 미리 선택해 두지 않음).
   * **출처 문구 분리 (`REQ-CHAL-010`, `#101`)**: 화면 글자 수를 줄이기 위해 추천 카드 응답에는 긴 `source_label`을 싣지 않고 근거 코드 배열(`evidence_refs`)과 `guide_anchor_key`만 제공하며, 프론트엔드의 정보 아이콘(ⓘ) 또는 「근거 보기」 링크로 정적 화면인 **「챌린지 안내서」**의 해당 챌린지 근거로 바로 연결한다.
   * **AI 예측값·SHAP·LDL 수치·검진 혈압 미사용**: 추천 이유(`priority_reason`)는 사용자가 입력한 사실로만 작성하며 예측 확률·SHAP·LDL-C 수치는 추천에 일절 사용하지 않는다(`REQ-CHAL-001`, `REQ-PRED-009`). 신체활동 잠금(`lock_kind = "BP"`)은 검진 혈압만으로는 걸지 않고 현재 `"방금"` 잰 가정혈압·응급 제한(`get_bp_hold`)으로만 판단한다(`#157`, `#158`).
+  * **화면 표시명 및 게임 방식 안내**: 서버 DB 기본값은 `ACT-12` `"스쿼트"`, `ACT-13` 설명 `"의자에 앉아 1분 동안 팔을 들었다 내려요…"`, `verify_method` `"CAMERA,TIMER,BUTTON"`이며, 프론트 화면에서는 `ACT-12`를 `"의자에 앉았다 일어나기"`로 바꿔 보여 주고 휴대폰 움직임 센서 게임으로 동작한다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK` — `exercise_restriction = LIGHT_WALK_OK` 사용자 예시)**:
@@ -123,7 +124,7 @@
       "code": "DIT-10",
       "category": "DIET",
       "title": "식단 사진 기록",
-      "description": "오늘의 확인 항목(○/✕)으로 식습관 실천을 확인하고 양은 도시락을 채워 보세요.",
+      "description": "가정통신문과 일일 식사 확인 표로 식습관 실천 항목을 확인해 보세요.",
       "challenge_cycle": "WEEKLY",
       "goal_type": "DAILY_CHECKLIST",
       "intensity": null,
@@ -154,7 +155,7 @@
       "is_recommended": true,
       "is_preselected": false,
       "is_physical": true,
-      "verify_method": "SENSOR,TIMER,BUTTON",
+      "verify_method": "CAMERA,TIMER,BUTTON",
       "guide_anchor_key": "ACT-11",
       "evidence_refs": ["G7", "G1", "G5", "G6"],
       "priority_reason": "권장 운동량(주 150분)을 조금씩 채워요",
@@ -175,7 +176,7 @@
       "is_recommended": true,
       "is_preselected": false,
       "is_physical": true,
-      "verify_method": "SENSOR,TIMER,BUTTON",
+      "verify_method": "CAMERA,TIMER,BUTTON",
       "guide_anchor_key": "ACT-13",
       "evidence_refs": ["G6"],
       "priority_reason": "앉아서 할 수 있는 가벼운 운동이에요",
@@ -187,7 +188,7 @@
       "challenge_id": 212,
       "code": "ACT-12",
       "category": "ACTIVITY",
-      "title": "의자에 앉았다 일어나기",
+      "title": "스쿼트",
       "is_physical": true,
       "lock_kind": "RESTRICTION",
       "excluded_reason_code": "LIGHT_WALK_OK",
@@ -280,7 +281,7 @@
 
 ### 34. 배정된 챌린지 진행 현황 · 달성률 · 생활통지표 보조 상태 조회 · P0
 * **Method / Endpoint**: `GET /api/v1/challenges/active`
-* **Description**: 챌린지 탭(교실 칠판·금연 출석부·생활통지표) 표시를 위해 현재 배정된 챌린지 진행 현황, 이번 주 계산 단계(`week_level`), 주간 달성률(`0~100` 정수, 미집계는 `null`)과 주간 결과(`weekly_result`), 식단 주간 기록률 및 등푸른 생선(`DIT-05`) 주간 횟수, 금연(`SMK-10`) 개근(`streak_days`)·정근(`total_days`)·금연 상담 안내 노출 여부(`show_quit_support`), 안전 제한·잠시 쉼 안내(`status_notice`, `lock_reason_code` — 잠긴 챌린지도 목록에서 빼지 않고 `"지금은 쉬어요 · 미달성으로 치지 않아요"`로 안내 `REQ-CHAL-008`), 그리고 **생활통지표의 「이번 달 몸 상태 적기」(마지막 MRS 기록 후 4주 경과 여부 `mrs_monthly_prompt_due`, MRS 이용 허락 `TBD-032` 전에는 `null`)** 표시 여부를 조회한다(`REQ-CHAL-004`, `REQ-CHAL-006`, `#137`).
+* **Description**: 챌린지 탭(교실 칠판·금연 출석부·생활통지표) 표시를 위해 현재 배정된 챌린지 진행 현황, 이번 주 계산 단계(`week_level`), 주간 달성률(`0~100` 정수, 미집계는 `null`)과 주간 결과(`weekly_result`), 식단 주간 기록률 및 등푸른 생선(`DIT-05`) 주간 횟수, 금연(`SMK-10`) 개근(`streak_days`)·정근(`total_days`)·금연 상담 안내 노출 여부(`show_quit_support`), 안전 제한·잠시 쉼 안내(`status_notice`, `lock_reason_code` — 잠긴 챌린지도 목록에서 빼지 않고 `"지금은 쉬어요 · 미달성으로 치지 않아요"`로 안내 `REQ-CHAL-008`), 그리고 **생활통지표의 「이번 달 몸 상태 적기」(마지막 MRS 기록 후 4주 경과 여부 `mrs_monthly_prompt_due`, MRS 이용 허락 `TBD-032` 전에는 `null`)** 표시 여부를 조회한다(`REQ-CHAL-004`, `REQ-CHAL-006`, `#137`), `started_on` 전 날짜는 기록할 수 없음, `recent_days`는 기준일까지 최근 7일 중 기록한 날만 포함.
   * **금연 상담 안내 계산 (`show_quit_support`, 설계서 v0.3 §5.3)**: 별도 DB 컬럼 없이 `challenge_logs`에서 최근 3일 연속 `is_done == false`("피웠어요") 여부를 서버가 계산해 `SMK-10` 항목에 `show_quit_support: true/false`로 반환한다(타 챌린지는 `null`).
   * **미집계 제외 및 최소 1% 규칙 (`REQ-DASH-005`, `#137`)**: 기록이 하루도 없는 챌린지, 기록이 3일 미만인 `STREAK`, 토·일 시작 적응 주, `PAUSED`·`SAFETY_HOLD` 중인 챌린지는 `achievement_rate: null`(`NO_RECORD`)로 반환하여 `0`(`0%`)과 구분하고 전체 주간 평균(`overall_weekly_rate`) 분모에서도 제외한다. 실적이 `0`보다 크면(예: 150분 목표에 1분 실천) 정수 내림으로 `0%`(`RESTED`)가 되지 않도록 최소 `1%`(`STARTED`)로 올린다.
 * **인증**: 필요
@@ -339,7 +340,7 @@
       "weekly_result": "ALMOST",
       "weekly_rounds": 20,
       "is_physical": true,
-      "verify_method": "SENSOR,TIMER,BUTTON",
+      "verify_method": "CAMERA,TIMER,BUTTON",
       "included_in_overall_avg": true,
       "status_notice": null,
       "lock_reason_code": null
@@ -365,8 +366,13 @@
       "total_days": 40,
       "best_streak_days": 15,
       "today_is_done": true,
-      "started_on": "2026-12-08",
+      "started_on": "2026-10-25",
       "recent_days": [
+        { "log_date": "2026-12-02", "is_done": true },
+        { "log_date": "2026-12-03", "is_done": true },
+        { "log_date": "2026-12-04", "is_done": true },
+        { "log_date": "2026-12-05", "is_done": true },
+        { "log_date": "2026-12-06", "is_done": true },
         { "log_date": "2026-12-07", "is_done": true },
         { "log_date": "2026-12-08", "is_done": true }
       ],
@@ -493,7 +499,7 @@
 
 ### 35-1. 운동 기록 종목 마스터 목록 조회 · P0
 * **Method / Endpoint**: `GET /api/v1/exercise-types`
-* **Description**: `exercise_types` 테이블에 등록된 활성 운동 종목 목록(집 운동 3종, 일상 운동 15종 및 직접 입력용 **`기타` `exercise_type_id = 19`** 총 19종 `#137`)을 조회한다. 종목 선택 시 분류(`exercise_class`), 기본 체감 강도(`default_intensity`), 좌식 허용 여부(`is_seated`)를 제공한다(`#114`에 따라 실외·식후 구분 필드는 제외). `기타`(`id = 19`) 종목을 선택해 기록(`36번`)할 때는 사용자가 종목명(`custom_name`, 최대 30자)과 체감 강도(`intensity`)를 직접 입력해야 한다.
+* **Description**: `exercise_types` 테이블에 등록된 활성 운동 종목 목록(집 운동 3종, 일상 운동 15종 및 직접 입력용 **`기타` `exercise_type_id = 19`** 총 19종 `#137`)을 조회한다. 종목 선택 시 분류(`exercise_class`), 기본 체감 강도(`default_intensity`), 좌식 허용 여부(`is_seated`)를 제공한다(`#114`에 따라 실외·식후 구분 필드는 제외). `기타`(`id = 19`) 종목을 선택해 기록(`36번`)할 때는 사용자가 종목명(`custom_name`, 최대 30자)과 체감 강도(`intensity`)를 직접 입력해야 한다. 화면에서는 `"의자에 앉았다 일어나기"`로 바꿔 보여 줌(서버 DB 기본값: `"스쿼트"`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK`)**:
@@ -501,7 +507,7 @@
 {
   "items": [
     { "exercise_type_id": 11, "name": "제자리 걷기", "exercise_class": "AEROBIC", "default_intensity": "LIGHT", "is_seated": false },
-    { "exercise_type_id": 12, "name": "의자에 앉았다 일어나기", "exercise_class": "STRENGTH", "default_intensity": "MODERATE", "is_seated": false },
+    { "exercise_type_id": 12, "name": "스쿼트", "exercise_class": "STRENGTH", "default_intensity": "MODERATE", "is_seated": false },
     { "exercise_type_id": 13, "name": "앉아서 하는 운동", "exercise_class": "STRENGTH", "default_intensity": "LIGHT", "is_seated": true },
     { "exercise_type_id": 1, "name": "빠르게 걷기", "exercise_class": "AEROBIC", "default_intensity": "MODERATE", "is_seated": false },
     { "exercise_type_id": 19, "name": "기타", "exercise_class": "AEROBIC", "default_intensity": "LIGHT", "is_seated": false }
@@ -517,12 +523,12 @@
 * **Method / Endpoint**: `POST /api/v1/activity-logs`
 * **Description**: 당일 또는 전날(수정 허용 기간)의 ① **집 운동 휴대폰 움직임 센서 게임 세션 완료(`source = "TIMER"`, `rounds` 판 수 필수)**, ② **일상 운동 직접 입력(`source = "MANUAL"`, 종목·시간·체감 강도 중심 `IN-062`, `#114`; `기타` 종목 `exercise_type_id = 19` 선택 시 `custom_name` 필수 `#137`)**, 또는 ③ **금연 출석부(`SMK-10`) 실천 여부(`is_done`: `true` 피우지 않았어요 / `false` 피웠어요)**를 기록하고 챌린지 실적·연속 일수·구슬 보상을 갱신한다(`REQ-LOG-001`, `REQ-CHAL-004~006`). 실외 여부·낮 시간 여부·식후 여부는 수집하지 않는다(`#114`).
   * **휴대폰 움직임 센서 게임(`source = "TIMER"`) 온디바이스 원칙 및 1분 한 판 규칙 (`REQ-CHAL-005`)**:
-    1. 카메라 영상과 관절 좌표는 브라우저(온디바이스)에서만 처리하고 서버로 전송·저장하지 않는다(`SR-039`). 서버에는 「그만하기」 종료 시 1분을 채운 판 수(`rounds >= 1`), 실제 동작 시간(`minutes = rounds × 1` 고정, 판 사이 휴식 제외), 사용자가 확인한 체감 강도(`intensity`), 선택 입력 횟수(`reps`), 통증·응급 여부만 전송한다(카메라 횟수는 달성률·구슬 판정 미사용 `REQ-GAME-004`).
+    1. 휴대폰 움직임 센서 데이터는 기기(온디바이스)에서만 처리하고 서버로 전송·저장하지 않는다(`SR-039`). 서버에는 「그만하기」 종료 시 1분을 채운 판 수(`rounds >= 1`), 실제 동작 시간(`minutes = rounds × 1` 고정, 판 사이 휴식 제외), 사용자가 확인한 체감 강도(`intensity`), 선택 입력 횟수(`reps`), 통증·응급 여부만 전송한다(센서 측정 횟수는 달성률·구슬 판정 미사용 `REQ-GAME-004`).
     2. 당일 누적 집 운동 시간이 60분을 넘으면 차단하지 않되 `coaching_notice`에 `"오늘 많이 움직였어요. 쉬어 가도 좋아요"`를 1회 반환한다.
     3. **응급 의심 증상 최우선 (`SR-033`, `SR-035`)**: `has_emergency_symptom: true`이면 **1분 미완료(`rounds` 미충족) 또는 기록값 검증 실패(`400`) 여부와 관계없이** 즉시 `safety_alert`(`alert_type = "EMERGENCY_119"`, `MSG-021`)를 최우선 반환하고 신체활동(`is_physical`) 챌린지를 `SAFETY_HOLD`로 전환하며 모든 독려를 중단한다.
   * **챌린지 실적 합산 및 유리구슬 지급 구분 (`TBD-013`, `#101`, `REQ-GAME-005`)**:
     1. **`ACT-11` 제자리 걷기 (`WEEKLY_TOTAL`)**: `ACT-11` 게임 판 시간(`TIMER`, `rounds × 1분`) + 직접 입력(`MANUAL`) 중 분류 **유산소(`AEROBIC`)**이면서 `minutes >= 10`인 기록을 체감 강도와 무관하게 시간 그대로 1배 합산한다(`10분 미만` 직접 입력 기록도 삭제하지 않고 운동 기록으로 보존). **근력(`STRENGTH`) 운동 시간은 강도와 무관하게 `ACT-11` 및 중강도 이상 유산소 운동 시간 집계에서 제외**하고 주간 근력 운동 일수(주 2일 기준)로 별도 집계한다.
-    2. **`ACT-12` 의자에 앉았다 일어나기 / `ACT-13` 앉아서 팔 들기 (`WEEKLY_DAYS`)**: 해당 게임 `1판 이상` 완료 시 당일 실천 인정. 카메라 미사용 시 직접 입력(`MANUAL`)에서 각각 근력(`STRENGTH`) 10분 이상 / `앉아서 하는 운동` 종목 10분 이상 기록 시 당일 실천 인정.
+    2. **`ACT-12` 스쿼트(화면 표시: 의자에 앉았다 일어나기) / `ACT-13` 앉아서 팔 들기 (`WEEKLY_DAYS`)**: 해당 게임 `1판 이상` 완료 시 당일 실천 인정. 게임을 안 할 때 직접 입력(`MANUAL`)에서 각각 근력(`STRENGTH`) 10분 이상 / `앉아서 하는 운동` 종목 10분 이상 기록 시 당일 실천 인정.
     3. **유리구슬 보상**: `source == "TIMER"`로 1분을 채운 판(`rounds`)마다 1개씩 지급하며, **하루 상한 = 현재 `ACT-11` 단계 주간 목표 ÷ 5일**(1단계 12개 · 2단계 20개 · 3단계 30개, `ACT-11` 미진행 시 12개; 상한 도달 후에도 운동 기록은 정상 저장되고 구슬만 멈춤). 직접 입력(`MANUAL`)은 챌린지 달성에만 반영하고 구슬은 미지급한다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
@@ -875,7 +881,6 @@
   },
   "total_collected_marbles": 48,
   "earned_king_marbles": []
-}
 }
 ```
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
