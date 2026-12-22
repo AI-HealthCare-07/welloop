@@ -1,6 +1,6 @@
 // 오늘 화면 시각화 (2026-12-10 인터페이스 개선, 오늘 화면).
-// - PercentileDots: "같은 나이 100명 중 N번째" 문장을 10×10 점으로. 중립색, 내 자리만 진하게. 판단 기준이 아님은 문장으로 그대로 둔다.
-// - ExamWindow: 검사일 → 오늘 → 검사일+2년(연구 계산에 쓰는 기간 끝, IN-033 2년 합의)을 막대로. 재검사 권유가 아니다.
+// - PercentileBar: "같은 나이 100명 중 N번째" 문장을 가로 막대 하나로 (12/22 점 100개에서 바꿈). 중립색, 판단 기준이 아님은 문장으로 그대로 둔다.
+// - ExamWindow: 검사일+2년(연구 계산에 쓰는 기간 끝, IN-033 2년 합의)을 날짜·남은 기간 한 줄로 (12/22 막대에서 바꿈). 재검사 권유가 아니다.
 // - CalcChecklist: 연구 계산을 안 하는 이유를 조건 목록(✓ 맞음 / ✕ 해당 안 됨 / ? 확인 필요)으로. 사유 문구는 judgeUser 그대로.
 import type { ReactNode } from "react";
 import { useReveal } from "./motion";
@@ -8,18 +8,29 @@ import { fromKey, todayKey, toKey } from "../logic/dates";
 import type { UserReasonCode } from "../logic/judgeUser";
 import "./todayViz.css";
 
-/** rank: 5~95(5 단위) 또는 "<5" / ">95" */
-export function PercentileDots({ rank }: { rank: number | "<5" | ">95" }) {
+/**
+ * 같은 나이 100명 중 내 자리 (2026-12-22 명석님 의견: 점 100개가 잘 안 와닿음 → 가로 막대 하나).
+ * 왼쪽이 LDL-C 낮은 쪽. 내 자리에 "나"(LDL 흐름 그래프와 같은 주황 공), 아래에 나보다 낮은·높은 사람 수. 막대는 중립색 (판단 기준 아님).
+ * rank: 5~95(5 단위) 또는 "<5" / ">95"
+ */
+export function PercentileBar({ rank }: { rank: number | "<5" | ">95" }) {
   const on = useReveal([rank]);
-  const isMe = (i: number) => (rank === "<5" ? i < 5 : rank === ">95" ? i >= 95 : i === rank - 1);
+  const at = rank === "<5" ? 2.5 : rank === ">95" ? 97.5 : rank - 0.5; // 막대 위 위치(%)
+  // 순위가 5단위 반올림 값이라 사람 수도 5단위로 (위 문장 "○번째쯤"과 같은 숫자, #294 도엽님 리뷰)
+  const below = rank === "<5" ? "5명이 안 돼요" : rank === ">95" ? "95명 넘게" : `약 ${rank}명`;
+  const above = rank === "<5" ? "95명 넘게" : rank === ">95" ? "5명이 안 돼요" : `약 ${100 - rank}명`;
   return (
-    <div className={`pct-dots ${on ? "on" : ""}`} aria-hidden="true">
-      <div className="pd-grid">
-        {Array.from({ length: 100 }, (_, i) => (
-          <span key={i} className={isMe(i) ? "me" : ""} style={{ transitionDelay: `${Math.floor(i / 5) * 20}ms` }} />
-        ))}
+    <div className={`pct-bar ${on ? "on" : ""}`} role="img"
+      aria-label={`같은 나이 한국 여성 100명 중 나보다 LDL-C가 낮은 사람 ${below}, 높은 사람 ${above}`}>
+      <div className="pb-track">
+        <div className="pb-below" style={{ width: on ? `${at}%` : 0 }} />
+        <span className="pb-me" style={{ left: `${on ? Math.min(Math.max(at, 4), 96) : 4}%` }}><i>나</i></span>
       </div>
-      <div className="pd-axis"><span>LDL-C 낮은 쪽</span><span>높은 쪽</span></div>
+      <div className="pb-counts">
+        <span>나보다 낮은 사람<b>{below}</b></span>
+        <span>나보다 높은 사람<b>{above}</b></span>
+      </div>
+      <div className="pb-axis"><span>← LDL-C 낮은 쪽</span><span>높은 쪽 →</span></div>
     </div>
   );
 }
@@ -30,20 +41,32 @@ function addYears(k: string, n: number): string {
   return toKey(d);
 }
 
+/** 오늘부터 end까지 남은 기간 (개월 단위로 짧게) */
+function leftText(end: string): string {
+  const a = fromKey(todayKey()), b = fromKey(end);
+  const months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) - (b.getDate() < a.getDate() ? 1 : 0);
+  if (months < 1) return "한 달이 안 남았어요";
+  if (months < 12) return `약 ${months}개월 남았어요`;
+  const y = Math.floor(months / 12), m = months % 12;
+  return m ? `약 ${y}년 ${m}개월 남았어요` : `약 ${y}년 남았어요`;
+}
+
+const dateText = (k: string) => k.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (_, y, m, d) => `${y}년 ${Number(m)}월 ${Number(d)}일`);
+
+/**
+ * 검사일부터 2년(IN-033 연구 계산에 쓰는 기간)을 한 줄로 (2026-12-22 명석님 의견: 막대가 비어 보이고 "활용 기한"이 어려움).
+ * 재검사 권유가 아니다.
+ */
 export function ExamWindow({ examDate }: { examDate: string }) {
   const end = addYears(examDate, 2);
-  const t0 = fromKey(examDate).getTime(), t1 = fromKey(end).getTime(), now = fromKey(todayKey()).getTime();
-  const frac = Math.min(Math.max((now - t0) / (t1 - t0), 0), 1);
-  const over = now > t1;
-  const on = useReveal([examDate]);
+  const over = fromKey(todayKey()).getTime() > fromKey(end).getTime();
   return (
-    <div className="exam-win" role="img"
-      aria-label={over ? `검사일 ${examDate}부터 2년이 지나 연구 계산에 쓰지 않아요. 재검사 권고 시점이 아니에요` : `검사일 ${examDate}, 연구 계산용 검사 활용 기한 ${end}. 재검사 권고 시점이 아니에요`}>
-      <div className="ew-bar">
-        <div className="ew-fill" style={{ width: on ? `${frac * 100}%` : 0 }} />
-        <span className="ew-today" style={{ left: on ? `${frac * 100}%` : 0 }}><i>오늘</i></span>
-      </div>
-      <div className="ew-ends"><span>검사일 {examDate.slice(2).split("-").join(".")}</span><span>{over ? "2년 지남 · 연구 계산에 쓰지 않아요" : `연구 계산용 검사 활용 기한 ${end.slice(2).split("-").join(".")}`}</span></div>
+    <div className="exam-win">
+      <p className="ew-line">
+        {over
+          ? <>검사일부터 2년이 지나서 이 검사 결과는 교육용 AI 예측에 쓰지 않아요.</>
+          : <>이 검사 결과는 <b>{dateText(end)}</b>까지 교육용 AI 예측에 사용할 수 있어요. <span className="ew-left">{leftText(end)}</span></>}
+      </p>
       <p className="ew-note">재검사 권고 시점이 아니에요. 검사 주기는 의료진 안내를 따라요.</p>
     </div>
   );
