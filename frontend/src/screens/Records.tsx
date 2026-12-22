@@ -203,6 +203,8 @@ function HomeBpCard() {
   const [q2, setQ2] = useState<"YES" | "NO" | null>(null); // 저혈압 관련 증상
   // 처음 잰 값인지, 1~2분 쉬고 다시 잰 값인지. 사용자가 고른다 (혈압 쉼 카드의 "혈압 다시 재서 기록하기"로 오면 다시 잰 값)
   const [kind, setKind] = useState<"FIRST" | "RE">(() => (params.get("remeasure") === "1" ? "RE" : "FIRST"));
+  // 앱이 다시 재라고 안내한 뒤 들어온 경우 (혈압 쉼 카드의 링크, 저장 뒤 "다시 잰 값 넣기")
+  const [remeasureMode, setRemeasureMode] = useState(() => params.get("remeasure") === "1");
   const [result, setResult] = useState<BpResultState | null>(null);
 
   const sr = rangeCheck(sbp, [70, 250], [50, 300], false);
@@ -224,8 +226,13 @@ function HomeBpCard() {
   // 극심한 값: 측정 시점을 고르기 전에도 119 안내를 먼저(조건부 문구로) 보여 주고, "방금"이면 응급 제한을 건다. 지난 값이면 보여 주지 않는다.
   const extremeShown = bpBandExtreme(band) && (timing == null || timing === "NOW");
   const extremeNow = bpBandExtreme(band) && timing === "NOW";
-  // 다시 잰 값: 사용자가 고른 것만 본다 (#179). 극심한 값은 다시 재도 응급 대응 그대로다.
-  const recheck = timing === "NOW" && band != null && !bpBandExtreme(band) && kind === "RE";
+  // "어떤 측정인가요?"는 다시 재는 게 의미 있을 때만 묻는다 (#275 후속 ③).
+  // - 넣은 '방금' 값이 기준 밖이거나, 다시 잰 값으로 풀 수 있는 제한이 걸려 있거나, 앱 안내로 다시 재러 온 경우
+  // - 정상 값을 한 번 재는 대부분은 묻지 않고 처음 잰 값으로 저장한다. 극심한 값은 다시 재도 응급 대응이라 묻지 않는다.
+  // 재측정 여부는 같은 날 이전 기록이나 시간으로 추정하지 않고, 물었을 때 사용자가 고른 것만 본다 (§3.5 재측정 판단, #179).
+  const releasableHold = !!logs.bpHold && logs.bpHold.reason !== "EMERGENCY";
+  const askKind = timing === "NOW" && band != null && !bpBandExtreme(band) && (band !== "NORMAL" || releasableHold || remeasureMode);
+  const recheck = askKind && kind === "RE";
   // 다시 재도 고·저혈압 동시 충족(수축기 ≥220·매우 높은 혈압이 섞인 값 포함): 저장하지 않는다 (NFR-103).
   // 안전 안내·제한은 따로 적용한다. 서버도 같은 값을 400으로 거부하면서 안전 판정을 safety_alert로 붙인다 (#279).
   const mixedStill = recheck && bothNumbers && bpMixed(s, d);
@@ -270,13 +277,14 @@ function HomeBpCard() {
 
   const changed = () => { setResult(null); setSaved(null); setTypoOk(false); };
   // 저장 뒤 "다시 재서 넣기": 칸을 비우고 다시 잰 값으로 받는다
-  const startRemeasure = () => { setSbp(""); setDbp(""); setTiming("NOW"); setKind("RE"); changed(); };
+  const startRemeasure = () => { setSbp(""); setDbp(""); setTiming("NOW"); setKind("RE"); setRemeasureMode(true); changed(); };
 
   const save = (confirm = typoOk) => {
     if (!timing) return;
     // 저장하면 이 카드가 건 제한은 확정된 제한이 된다. 다음 값은 다시 "처음 잰 값"부터 (다시 잰 값이면 사용자가 고른다)
     auto.current = null;
     setKind("FIRST");
+    setRemeasureMode(false);
     const day = timing === "NOW" || timing === "TODAY" ? t : timing === "DAYS_1_2" ? addDays(t, -Number(pastDay)) : oldDate;
     if (live) {
       // POST /blood-pressure-logs. 증상 답은 판정에만 쓰고 저장하지 않는다. 안전 안내는 서버 safety_alert를 먼저 보여 준다.
@@ -371,7 +379,7 @@ function HomeBpCard() {
 
       <p style={{ margin: "10px 0 6px", fontWeight: 700 }}>언제 잰 혈압인가요?</p>
       <Segmented<BpTiming | ""> options={(Object.keys(timingLabel) as BpTiming[]).map((k) => ({ value: k, label: timingLabel[k] }))} value={timing ?? ""} onChange={(v) => { if (v) { setTiming(v); setResult(null); } }} />
-      {timing === "NOW" && (<>
+      {askKind && (<>
         <p style={{ margin: "10px 0 6px", fontWeight: 700 }}>어떤 측정인가요?</p>
         <Segmented<"FIRST" | "RE"> options={[{ value: "FIRST", label: "처음 잰 값" }, { value: "RE", label: "1~2분 쉬고 다시 잰 값" }]} value={kind} onChange={(v) => { setKind(v); setResult(null); }} />
         {kind === "RE" && <p className="sub" style={{ margin: "6px 0 0" }}>안내를 받고 다시 잰 값이에요. 처음 값과 같아도, 처음 값을 저장하지 않았어도 괜찮아요.</p>}
