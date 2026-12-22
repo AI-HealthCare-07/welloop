@@ -124,7 +124,7 @@ export default function MyHealth() {
           <>
             <BpChart data={bp} marks={bpMarks} />
             <div className="sub" style={{ margin: "6px 0 0" }}>
-              <span style={{ color: "var(--accent)" }}>●</span> 위 <span style={{ color: "var(--sage)" }}>●</span> 아래 (가정혈압)
+              <span style={{ color: "var(--accent)" }}>●</span> 수축기압 <span style={{ color: "var(--sage)" }}>●</span> 이완기압
               {bpMarks.length > 0 && <> · <span style={{ color: "var(--muted)" }}>□</span> 검진에서 잰 값</>}
             </div>
           </>
@@ -132,15 +132,14 @@ export default function MyHealth() {
           <p className="sub" style={{ margin: 0 }}>기록 없음 · 기록 탭에서 가정혈압을 남기면 여기에 보여요.</p>
         )}
         <p className="sub" style={{ margin: "6px 0 0" }}>
-          이번 주 가정혈압 평균: {wk.avg
-            ? `${wk.avg.sbp}/${wk.avg.dbp} mmHg (첫날 빼고 ${wk.usedDays}일 · ${wk.count}번 잰 값)`
-            : `아직 없음 (이번 주 ${wk.measuredDays}일 잼 · ${BP_WEEK_MIN_DAYS}일 이상 재면 첫날을 빼고 평균을 보여 줘요)`}
+          이번 주 평균: {wk.avg
+            ? <b>{wk.avg.sbp}/{wk.avg.dbp} mmHg</b>
+            : `${BP_WEEK_MIN_DAYS}일 재면 보여 줘요 · 지금 ${wk.measuredDays}일`}
         </p>
         {/* 검진 혈압은 출처를 나눠 보여 주고 가정혈압 평균에는 넣지 않는다 (IN-064, REQ-LOG-002) */}
         {lastCkBp && (
           <p className="sub" style={{ margin: "4px 0 0" }}>
-            최근 검진 혈압: {bpText(lastCkBp.sbp!, lastCkBp.dbp)}{lastCkBp.exam_date ? ` · ${dotDate(lastCkBp.exam_date)} 검진` : ""}
-            {lastCkBp.exam_date && !keys.includes(lastCkBp.exam_date) ? " (그래프 기간 밖)" : ""} · 위 평균에는 넣지 않아요
+            최근 검진: {bpText(lastCkBp.sbp!, lastCkBp.dbp)}{lastCkBp.exam_date ? ` · ${dotDate(lastCkBp.exam_date)}` : ""}
           </p>
         )}
       </div>
@@ -181,8 +180,8 @@ export default function MyHealth() {
   );
 }
 
-/** 검진 혈압 글자: 아래 값이 없으면 위 값만 "위 128 mmHg" */
-const bpText = (sbp: number, dbp: number | null | undefined) => (dbp != null ? `${sbp}/${dbp} mmHg` : `위 ${sbp} mmHg`);
+/** 검진 혈압 글자: 이완기압이 없으면 "수축기압 128 mmHg" */
+const bpText = (sbp: number, dbp: number | null | undefined) => (dbp != null ? `${sbp}/${dbp} mmHg` : `수축기압 ${sbp} mmHg`);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 /** 측정일·출처: "12/18 실측", "6/12 검진", "가입 때 입력" */
 function measuredLabel(m: Measured): string {
@@ -376,8 +375,9 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
           <>
             <b>{picked.date}</b>
             {picked.sbp != null && ((picked.readings?.length ?? 0) > 1
-              ? <> · 가정 평균 {picked.sbp}/{picked.dbp} mmHg ({picked.readings!.length}번: {picked.readings!.map((r) => `${r.sbp}/${r.dbp}`).join(", ")})</>
-              : <> · 가정 {picked.sbp}/{picked.dbp} mmHg</>)}
+              ? <> · {picked.readings!.length}번 잰 평균 <b>{picked.sbp}/{picked.dbp}</b> mmHg
+                  <span style={{ display: "block", fontSize: "var(--fs-xs)" }}>{picked.readings!.map((r) => `${r.sbp}/${r.dbp}`).join(" · ")}</span></>
+              : <> · {picked.sbp}/{picked.dbp} mmHg</>)}
             {pickedMark && <> · 검진 {bpText(pickedMark.sbp, pickedMark.dbp)}</>}
           </>
         ) : dots || marks.length ? "점을 누르면 그날 값을 볼 수 있어요." : ""}

@@ -382,7 +382,7 @@ class BloodPressureLogService:
             return
         decision = evaluate_bp_safety(sbp, dbp, BpMeasureTiming.JUST_NOW, True, symptoms)
         alert, _ = await apply_bp_safety(user.id, decision, is_latest_record=False)
-        message = "다시 재도 위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 저장하지 않았어요."
+        message = "다시 재도 수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 저장하지 않았어요."
         extra: dict[str, Any] | None = None
         if alert is not None and decision.alert_type is not None:
             # 저장 안내 문장("혈압 기록은 저장했고")이 섞이지 않게, 거부 본문의 안내는 따로 쓴다

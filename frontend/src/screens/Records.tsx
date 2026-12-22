@@ -76,8 +76,8 @@ export default function Records() {
       <div className="notice">
         <span>ⓘ</span>
         <span>{wk.avg
-          ? `이번 주 가정혈압 평균 ${wk.avg.sbp}/${wk.avg.dbp} mmHg (첫날 빼고 ${wk.usedDays}일 · ${wk.count}번 잰 값)`
-          : `평균을 내려면 이번 주에 ${wk.need}일 더 재 주세요. 잰 날이 ${BP_WEEK_MIN_DAYS}일이 되면 첫날을 빼고 평균을 내요.`}</span>
+          ? `이번 주 가정혈압 평균 ${wk.avg.sbp}/${wk.avg.dbp} mmHg`
+          : `이번 주 혈압을 ${wk.need}일 더 재면 평균을 볼 수 있어요.`}</span>
       </div>
       <BpHoldCard />
       <HomeBpCard />
@@ -347,14 +347,14 @@ function HomeBpCard() {
         </div>
       )}
       <div className="grid2">
-        <label className="field">수축기 (위)<input inputMode="numeric" value={sbp} onChange={(e) => { setSbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 128" /></label>
-        <label className="field">이완기 (아래)<input inputMode="numeric" value={dbp} onChange={(e) => { setDbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 82" /></label>
+        <label className="field">수축기압<input inputMode="numeric" value={sbp} onChange={(e) => { setSbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 128" /></label>
+        <label className="field">이완기압<input inputMode="numeric" value={dbp} onChange={(e) => { setDbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 82" /></label>
       </div>
       {(sr === "INVALID" || dr === "INVALID") && <div className="notice warn"><span>!</span><span>0보다 큰 숫자(mmHg)로 넣어 주세요.</span></div>}
       {(sr === "REJECT" || dr === "REJECT") && (
         <div className="notice warn"><span>!</span><span>입력할 수 있는 범위를 벗어났어요 (수축기 50~300, 이완기 20~200). 숫자를 다시 확인해 주세요.</span></div>
       )}
-      {swapped && <div className="notice warn"><span>!</span><span>수축기(위)가 이완기(아래)보다 커야 해요. 칸이 바뀌었을 수 있어요.</span></div>}
+      {swapped && <div className="notice warn"><span>!</span><span>수축기압이 이완기압보다 커야 해요. 칸이 바뀌었을 수 있어요.</span></div>}
       {needTypo && (
         <div className="notice warn">
           <span>?</span>
@@ -367,7 +367,7 @@ function HomeBpCard() {
         </div>
       )}
       {bothNumbers && !swapped && <BpBand sbp={s} dbp={d} />}
-      {lowPulse && <div className="notice"><span>ⓘ</span><span>위·아래 차이가 10 미만이에요. 한 번 더 확인해 주세요. 맞으면 그대로 저장할 수 있어요.</span></div>}
+      {lowPulse && <div className="notice"><span>ⓘ</span><span>수축기압과 이완기압 차이가 10 미만이에요. 한 번 더 확인해 주세요. 맞으면 그대로 저장할 수 있어요.</span></div>}
 
       <p style={{ margin: "10px 0 6px", fontWeight: 700 }}>언제 잰 혈압인가요?</p>
       <Segmented<BpTiming | ""> options={(Object.keys(timingLabel) as BpTiming[]).map((k) => ({ value: k, label: timingLabel[k] }))} value={timing ?? ""} onChange={(v) => { if (v) { setTiming(v); setResult(null); } }} />
@@ -404,7 +404,7 @@ function HomeBpCard() {
       {mixedStill && (<>
         <div className="notice warn" style={{ marginTop: 10 }}>
           <span>!</span>
-          <span>다시 재도 위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 이 값은 저장하지 않아요. 혈압계와 재는 자세를 확인해 보시고, 의료진 상담이나 진료를 받아 보세요.</span>
+          <span>다시 재도 수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 이 값은 저장하지 않아요. 혈압계와 재는 자세를 확인해 보시고, 의료진 상담이나 진료를 받아 보세요.</span>
         </div>
         {/* 저장과 관계없이 그 값의 안전 안내는 그대로 보여 준다 (NFR-103 "입력·저장 제한과 안전 대응은 독립") */}
         {canSave0 && <BpResult r={{ band, timing: "NOW", released: false, emergencyHold: logs.bpHold?.reason === "EMERGENCY", recheck: true, held: !!logs.bpHold && logs.bpHold.reason !== "EMERGENCY", symptom: askHigh ? q1 : null }} />}
@@ -433,7 +433,7 @@ function LiveBpResult({ r, onEmergency }: { r: BpLogSaved; onEmergency: () => vo
         <span>✓</span>
         <span>
           {r.notice ?? "혈압을 기록했어요."}
-          {r.warnings.includes("LOW_PULSE_PRESSURE") && " 위·아래 차이가 10 미만이에요."}
+          {r.warnings.includes("LOW_PULSE_PRESSURE") && " 수축기압과 이완기압 차이가 10 미만이에요."}
           {r.hold_released && " 다시 잰 혈압이 기준 안이라 몸을 움직이는 챌린지를 다시 할 수 있어요."}
           {r.safety_hold.held && !a && " 혈압 안전 제한은 아직 유지 중이에요."}
         </span>
@@ -498,8 +498,8 @@ function BpResult({ r, onRemeasure }: { r: BpResultState; onRemeasure?: () => vo
   if (r.band === "MIXED") {
     const hold = r.held ? " 앞서 멈춘 몸을 움직이는 챌린지는 계속 쉬어요." : " 이 값으로 챌린지를 새로 멈추지는 않아요.";
     return r.recheck
-      ? warn("다시 재도 위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 의료진 상담이나 진료를 받아 보세요." + hold)
-      : warn("위·아래 혈압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 숫자를 잘못 넣지 않았는지 확인하고, 1~2분 쉬고 다시 재 보세요." + hold, true);
+      ? warn("다시 재도 수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 의료진 상담이나 진료를 받아 보세요." + hold)
+      : warn("수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려요. 숫자를 잘못 넣지 않았는지 확인하고, 1~2분 쉬고 다시 재 보세요." + hold, true);
   }
   if (r.band === "VERY_HIGH") {
     return r.recheck ? stillOut("매우 높아요")

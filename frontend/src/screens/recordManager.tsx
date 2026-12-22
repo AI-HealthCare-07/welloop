@@ -60,7 +60,7 @@ function editProblem(r: Row, e: Edit): string | null {
     if (!(fs[i].decimal ? /^\d+(\.\d)?$/ : /^\d+$/).test(v) || !(Number(v) > 0)) return `${fs[i].label}은(는) 0보다 큰 숫자로 넣어 주세요.`;
   }
   if (r.kind === "BODY" && e.vals.every((v) => !v?.trim())) return "허리둘레나 체중 중 하나는 넣어 주세요.";
-  if (r.kind === "BP" && Number(e.vals[0]) <= Number(e.vals[1])) return "수축기(위)가 이완기(아래)보다 커야 해요.";
+  if (r.kind === "BP" && Number(e.vals[0]) <= Number(e.vals[1])) return "수축기압이 이완기압보다 커야 해요.";
   if (r.kind === "CHECKUP") return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return "잰 날을 넣어 주세요.";
   if (e.date > todayKey()) return "미래 날짜로는 고칠 수 없어요.";
