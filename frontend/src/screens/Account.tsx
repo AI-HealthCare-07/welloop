@@ -27,7 +27,7 @@ function setFlash(text: string) { try { sessionStorage.setItem(FLASH_KEY, text);
 function peekFlash(): string | null { try { return sessionStorage.getItem(FLASH_KEY); } catch { return null; } }
 function clearFlash() { try { sessionStorage.removeItem(FLASH_KEY); } catch { /* 무시 */ } }
 
-// 첫 화면 (/): 소개 그림 + 가입 버튼. 로그인 칸은 /login으로 나눴다 (PR #269 리뷰: 휴대폰에서 로그인 칸이 첫 화면 밖으로 밀림)
+// 첫 화면 (/): 소개 그림 + 가입 버튼. 로그인 칸과 교육용 시연 링크는 /login으로 나눴다 (PR #269 리뷰: 휴대폰에서 로그인 칸이 첫 화면 밖으로 밀림)
 export function Welcome() {
   const nav = useNavigate();
   const [flash] = useState(peekFlash);
@@ -43,7 +43,6 @@ export function Welcome() {
         </div>
         {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
         <LoginIntro onSignup={() => nav("/signup")} onLogin={() => nav("/login")} />
-        <button className="link" style={{ width: "100%" }} onClick={() => nav("/demo")}>교육용 AI 예측 시연 보기 ›</button>
       </div>
     </div>
   );
@@ -110,6 +109,8 @@ export function Login() {
           <button className="social naver" disabled={req.busy} onClick={() => done("naver-user@example.com", "NAVER")}>네이버로 계속하기</button>
         </div>
         <p className="sub" style={{ marginTop: 12, textAlign: "center" }}>만 19세 이상만 가입할 수 있어요.{live ? "" : " 지금은 프로토타입이라 어떤 값을 넣어도 가짜로 로그인돼요."}</p>
+        {/* 로그인 전에 시연을 보는 길. 첫 화면(/)에서 옮겼다 (2026-12-22) */}
+        <button className="link" style={{ width: "100%" }} onClick={() => nav("/demo")}>교육용 AI 예측 시연 보기 ›</button>
       </div>
     </div>
   );
