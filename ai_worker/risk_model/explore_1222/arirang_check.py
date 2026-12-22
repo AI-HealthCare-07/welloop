@@ -100,6 +100,8 @@ for label, src in (
     ("큰 파일만, 자료에 든 LDL-C", big),
     ("두 파일 합침(겹침 제거), 자료에 든 LDL-C", allw),
     ("큰 파일만, Friedewald 계산값으로 바꿈", friedewald(big)),
+    # 서비스는 같은 검사의 중성지방이 400 미만일 때만 계산한다. 주 분석에는 이 조건이 없어 따로 본다 (#287 리뷰).
+    ("큰 파일만, 자료에 든 LDL-C, 기저 중성지방 400 미만만(서비스 조건)", big[big.w00_tg < 400]),
 ):
     f = src[src.w00_sex == female].copy()
     f = f.rename(columns={"w00_age": "age", "w00_ldl": "ldl", "w01_ldl": "ldl2", "w01_age": "age2"})
