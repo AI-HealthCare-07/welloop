@@ -292,6 +292,7 @@
 // ===== 건강기록 관리(PR #275) 대조 (2026-12-22) =====
 // 1. blood_pressure_logs.measure_timing 메모: 정정 때는 정정한 측정 일시·기록 생성일(KST)로 서버가 다시 정함, 클라이언트 변경 불가
 // 2. blood_pressure_logs.is_remeasure 메모: 정정 대상 아님(PATCH로 바꾸면 거부). 정정으로 안전 제한을 새로 걸거나 풀지 않음(API 28-3)
+//    예외: 정정 요청의 증상 답으로 응급 의심이 확인되면 수치 저장·거부와 관계없이 119 안내·응급 제한 적용 (measure_timing 메모, #276 시윤 리뷰)
 // 3. 테이블·컬럼 변경 없음. 정정·삭제 기록(record_change_logs)은 바뀐 컬럼 이름만, 정정 전 값 미보존 그대로
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
@@ -849,7 +850,7 @@ Table blood_pressure_logs {
   measured_at timestamp [not null, note: '측정 일시 (IN-064)']
   pressure_systolic integer [not null, note: '수축기 mmHg, 정수. 일반 70~250, 오타 재확인 50~69·251~300, 그 밖 거부 (NFR-103, TBD-021)']
   pressure_diastolic integer [not null, note: '이완기 mmHg, 정수. 일반 30~170, 오타 재확인 20~29·171~200, 그 밖 거부. SBP ≤ DBP 거부(칸 바뀜 안내, 그 수치로 안전 판정 안 함 #179), 맥압 10 미만 경고 후 허용 (NFR-103)']
-  measure_timing Bp_measure_timing [not null, note: '측정 시점 분류 (요구사항 정의서 §3.5, SR-035). 3일 이상 전 값은 현재 급성 대응 판정에 쓰지 않음. 정정(API 28-3)할 때는 정정한 측정 일시와 기록 생성일(KST)로 서버가 다시 정하고 클라이언트가 바꿀 수 없음 — 정정은 새 측정이 아니라 다른 분류를 방금으로 바꾸지 않음 (#275)']
+  measure_timing Bp_measure_timing [not null, note: '측정 시점 분류 (요구사항 정의서 §3.5, SR-035). 3일 이상 전 값은 현재 급성 대응 판정에 쓰지 않음. 정정(API 28-3)할 때는 정정한 측정 일시와 기록 생성일(KST)로 서버가 다시 정하고 클라이언트가 바꿀 수 없음 — 정정은 새 측정이 아니라 다른 분류를 방금으로 바꾸지 않음. 정정만으로는 안전 제한을 새로 걸거나 풀지 않음 — 예외: 정정 요청의 증상 답으로 응급 의심이 확인되면 수치 저장·거부와 관계없이 119 안내·응급 제한(EMERGENCY_119) 적용 (#275, API 28-3)']
   is_remeasure bool [not null, default: false, note: '일반 범위 밖 혈압(SBP≥135 또는 DBP≥85, SBP<90 또는 DBP<60) 후 1~2분 뒤 다시 잰 값 여부 (SR-035). 클라이언트가 재측정 안내에 따른 측정이라고 명시적으로 보냄 — 같은 날 이상 기록·입력 시각으로 추론하지 않음. 처음 값이 저장되지 않았거나 같은 값이어도 재측정으로 인정. 입력 중간값·오타 수정은 재측정 아님 (#179). 정정 대상 아님 — PATCH로 바꾸면 거부, 다시 잰 값은 새로 기록 (#275)']
   created_at timestamp [not null]
 
