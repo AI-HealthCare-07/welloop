@@ -6,7 +6,7 @@
 import { ldlPercentile, percentileDisplay } from "../logic/demoPredict";
 import { fromKey, todayKey } from "../logic/dates";
 import { useState, type ReactNode } from "react";
-import { ExamWindow, PercentileDots } from "./todayViz";
+import { ExamWindow, PercentileBar } from "./todayViz";
 import { useCountUp } from "./motion";
 
 /** 상담·진료 안내 기준(160·190) 출처. 2026-12-18 멘토링으로 설정 > 검사 결과 비교 기준에서 보여 준다 */
@@ -38,9 +38,9 @@ export function LdlResultCard(props: {
   female: boolean;
   tgOver400: boolean;
   expired: boolean;
-  /** 2년 막대를 보여 줄지. 연구 계산을 하는 사용자(B)나 2년이 지난 검사일 때만 (#166 리뷰) */
+  /** 2년 안내를 보여 줄지. 연구 계산을 하는 사용자(B)나 2년이 지난 검사일 때만 (#166 리뷰) */
   showWindow: boolean;
-  /** 같은 나이 그래프(LdlTrajectory). 주면 값 막대·점 100개 대신 이 그래프를 보여 준다 (같은 위치를 두 번 그리지 않음) */
+  /** 같은 나이 그래프(LdlTrajectory). 주면 값 막대·100명 막대 대신 이 그래프를 보여 준다 (같은 위치를 두 번 그리지 않음) */
   chart?: ReactNode;
   onReport: () => void;
 }) {
@@ -51,7 +51,7 @@ export function LdlResultCard(props: {
   const pct = female && ageAtExam != null ? ldlPercentile(ldl, ageAtExam) : null;
   const pd = pct ? percentileDisplay(pct.pct, pct.table) : null;
   // 2026-12-17 오늘 화면 간소화: 숫자·검사일·값 막대(또는 같은 나이 그래프)와 상담 안내만 늘 보이고,
-  // 같은 나이 비교(점 100개·백분위)·2년 막대·기준 출처는 "자세히 보기" 안으로 접는다.
+  // 같은 나이 비교(100명 막대·백분위)·2년 안내·기준 출처는 "자세히 보기" 안으로 접는다.
   const [more, setMore] = useState(false);
 
   return (
@@ -96,8 +96,8 @@ export function LdlResultCard(props: {
         <div className="lr-more">
           {pd && (
             <>
-            {/* 2026-12-10: 100명 문장을 점 100개로 (중립색, 판단 기준 아님은 아래 문장 그대로) */}
-            {!compact && <PercentileDots rank={pd.rank} />}
+            {/* 100명 문장을 가로 막대로 (2026-12-10 점 100개 → 12/22 명석님 의견으로 막대. 중립색, 판단 기준 아님은 아래 문장 그대로) */}
+            {!compact && <PercentileBar rank={pd.rank} />}
             <p className="lr-pct">
               {/* 자료 출처(국건영, DR-016)와 "모델 아님"은 설정 > 검사 결과 비교 기준으로 옮겼다 (2026-12-18 멘토링) */}
               {pd.label}이에요. 정상·비정상을 판단하는 기준이 아니에요.
