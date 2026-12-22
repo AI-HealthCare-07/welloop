@@ -5,6 +5,7 @@ import { BpHoldCard } from "./ChallengePicker";
 import { bpBand, bpBandExtreme, bpBandSide, bpMixed, latestHomeBp, type BpBandKind } from "../logic/challenges";
 import { addDays, shortLabel, todayKey, weekKeys } from "../logic/dates";
 import { useApp } from "../state/AppState";
+import { latestWaist } from "../logic/bodyTrends";
 import type { BpHold, BpTiming, PracticeLogs, YesNoUnknown } from "../types";
 import { ApiError, type SafetyAlertLike } from "../api/client";
 import { ApiNotice, SafetyAlertNotice, useAsync } from "../components/apiNotice";
@@ -21,7 +22,7 @@ export default function Records() {
   const med = useAsync();
   const t = todayKey();
   const bp = latestHomeBp(logs);
-  const waist = latestOf(logs.waistLog);
+  const waist = latestWaist(logs, assessment).now; // 직접 잰 값·검진값 중 실제 측정일이 가장 늦은 값 (IN-063)
   const weight = latestOf(logs.weightLog);
   const ck = assessment.checkup;
 
@@ -53,9 +54,7 @@ export default function Records() {
           <Stat ico="♥" k="혈압" v="기록 없음" u="" />
         )}
         {waist ? (
-          <Stat ico="📏" k={`허리둘레 (${shortLabel(waist.date)})`} v={String(waist.v)} u="cm" />
-        ) : ck?.waist_cm != null ? (
-          <Stat ico="📏" k="허리둘레 (검진)" v={String(ck.waist_cm)} u="cm" />
+          <Stat ico="📏" k={`허리둘레 (${waist.date ? `${shortLabel(waist.date)} ` : ""}${waist.source === "checkup" ? "검진" : "실측"})`} v={String(waist.v)} u="cm" />
         ) : (
           <Stat ico="📏" k="허리둘레" v="기록 없음" u="" />
         )}

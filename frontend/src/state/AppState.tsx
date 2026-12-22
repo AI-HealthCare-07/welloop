@@ -12,7 +12,7 @@ import type {
   ConsentList, ConsentType, Dashboard, Determination, GamificationSummary, HealthLog, Marbles, NotificationList,
   NotificationSetting, Questionnaire, Recommendations, SleepLogRequest, TransitionList, UserInfo,
 } from "../api/types";
-import { ageOn, todayKey } from "../logic/dates";
+import { addDays, ageOn, todayKey } from "../logic/dates";
 
 // 앱 상태.
 // - 기본(VITE_USE_MOCK 미설정): 백엔드 없이 이 브라우저의 localStorage에만 저장하는 프로토타입 가짜 데이터.
@@ -196,7 +196,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       health ? opt(asmtApi.getLatestQuestionnaire()) : null,
       health ? opt(asmtApi.listCheckups()) : null,
       health ? opt(asmtApi.getLatestDetermination()) : null,
-      health ? opt(logApi.listBpLogs()) : null,
+      // 가정혈압은 내 건강 그래프 최대 기간(1년)만큼, 체중·허리둘레는 드물게 재서 전체를 받는다 (최근값이 1년 넘었어도 보이게)
+      health ? opt(logApi.listBpLogs(addDays(todayKey(), -366))) : null,
       health ? opt(logApi.listHealthLogs()) : null,
       health ? opt(logApi.listSleepLogs()) : null,
       health ? opt(logApi.getHold()) : null,
