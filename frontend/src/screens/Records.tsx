@@ -79,6 +79,7 @@ export default function Records() {
           : `이번 주 혈압을 ${wk.need}일 더 재면 평균을 볼 수 있어요.`}</span>
       </div>
       <BpHoldCard />
+      <button className="ghost" style={{ width: "100%", marginBottom: 12 }} onClick={() => nav("/checkup")}>🩺 검진 결과 넣기 (사진·PDF·직접)</button>
       {/* 입력은 눌러서 들어간 화면에서 한다 (혈압 · 허리둘레 · 체중 따로). 위 요약은 그대로 */}
       <div className="card entry-list">
         <EntryRow ico="♥" t="혈압 기록하기" to="/records/bp" />
@@ -88,7 +89,6 @@ export default function Records() {
         <EntryRow ico="💊" t="콜레스테롤 약" to="/records/med" d={MED_LABEL[assessment.lipid_med] ?? "기록 없음"} />
         <EntryRow ico="🕒" t="수면·기상 시간" to="/records/sleep" d={sleepStatusText(logs.sleepLog, true)} />
       </div>
-      <button className="ghost" style={{ width: "100%", marginBottom: 12 }} onClick={() => nav("/checkup")}>🩺 검진 결과 넣기 (사진·PDF·직접)</button>
     </>
   );
 }
@@ -111,26 +111,18 @@ function Stat({ ico, k, v, u }: { ico: string; k: string; v: string; u: string }
   );
 }
 
-/** 기록 탭 항목 한 줄: 아이콘 · 이름 · 마지막 값 · › (누르면 입력 화면). to가 없으면 누를 수 없는 줄 */
-function EntryRow({ ico, t, d, v, u = "", when = "", to }: { ico: string; t: string; d?: string; v?: string | null; u?: string; when?: string; to?: string }) {
+/** 기록 탭 항목 한 줄: 아이콘 · 이름 · (보조 설명) · › — 누르면 입력 화면 */
+function EntryRow({ ico, t, d, to }: { ico: string; t: string; d?: string; to: string }) {
   const nav = useNavigate();
-  const body = (
-    <>
+  return (
+    <button type="button" className="entry-row" onClick={() => nav(to)} aria-label={`${t}${d ? `, ${d}` : ""}`}>
       <div className="ico">{ico}</div>
       <div className="et"><div className="t">{t}</div>{d && <div className="d">{d}</div>}</div>
-      {v !== undefined && <div className="ev">
-        {v == null ? <span className="none">기록 없음</span> : !u ? <span className="none">{v}</span> : <><b>{v}</b><span className="u">{u}</span></>}
-        {when && <div className="w">{when}</div>}
-      </div>}
-      {to && <span className="chev" aria-hidden="true">›</span>}
-    </>
+      <span className="chev" aria-hidden="true">›</span>
+    </button>
   );
-  return to
-    ? <button type="button" className="entry-row" onClick={() => nav(to)} aria-label={v === undefined ? `${t}${d ? `, ${d}` : ""}` : `${t} ${v ?? "기록 없음"}${v != null && u ? ` ${u}` : ""}${when ? ` ${when}` : ""}, 기록하러 가기`}>{body}</button>
-    : <div className="entry-row">{body}</div>;
 }
 
-/** 기록 입력 화면 (기록 탭에서 항목을 눌러 들어온다): 혈압 · 허리둘레 · 체중을 따로 넣는다 */
 const MED_LABEL: Record<string, string> = { YES: "먹어요", NO: "안 먹어요", UNKNOWN: "모름" };
 
 /** 콜레스테롤 약: 고르고 "저장하기"를 눌러야 바뀐다 (예전엔 누르는 즉시 저장돼 잘못 눌리기 쉬웠다) */
@@ -161,6 +153,7 @@ function MedCard() {
   );
 }
 
+/** 기록 입력 화면 (기록 탭에서 항목을 눌러 들어온다): 혈압 · 허리둘레 · 체중 · 콜레스테롤 약 · 수면을 따로 넣는다 */
 export function RecordEntry({ kind }: { kind: "bp" | "waist" | "weight" | "med" | "sleep" }) {
   const nav = useNavigate();
   const { assessment, logs } = useApp();
