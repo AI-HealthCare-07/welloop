@@ -3,6 +3,8 @@
 from datetime import date, datetime
 from typing import Any
 
+from tortoise.exceptions import IntegrityError
+
 from app.models.assessments import CheckupRecord, Questionnaire
 from app.models.challenges import (
     ChallengeLog,
@@ -25,13 +27,33 @@ class NotificationRepository:
         return await NotificationSetting.filter(user_id=user_id).all()
 
     async def create_setting(self, user_id: int, ntf_type: NotificationType, **values: Any) -> NotificationSetting:
-        return await NotificationSetting.create(user_id=user_id, ntf_type=ntf_type, **values)
+        try:
+            return await NotificationSetting.create(user_id=user_id, ntf_type=ntf_type, **values)
+        except IntegrityError:
+            return await NotificationSetting.get(user_id=user_id, ntf_type=ntf_type)
+
+    async def ensure_settings(
+        self, user_id: int, defaults: dict[NotificationType, dict[str, Any]]
+    ) -> dict[NotificationType, NotificationSetting]:
+        rows = {s.ntf_type: s for s in await self.get_settings(user_id)}
+        missing = [
+            NotificationSetting(user_id=user_id, ntf_type=ntf_type, **values)
+            for ntf_type, values in defaults.items()
+            if ntf_type not in rows
+        ]
+        if missing:
+            await NotificationSetting.bulk_create(missing, ignore_conflicts=True)
+            rows = {s.ntf_type: s for s in await self.get_settings(user_id)}
+        return rows
 
     async def upsert_setting(self, user_id: int, ntf_type: NotificationType, values: dict[str, Any]) -> None:
         setting = await NotificationSetting.get_or_none(user_id=user_id, ntf_type=ntf_type)
         if setting is None:
-            await NotificationSetting.create(user_id=user_id, ntf_type=ntf_type, **values)
-            return
+            try:
+                await NotificationSetting.create(user_id=user_id, ntf_type=ntf_type, **values)
+                return
+            except IntegrityError:
+                setting = await NotificationSetting.get(user_id=user_id, ntf_type=ntf_type)
         for key, value in values.items():
             setattr(setting, key, value)
         await setting.save()
