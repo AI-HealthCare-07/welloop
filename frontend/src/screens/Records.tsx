@@ -69,7 +69,8 @@ export default function Records() {
         ) : (
           <Stat ico="📏" k="허리둘레" v="기록 없음" u="" />
         )}
-        {/* MRS는 한국어판 이용허락(TBD-032) 전이라 요약 칸에서 뺀다 (REQ-LOG-007, 2026-12-22 UX 점검) */}
+        {/* MRS는 한국어판 이용허락(TBD-032) 전이라 점수를 보여 주지 않는다 (REQ-LOG-007) */}
+        <Stat ico="💬" k="갱년기 증상 (MRS)" v="준비 중" u="" />
         {ck?.ldl != null ? <Stat ico="⚗" k="LDL" v={String(ck.ldl)} u="mg/dL" /> : <Stat ico="⚗" k="LDL" v="기록 없음" u="" />}
       </div>
       <div className="notice">

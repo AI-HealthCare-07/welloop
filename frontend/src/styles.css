@@ -146,7 +146,6 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 10px; paddi
 .bottom-nav .ic svg { width: calc(24px * var(--ui-scale)); height: calc(24px * var(--ui-scale)); }
 
 .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-.stat-grid > :last-child:nth-child(odd) { grid-column: span 2; } /* 칸 수가 홀수면 마지막 칸을 한 줄로 */
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
 .stat .k { font-size: var(--fs-xs); color: var(--muted); }
 .stat .v { font-size: var(--fs-xl); font-family: Georgia, serif; margin-top: 4px; }
