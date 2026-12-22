@@ -399,7 +399,8 @@ export function Settings() {
         ) : (
           <div className="links">
             {!live && <button className="link" onClick={() => setConfirm("blank")}>새 사용자로 시작 (시연용)</button>}
-            <button className="link" onClick={() => setConfirm("reset")}>프로토타입 데이터 초기화</button>
+            {/* 서버 모드에서는 로그아웃과 같아 목업에서만 (2026-12-22 UX 점검) */}
+            {!live && <button className="link" onClick={() => setConfirm("reset")}>프로토타입 데이터 초기화</button>}
             <button className="link" onClick={() => setConfirm("withdraw")}>회원 탈퇴</button>
           </div>
         )}

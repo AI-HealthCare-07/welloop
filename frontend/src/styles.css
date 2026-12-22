@@ -58,6 +58,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .progress { display: grid; gap: 4px; padding: 6px 16px 10px; }
 .progress span { height: 3px; border-radius: 2px; background: var(--line); }
 .progress span.on { background: var(--accent); }
+.progress .progress-n { margin-left: 4px; font-size: var(--fs-xs); color: var(--muted); line-height: 1; align-self: center; }
 
 .content { flex: 1; padding: 6px 16px 16px; overflow-y: auto; }
 .content.with-nav { padding-bottom: calc(var(--nav-h) + 19px); }

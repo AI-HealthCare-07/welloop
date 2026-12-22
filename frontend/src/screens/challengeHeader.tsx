@@ -72,10 +72,10 @@ export function BoardTitle({ code }: { code: Code }) {
 }
 
 /** 챌린지 화면 제목 앞 "←" 뒤로가기. 브라우저 기록과 상관없이 항상 교실(챌린지 탭 첫 화면)로 간다. */
-export function BackBar() {
+export function BackBar({ to = "/challenges", label = "교실로 돌아가기" }: { to?: string; label?: string }) {
   const nav = useNavigate();
   return (
-    <button className="backbtn" aria-label="교실로 돌아가기" onClick={() => nav("/challenges")}>
+    <button className="backbtn" aria-label={label} onClick={() => nav(to)}>
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </button>
   );
