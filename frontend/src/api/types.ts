@@ -134,7 +134,7 @@ export interface ActiveItem {
   included_in_overall_avg: boolean; status_notice?: string | null; lock_reason_code?: string | null;
   weekly_recorded_days?: number | null; weekly_elapsed_days?: number | null; weekly_fish_count?: number | null; is_today_closed?: boolean | null;
   weekly_rounds?: number | null; quit_intention?: YN | null; streak_days?: number | null; total_days?: number | null;
-  best_streak_days?: number | null; today_is_done?: boolean | null; show_quit_support?: boolean | null;
+  best_streak_days?: number | null; today_is_done?: boolean | null; started_on?: string | null; recent_days?: { log_date: string; is_done: boolean }[] | null; show_quit_support?: boolean | null;
 }
 export interface ActiveList {
   reference_date: string; week_start: string; overall_weekly_rate: number | null; overall_weekly_result: WeeklyResult;

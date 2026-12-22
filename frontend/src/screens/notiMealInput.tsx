@@ -36,8 +36,10 @@ export function useMeals() {
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([day, entries]) => ({ day, entries: [...entries].sort((a, b) => a.at.localeCompare(b.at)) }));
 
+  const create = (m: MealEntry["meal"], when: string, list: string[], source: "DIRECT" | "PHOTO_CONFIRMED") =>
+    createDiet(m, new Date(when).toISOString(), list, source);
   const record = (m: MealEntry["meal"], when: string, list: string[], source: "DIRECT" | "PHOTO_CONFIRMED", done: () => void) => {
-    if (live) { req.run(async () => { await createDiet(m, new Date(when).toISOString(), list, source); done(); await reload(); }); return; }
+    if (live) { req.run(async () => { await create(m, when, list, source); done(); await reload(); }); return; }
     const day = when.slice(0, 10);
     const entry: MealEntry = { id: `${Date.now()}`, meal: m, at: when, foods: list };
     setLogs((l) => ({ ...l, meals: { ...(l.meals ?? {}), [day]: [...(l.meals?.[day] ?? []), entry] } }));
@@ -52,7 +54,7 @@ export function useMeals() {
     });
   };
 
-  return { days, record, removeMeal, req };
+  return { days, create, record, reload, removeMeal, req };
 }
 export type Meals = ReturnType<typeof useMeals>;
 
@@ -77,7 +79,7 @@ export function MealInput({ meals, photoSaved, onSave }: { meals: Meals; photoSa
 
   return (
     <div className="card">
-      <h2>음식 이름 직접 적기 <span className="chip">P1</span></h2>
+      <h2>음식 이름 직접 적기</h2>
       {photoSaved && !req.error && <div className="notice"><span>✓</span><span>{photoSaved} 잘못 남겼다면 아래 식단 기록에서 지울 수 있어요.</span></div>}
       <div className="pills" style={{ marginBottom: 8 }}>
         {MEAL_ORDER.map((k) => (

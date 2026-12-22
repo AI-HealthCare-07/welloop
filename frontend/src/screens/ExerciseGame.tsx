@@ -95,11 +95,11 @@ export default function ExerciseGame() {
   const cap = liveGlass?.limit ?? server.marbles?.today_glass_status.daily_limit ?? glassDailyCap();
   const glassToday = live ? (liveGlass?.count ?? server.marbles?.today_glass_status.earned_today ?? 0) : Math.min(roundsOnDay(logs, todayKey()), cap);
   /** 서버 모드 운동 기록. TIMER는 끝낸 판(1판=1분), MANUAL은 직접 입력 분. 강도는 종목 기본값 */
-  const postExercise = (source: "TIMER" | "MANUAL", minutes: number) => {
+  const postExercise = (source: "TIMER" | "MANUAL", minutes: number, day = todayKey()) => {
     const ex = HOME_EXERCISE[code as keyof typeof HOME_EXERCISE];
     setApiErr(null);
     return sv.logActivity({
-      log_date: todayKey(), source, exercise_type_id: ex.id, intensity: ex.intensity, minutes,
+      log_date: day, source, exercise_type_id: ex.id, intensity: ex.intensity, minutes,
       ...(source === "TIMER" ? { rounds: minutes } : {}),
       user_challenge_id: active?.user_challenge_id ?? null,
     }).then((r) => {
@@ -122,19 +122,30 @@ export default function ExerciseGame() {
   const [roundSec, setRoundSec] = useState(60);
   const [rounds, setRounds] = useState(0);
   const [gotMarble, setGotMarble] = useState(true);
+  // 마지막 판의 저장 상태. 서버가 받은 판만 rounds에 센다. 못 한 판은 그 날짜로 다시 보낸다
+  const [save, setSave] = useState<{ state: "saving" | "saved" | "failed"; day: string } | null>(null);
   const [manualMin, setManualMin] = useState("");
   const [manualSaved, setManualSaved] = useState<number | null>(null); // 직접 입력한 분
 
+  /** POST /activity-logs (TIMER, 1판). 구슬 여부는 서버 응답으로 정한다 */
+  const saveRound = (day: string) => {
+    setSave({ state: "saving", day });
+    postExercise("TIMER", 1, day).then((r) => {
+      setRounds((n) => n + 1);
+      setGotMarble((r.marbles_earned?.earned_count ?? 0) > 0);
+      setSave({ state: "saved", day });
+    }).catch(() => setSave({ state: "failed", day }));
+  };
+
   /** 1분을 채운 판 하나를 기록한다 */
   const finishRound = () => {
-    setRounds((r) => r + 1);
     const day = todayKey();
     if (live) {
-      // POST /activity-logs (TIMER, 1판). 구슬 여부는 서버 응답으로 정한다.
-      postExercise("TIMER", 1).then((r) => setGotMarble((r.marbles_earned?.earned_count ?? 0) > 0)).catch(() => setGotMarble(false));
+      saveRound(day);
       setPhase("between");
       return;
     }
+    setRounds((r) => r + 1);
     setGotMarble(roundsOnDay(logs, day) < cap); // 상한에 닿아도 판은 기록하고 구슬만 멈춘다 (6.6)
     setLogs((l) => ({ ...l, rounds: { ...l.rounds, [day]: { ...l.rounds[day], [code!]: (l.rounds[day]?.[code!] ?? 0) + 1 } } }));
     setPhase("between");
@@ -168,6 +179,15 @@ export default function ExerciseGame() {
     ? `끝낸 ${rounds}판 · ${rounds}분은 이번 주 챌린지에 들어갔어요.`
     : manualSaved == null ? null
     : manualSaved >= 10 ? "입력한 운동은 이번 주 챌린지에 들어갔어요." : "입력한 운동을 기록했어요. 10분 미만이라 챌린지 시간에는 들어가지 않아요.";
+
+  const saving = save?.state === "saving";
+  const unsaved = save?.state === "failed" ? save : null;
+  const unsavedNotice = unsaved && (
+    <>
+      <div className="notice warn" role="alert" style={{ textAlign: "left" }}><span>!</span><span>마친 1판을 저장하지 못했어요. {apiErr}</span></div>
+      <button className="primary" style={{ width: "100%", marginBottom: 8 }} onClick={() => saveRound(unsaved.day)}>다시 저장하기</button>
+    </>
+  );
 
   return (
     // 양은 도시락·금연 출석부와 같은 갱지 바탕
@@ -210,7 +230,15 @@ export default function ExerciseGame() {
         />
       )}
 
-      {phase === "between" && (
+      {phase === "between" && (saving || unsaved) && (
+        <div className="card" style={{ textAlign: "center" }}>
+          <h2>{saving ? "한 판 끝! 저장하고 있어요…" : "한 판 끝! 아직 저장하지 못했어요"}</h2>
+          {unsavedNotice}
+          <button className="ghost" style={{ width: "100%" }} onClick={() => setPhase("pain")}>그만하기</button>
+        </div>
+      )}
+
+      {phase === "between" && !saving && !unsaved && (
         <div className="card" style={{ textAlign: "center" }}>
           <div style={{ fontSize: "calc(28px * var(--ui-scale))" }}>{gotMarble ? "🔵" : "✅"}</div>
           <h2>{gotMarble ? "한 판 끝! 유리구슬 1개를 받았어요" : "한 판 끝! 오늘 구슬은 다 모았어요"}</h2>
@@ -219,7 +247,6 @@ export default function ExerciseGame() {
             오늘 이 화면에서 {rounds}판 했어요. 오늘 구슬 {glassToday}/{cap}개
             {!gotMarble && " · 더 해도 챌린지 시간에는 들어가요"}. 판 사이에는 원하는 만큼 쉬어도 돼요.
           </p>
-          {apiErr && <div className="notice warn"><span>!</span><span>{apiErr}</span></div>}
           <div className="grid2">
             <button className="primary" onClick={startRound}>한 판 더</button>
             <button className="ghost" onClick={() => setPhase("pain")}>그만하기</button>
@@ -272,6 +299,7 @@ export default function ExerciseGame() {
             편한 자세로 앉아 천천히 숨을 고르세요. 오늘은 더 하지 않아도 괜찮아요.
             {recordedText && <><br />{recordedText}</>}
           </p>
+          {unsavedNotice}
           <div className="notice"><span>ⓘ</span><span>쉬어도 불편함이 계속되거나 운동할 때마다 반복되면 다음 운동 전에 의료진과 상의해 주세요.</span></div>
           <button className="ghost danger" style={{ width: "100%", marginBottom: 8 }} onClick={() => nav("/emergency")}>가슴 통증·숨이 참·어지러움이 생겼어요</button>
           <button className="primary" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
@@ -280,8 +308,9 @@ export default function ExerciseGame() {
 
       {phase === "done" && (
         <div className="card" style={{ textAlign: "center" }}>
-          <h2>{recordedText ? "오늘 운동을 기록했어요" : "이번에는 기록할 운동이 없어요"}</h2>
-          <p className="sub" style={{ margin: "0 0 10px" }}>{recordedText ?? "1분을 채운 판만 챌린지에 들어가요. 다음에 다시 해 봐요."}</p>
+          <h2>{saving ? "운동을 저장하고 있어요…" : recordedText ? "오늘 운동을 기록했어요" : unsaved ? "아직 저장하지 못했어요" : "이번에는 기록할 운동이 없어요"}</h2>
+          {(recordedText || !save) && <p className="sub" style={{ margin: "0 0 10px" }}>{recordedText ?? "1분을 채운 판만 챌린지에 들어가요. 다음에 다시 해 봐요."}</p>}
+          {unsavedNotice}
           <button className="primary" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
         </div>
       )}

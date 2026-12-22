@@ -268,6 +268,11 @@ class TestAssignAndProgress(TestCase):
                 res = await client.get("/api/v1/challenges/active", headers=headers)
                 smk = res.json()["items"][0]
                 assert smk["total_days"] == 1 and smk["today_is_done"] is False
+                assert smk["started_on"] == str(TODAY - timedelta(days=1))
+                assert smk["recent_days"] == [
+                    {"log_date": str(TODAY - timedelta(days=1)), "is_done": True},
+                    {"log_date": str(TODAY), "is_done": False},
+                ]
                 assert smk["achievement_rate"] is None  # 기록 3일 미만 미집계
                 assert smk["included_in_overall_avg"] is False
 

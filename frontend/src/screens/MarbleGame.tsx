@@ -346,12 +346,7 @@ export function MarbleGame({ counts }: { counts: Record<Kind, number> }) {
 
   return (
     <div className="card">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2>구슬치기</h2>
-        <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <span className="chip">P2</span>
-        </span>
-      </div>
+      <h2>구슬치기</h2>
       <div style={{ ...grid, marginBottom: 8 }}>
         {cell("오늘 무료 던지기", `${free} / ${FREE}`, free > 0)}
         {cell("보너스 구슬", Math.max(0, rec.wins || 0), now === "win")}
