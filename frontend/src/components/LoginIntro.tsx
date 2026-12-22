@@ -31,7 +31,7 @@ const RING = "M212 46A150 150 0 1 1 128 46";
 export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => void }) {
   return (
     <section className="intro" aria-label="WELLOOP 미리 보기">
-      <p className="intro-head">폐경 전후, 콜레스테롤도 달라져요<br /><b>결과 확인 → 매일 챌린지 → 다음 검진</b></p>
+      <p className="intro-head">폐경 전후, 콜레스테롤도 달라져요<br /><b>결과지 PDF → 검진 결과 확인 →<br />매일 챌린지 → 3년 흐름 보기</b></p>
 
       <svg className="intro-art" viewBox="0 26 340 326" role="img"
         aria-label="휴대폰 화면 예시: 검진 결과지 PDF를 올려 결과를 확인하고, 우리 반 교실에서 매일 챌린지를 하며, 일기장에 이야기를 나누고, 검사일부터 3년 흐름을 함께 봐요.">
