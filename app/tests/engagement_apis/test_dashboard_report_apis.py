@@ -28,12 +28,12 @@ async def add_ldl(user: Any, months_ago: int, ldl: int) -> None:
     )
 
 
-async def add_bp(user: Any, day_offset_from_last_monday: int, sbp: int, dbp: int) -> None:
+async def add_bp(user: Any, day_offset_from_last_monday: int, sbp: int, dbp: int, hour: int = 8) -> None:
     last_monday = week_start_of(today_kst()) - timedelta(days=7)
     day = last_monday + timedelta(days=day_offset_from_last_monday)
     await BloodPressureLog.create(
         user=user,
-        measured_at=datetime.combine(day, time(8, 0), tzinfo=config.TIMEZONE),
+        measured_at=datetime.combine(day, time(hour, 0), tzinfo=config.TIMEZONE),
         pressure_systolic=sbp,
         pressure_diastolic=dbp,
         measure_timing=BpMeasureTiming.JUST_NOW,
@@ -77,8 +77,16 @@ class TestDashboardApi(TestCase):
             await give_health_consent(user)
             await add_ldl(user, 14, 150)
             await add_ldl(user, 2, 138)
-            for offset, sbp, dbp in ((0, 120, 80), (1, 124, 78), (2, 128, 82)):
-                await add_bp(user, offset, sbp, dbp)
+            # 잰 날 5일, 그 주 첫날(120/80)은 평균에서 빼고 같은 날 두 번 잰 값(1일 차)은 모두 넣는다 (설계서 8장 G9)
+            for offset, sbp, dbp, hour in (
+                (0, 120, 80, 8),
+                (1, 124, 78, 8),
+                (1, 130, 82, 21),
+                (2, 128, 82, 8),
+                (3, 122, 80, 8),
+                (4, 126, 78, 8),
+            ):
+                await add_bp(user, offset, sbp, dbp, hour)
             await HealthLog.create(user=user, log_date=today_kst() - timedelta(days=20), waist_size=Decimal("84.0"))
             await HealthLog.create(user=user, log_date=today_kst() - timedelta(days=1), weight=Decimal("60.2"))
             await HealthLog.create(user=user, log_date=today_kst(), waist_size=Decimal("82.5"))
@@ -90,20 +98,24 @@ class TestDashboardApi(TestCase):
         assert lipid["latest_change_from_previous"] == -12
         bp = body["health_metric_trends"]["home_bp_weekly_avg"]
         assert len(bp["points"]) == 1
-        assert bp["points"][0]["measured_days"] == 3
-        assert bp["points"][0]["avg_systolic"] == 124.0
+        assert bp["min_measured_days"] == 5
+        assert bp["points"][0]["measured_days"] == 5
+        assert bp["points"][0]["first_day_excluded"] is True
+        assert bp["points"][0]["avg_systolic"] == 126.0
+        assert bp["points"][0]["avg_diastolic"] == 80.0
         waist = body["health_metric_trends"]["waist_size_trends"]
         assert waist["reference_line_cm"] == 85.0
         assert waist["waist_change_cm"] == -1.5
         weight_only = [p for p in waist["points"] if p["weight"] is not None][0]
         assert weight_only["waist_size"] is None  # 미측정은 0이 아니라 null
 
-    async def test_bp_week_with_two_days_has_no_average(self):
+    async def test_bp_week_with_four_days_has_no_average(self):
         async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
             user, headers = await signup_and_login(client, "dash5@example.com")
             await give_health_consent(user)
-            await add_bp(user, 0, 120, 80)
-            await add_bp(user, 1, 122, 80)
+            for offset in range(4):  # 4일은 하루에 여러 번 재도 평균을 내지 않는다
+                await add_bp(user, offset, 120, 80)
+                await add_bp(user, offset, 122, 80, hour=21)
             response = await client.get("/api/v1/dashboard", headers=headers)
         bp = response.json()["health_metric_trends"]["home_bp_weekly_avg"]
         assert bp["has_records"] is True

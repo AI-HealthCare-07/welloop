@@ -13,6 +13,7 @@ import { TIMING_TO_DTO, measuredAt } from "../api/healthLogs";
 import type { BpLogSaved } from "../api/types";
 import { BpBand, HIGH_BP_SYMPTOMS, LOW_BP_SYMPTOMS, RemeasureTimer, SymptomChips } from "../components/bpViz";
 import { SleepCard } from "../components/sleepCard";
+import { BP_WEEK_MIN_DAYS, weeklyHomeBp } from "../logic/bpStats";
 
 // 기록 탭: 혈압·허리둘레·체중·증상(MRS)·LDL, 복약, 수면. 수면은 챌린지가 아닌 건강 기록이다.
 // 기록이 없는 지표는 목업 값 대신 "기록 없음"으로 보여 준다 (REQ-LOG-006, REQ-DASH-005).
@@ -45,11 +46,8 @@ export default function Records() {
     );
   }
 
-  // 이번 주 가정혈압 평균: 최소 관측 3일 (TBD-013 제안, 평균 방식 TBD-024)
-  const weekBp = weekKeys().map((k) => logs.homeBp?.[k]).filter((v): v is NonNullable<typeof v> => !!v);
-  const avg = weekBp.length >= 3
-    ? `${Math.round(weekBp.reduce((s, v) => s + v.sbp, 0) / weekBp.length)}/${Math.round(weekBp.reduce((s, v) => s + v.dbp, 0) / weekBp.length)}`
-    : null;
+  // 이번 주 가정혈압 평균: 잰 날 5일 이상, 그 주 첫 측정일은 빼고 같은 날 여러 번 잰 값도 모두 (설계서 8장 G9, logic/bpStats.ts)
+  const wk = weeklyHomeBp(logs, weekKeys());
 
   return (
     <>
@@ -77,7 +75,9 @@ export default function Records() {
       </div>
       <div className="notice">
         <span>ⓘ</span>
-        <span>{avg ? `이번 주 가정혈압 평균 ${avg} mmHg (${weekBp.length}일)` : `평균을 내려면 이번 주에 ${3 - weekBp.length}일 더 재 주세요`}</span>
+        <span>{wk.avg
+          ? `이번 주 가정혈압 평균 ${wk.avg.sbp}/${wk.avg.dbp} mmHg (첫날 빼고 ${wk.usedDays}일 · ${wk.count}번 잰 값)`
+          : `평균을 내려면 이번 주에 ${wk.need}일 더 재 주세요. 잰 날이 ${BP_WEEK_MIN_DAYS}일이 되면 첫날을 빼고 평균을 내요.`}</span>
       </div>
       <BpHoldCard />
       <HomeBpCard />
@@ -316,6 +316,8 @@ function HomeBpCard() {
     setLogs((l: PracticeLogs) => ({
       ...l,
       homeBp: { ...(l.homeBp ?? {}), [day]: { sbp: s, dbp: d, at } },
+      // 같은 날 여러 번 잰 값은 모두 남긴다 (그래프·주간 평균, #275 후속). 안전·알림은 그날 마지막 값(homeBp)
+      homeBpAll: { ...(l.homeBpAll ?? {}), [day]: [...(l.homeBpAll?.[day] ?? (l.homeBp?.[day] ? [l.homeBp[day]] : [])), { sbp: s, dbp: d, at, remeasure: recheck }] },
       bpTiming: { ...(l.bpTiming ?? {}), [day]: timing },
       bpHold: hold,
     }));

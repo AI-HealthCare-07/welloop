@@ -301,7 +301,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const smoking = { ...cur.logs.smoking };
     if (smk?.today_is_done != null) smoking[t] = smk.today_is_done ? "NO_SMOKE" : "SMOKED";
     const healthLogs = keepHealth
-      ? { homeBp: cur.logs.homeBp, bpTiming: cur.logs.bpTiming, waistLog: cur.logs.waistLog, weightLog: cur.logs.weightLog, sleepLog: cur.logs.sleepLog }
+      ? { homeBp: cur.logs.homeBp, homeBpAll: cur.logs.homeBpAll, bpTiming: cur.logs.bpTiming, waistLog: cur.logs.waistLog, weightLog: cur.logs.weightLog, sleepLog: cur.logs.sleepLog }
       : { ...logApi.logsFromServer(bp?.items ?? [], hl?.items ?? []), sleepLog: logApi.sleepFromServer(sleep?.items ?? []) };
     const logs: PracticeLogs = {
       ...emptyLogs(),

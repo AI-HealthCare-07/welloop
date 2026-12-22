@@ -4,6 +4,7 @@
 import { challenges, notifications as templates, type NotiKind } from "../mocks/data";
 import type { Assessment, Challenge, PracticeLogs } from "../types";
 import { bpHoldInfo } from "./challenges";
+import { BP_WEEK_MIN_DAYS, weeklyHomeBp } from "./bpStats";
 import { addDays, shortLabel, todayKey, weekKeys } from "./dates";
 import { hasAnyRecord, hasHistoryBefore, lastWeek, recordedDays, weekRate, weekStage, weekStreak } from "./notiStreak";
 
@@ -80,10 +81,10 @@ export function buildNotifications({ assessment, logs, selected, settings }: Ctx
     }
 
     if (tpl.kind === "RECORD") {
-      // 가정혈압 주 평균은 3일 이상 재야 보인다(MyHealth). 이번 주 잰 날 수로 문구를 채우고, 3일을 채우면 알림을 거둔다.
-      const measured = weekKeys(t).filter((d) => d <= t && logs.homeBp?.[d]).length;
-      if (measured >= 3) continue;
-      text = measured === 0 ? "이번 주 혈압을 3일 재면 평균을 볼 수 있어요." : `이번 주 혈압을 ${3 - measured}일 더 재면 평균을 볼 수 있어요.`;
+      // 가정혈압 주 평균은 잰 날 5일 이상이어야 보인다(첫날 빼고, logic/bpStats.ts). 이번 주 잰 날 수로 문구를 채우고, 다 채우면 알림을 거둔다.
+      const { measuredDays: measured, need } = weeklyHomeBp(logs, weekKeys(t), t);
+      if (need === 0) continue;
+      text = measured === 0 ? `이번 주 혈압을 ${BP_WEEK_MIN_DAYS}일 재면 평균을 볼 수 있어요.` : `이번 주 혈압을 ${need}일 더 재면 평균을 볼 수 있어요.`;
       at = "이번 주";
     }
 

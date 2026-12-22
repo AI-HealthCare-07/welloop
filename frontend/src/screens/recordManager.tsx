@@ -254,12 +254,14 @@ export function RecordManager({ kinds, canAddNew }: { kinds: RecordKind[]; canAd
     // 가짜 데이터 모드: 기기 상태만 고친다. 날짜를 고치면 그 날짜로 옮기고(빈 날짜만), 시각은 사용자가 넣은 값만 쓴다
     if (mockDateTaken(r, edit.date)) return;
     if (r.kind === "BP") setLogs((l) => {
-      const homeBp = { ...(l.homeBp ?? {}) }; const bpTiming = { ...(l.bpTiming ?? {}) };
+      const homeBp = { ...(l.homeBp ?? {}) }; const bpTiming = { ...(l.bpTiming ?? {}) }; const homeBpAll = { ...(l.homeBpAll ?? {}) };
       const timing = bpTiming[r.date];
-      delete homeBp[r.date]; delete bpTiming[r.date];
+      delete homeBp[r.date]; delete bpTiming[r.date]; delete homeBpAll[r.date];
       homeBp[edit.date] = { sbp: Number(a), dbp: Number(b), at: edit.time };
+      // 가짜 데이터는 날짜마다 기록 하나라, 고치면 그날 측정 목록도 고친 값 하나로 둔다 (서버는 측정마다 따로 고침)
+      homeBpAll[edit.date] = [homeBp[edit.date]];
       if (timing) bpTiming[edit.date] = timing;
-      return { ...l, homeBp, bpTiming };
+      return { ...l, homeBp, homeBpAll, bpTiming };
     });
     else if (r.kind === "BODY") setLogs((l) => {
       const waistLog = { ...(l.waistLog ?? {}) }; const weightLog = { ...(l.weightLog ?? {}) };
@@ -288,9 +290,9 @@ export function RecordManager({ kinds, canAddNew }: { kinds: RecordKind[]; canAd
       return;
     }
     if (r.kind === "BP") setLogs((l) => {
-      const homeBp = { ...(l.homeBp ?? {}) }; const bpTiming = { ...(l.bpTiming ?? {}) };
-      delete homeBp[r.date]; delete bpTiming[r.date];
-      return { ...l, homeBp, bpTiming };
+      const homeBp = { ...(l.homeBp ?? {}) }; const bpTiming = { ...(l.bpTiming ?? {}) }; const homeBpAll = { ...(l.homeBpAll ?? {}) };
+      delete homeBp[r.date]; delete bpTiming[r.date]; delete homeBpAll[r.date];
+      return { ...l, homeBp, homeBpAll, bpTiming };
     });
     else if (r.kind === "BODY") setLogs((l) => {
       const waistLog = { ...(l.waistLog ?? {}) }; const weightLog = { ...(l.weightLog ?? {}) };

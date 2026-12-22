@@ -540,7 +540,7 @@
 
 * **Method / Endpoint**: `GET /api/v1/dashboard`
 * **Description**: 실제 LDL-C 추이, 실측 건강지표 추이(혈압 추이·**가정혈압 주간 평균**·실측 허리둘레 성별 참고 기준선·주간 운동 총 분 및 중강도 이상 유산소 분), 주간 챌린지 요약(`weekly_summaries` — `NO_RECORD`는 `overall_rate: null`, `0%`로 치지 않음), 현재 판정 상태를 반환한다(`REQ-DASH-001~003`, `005`).
-  * **혈압 출처 구분 및 주간 평균 산출 규칙 (`REQ-LOG-002`, `IN-064`, `#137`, `#155`, `#157`)**: 건강 기록·혈압 추이에는 가정혈압(`blood_pressure_logs`, 출처 `HOME`)과 검진 혈압(`checkup_records`, 출처 `CHECKUP`, 측정일 = `checkup_date`)을 출처를 구분하여 함께 표시할 수 있으나, **가정혈압 주간 평균(`home_bp_weekly_avg`, 참고선 `135/85`)은 검진 혈압을 제외하고 해당 주 가정혈압 측정일이 최소 `3일 이상`(`BP_WEEKLY_MIN_DAYS = 3`)일 때만 산출**한다(3일 미만이면 `null`).
+  * **혈압 출처 구분 및 주간 평균 산출 규칙 (`REQ-LOG-002`, `IN-064`, `#137`, `#155`, `#157`)**: 건강 기록·혈압 추이에는 가정혈압(`blood_pressure_logs`, 출처 `HOME`)과 검진 혈압(`checkup_records`, 출처 `CHECKUP`, 측정일 = `checkup_date`)을 출처를 구분하여 함께 표시할 수 있으나, **가정혈압 주간 평균(`home_bp_weekly_avg`, 참고선 `135/85`)은 검진 혈압을 제외하고 해당 주 가정혈압 측정일이 최소 `5일 이상`(`BP_WEEKLY_MIN_DAYS = 5`)일 때만, 그 주 첫 측정일 값은 빼고(`first_day_excluded = true`) 나머지 날의 모든 측정값(같은 날 여러 번·다시 잰 값 포함)으로 산출**한다(5일 미만이면 그 주는 `points`에 넣지 않음). 기준은 챌린지 설계서 v0.3 8장(G9 표 5)을 따른다(2026-12-22, #275 후속).
   * **예측 분리 및 비노출 조건 (`REQ-DASH-003`, `REQ-PRED-012`, `SR-040`)**: `branch == "B"`이고 `PREDICTION_ENABLED == True`인 경우 가장 최근 예측 요약(`latest_prediction`)을 기준 LDL-C 검사일·모델 버전·고정 안내와 함께 표시하되 실측 LDL-C 추이 및 챌린지 달성률 그래프와는 분리한다. **`branch`가 `A` 또는 `C`로 전환되었거나, 최신 판정 상태가 처리 실패(`status == "FAILED"`)이거나, 건강정보 동의(`HEALTH_DATA`)가 철회된 경우에는 이전 예측 결과를 노출하지 않고 `latest_prediction: null`을 반환한다.**
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수 — 미성년 제한 계정 `RESTRICTED`는 `403 USER_RESTRICTED` 차단)
 * **Request Header**: `Authorization: Bearer {access_token}`

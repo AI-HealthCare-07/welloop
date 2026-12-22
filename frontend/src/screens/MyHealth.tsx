@@ -9,6 +9,8 @@ import { bmiOf, datedCheckups, dotDate, elapsedLabel, latestWaist, latestWeight,
 import { weeklyRates as w0 } from "../mocks/data";
 import { useApp } from "../state/AppState";
 import { hasHistoryBefore } from "../logic/notiStreak";
+import { BP_WEEK_MIN_DAYS, averageBp, dayReadings, weeklyHomeBp } from "../logic/bpStats";
+import type { BpReading } from "../types";
 
 // 내 건강(대시보드, 4.7). 실측·기록 기반이며 예측 확률·추이는 표시하지 않는다 (REQ-DASH-001~005).
 // 혈압·허리둘레·체중·LDL은 사용자가 남긴 기록과 넣은 검사 결과에서만 보여 주고, 없으면 "기록 없음"으로 둔다 (목업 값 미사용, REQ-DASH-005).
@@ -36,19 +38,19 @@ export default function MyHealth() {
   const weekOn = useReveal([weekly.length]);
   const keys = Array.from({ length: days }, (_, i) => addDays(t, i - (days - 1)));
   const checkups = datedCheckups(assessment);
+  // 같은 날 여러 번 잰 날은 그날 측정값들의 평균을 한 점으로 그리고, 점을 누르면 그날 값을 모두 보여 준다 (#275 후속)
   const bp = keys.map((k) => {
-    const v = logs.homeBp?.[k];
-    return { date: shortLabel(k), sbp: v?.sbp ?? null, dbp: v?.dbp ?? null };
+    const readings = dayReadings(logs, k);
+    const a = averageBp(readings);
+    return { date: shortLabel(k), sbp: a?.sbp ?? null, dbp: a?.dbp ?? null, readings };
   });
   // 검진 혈압은 위(수축기)만 있어도 보여 준다. 검진 API가 아래(이완기)를 아직 저장·응답하지 않는다 (#271 서버 모드 확인)
   const bpMarks = checkups
     .filter((c) => c.sbp != null && keys.includes(c.exam_date))
     .map((c) => ({ i: keys.indexOf(c.exam_date), sbp: c.sbp!, dbp: c.dbp ?? null }));
   const hasBp = bp.some((d) => d.sbp != null) || bpMarks.length > 0;
-  const weekBp = weekKeys().map((k) => logs.homeBp?.[k]).filter((v): v is NonNullable<typeof v> => !!v);
-  const weekAvg = weekBp.length >= 3 // 최소 관측 3일 (TBD-013 제안, 평균 방식 TBD-024)
-    ? `${Math.round(weekBp.reduce((s, v) => s + v.sbp, 0) / weekBp.length)}/${Math.round(weekBp.reduce((s, v) => s + v.dbp, 0) / weekBp.length)}`
-    : null;
+  // 이번 주 평균: 잰 날 5일 이상, 그 주 첫 측정일은 빼고 같은 날 여러 번 잰 값도 모두 (설계서 8장 G9, logic/bpStats.ts)
+  const wk = weeklyHomeBp(logs, weekKeys());
   const ck = assessment.checkup;
   const lastCkBp = [...checkups].reverse().find((c) => c.sbp != null) ?? (ck?.sbp != null ? ck : null);
 
@@ -129,7 +131,11 @@ export default function MyHealth() {
         ) : (
           <p className="sub" style={{ margin: 0 }}>기록 없음 · 기록 탭에서 가정혈압을 남기면 여기에 보여요.</p>
         )}
-        <p className="sub" style={{ margin: "6px 0 0" }}>이번 주 가정혈압 평균: {weekAvg ? `${weekAvg} mmHg (${weekBp.length}일)` : `기록 없음 (3일 이상 재면 보여요)`}</p>
+        <p className="sub" style={{ margin: "6px 0 0" }}>
+          이번 주 가정혈압 평균: {wk.avg
+            ? `${wk.avg.sbp}/${wk.avg.dbp} mmHg (첫날 빼고 ${wk.usedDays}일 · ${wk.count}번 잰 값)`
+            : `아직 없음 (이번 주 ${wk.measuredDays}일 잼 · ${BP_WEEK_MIN_DAYS}일 이상 재면 첫날을 빼고 평균을 보여 줘요)`}
+        </p>
         {/* 검진 혈압은 출처를 나눠 보여 주고 가정혈압 평균에는 넣지 않는다 (IN-064, REQ-LOG-002) */}
         {lastCkBp && (
           <p className="sub" style={{ margin: "4px 0 0" }}>
@@ -294,7 +300,7 @@ function SeriesChart({ data, unit, color, name }: { data: { label: string; v: nu
 // 기록 없는 날은 선을 끊는다 (임의로 이어 그리지 않음, REQ-DASH-005)
 // 기간이 바뀌면 선을 왼쪽부터 다시 그린다. 점(30일 이하)을 누르면 그날 값을 보여 준다.
 // marks: 검진에서 잰 혈압 (네모 점, 가정혈압 선과 잇지 않음)
-function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | null; dbp: number | null }[]; marks?: { i: number; sbp: number; dbp: number | null }[] }) {
+function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | null; dbp: number | null; readings?: BpReading[] }[]; marks?: { i: number; sbp: number; dbp: number | null }[] }) {
   // 세로축은 기본 60~170이고, 그보다 높거나 낮은 값이 있으면 넓힌다. 190/55·230 같은 안전 관련 값이 그래프 밖으로 나가지 않게.
   const W = 300, H = 110;
   const vals = [...data.flatMap((d) => [d.sbp, d.dbp]), ...marks.flatMap((m) => [m.sbp, m.dbp])].filter((v): v is number => v != null);
@@ -339,7 +345,7 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
         {segs("dbp").map((d, i) => <path key={`d${data.length}-${i}`} d={d} pathLength={1} className={`bp-line${on ? " on" : ""}`} fill="none" stroke="var(--sage)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
         {dots && data.map((d, i) => d.sbp == null ? null : (
           <g key={i} onClick={() => toggle(i)} style={{ cursor: "pointer" }}
-            role="button" tabIndex={0} aria-label={`${d.date} ${d.sbp}/${d.dbp ?? "-"} mmHg`} onKeyDown={onKey(i)}>
+            role="button" tabIndex={0} aria-label={`${d.date} ${(d.readings?.length ?? 0) > 1 ? `${d.readings!.length}번 잰 평균 ` : ""}${d.sbp}/${d.dbp ?? "-"} mmHg`} onKeyDown={onKey(i)}>
             {/* 누르는 범위: 점 사이 간격만큼 (최소 12), 50·60대 손가락에 맞게 */}
             {hit(i)}
             <circle cx={x(i)} cy={y(d.sbp)} r={pick === i ? 4 : 2.5} fill="var(--accent)" />
@@ -369,7 +375,9 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
         {picked && (picked.sbp != null || pickedMark) ? (
           <>
             <b>{picked.date}</b>
-            {picked.sbp != null && <> · 가정 {picked.sbp}/{picked.dbp} mmHg</>}
+            {picked.sbp != null && ((picked.readings?.length ?? 0) > 1
+              ? <> · 가정 평균 {picked.sbp}/{picked.dbp} mmHg ({picked.readings!.length}번: {picked.readings!.map((r) => `${r.sbp}/${r.dbp}`).join(", ")})</>
+              : <> · 가정 {picked.sbp}/{picked.dbp} mmHg</>)}
             {pickedMark && <> · 검진 {bpText(pickedMark.sbp, pickedMark.dbp)}</>}
           </>
         ) : dots || marks.length ? "점을 누르면 그날 값을 볼 수 있어요." : ""}
