@@ -60,7 +60,7 @@ function editProblem(r: Row, e: Edit): string | null {
     if (!(fs[i].decimal ? /^\d+(\.\d)?$/ : /^\d+$/).test(v) || !(Number(v) > 0)) return `${fs[i].label}은(는) 0보다 큰 숫자로 넣어 주세요.`;
   }
   if (r.kind === "BODY" && e.vals.every((v) => !v?.trim())) return "허리둘레나 체중 중 하나는 넣어 주세요.";
-  if (r.kind === "BP" && Number(e.vals[0]) <= Number(e.vals[1])) return "수축기(위)가 이완기(아래)보다 커야 해요.";
+  if (r.kind === "BP" && Number(e.vals[0]) <= Number(e.vals[1])) return "수축기압이 이완기압보다 커야 해요.";
   if (r.kind === "CHECKUP") return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return "잰 날을 넣어 주세요.";
   if (e.date > todayKey()) return "미래 날짜로는 고칠 수 없어요.";
@@ -254,12 +254,14 @@ export function RecordManager({ kinds, canAddNew }: { kinds: RecordKind[]; canAd
     // 가짜 데이터 모드: 기기 상태만 고친다. 날짜를 고치면 그 날짜로 옮기고(빈 날짜만), 시각은 사용자가 넣은 값만 쓴다
     if (mockDateTaken(r, edit.date)) return;
     if (r.kind === "BP") setLogs((l) => {
-      const homeBp = { ...(l.homeBp ?? {}) }; const bpTiming = { ...(l.bpTiming ?? {}) };
+      const homeBp = { ...(l.homeBp ?? {}) }; const bpTiming = { ...(l.bpTiming ?? {}) }; const homeBpAll = { ...(l.homeBpAll ?? {}) };
       const timing = bpTiming[r.date];
-      delete homeBp[r.date]; delete bpTiming[r.date];
+      delete homeBp[r.date]; delete bpTiming[r.date]; delete homeBpAll[r.date];
       homeBp[edit.date] = { sbp: Number(a), dbp: Number(b), at: edit.time };
+      // 가짜 데이터는 날짜마다 기록 하나라, 고치면 그날 측정 목록도 고친 값 하나로 둔다 (서버는 측정마다 따로 고침)
+      homeBpAll[edit.date] = [homeBp[edit.date]];
       if (timing) bpTiming[edit.date] = timing;
-      return { ...l, homeBp, bpTiming };
+      return { ...l, homeBp, homeBpAll, bpTiming };
     });
     else if (r.kind === "BODY") setLogs((l) => {
       const waistLog = { ...(l.waistLog ?? {}) }; const weightLog = { ...(l.weightLog ?? {}) };
@@ -288,9 +290,9 @@ export function RecordManager({ kinds, canAddNew }: { kinds: RecordKind[]; canAd
       return;
     }
     if (r.kind === "BP") setLogs((l) => {
-      const homeBp = { ...(l.homeBp ?? {}) }; const bpTiming = { ...(l.bpTiming ?? {}) };
-      delete homeBp[r.date]; delete bpTiming[r.date];
-      return { ...l, homeBp, bpTiming };
+      const homeBp = { ...(l.homeBp ?? {}) }; const bpTiming = { ...(l.bpTiming ?? {}) }; const homeBpAll = { ...(l.homeBpAll ?? {}) };
+      delete homeBp[r.date]; delete bpTiming[r.date]; delete homeBpAll[r.date];
+      return { ...l, homeBp, homeBpAll, bpTiming };
     });
     else if (r.kind === "BODY") setLogs((l) => {
       const waistLog = { ...(l.waistLog ?? {}) }; const weightLog = { ...(l.weightLog ?? {}) };

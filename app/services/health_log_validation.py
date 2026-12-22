@@ -155,7 +155,7 @@ def validate_bp_values(sbp: int, dbp: int) -> ValidationOutcome:
         return out
     if sbp <= dbp:
         out.rejected.extend(["pressure_systolic", "pressure_diastolic"])
-        out.messages.append("수축기(위)가 이완기(아래)보다 커야 해요. 칸이 바뀌었을 수 있어요.")
+        out.messages.append("수축기압이 이완기압보다 커야 해요. 칸이 바뀌었을 수 있어요.")
         return out
     if sbp - dbp < LOW_PULSE_PRESSURE:
         out.warnings.append("LOW_PULSE_PRESSURE")

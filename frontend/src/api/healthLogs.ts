@@ -63,14 +63,18 @@ export function measuredAt(day: string, timing: BpTiming): string {
 export const holdFromDto = (h: BpHoldDto | null): BpHold | null =>
   h?.held && h.reason ? { reason: h.reason, since: h.since ? toKey(new Date(h.since)) : toKey(new Date()) } : null;
 
-/** 서버 기록 → 화면 logs 조각(homeBp·bpTiming·waistLog·weightLog). 같은 날 여러 번이면 마지막 측정. */
-export function logsFromServer(bp: BpLog[], health: HealthLog[]): Pick<PracticeLogs, "homeBp" | "bpTiming" | "waistLog" | "weightLog"> {
+/** 서버 기록 → 화면 logs 조각(homeBp·homeBpAll·bpTiming·waistLog·weightLog).
+ *  homeBp는 같은 날 마지막 측정(안전·알림용), homeBpAll은 같은 날 측정 전부(그래프·주간 평균용, #275 후속). */
+export function logsFromServer(bp: BpLog[], health: HealthLog[]): Pick<PracticeLogs, "homeBp" | "homeBpAll" | "bpTiming" | "waistLog" | "weightLog"> {
   const homeBp: NonNullable<PracticeLogs["homeBp"]> = {};
+  const homeBpAll: NonNullable<PracticeLogs["homeBpAll"]> = {};
   const bpTiming: NonNullable<PracticeLogs["bpTiming"]> = {};
   for (const r of [...bp].sort((x, y) => x.measured_at.localeCompare(y.measured_at))) {
     const at = new Date(r.measured_at);
     const k = toKey(at);
-    homeBp[k] = { sbp: r.pressure_systolic, dbp: r.pressure_diastolic, at: r.measure_timing === "JUST_NOW" ? at.toTimeString().slice(0, 5) : "" };
+    const reading = { sbp: r.pressure_systolic, dbp: r.pressure_diastolic, at: r.measure_timing === "JUST_NOW" ? at.toTimeString().slice(0, 5) : "", remeasure: r.is_remeasure };
+    homeBp[k] = reading;
+    (homeBpAll[k] ??= []).push(reading);
     bpTiming[k] = TIMING_FROM_DTO[r.measure_timing];
   }
   const waistLog: Record<string, number> = {};
@@ -79,5 +83,5 @@ export function logsFromServer(bp: BpLog[], health: HealthLog[]): Pick<PracticeL
     if (h.waist_size != null) waistLog[h.log_date] = h.waist_size;
     if (h.weight != null) weightLog[h.log_date] = h.weight;
   }
-  return { homeBp, bpTiming, waistLog, weightLog };
+  return { homeBp, homeBpAll, bpTiming, waistLog, weightLog };
 }
