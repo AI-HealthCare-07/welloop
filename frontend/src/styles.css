@@ -388,6 +388,12 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .post-actions button.on { color: var(--accent); border-color: var(--accent); background: var(--top-bg); font-weight: 700; }
 .post-actions .post-more { margin-left: auto; }
 .post-menu { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 6px; }
+.post-menu .link, .comment .link { min-height: 44px; padding: 0 10px; } /* 글자만 한 버튼은 휴대폰에서 빗눌린다 (2026-12-22 QA) */
+/* 앱 안 확인창 (components/confirmDialog.tsx). 글 보기 창(.sheet-bg 10) 위 */
+.confirm-bg { z-index: 20; }
+.confirm-box { width: 100%; max-width: 320px; background: var(--phone); border-radius: 16px; padding: 18px 16px 16px; box-shadow: 0 8px 28px rgba(58, 42, 34, .25); }
+.confirm-box p { margin: 0 0 14px; white-space: pre-line; line-height: 1.5; }
+.confirm-box button { width: 100%; min-height: 44px; }
 /* 댓글: 아래쪽 '오늘의 반성' 칸처럼 왼쪽 이름표 + 내용 */
 .comments { display: grid; grid-template-columns: 5em 1fr; margin-top: 10px; border: 1px solid var(--ink-faint); border-radius: 8px; overflow: hidden; }
 .comments > .diary-label { grid-row: 1 / span 99; }

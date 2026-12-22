@@ -6,6 +6,7 @@ import MainLayout from "./screens/MainLayout";
 import Today from "./screens/Today";
 import Challenges from "./screens/Challenges";
 import ChallengePicker from "./screens/ChallengePicker";
+import { ConfirmHost } from "./components/confirmDialog";
 import ExerciseGame from "./screens/ExerciseGame";
 import DietCheck from "./screens/DietCheck";
 import Smoking, { SmokingHelp } from "./screens/Smoking";
@@ -88,7 +89,8 @@ function RecordHistoryRoute() {
 }
 
 export default function App() {
-  return (
+  return (<>
+    <ConfirmHost />
     <Routes>
       <Route path="/" element={<RedirectIfSignedIn><Welcome /></RedirectIfSignedIn>} />
       <Route path="/login" element={<RedirectIfSignedIn><Login /></RedirectIfSignedIn>} />
@@ -122,5 +124,5 @@ export default function App() {
       <Route path="/demo" element={<DemoMode />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-  );
+  </>);
 }

@@ -188,6 +188,26 @@ class TestBloodPressureApis(TestCase):
             assert rejected.json()["safety_alert"]["alert_type"] == "EMERGENCY_119"
         assert (await get_bp_hold(user.id))["reason"] == "EMERGENCY"
 
+    async def test_emergency_symptom_holds_without_saving_a_log(self):
+        url = "/api/v1/safety/emergency-symptom"
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
+            h = await signup_login(client, "bp_symptom@example.com")
+            user = await User.get(email="bp_symptom@example.com")
+            r = await client.post(url, json={"source": "EXERCISE_LOG"}, headers=h)
+            assert r.status_code == status.HTTP_200_OK, r.text
+            assert r.json()["reason"] == "EMERGENCY" and r.json()["hold_physical_challenges"] is True
+            # 두 번 알려도 제한은 하나, 정상 혈압으로는 풀리지 않는다
+            await client.post(url, json={"source": "BP_LOG"}, headers=h)
+            assert await SafetyAlert.filter(user_id=user.id).count() == 1
+            normal = await client.post(URL, json=bp(120, 80, is_remeasure=True), headers=h)
+            assert normal.json()["safety_hold"]["reason"] == "EMERGENCY"
+            ok = await client.post("/api/v1/safety/hold/resume-confirm", json={"confirmed": True}, headers=h)
+            assert ok.json()["held"] is False
+
+            nc = await signup_login(client, "bp_symptom_nc@example.com", consent=False)
+            denied = await client.post(url, json={"source": "BP_LOG"}, headers=nc)
+            assert denied.status_code == status.HTTP_403_FORBIDDEN
+
     async def test_consent_and_ownership(self):
         async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
             nc = await signup_login(client, "bp_nc@example.com", consent=False)

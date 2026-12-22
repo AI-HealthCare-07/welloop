@@ -159,6 +159,12 @@ export default function ExerciseGame() {
     });
   };
 
+  /** 응급 의심 증상: 119 안내로 보내고 운동 챌린지를 바로 멈춘다 (설계서 v0.3 4.3). 가짜 데이터 모드는 응급 화면이 제한을 건다 */
+  const toEmergency = () => {
+    if (live) void sv.reportEmergency("EXERCISE_LOG");
+    nav("/emergency");
+  };
+
   if (!c || !c.game || !(code! in howMemo)) return <p>챌린지를 찾을 수 없어요.</p>;
   const mc = code as MotionCode;
   if (view?.locked) {
@@ -287,7 +293,7 @@ export default function ExerciseGame() {
           <div className="choices">
             <button className="choice" onClick={() => setPhase("done")}>괜찮아요</button>
             <button className="choice" onClick={() => setPhase("rest")}>조금 불편해요</button>
-            <button className="choice danger" onClick={() => nav("/emergency")}>가슴 통증·숨이 참·어지러움·한쪽 팔다리 힘 빠짐</button>
+            <button className="choice danger" onClick={toEmergency}>가슴 통증·숨이 참·어지러움·한쪽 팔다리 힘 빠짐</button>
           </div>
         </div>
       )}
@@ -301,7 +307,7 @@ export default function ExerciseGame() {
           </p>
           {unsavedNotice}
           <div className="notice"><span>ⓘ</span><span>쉬어도 불편함이 계속되거나 운동할 때마다 반복되면 다음 운동 전에 의료진과 상의해 주세요.</span></div>
-          <button className="ghost danger" style={{ width: "100%", marginBottom: 8 }} onClick={() => nav("/emergency")}>가슴 통증·숨이 참·어지러움이 생겼어요</button>
+          <button className="ghost danger" style={{ width: "100%", marginBottom: 8 }} onClick={toEmergency}>가슴 통증·숨이 참·어지러움이 생겼어요</button>
           <button className="primary" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
         </div>
       )}

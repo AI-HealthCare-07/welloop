@@ -252,7 +252,9 @@ function HomeBpCard() {
 
   // 응급 의심 증상에 "있어요"라고 답하면 관련 챌린지·독려를 멈춘다 (SR-035). 저장 여부와 관계없고, 답을 바꿔도 풀지 않는다.
   useEffect(() => {
-    if (symptomYes && logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
+    if (!symptomYes) return;
+    if (live) { void sv.reportEmergency("BP_LOG"); return; } // 저장하지 않아도 서버에 제한을 남긴다
+    if (logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
   }, [symptomYes]); // eslint-disable-line react-hooks/exhaustive-deps
   // 수치로 거는 제한: 극심한 값은 응급 제한, 매우 높은 혈압·저혈압은 일시 제한. 저장과 관계없이 값을 넣는 즉시 건다 (SR-035 "최초 측정부터", #158 리뷰 1).
   // 이 카드가 건 제한은 기억해 두고, 저장 전에 값이 바뀌어 더 이상 그 구간이 아니면 걸기 전 상태(base)로 되돌린다.

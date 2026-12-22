@@ -450,6 +450,24 @@ async def confirm_resume_with_clinician(user_id: int) -> dict[str, Any]:
     return {"cleared_count": len(targets), **(await get_bp_hold(user_id))}
 
 
+async def record_emergency_symptom(user_id: int, source: AlertSource) -> dict[str, Any]:
+    """기록을 저장하지 않아도 사용자가 고른 응급 의심 증상으로 응급 제한을 남긴다 (SR-035, 설계서 v0.3 4.3).
+
+    이미 응급 제한 중이면 새로 쌓지 않는다. 증상 내용은 저장하지 않는다.
+    """
+    hold = await get_bp_hold(user_id)
+    if hold["reason"] == "EMERGENCY":
+        return hold
+    await SafetyAlertRepository().create(
+        user_id=user_id,
+        alert_type=AlertType.EMERGENCY_119,
+        reason_code=REASON_EMERGENCY,
+        source=source,
+        restricts_challenge=True,
+    )
+    return await get_bp_hold(user_id)
+
+
 async def record_emergency_from_rejected_input(user_id: int) -> SafetyAlert:
     """입력 거부·오타 확인으로 저장하지 못해도 응급 안내·제한은 남긴다 (NFR-103)."""
     return await SafetyAlertRepository().create(
@@ -476,4 +494,5 @@ __all__ = [
     "is_emergency",
     "relevant_symptoms",
     "record_emergency_from_rejected_input",
+    "record_emergency_symptom",
 ]

@@ -9,6 +9,7 @@ import { useChallengeViews, useMarbles } from "../state/views";
 import { BackBar, BoardTitle, boardName, useBoardProgress } from "./Challenges";
 import { weeklyRatesFromDashboard } from "../api/engagement";
 import { ApiNotice, useAsync } from "../components/apiNotice";
+import { EmergencyUnsentNotice } from "../components/syncStatusNotice";
 
 // 생활통지표 (설계서 v0.3 5.8, 6.6). 내 기록만 보여주고 다른 사람과 비교하지 않는다 (REQ-GAME-003).
 export function ReportCard() {
@@ -173,9 +174,10 @@ export function ChallengeGuide() {
 // 운동 중·혈압 기록 중 어느 쪽에서 와도 맞는 문구를 쓴다. 들어오면 몸을 움직이는 챌린지·독려를 멈춘다(재개는 의료진 확인 표시 후).
 export function Emergency() {
   const nav = useNavigate();
-  const { logs, setLogs } = useApp();
+  const { logs, setLogs, live } = useApp();
+  // 서버 모드에서는 화면을 열기만 해서는 제한하지 않는다. 증상을 고른 곳(운동·혈압)이 sv.reportEmergency로 건다
   useEffect(() => {
-    if (logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
+    if (!live && logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
@@ -200,6 +202,7 @@ export function Emergency() {
         <span>⏸</span>
         <span>몸을 움직이는 챌린지와 실천 독려는 잠시 멈춰요. 의료진이 활동을 다시 해도 된다고 안내하면 기록 탭이나 챌린지 고르기에서 다시 시작할 수 있어요.</span>
       </div>
+      <EmergencyUnsentNotice />
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/today")}>홈으로 돌아가기</button>
     </>
   );
