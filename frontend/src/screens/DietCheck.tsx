@@ -11,6 +11,7 @@ import { FoodPhotoCard, FoodPhotoNoticeMore, itemLabels, mealLabel } from "./foo
 import { useActiveItem } from "../state/views";
 import { closeChecklist, getChecklist, putChecklistItems } from "../api/challenges";
 import type { Checklist } from "../api/types";
+import { errorText } from "../api/client";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import flagImg from "../assets/retro/d_flag.png";
 import { BackBar, BackToClass, BoardTitle, ChallengeStatus } from "./Challenges";
@@ -68,11 +69,11 @@ export default function DietCheck() {
     }
     setLogs((l) => ({ ...l, diet: { ...l.diet, [t]: { ...day, items: { ...day.items, [code]: day.items[code] === v ? null : v } } } }));
   };
-  // 사진 체크 제안 반영: 켜기만 한다(이미 켠 항목을 끄지 않는다). DIT-05는 오늘 먹었어요로
-  const applySuggested = (codes: string[]) => {
-    if (codes.length === 0 || day.done) return;
+  // 사진 체크 제안 반영(켜기만 한다. 이미 켠 항목을 끄지 않는다). DIT-05는 오늘 먹었어요로
+  const applySuggested = async (codes: string[]) => {
     if (live) {
-      putKept([...new Set([...keptCodes, ...codes])]);
+      if (!uc) return;
+      setCk(await putChecklistItems(uc.user_challenge_id, t, [...new Set([...keptCodes, ...codes])]));
       setNotKept((n) => ({ ...n, ...Object.fromEntries(codes.map((c) => [c, false])) }));
       return;
     }
@@ -83,16 +84,36 @@ export default function DietCheck() {
       fish: codes.includes(FISH) ? { ...l.fish, [t]: Math.max(1, l.fish[t] ?? 0) } : l.fish,
     }));
   };
-  const onPhotoConfirm = (foods: string[], codes: string[], meal: MealEntry["meal"]) => {
+  /** 사진에서 확인한 음식을 식사 기록 → 확인 항목 순서로 저장한다. 식사 기록을 못 남기면 오류 문구를 돌려줘 사진 칸이 찾은 음식을 그대로 둔다 */
+  const onPhotoConfirm = async (foods: string[], codes: string[], meal: MealEntry["meal"]): Promise<string | null> => {
     const list = foods.slice(0, 30);
+    const at = nowLocal();
+    const saved = () => setPhotoSaved(`${mealLabels[meal]} 기록으로 남겼어요: ${list.join(", ")}.`);
     setPhotoSaved(null);
-    if (list.length > 0) meals.record(meal, nowLocal(), list, "PHOTO_CONFIRMED", () => setPhotoSaved(`${mealLabels[meal]} 기록으로 남겼어요: ${list.join(", ")}.`));
-    applySuggested(codes);
-    const labels = codes.map((c) => itemLabels[c]).filter(Boolean);
-    setPhotoNote(
-      (labels.length ? `확인 항목 ${labels.length}개를 체크해 뒀어요(${labels.join(", ")}). ` : "") +
-      `${mealLabel(meal)} 기록은 아래 식단 기록에서 확인할 수 있어요. 사진은 지웠어요.`,
-    );
+    setPhotoNote(null);
+    meals.req.setError(null);
+    let failed: string | null = null;
+    // req.run 안에서 저장해 그동안 확인 항목 버튼을 막는다 (저장 중에 누른 체크를 덮어쓰지 않게)
+    await req.run(async () => {
+      if (live) {
+        try { await meals.create(meal, at, list, "PHOTO_CONFIRMED"); } catch (e) { failed = errorText(e); return; }
+        saved();
+        void meals.req.run(meals.reload);
+      } else {
+        meals.record(meal, at, list, "PHOTO_CONFIRMED", saved);
+      }
+      const where = `${mealLabel(meal)} 기록은 아래 식단 기록에서 확인할 수 있어요. 사진은 지웠어요.`;
+      if (codes.length === 0) { setPhotoNote(where); return; }
+      try {
+        await applySuggested(codes);
+        const labels = codes.map((c) => itemLabels[c]).filter(Boolean);
+        setPhotoNote(`확인 항목 ${labels.length}개를 체크해 뒀어요(${labels.join(", ")}). ${where}`);
+      } catch (e) {
+        setPhotoNote(`확인 항목은 체크하지 못했어요. 아래에서 직접 체크해 주세요. ${where}`);
+        throw e;
+      }
+    });
+    return failed;
   };
 
   const kept = live ? keptCodes.filter((c) => c !== FISH).length : Object.values(day.items).filter((v) => v === true).length;
@@ -134,7 +155,7 @@ export default function DietCheck() {
             <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={() => (live ? req.run(() => sv.setConsent("IMAGE_PROCESSING", true)) : update("consent_image_processing", true))}>사진 처리에 동의하기</button>
           </>
         ) : (
-        <FoodPhotoCard live={live} disabled={req.busy} onConfirm={onPhotoConfirm} />
+        <FoodPhotoCard live={live} disabled={req.busy} canCheck={!day.done} onConfirm={onPhotoConfirm} />
         )}
         {photoNote && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>{photoNote}</span></div>}
       </div>

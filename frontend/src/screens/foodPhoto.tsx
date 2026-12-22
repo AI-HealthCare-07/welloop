@@ -63,13 +63,16 @@ const mealNow = (): Meal => {
   return h >= 5 && h < 10 ? "BREAKFAST" : h >= 10 && h < 15 ? "LUNCH" : h >= 17 && h < 21 ? "DINNER" : "SNACK";
 };
 
-export function FoodPhotoCard({ live, disabled, onConfirm }: {
+export function FoodPhotoCard({ live, disabled, canCheck, onConfirm }: {
   live: boolean;
   disabled?: boolean;
-  /** 확인한 음식 이름, 사용자가 켜 둔 체크 제안, 고른 끼니. 받는 쪽이 식사 기록까지 바로 남긴다 */
-  onConfirm: (foods: string[], codes: string[], meal: Meal) => void;
+  /** 오늘 확인을 이미 마쳤으면 false: 고칠 수 없으니 체크 제안을 보여 주지 않는다 */
+  canCheck: boolean;
+  /** 확인한 음식 이름, 사용자가 켜 둔 체크 제안, 고른 끼니. 받는 쪽이 식사 기록까지 바로 남기고, 못 남겼으면 오류 문구를 돌려준다 */
+  onConfirm: (foods: string[], codes: string[], meal: Meal) => Promise<string | null>;
 }) {
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<PhotoRecognizeResponse | null>(null);
@@ -129,12 +132,16 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
     setExtra("");
   };
   // 사용자가 음식을 빼면 그 음식만 보고 고른 제안은 근거가 사라지므로 목록에서 숨긴다. 다른 후보로 바꾼 음식은 바꾼 이름으로 보여 준다
-  const basis = (result?.suggestion_basis ?? [])
+  const basis = (canCheck ? result?.suggestion_basis ?? [] : [])
     .map((b) => ({ code: b.item_code, foods: foods.filter((f) => f.orig && b.food_names.includes(f.orig)).map((f) => f.food_name) }))
     .filter((b) => b.foods.length > 0 && itemLabels[b.code]);
-  const confirm = () => {
-    onConfirm(names, basis.filter((b) => picked[b.code]).map((b) => b.code), meal);
-    reset();
+  const confirm = async () => {
+    setSaving(true);
+    setError(null);
+    const failed = await onConfirm(names, basis.filter((b) => picked[b.code]).map((b) => b.code), meal);
+    setSaving(false);
+    if (failed) setError(failed); // 찾은 음식은 그대로 두고 다시 누를 수 있게
+    else reset();
   };
   const unsure = foods.filter((f) => f.confidence === "low");
 
@@ -198,10 +205,11 @@ export function FoodPhotoCard({ live, disabled, onConfirm }: {
           ))}
         </div>
         <div className="grid2" style={{ marginTop: 10 }}>
-          <button className="ghost" onClick={reset}>취소</button>
-          <button className="primary" disabled={foods.length === 0} onClick={confirm}>{mealLabel(meal)}으로 기록하기</button>
+          <button className="ghost" disabled={saving} onClick={() => { setError(null); reset(); }}>취소</button>
+          <button className="primary" disabled={foods.length === 0 || saving || disabled} onClick={() => void confirm()}>{saving ? "기록하고 있어요…" : `${mealLabel(meal)}으로 기록하기`}</button>
         </div>
-        <p className="photo-note" style={{ margin: "6px 0 0" }}>누르면 식사 기록과 고른 체크가 함께 저장돼요. 먹은 때는 지금으로 남고, 아래 기록에서 지울 수 있어요.</p>
+        {error && <div className="notice warn" style={{ marginTop: 8 }} role="alert"><span>!</span><span>기록하지 못했어요. {error}</span></div>}
+        <p className="photo-note" style={{ margin: "6px 0 0" }}>{canCheck ? "누르면 식사 기록과 고른 체크가 함께 저장돼요." : "누르면 식사 기록만 저장돼요. 오늘 확인 항목은 이미 마쳤어요."} 먹은 때는 지금으로 남고, 아래 기록에서 지울 수 있어요.</p>
       </div>
     );
   }
