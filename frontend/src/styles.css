@@ -180,6 +180,11 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 .badge { position: absolute; top: -5px; right: -5px; min-width: 1.5em; height: 1.5em; border-radius: 999px; background: var(--accent); color: #fff; font-size: var(--fs-2xs); display: grid; place-items: center; padding: 0 4px; }
 .upload { display: block; cursor: pointer; text-align: left; }
 .hero { text-align: center; padding: 18px 0 10px; }
+/* 첫 화면(/) 서비스 소개 문구: 제목은 크게, 핵심 낱말은 로즈색·형광펜 밑줄로 */
+.welcome-title { margin: 0 0 10px; font-size: calc(28px * var(--ui-scale)); font-weight: 800; line-height: 1.3; letter-spacing: -.01em; color: var(--ink); }
+.welcome-title span { color: var(--accent); }
+.welcome-sub { margin: 0; font-size: var(--fs-base); color: var(--ink); }
+.welcome-sub b { font-weight: 800; background: linear-gradient(transparent 58%, var(--accent-soft) 58%); padding: 0 2px; }
 .social { border: 0; border-radius: 12px; padding: 13px; font-weight: 700; }
 .social.kakao { background: #fee500; color: #191600; }
 .social.naver { background: #03c75a; color: #fff; }

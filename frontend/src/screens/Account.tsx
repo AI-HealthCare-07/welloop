@@ -37,8 +37,9 @@ export function Welcome() {
       <TopBar />
       <div className="content">
         <div className="hero">
-          <h1>갱년기 건강, 오늘부터 조금씩</h1>
-          <p className="sub" style={{ margin: 0 }}>LDL 콜레스테롤 관리를 위한 생활습관 챌린지</p>
+          {/* 서비스를 한 줄로 설명하는 문구라 첫 화면에서 가장 크게 (2026-12-22) */}
+          <h1 className="welcome-title"><span>갱년기 건강</span>,<br />오늘부터 조금씩</h1>
+          <p className="welcome-sub"><b>LDL 콜레스테롤</b> 관리를 위한 <b>생활습관 챌린지</b></p>
         </div>
         {flash && <div className="notice" role="status"><span>✓</span><span>{flash}</span></div>}
         <LoginIntro onSignup={() => nav("/signup")} onLogin={() => nav("/login")} />
