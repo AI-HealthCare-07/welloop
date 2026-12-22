@@ -124,8 +124,7 @@ export default function MyHealth() {
           <>
             <BpChart data={bp} marks={bpMarks} />
             <div className="sub" style={{ margin: "6px 0 0" }}>
-              <span style={{ color: "var(--accent)" }}>●</span> 수축기압 <span style={{ color: "var(--sage)" }}>●</span> 이완기압
-              {bpMarks.length > 0 && <> · <span style={{ color: "var(--muted)" }}>□</span> 검진에서 잰 값</>}
+              ● 가정에서 잰 값 · □ 검진에서 잰 값
             </div>
           </>
         ) : (
@@ -309,7 +308,8 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
   const [pick, setPick] = useState<number | null>(null);
   const on = useReveal([data.length]);
   useEffect(() => setPick(null), [data.length]);
-  const x = (i: number) => 16 + (i * (W - 32)) / Math.max(1, data.length - 1);
+  const R = 54; // 오른쪽 여백: 선 끝에 "수축기압"·"이완기압" 이름을 바로 붙인다 (범례 색 맞추기 대신)
+  const x = (i: number) => 16 + (i * (W - 16 - R)) / Math.max(1, data.length - 1);
   const y = (v: number) => H - 14 - ((v - min) / (max - min)) * (H - 28);
   const dots = data.length <= 30;
   const segs = (key: "sbp" | "dbp") => {
@@ -323,10 +323,19 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
     if (cur) out.push(cur);
     return out;
   };
+  // 선 이름 위치: 각 선의 마지막 값 높이 (가정혈압이 없으면 마지막 검진 값). 두 이름이 겹치지 않게 12 이상 띄운다
+  const lastOf = (key: "sbp" | "dbp") => {
+    for (let i = data.length - 1; i >= 0; i--) { const v = data[i][key]; if (v != null) return v; }
+    const m = [...marks].sort((a, b) => b.i - a.i).find((mk) => mk[key] != null);
+    return m ? m[key] : null;
+  };
+  const ls = lastOf("sbp"), ld = lastOf("dbp");
+  let lsY = ls != null ? y(ls) : null, ldY = ld != null ? y(ld) : null;
+  if (lsY != null && ldY != null && ldY - lsY < 12) { const mid = (lsY + ldY) / 2; lsY = mid - 6; ldY = mid + 6; }
   const picked = pick != null ? data[pick] : null;
   const pickedMark = pick != null ? marks.find((m) => m.i === pick) : undefined;
   const hit = (i: number) => (
-    <rect x={x(i) - Math.max(6, (W - 32) / Math.max(1, data.length - 1) / 2)} y="0" width={Math.max(12, (W - 32) / Math.max(1, data.length - 1))} height={H - 14} fill="transparent" />
+    <rect x={x(i) - Math.max(6, (W - 16 - R) / Math.max(1, data.length - 1) / 2)} y="0" width={Math.max(12, (W - 16 - R) / Math.max(1, data.length - 1))} height={H - 14} fill="transparent" />
   );
   const toggle = (i: number) => setPick(pick === i ? null : i);
   const onKey = (i: number) => (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(i); } };
@@ -335,7 +344,7 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`최근 ${data.length}일 혈압`}>
         {grid.map((g) => (
           <g key={g}>
-            <line x1="16" x2={W - 8} y1={y(g)} y2={y(g)} stroke="var(--line)" />
+            <line x1="16" x2={W - R + 4} y1={y(g)} y2={y(g)} stroke="var(--line)" />
             <text x="0" y={y(g) + 3.5} fontSize="10" fill="var(--muted)">{g}</text>
           </g>
         ))}
@@ -366,6 +375,8 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
             {m.dbp != null && <rect x={x(m.i) - 4} y={y(m.dbp) - 4} width="8" height="8" fill="var(--card)" stroke="var(--sage)" strokeWidth="2" />}
           </g>
         ))}
+        {lsY != null && <text x={W - R + 8} y={lsY + 3.5} fontSize="10" fontWeight="600" fill="var(--accent)" aria-hidden="true">수축기압</text>}
+        {ldY != null && <text x={W - R + 8} y={ldY + 3.5} fontSize="10" fontWeight="600" fill="var(--sage)" aria-hidden="true">이완기압</text>}
         {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
           <text key={i} x={x(i)} y={H - 1} fontSize="10" fill="var(--muted)" textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}>{data[i].date}</text>
         ))}
