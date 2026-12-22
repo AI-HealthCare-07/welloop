@@ -59,33 +59,14 @@ export const dietItems = [
   { code: "DIT-06", label: "국물은 먹지 않거나 반만", rule: "국·찌개 국물 반 이하" },
 ];
 
-/** 예시 주간 달성률. 라벨은 이번 주 월요일까지 5주 (마지막이 이번 주). 미기록은 0%가 아니다 (REQ-DASH-005) */
-const sampleRates = [55, null, 72, 100, 80];
-export function weeklyRates(base = todayKey()): { week: string; rate: number | null }[] {
+/** 예시 주간 달성률. 라벨은 이번 주 월요일까지 5주 (마지막이 이번 주). 미기록은 0%가 아니다 (REQ-DASH-005)
+ *  지난 4주는 예시값, 이번 주는 오늘 화면과 같은 실제 계산값(0~1, overallWeekRate)을 받는다 */
+const sampleRates = [55, null, 72, 100];
+export function weeklyRates(thisWeek: number | null, base = todayKey()): { week: string; rate: number | null }[] {
   const monday = weekKeys(base)[0];
-  return sampleRates.map((rate, i) => ({ week: shortLabel(addDays(monday, (i - (sampleRates.length - 1)) * 7)), rate }));
+  const rates = [...sampleRates, thisWeek == null ? null : Math.round(thisWeek * 100)];
+  return rates.map((rate, i) => ({ week: shortLabel(addDays(monday, (i - (rates.length - 1)) * 7)), rate }));
 }
-
-export const bpSeries: { date: string; sbp: number | null; dbp: number | null }[] = [
-  { date: "11/21", sbp: null, dbp: null },
-  { date: "11/23", sbp: 126, dbp: 80 },
-  { date: "11/24", sbp: 128, dbp: 81 },
-  { date: "11/27", sbp: 124, dbp: 79 },
-  { date: "11/28", sbp: 126, dbp: 80 },
-  { date: "11/30", sbp: null, dbp: null },
-  { date: "12/1", sbp: 131, dbp: 82 },
-  { date: "12/2", sbp: 129, dbp: 80 },
-  { date: "12/3", sbp: 130, dbp: 81 },
-];
-
-export const records = {
-  bp: { sbp: 130, dbp: 81 },
-  waist_cm: 84,
-  waist_delta: -1,
-  mrs_total: 14, // MRS 11문항 × 0~4점 = 최대 44
-  ldl: { value: 142, exam_date: "2026-06-12" },
-  sleep: { slept: "23:10", woke: "06:40" },
-};
 
 // 알림 유형 (요구사항 4.9 표). ACHIEVEMENT·COMMUNITY는 유형 자리만 잡아 두고 아직 만들지 않는다.
 export type NotiKind = "CHALLENGE" | "RECORD" | "CHECKUP" | "WEEKLY" | "ACHIEVEMENT" | "COMMUNITY";
