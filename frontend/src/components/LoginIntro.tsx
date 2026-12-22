@@ -124,8 +124,6 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
         <Chip x={240} y={259} w={100} step={4}>📔 커뮤니티</Chip>
         </g>
       </svg>
-      {/* 로그인 전 첫 화면이라 실제 내 값으로 읽히지 않게 (#264 구슬 왕의 (예시)와 같은 이유). 휴대폰 안 6px 글자 대신 그림 밖에 읽히는 크기로 */}
-      <p className="intro-note">그림 속 화면과 숫자는 예시예요</p>
 
       <button className="primary intro-cta" onClick={onSignup}>지금 무료로 건강관리 시작하기</button>
       {/* 가입한 사람이 로그인 화면(/login)으로 가는 길 */}
