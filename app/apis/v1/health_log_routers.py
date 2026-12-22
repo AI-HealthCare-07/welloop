@@ -17,6 +17,7 @@ from app.dtos.health_log import (
     BloodPressureLogSavedResponse,
     BloodPressureLogUpdateRequest,
     BpHoldResponse,
+    EmergencySymptomRequest,
     HealthLogCreateRequest,
     HealthLogListResponse,
     HealthLogResponse,
@@ -28,11 +29,12 @@ from app.dtos.health_log import (
     SleepLogResponse,
     SleepLogSaveRequest,
 )
-from app.models.health_logs import AlertType
+from app.models.health_logs import AlertSource, AlertType
 from app.models.users import User
-from app.services.bp_safety import confirm_resume_with_clinician, get_bp_hold
+from app.services.bp_safety import confirm_resume_with_clinician, get_bp_hold, record_emergency_symptom
 from app.services.bp_safety_guides import get_guide
 from app.services.health_log import BloodPressureLogService, HealthLogService, hold_response
+from app.services.health_log_consent import ensure_health_data_consent
 from app.services.sleep_log import SleepLogService
 
 health_log_router = APIRouter(tags=["health_log"])
@@ -147,6 +149,14 @@ async def delete_blood_pressure_log(
 async def get_safety_hold(user: UserDep) -> Response:
     """현재 혈압 안전 제한 상태. 다음 날이 되어도 저절로 풀리지 않는다."""
     hold = await get_bp_hold(user.id)
+    return Response(hold_response(hold).model_dump(mode="json"), status_code=status.HTTP_200_OK)
+
+
+@health_log_router.post("/safety/emergency-symptom", response_model=BpHoldResponse, status_code=status.HTTP_200_OK)
+async def report_emergency_symptom(data: EmergencySymptomRequest, user: UserDep) -> Response:
+    """응급 의심 증상을 고른 즉시 응급 제한을 건다. 운동·혈압 기록의 저장 여부와 관계없다 (SR-035)."""
+    await ensure_health_data_consent(user)
+    hold = await record_emergency_symptom(user.id, AlertSource(data.source))
     return Response(hold_response(hold).model_dump(mode="json"), status_code=status.HTTP_200_OK)
 
 

@@ -88,6 +88,8 @@ export interface ServerActions {
   /** 수면·기상 시간 저장 (28-5). 응답 줄로 기록 탭 수면 카드를 바로 바꾼다 */
   saveSleep: (body: SleepLogRequest) => Promise<void>;
   resumeHold: () => Promise<void>;
+  /** 응급 의심 증상을 고른 즉시: 화면 제한을 먼저 걸고 서버에 남긴다 (SR-035) */
+  reportEmergency: (source: "BP_LOG" | "EXERCISE_LOG") => Promise<void>;
   commitChallenges: (codes: Code[]) => Promise<void>;
   startSmoking: (quitIntent: boolean, startedOn: string) => Promise<void>;
   logActivity: (body: ActivityLogRequest) => Promise<ActivityLogResponse>;
@@ -502,6 +504,22 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const r = await logApi.saveSleepLog(body);
       if (!alive()) return;
       setS((cur) => ({ ...cur, logs: { ...cur.logs, sleepLog: { ...(cur.logs.sleepLog ?? {}), [r.log_date]: logApi.sleepEntryFromDto(r) } } }));
+    },
+    reportEmergency: async (source) => {
+      const alive = sameSession();
+      applyRejectedEmergency({ alert_type: "EMERGENCY_119" }, alive); // 응답을 기다리지 않고 바로 잠근다
+      // 연결이 잠깐 끊겨도 제한이 빠지지 않게 몇 번 더 보낸다 (서버는 이미 제한 중이면 새로 쌓지 않는다)
+      for (const wait of [0, 3000, 10000]) {
+        if (wait) await new Promise((r) => setTimeout(r, wait));
+        if (!alive()) return;
+        try {
+          applyServerHold(await logApi.reportEmergencySymptom(source), alive);
+          if (alive()) await hydrate().catch(() => undefined);
+          return;
+        } catch (e) {
+          if (e instanceof ApiError && e.status >= 400 && e.status < 500) return; // 다시 보내도 같은 결과
+        }
+      }
     },
     resumeHold: async () => {
       const alive = sameSession();
