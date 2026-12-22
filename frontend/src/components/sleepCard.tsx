@@ -44,6 +44,23 @@ export function SleepCard() {
   };
   const changed = (next: Record<string, SleepEntry>) => Object.entries(next).find(([d, e]) => log?.[d] !== e)!;
 
+  // 자는 중에 다시 누르면 "잘게요"를 취소한다 (그 줄을 지움, 12/22 명석님 의견)
+  const cancelSleep = async () => {
+    if (!pending) return;
+    setErr(null);
+    if (!live) {
+      setLogs((l) => { const { [pending.date]: _gone, ...rest } = l.sleepLog ?? {}; return { ...l, sleepLog: rest }; });
+      return;
+    }
+    setBusy(true);
+    try {
+      await sv.deleteSleep(pending.date);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.detail : "취소하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  };
   const sleepNow = async () => {
     const r = markSlept(log);
     if ("error" in r) { setErr(r.error); return; }
@@ -73,7 +90,7 @@ export function SleepCard() {
       {/* 제목은 입력 화면(h1 "수면·기상 시간")에 있어서 상태만 */}
       <p className="sub" style={{ margin: "0 0 10px" }}>{status}</p>
       <div className="grid2">
-        <button className={pending ? "primary" : "ghost"} disabled={busy} onClick={sleepNow} aria-pressed={!!pending}>{pending ? "자는 중 · 다시 누르면 지금으로" : "잘게요"}</button>
+        <button className={pending ? "primary" : "ghost"} disabled={busy} onClick={pending ? cancelSleep : sleepNow} aria-pressed={!!pending}>{pending ? "자는 중 · 취소하기" : "잘게요"}</button>
         <button className="ghost" disabled={busy} onClick={wakeNow}>일어났어요</button>
       </div>
       {!manual && (

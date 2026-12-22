@@ -7,6 +7,7 @@
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
+from fastapi import HTTPException, status
 from tortoise.transactions import in_transaction
 
 from app.dtos.health_log import SleepLogListResponse, SleepLogResponse, SleepLogSaveRequest
@@ -119,6 +120,19 @@ class SleepLogService:
                 await self.change_repo.add(user.id, SLEEP_LOG_TABLE, log.id, RecordChangeType.UPDATE, sorted(changes))
             await log.refresh_from_db()
         return _response(log), False
+
+    async def delete(self, user: User, log_date: date) -> None:
+        """그날 줄을 지운다 ("잘게요" 취소 등). 다른 기록처럼 삭제 메타데이터만 남긴다 (REQ-LOG-005)."""
+        log = await self.repo.get_by_date(user.id, log_date)
+        if log is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"code": "NOT_FOUND", "message": "수면 기록을 찾을 수 없어요."},
+            )
+        async with in_transaction():
+            record_id = log.id
+            await self.repo.delete(log)
+            await self.change_repo.add(user.id, SLEEP_LOG_TABLE, record_id, RecordChangeType.DELETE, [])
 
     async def list(
         self, user: User, from_date: date | None, to_date: date | None, page: int, size: int

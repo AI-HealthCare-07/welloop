@@ -92,6 +92,7 @@ export interface ServerActions {
   addHealthLog: (body: { log_date: string; weight?: number | null; waist_size?: number | null; confirm_extreme_value?: boolean }) => Promise<HealthLog>;
   /** 수면·기상 시간 저장 (28-5). 응답 줄로 기록 탭 수면 카드를 바로 바꾼다 */
   saveSleep: (body: SleepLogRequest) => Promise<void>;
+  deleteSleep: (logDate: string) => Promise<void>;
   resumeHold: () => Promise<void>;
   /** 응급 의심 증상을 고른 즉시: 화면 제한을 먼저 걸고 서버에 남긴다 (SR-035) */
   reportEmergency: (source: EmergencySource) => Promise<void>;
@@ -563,6 +564,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const r = await logApi.saveSleepLog(body);
       if (!alive()) return;
       setS((cur) => ({ ...cur, logs: { ...cur.logs, sleepLog: { ...(cur.logs.sleepLog ?? {}), [r.log_date]: logApi.sleepEntryFromDto(r) } } }));
+    },
+    deleteSleep: async (logDate) => {
+      const alive = sameSession();
+      await logApi.deleteSleepLog(logDate);
+      if (!alive()) return;
+      setS((cur) => {
+        const { [logDate]: _gone, ...rest } = cur.logs.sleepLog ?? {};
+        return { ...cur, logs: { ...cur.logs, sleepLog: rest } };
+      });
     },
     reportEmergency: async (source) => {
       const uid = serverRef.current.user?.id;
