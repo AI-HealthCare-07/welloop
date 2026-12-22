@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Assessment, Challenge, Checkup, PracticeLogs, Profile, Sex, YesNoUnknown } from "../types";
+import type { Assessment, BpHold, Challenge, Checkup, PracticeLogs, Profile, Sex, YesNoUnknown } from "../types";
 import { defaultAssessment, defaultProfile, seededLogs } from "../mocks/data";
 import { ApiError, USE_MOCK, getToken, setOnAuthLost, setOnRestricted } from "../api/client";
 import * as authApi from "../api/auth";
@@ -13,6 +13,7 @@ import type {
   NotificationSetting, Questionnaire, Recommendations, SleepLogRequest, TransitionList, UserInfo,
 } from "../api/types";
 import { addDays, ageOn, todayKey } from "../logic/dates";
+import { createSessionGuard, decideConsent, decideHold, emergencyHoldFromRejection, newlyWithdrawn, type CheckStatus, type KnownConsent, type KnownHold } from "../logic/hydrateSafety";
 
 // 앱 상태.
 // - 기본(VITE_USE_MOCK 미설정): 백엔드 없이 이 브라우저의 localStorage에만 저장하는 프로토타입 가짜 데이터.
@@ -51,6 +52,16 @@ export interface ServerState {
   notifications: NotificationList | null;
   ntfSettings: NotificationSetting[];
   hold: BpHoldDto | null;
+  /**
+   * 마지막 다시 불러오기에서 건강정보 동의(GET /consents)를 확인했는지 (logic/hydrateSafety.ts).
+   * stale: 확인 못 해 같은 계정의 마지막 확인 상태를 보여 주는 중(새 수집·이용 권한 아님). unknown: 확인 못 했고 이전 상태도 없음.
+   */
+  consentStatus: CheckStatus;
+  /**
+   * 마지막 다시 불러오기에서 혈압 안전 제한(GET /safety/hold)을 확인했는지.
+   * stale: 같은 계정의 마지막 확인 제한을 유지 중. unknown: 제한 여부 미확인 — 제한 없음으로 보지 않는다 (SR-035).
+   */
+  holdStatus: CheckStatus;
   dashboard: Dashboard | null;
   /** 마지막으로 받은 403 USER_RESTRICTED 서버 문구 (제한 안내 화면에 그대로 보여 준다) */
   restrictedMsg: string | null;
@@ -71,6 +82,8 @@ export interface ServerActions {
   deleteCheckup: (recordId: number) => Promise<void>;
   setMedication: (v: YesNoUnknown) => Promise<void>;
   addBp: (body: BpLogRequest) => Promise<BpLogSaved>;
+  /** 혈압 기록 정정 (PATCH). 응답의 safety_hold를 제한 상태에 반영한다 */
+  updateBp: (id: number, body: Parameters<typeof logApi.updateBpLog>[1]) => Promise<BpLogSaved>;
   addHealthLog: (body: { log_date: string; weight?: number | null; waist_size?: number | null; confirm_extreme_value?: boolean }) => Promise<HealthLog>;
   /** 수면·기상 시간 저장 (28-5). 응답 줄로 기록 탭 수면 카드를 바로 바꾼다 */
   saveSleep: (body: SleepLogRequest) => Promise<void>;
@@ -141,7 +154,7 @@ const initial = (): Persisted => ({
 
 const emptyServer = (booting = false): ServerState => ({
   booting, user: null, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null,
-  active: null, marbles: null, gamification: null, transition: null, notifications: null, ntfSettings: [], hold: null, dashboard: null,
+  active: null, marbles: null, gamification: null, transition: null, notifications: null, ntfSettings: [], hold: null, consentStatus: "ok", holdStatus: "ok", dashboard: null,
   restrictedMsg: null,
 });
 
@@ -181,18 +194,70 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const patch = (p: Partial<Persisted>) => setS((cur) => ({ ...cur, ...p }));
 
+  // 로그아웃·계정 전환·동의 철회 뒤에 끝난 이전 조회 결과는 반영하지 않는다 (계정 간 데이터 분리).
+  // 세션이 바뀌거나 철회로 건강정보를 비울 때 bump. 더 새 불러오기가 시작되면 이전 불러오기 결과도 버린다 (logic/hydrateSafety.ts)
+  const guard = useRef(createSessionGuard()).current;
+  /** 같은 계정에서 마지막으로 서버에서 확인한 동의·안전 제한. 조회가 실패했을 때만 쓴다 */
+  const knownConsent = useRef<KnownConsent | null>(null);
+  const knownHold = useRef<KnownHold<BpHoldDto, BpHold> | null>(null);
+  const sameSession = guard.begin;
+
+  /**
+   * 혈압 저장·정정·제한 해제 응답의 안전 제한(서버 확인값)을 화면과 마지막 확인 상태에 함께 반영한다.
+   * 그보다 먼저 시작된 제한 조회 결과로는 되돌아가지 않는다(guard.markHold). 세션이 바뀌었으면 반영하지 않는다.
+   */
+  const applyServerHold = (dto: BpHoldDto, alive: () => boolean, extra?: Partial<PracticeLogs>) => {
+    const uid = serverRef.current.user?.id;
+    if (!alive() || uid == null) return;
+    const bpHold = logApi.holdFromDto(dto);
+    knownHold.current = { userId: uid, hold: dto, bpHold };
+    guard.markHold();
+    setS((cur) => ({ ...cur, logs: { ...cur.logs, ...extra, bpHold } }));
+    setServer((x) => ({ ...x, hold: dto, holdStatus: "ok" }));
+  };
+
+  /**
+   * 혈압 저장·정정 거부 응답에 응급 안내(EMERGENCY_119)가 있으면 서버가 응급 제한을 남긴 것이다.
+   * 거부 응답에는 safety_hold가 없으므로 서버 규칙대로 응급 제한을 반영해, 뒤이은 제한 조회가 실패해도 이전의 "제한 없음"으로 남지 않게 한다.
+   */
+  const applyRejectedEmergency = (alert: Parameters<typeof emergencyHoldFromRejection>[0], alive: () => boolean) => {
+    const dto = emergencyHoldFromRejection(alert, knownHold.current?.hold ?? serverRef.current.hold, new Date().toISOString());
+    if (dto) applyServerHold(dto, alive);
+  };
+
   const clearSession = useCallback(() => {
+    guard.bump();
+    knownConsent.current = null;
+    knownHold.current = null;
     authApi.logout();
     setServer(emptyServer());
     setS((cur) => ({ ...initial(), challengeNoticeSeen: cur.challengeNoticeSeen }));
   }, []);
 
   // ── 서버에서 불러오기 (hydrate) ──
+  // 동의·안전 제한 조회 실패는 철회·제한 없음이 아니다 (logic/hydrateSafety.ts). 이전 상태는 같은 계정일 때만 쓴다.
   const hydrate = useCallback(async (): Promise<Persisted> => {
+    let current = guard.beginLoad();
     const user = await authApi.getMe();
-    const consents = await opt(asmtApi.getConsents());
-    const health = !!consents?.items.find((c) => c.consent_type === "HEALTH_DATA")?.agreed;
-    const [questionnaire, checkups, determination, bp, hl, sleep, hold, rec, active, marbles, gamification, transition, notifications, settings] = await Promise.all([
+    if (!current()) return sRef.current;
+    // 다른 계정으로 바뀌었으면(로그아웃 없이 다시 로그인) 이전 계정의 조회·확인 상태·화면 값을 하나도 이어 쓰지 않는다
+    const switched = serverRef.current.user != null && serverRef.current.user.id !== user.id;
+    if (switched) {
+      guard.bump();
+      knownConsent.current = null;
+      knownHold.current = null;
+      current = guard.beginLoad();
+    }
+    const holdSuperseded = guard.holdTicket();
+    const consentsRes = await asmtApi.getConsents().then((value) => ({ ok: true as const, value }), () => ({ ok: false as const }));
+    const consents = consentsRes.ok ? consentsRes.value : null;
+    const cd = decideConsent(
+      consentsRes.ok ? { ok: true, value: !!consentsRes.value.items.find((c) => c.consent_type === "HEALTH_DATA")?.agreed } : { ok: false },
+      knownConsent.current, user.id,
+    );
+    // 건강정보 목록은 서버에서 동의가 확인될 때만 새로 받는다 (마지막 확인 상태를 새 이용 권한으로 쓰지 않는다)
+    const health = cd.fetchHealthData;
+    const [questionnaire, checkups, determination, bp, hl, sleep, holdRes, rec, active, marbles, gamification, transition, notifications, settings] = await Promise.all([
       health ? opt(asmtApi.getLatestQuestionnaire()) : null,
       health ? opt(asmtApi.listCheckups()) : null,
       health ? opt(asmtApi.getLatestDetermination()) : null,
@@ -200,7 +265,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       health ? opt(logApi.listBpLogs(addDays(todayKey(), -366))) : null,
       health ? opt(logApi.listHealthLogs()) : null,
       health ? opt(logApi.listSleepLogs()) : null,
-      health ? opt(logApi.getHold()) : null,
+      // 안전 제한은 본인 것만 돌려주는 서버 값을 따른다. 철회가 확인된 경우만 건너뛴다(서버가 경보까지 파기)
+      cd.fetchHold ? logApi.getHold().then((value) => ({ ok: true as const, value }), () => ({ ok: false as const })) : null,
       health ? opt(chApi.getRecommendations()) : null,
       opt(chApi.getActive()),
       opt(chApi.getMarbles()),
@@ -209,28 +275,46 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       opt(engApi.listNotifications()),
       opt(engApi.getNotificationSettings()),
     ]);
+    // 그사이 로그아웃·계정 전환·동의 철회가 있었거나 더 새 불러오기가 시작됐으면 이 결과는 버린다
+    if (!current()) return sRef.current;
+    // 그사이 저장·정정·해제 응답으로 더 새 제한 상태를 받았으면 이 조회 결과로 되돌리지 않는다
+    const hd = decideHold(holdRes, knownHold.current, user.id, (h: BpHoldDto) => logApi.holdFromDto(h), holdSuperseded());
+    // 서버가 새로 미동의라고 답했으면(다른 기기에서 철회 등) 그 전에 시작된 요청 결과로 건강정보가 되살아나지 않게 끊는다
+    if (newlyWithdrawn(cd, knownConsent.current, user.id)) guard.bump();
+    if (cd.status === "ok") knownConsent.current = { userId: user.id, health: cd.health };
+    if (hd.status === "ok") knownHold.current = { userId: user.id, hold: hd.hold, bpHold: hd.bpHold };
+    // 동의를 확인하지 못했고 같은 계정이면(stale) 건강정보 화면 값도 마지막으로 받은 그대로 둔다(새로 받지 않음)
+    const keepHealth = cd.status === "stale";
+    // 서버가 미동의라고 답하면 동의 철회(setConsent) 때와 같이 건강정보·파생 상태를 비운다 (REQ-AUTH-005)
+    const noHealth = cd.status === "ok" && !cd.health;
     const smk = active?.items.find((i) => i.code === "SMK-10" && i.status !== "ENDED");
-    const cur = sRef.current;
+    const cur0 = switched ? { ...initial(), challengeNoticeSeen: sRef.current.challengeNoticeSeen } : sRef.current;
+    const cur = noHealth ? { ...cur0, logs: emptyLogs(), jar: { moved: 0, balance: 0 } } : cur0;
     const quitIntent = smk ? smk.quit_intention !== "NO" : null;
-    const assessment = asmtApi.assessmentFromServer({ base: emptyAssessment(), consents, questionnaire, checkups: checkups?.items ?? [], quitIntent });
+    const assessment = keepHealth
+      ? cur.assessment
+      : asmtApi.assessmentFromServer({ base: emptyAssessment(), consents, questionnaire, checkups: checkups?.items ?? [], quitIntent });
     const activeCodes = (active?.items ?? []).filter((i) => i.status !== "ENDED").map((i) => i.code);
     // SMK-10은 금연 의향을 받는 시작 화면에서 배정하므로, 골랐지만 아직 시작 전이면 기기 선택에 남겨 둔다
     const pendingSmk = cur.selectedChallenges.includes("SMK-10") && !smk && assessment.smoking ? (["SMK-10"] as Code[]) : [];
     const t = todayKey();
     const smoking = { ...cur.logs.smoking };
     if (smk?.today_is_done != null) smoking[t] = smk.today_is_done ? "NO_SMOKE" : "SMOKED";
+    const healthLogs = keepHealth
+      ? { homeBp: cur.logs.homeBp, bpTiming: cur.logs.bpTiming, waistLog: cur.logs.waistLog, weightLog: cur.logs.weightLog, sleepLog: cur.logs.sleepLog }
+      : { ...logApi.logsFromServer(bp?.items ?? [], hl?.items ?? []), sleepLog: logApi.sleepFromServer(sleep?.items ?? []) };
     const logs: PracticeLogs = {
       ...emptyLogs(),
-      ...logApi.logsFromServer(bp?.items ?? [], hl?.items ?? []),
-      sleepLog: logApi.sleepFromServer(sleep?.items ?? []),
+      ...healthLogs,
       smoking,
       smokingStartedOn: cur.logs.smokingStartedOn,
-      bpHold: logApi.holdFromDto(hold),
+      bpHold: hd.bpHold,
     };
     const next: Persisted = {
       ...cur,
       auth: { email: user.email, provider: authApi.providerOfEmail(user.email) },
-      onboarded: !!questionnaire || !!consents?.items.find((c) => c.consent_type === "PRIVACY_GENERAL")?.agreed,
+      // 동의를 확인하지 못했으면 가입 절차로 보내지 않는다 (미동의로 보고 동의를 다시 받지 않게)
+      onboarded: cd.status !== "ok" || !!questionnaire || !!consents?.items.find((c) => c.consent_type === "PRIVACY_GENERAL")?.agreed,
       profile: authApi.profileFromUser(user),
       assessment,
       selectedChallenges: [...new Set([...activeCodes, ...pendingSmk])],
@@ -238,10 +322,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       readNotifications: (notifications?.items ?? []).filter((n) => n.is_read).map((n) => n.notification_id),
       notificationSettings: settings ? engApi.settingsFromDto(settings.items) : cur.notificationSettings,
     };
-    setServer((x) => ({
-      ...x, booting: false, user, consents, questionnaire, checkupItems: checkups?.items ?? [], determination, recommendations: rec,
-      active, marbles, gamification, transition, notifications, ntfSettings: settings?.items ?? [], hold,
-    }));
+    setServer((x0) => {
+      const x = switched ? emptyServer() : x0;
+      return {
+        ...x, booting: false, user,
+        dashboard: noHealth ? null : x.dashboard,
+        consents: keepHealth ? x.consents : consents,
+        questionnaire: keepHealth ? x.questionnaire : questionnaire,
+        checkupItems: keepHealth ? x.checkupItems : checkups?.items ?? [],
+        determination: keepHealth ? x.determination : determination,
+        recommendations: keepHealth ? x.recommendations : rec,
+        active, marbles, gamification, transition, notifications, ntfSettings: settings?.items ?? [],
+        hold: hd.hold, consentStatus: cd.status, holdStatus: hd.status,
+      };
+    });
     setS(next);
     return next;
   }, []);
@@ -261,8 +355,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setOnRestricted((e) => {
       setServer((x) => ({ ...x, restrictedMsg: e.detail }));
       if (serverRef.current.user?.status === "RESTRICTED" || meInflight.current) return;
+      const alive = sameSession();
       meInflight.current = authApi.getMe()
         .then((user) => {
+          if (!alive()) return; // 그사이 로그아웃·계정 전환
           setServer((x) => ({ ...x, user }));
           setS((cur) => ({ ...cur, profile: authApi.profileFromUser(user) }));
         })
@@ -273,7 +369,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reloadProgress = useCallback(async () => {
+    const alive = sameSession();
     const [active, marbles, gamification] = await Promise.all([opt(chApi.getActive()), opt(chApi.getMarbles()), opt(chApi.getGamification())]);
+    if (!alive()) return;
     setServer((x) => ({ ...x, active: active ?? x.active, marbles: marbles ?? x.marbles, gamification: gamification ?? x.gamification }));
   }, []);
 
@@ -301,69 +399,114 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       return { pending: null, onboarded: next.onboarded };
     },
     saveConsents: async (privacy, health) => {
+      const alive = sameSession();
       await asmtApi.postConsents([{ type: "PRIVACY_GENERAL", agreed: privacy }, { type: "HEALTH_DATA", agreed: health }]);
       const consents = await asmtApi.getConsents();
+      if (!alive()) return;
+      const uid = serverRef.current.user?.id;
+      if (uid != null) knownConsent.current = { userId: uid, health };
       setServer((x) => ({ ...x, consents }));
       setS((cur) => ({ ...cur, assessment: { ...cur.assessment, consent_health_data: health } }));
     },
     setConsent: async (type, agreed) => {
+      const alive = sameSession();
       await asmtApi.postConsents([{ type, agreed }]);
-      // 건강정보 철회면 서버가 건강정보·파생정보를 즉시 파기한다 → 기기 상태도 비우고 다시 불러온다
-      if (type === "HEALTH_DATA" && !agreed) setS((cur) => ({ ...cur, assessment: emptyAssessment(), logs: emptyLogs(), selectedChallenges: [], jar: { moved: 0, balance: 0 } }));
+      if (!alive()) return; // 그사이 로그아웃·계정 전환: 새 세션 상태를 건드리지 않는다
+      // 건강정보 철회면 서버가 건강정보·파생정보(안전 경보 포함)를 즉시 파기한다 → 기기 상태도 비우고 다시 불러온다.
+      // 철회 전에 시작된 불러오기 결과는 버리고(guard.bump), 마지막 확인 상태도 철회로 바꿔
+      // 철회 직후 다시 불러오기가 실패해도 이전 동의·건강정보·안전 제한이 되살아나지 않게 한다.
+      if (type === "HEALTH_DATA" && !agreed) {
+        guard.bump();
+        const uid = serverRef.current.user?.id;
+        knownConsent.current = uid != null ? { userId: uid, health: false } : null;
+        knownHold.current = uid != null ? { userId: uid, hold: null, bpHold: null } : null;
+        setS((cur) => ({ ...cur, assessment: emptyAssessment(), logs: emptyLogs(), selectedChallenges: [], jar: { moved: 0, balance: 0 } }));
+        setServer((x) => ({ ...x, consents: null, questionnaire: null, checkupItems: [], determination: null, recommendations: null, hold: null, dashboard: null }));
+      }
       await hydrate();
     },
     submitAssessment: async (a, confirm) => {
+      const alive = sameSession();
       await asmtApi.postQuestionnaire(asmtApi.questionnaireFromAssessment(a, confirm));
-      await hydrate();
+      if (alive()) await hydrate();
     },
     saveCheckup: async (c, confirm, source) => {
       // 같은 검사일 기록이 있으면 고치고(PATCH), 새 검사일이면 쌓는다(POST, REQ-LOG-003)
+      const alive = sameSession();
       const same = serverRef.current.checkupItems.find((r) => r.checkup_date === c.exam_date);
       const r = same ? await asmtApi.updateCheckup(same.record_id, c, confirm) : await asmtApi.createCheckup(c, confirm, source);
-      await hydrate();
+      if (alive()) await hydrate();
       return r;
     },
-    deleteCheckup: async (id) => { await asmtApi.deleteCheckup(id); await hydrate(); },
+    deleteCheckup: async (id) => { const alive = sameSession(); await asmtApi.deleteCheckup(id); if (alive()) await hydrate(); },
     setMedication: async (v) => {
+      const alive = sameSession();
       const prev = sRef.current.assessment.lipid_med;
       setS((cur) => ({ ...cur, assessment: { ...cur.assessment, lipid_med: v } })); // 낙관적 반영, 실패하면 되돌린다
       try {
         await asmtApi.patchMedication(v);
       } catch (e) {
-        setS((cur) => ({ ...cur, assessment: { ...cur.assessment, lipid_med: prev } }));
+        if (alive()) setS((cur) => ({ ...cur, assessment: { ...cur.assessment, lipid_med: prev } }));
         throw e;
       }
-      await hydrate(); // 복약이 바뀌면 서버가 판정을 다시 한다
+      if (alive()) await hydrate(); // 복약이 바뀌면 서버가 판정을 다시 한다
     },
     addBp: async (body) => {
       // SR-035: 저장 응답의 safety_alert(119·재측정 안내)를 화면이 바로 보여 주도록 응답을 먼저 돌려주고,
       // 기록·제한 상태 다시 불러오기(hydrate)는 뒤에서 한다. 400이어도 응급 안내가 있으면 제한 상태가 바뀌었으니 다시 불러온다.
+      const alive = sameSession();
       let r: BpLogSaved;
       try {
         r = await logApi.createBpLog(body);
       } catch (e) {
-        if (e instanceof ApiError && e.safetyAlert) hydrate().catch(() => undefined);
+        if (e instanceof ApiError && e.safetyAlert && alive()) {
+          applyRejectedEmergency(e.safetyAlert, alive);
+          hydrate().catch(() => undefined);
+        }
         throw e;
       }
-      hydrate().catch(() => undefined);
+      // 응답의 safety_hold(제한·해제 결과)를 바로 반영한다. 뒤이은 조회가 실패해도 이 상태로 남는다
+      if (r.safety_hold) applyServerHold(r.safety_hold, alive);
+      if (alive()) hydrate().catch(() => undefined);
+      return r;
+    },
+    updateBp: async (id, body) => {
+      // 정정 응답의 safety_hold도 바로 반영한다 (정정만으로는 제한이 바뀌지 않지만 응급 증상 답이 있으면 바뀔 수 있다)
+      const alive = sameSession();
+      let r: BpLogSaved;
+      try {
+        r = await logApi.updateBpLog(id, body);
+      } catch (e) {
+        if (e instanceof ApiError && e.safetyAlert && alive()) {
+          applyRejectedEmergency(e.safetyAlert, alive);
+          hydrate().catch(() => undefined);
+        }
+        throw e;
+      }
+      if (r.safety_hold) applyServerHold(r.safety_hold, alive);
       return r;
     },
     addHealthLog: async (body) => {
+      const alive = sameSession();
       const r = await logApi.createHealthLog(body);
-      await hydrate();
+      if (alive()) await hydrate();
       return r;
     },
     saveSleep: async (body) => {
+      const alive = sameSession();
       const r = await logApi.saveSleepLog(body);
+      if (!alive()) return;
       setS((cur) => ({ ...cur, logs: { ...cur.logs, sleepLog: { ...(cur.logs.sleepLog ?? {}), [r.log_date]: logApi.sleepEntryFromDto(r) } } }));
     },
     resumeHold: async () => {
+      const alive = sameSession();
       const h = await logApi.resumeConfirm();
-      setS((cur) => ({ ...cur, logs: { ...cur.logs, bpHold: null, bpResumeConfirmedOn: todayKey() } }));
-      setServer((x) => ({ ...x, hold: h }));
-      await hydrate();
+      // 해제 응답(서버 확인값)을 마지막 확인 상태에도 반영해, 뒤이은 조회가 실패해도 이전 제한으로 되돌아가지 않게 한다
+      applyServerHold(h, alive, { bpResumeConfirmedOn: todayKey() });
+      if (alive()) await hydrate();
     },
     commitChallenges: async (codes) => {
+      const alive = sameSession();
       const sv0 = serverRef.current;
       const live = (sv0.active?.items ?? []).filter((i) => i.status !== "ENDED");
       // SMK-10은 시작 화면(금연 의향·시작일)에서 배정한다
@@ -374,49 +517,60 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         .filter((x): x is { challenge_id: number; level: number } => x.challenge_id != null);
       if (sel.length) await chApi.assign(sel);
       for (const i of toStop) await chApi.modify(i.user_challenge_id, { action: "STOP" });
+      if (!alive()) return;
       setS((cur) => ({ ...cur, selectedChallenges: codes }));
       await hydrate();
     },
     startSmoking: async (quitIntent, startedOn) => {
+      const alive = sameSession();
       const id = chApi.challengeIdOf(serverRef.current.recommendations, "SMK-10");
       if (id == null) throw new Error("SMK-10 not recommended");
       await chApi.assign([{ challenge_id: id, quit_intention: quitIntent ? "YES" : "NO", started_on: startedOn }]);
+      if (!alive()) return;
       setS((cur) => ({ ...cur, logs: { ...cur.logs, smokingStartedOn: startedOn } }));
       await hydrate();
     },
     logActivity: async (body) => {
       // 응답(구슬·safety_alert)을 먼저 돌려주고 진행 상태는 뒤에서 다시 불러온다 (SR-035 안전 안내 즉시 표시)
+      const alive = sameSession();
       const r = await chApi.postActivity(body);
+      if (!alive()) return r;
       reloadProgress().catch(() => undefined);
       if (r.safety_alert) hydrate().catch(() => undefined); // 응급 안내면 신체활동 챌린지 SAFETY_HOLD로 바뀜
       return r;
     },
     decideTransition: async (userChallengeId, accept) => {
+      const alive = sameSession();
       const item = serverRef.current.transition?.items.find((i) => i.user_challenge_id === userChallengeId);
       await chApi.postTransition([{ user_challenge_id: userChallengeId, status: accept ? "ACCEPTED" : "DECLINED", suggestion_id: item?.suggestion_id, suggestion_type: item?.suggestion_type }]);
       const transition = await opt(chApi.getTransition());
+      if (!alive()) return;
       setServer((x) => ({ ...x, transition }));
     },
     readNotification: async (id) => {
+      const alive = sameSession();
       setS((cur) => ({ ...cur, readNotifications: [...new Set([...cur.readNotifications, id])] }));
       await engApi.readNotification(id);
       const notifications = await opt(engApi.listNotifications());
-      if (notifications) setServer((x) => ({ ...x, notifications }));
+      if (notifications && alive()) setServer((x) => ({ ...x, notifications }));
     },
     saveNotificationSettings: async (ns) => {
+      const alive = sameSession();
       const prev = sRef.current.notificationSettings;
       setS((cur) => ({ ...cur, notificationSettings: ns }));
       try {
         await engApi.putNotificationSettings(engApi.settingsToDto(serverRef.current.ntfSettings, ns));
         const st = await engApi.getNotificationSettings();
-        setServer((x) => ({ ...x, ntfSettings: st.items }));
+        if (alive()) setServer((x) => ({ ...x, ntfSettings: st.items }));
       } catch (e) {
-        setS((cur) => ({ ...cur, notificationSettings: prev }));
+        if (alive()) setS((cur) => ({ ...cur, notificationSettings: prev }));
         throw e;
       }
     },
     updateProfile: async (body) => {
+      const alive = sameSession();
       const u = await authApi.updateMe(body);
+      if (!alive()) return;
       setS((cur) => ({ ...cur, profile: authApi.profileFromUser(u) }));
       // RESTRICTED로 바뀌었으면 바로 제한 화면으로 (REQ-AUTH-004). 서버 안내 문구(restriction_notice)도 함께 보여 준다
       setServer((x) => ({ ...x, user: u, restrictedMsg: u.status === "RESTRICTED" ? (u.restriction_notice ?? x.restrictedMsg) : null }));
@@ -427,7 +581,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       clearSession(); // 서버가 계정·건강정보를 파기했으니 기기에 남은 토큰·화면 상태도 비운다
     },
     loadDashboard: async () => {
+      const alive = sameSession();
       const dashboard = await engApi.getDashboard("3m");
+      if (!alive()) return;
       setServer((x) => ({ ...x, dashboard }));
     },
     reloadProgress,

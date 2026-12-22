@@ -18,7 +18,7 @@ import { SleepCard } from "../components/sleepCard";
 // 기록이 없는 지표는 목업 값 대신 "기록 없음"으로 보여 준다 (REQ-LOG-006, REQ-DASH-005).
 export default function Records() {
   const nav = useNavigate();
-  const { assessment, logs, update, live, sv } = useApp();
+  const { assessment, logs, update, live, sv, server } = useApp();
   const med = useAsync();
   const t = todayKey();
   const bp = latestHomeBp(logs);
@@ -27,6 +27,15 @@ export default function Records() {
   const ck = assessment.checkup;
 
   if (!assessment.consent_health_data) {
+    // 동의 조회 실패(이전 상태 없음)는 미동의가 아니다 — 공통 안내(MainLayout)에서 다시 불러온다
+    if (live && server.consentStatus === "unknown") {
+      return (
+        <>
+          <h1>기록</h1>
+          <div className="notice"><span>ⓘ</span><span>건강정보 동의 상태를 확인하지 못해 기록을 열지 않았어요. 위 안내에서 다시 불러와 주세요.</span></div>
+        </>
+      );
+    }
     return (
       <>
         <h1>기록</h1>
@@ -44,7 +53,11 @@ export default function Records() {
 
   return (
     <>
-      <h1>기록</h1>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <h1>기록</h1>
+        {/* 지난 혈압·허리둘레·체중 기록 열람·정정·삭제 (REQ-LOG-005, SR-037) */}
+        <button className="pill" onClick={() => nav("/records/history")}>기록 내역</button>
+      </div>
       <div className="stat-grid">
         {bp ? (
           <Stat ico="♥" k={bp.date === t ? "혈압 (오늘)" : `혈압 (${shortLabel(bp.date)})`} v={`${bp.sbp}/${bp.dbp}`} u="mmHg" />

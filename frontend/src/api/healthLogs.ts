@@ -34,11 +34,16 @@ export const sleepFromServer = (items: SleepLogDto[]): Record<string, SleepEntry
 export const listBpLogs = (fromDate?: string) => allPages<BpLog>("/blood-pressure-logs", fromDate);
 export const createBpLog = (body: BpLogRequest) => http.post<BpLogSaved>("/blood-pressure-logs", body);
 
+// 기록 관리 목록: 기간 제한 없이 열람·정정하도록 페이지 단위로 받는다 (25·28-2, 최근 측정순, size ≤ 100)
+export const listHealthLogsPage = (page: number, size: number) => http.get<Page<HealthLog>>("/health-logs", { page, size });
+export const listBpLogsPage = (page: number, size: number) => http.get<Page<BpLog>>("/blood-pressure-logs", { page, size });
+
 // 본인 기록 정정·삭제: 제한 계정(REQ-AUTH-004)도 정보주체 권리로 열람·정정·삭제는 계속 할 수 있다 (SR-037)
-export const updateHealthLog = (id: number, body: { weight?: number | null; waist_size?: number | null; confirm_extreme_value?: boolean }) =>
+// 혈압 정정은 새 측정이 아니다: 측정 시점 분류·재측정 여부·증상은 보내지 않고, 시점은 서버가 정정 일시로 정한다 (REQ-LOG-005, SR-035)
+export const updateHealthLog = (id: number, body: { log_date?: string; weight?: number | null; waist_size?: number | null; confirm_extreme_value?: boolean }) =>
   http.patch<HealthLog>(`/health-logs/${id}`, body);
-export const updateBpLog = (id: number, body: { pressure_systolic?: number; pressure_diastolic?: number; confirm_extreme_value?: boolean }) =>
-  http.patch<BpLog>(`/blood-pressure-logs/${id}`, body);
+export const updateBpLog = (id: number, body: { measured_at?: string; pressure_systolic?: number; pressure_diastolic?: number; confirm_extreme_value?: boolean }) =>
+  http.patch<BpLogSaved>(`/blood-pressure-logs/${id}`, body);
 export const deleteHealthLog = (id: number) => http.del(`/health-logs/${id}`);
 export const deleteBpLog = (id: number) => http.del(`/blood-pressure-logs/${id}`);
 

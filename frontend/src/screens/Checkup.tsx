@@ -444,6 +444,8 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
   const [draft, setDraftRaw] = useState<CheckupDraft>(toDraft(null));
   const [ack, setAck] = useState(false);
   const [tried, setTried] = useState(false);
+  /** 검사 기록 지우기 전 확인 중인 기록 (REQ-LOG-005 확인 절차) */
+  const [delAsk, setDelAsk] = useState<number | null>(null);
   const setDraft = (d: CheckupDraft) => { setDraftRaw(d); setAck(false); };
   // 지난 기록 중 어느 하나와 검사일이 같으면 그 기록 수정 → 신규 입력 기간(최근 2년) 제한을 두지 않는다 (§3.6)
   const knownDates = [assessment.checkup, ...(assessment.checkup_history ?? [])].map((c) => c?.exam_date).filter(Boolean);
@@ -502,6 +504,15 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
     nav("/today");
   };
 
+  if (!onboarding && !assessment.consent_health_data && live && server.consentStatus === "unknown") {
+    // 동의 조회 실패(이전 상태 없음)는 미동의가 아니다 — 공통 안내(MainLayout)에서 다시 불러온다
+    return (
+      <>
+        <h1>검진 결과 넣기</h1>
+        <div className="notice"><span>ⓘ</span><span>건강정보 동의 상태를 확인하지 못해 검진 결과 화면을 열지 않았어요. 위 안내에서 다시 불러와 주세요.</span></div>
+      </>
+    );
+  }
   if (!onboarding && !assessment.consent_health_data) {
     return (
       <>
@@ -553,9 +564,19 @@ export function CheckupInput({ onboarding }: { onboarding?: OnboardingCheckupPro
               <details className="card ck-history">
                 <summary><b>등록한 검사 기록</b> <span className="ck-history-n">{server.checkupItems.length}건</span></summary>
                 {server.checkupItems.map((r) => (
-                  <div key={r.record_id} className="diet-row">
+                  <div key={r.record_id} className="diet-row" style={delAsk === r.record_id ? { flexWrap: "wrap" } : undefined}>
                     <div className="t">{r.checkup_date} · LDL {r.ldl_cholesterol ?? "-"} mg/dL · 중성지방 {TG_LABEL[tgFromDto(r.tg_status)]}</div>
-                    <button className="link" disabled={req.busy} onClick={() => req.run(() => sv.deleteCheckup(r.record_id))}>지우기</button>
+                    {delAsk === r.record_id ? (
+                      <div style={{ width: "100%", marginTop: 6 }}>
+                        <div className="notice warn"><span>!</span><span>이 검사 기록을 지울까요? 지운 기록은 되돌릴 수 없고, 남은 검사 기록으로 모델 적용 조건을 다시 확인해요.</span></div>
+                        <div className="grid2" style={{ marginTop: 6 }}>
+                          <button className="pill on" disabled={req.busy} onClick={() => req.run(async () => { await sv.deleteCheckup(r.record_id); setDelAsk(null); })}>지우기</button>
+                          <button className="pill" disabled={req.busy} onClick={() => setDelAsk(null)}>취소</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button className="link" disabled={req.busy} onClick={() => setDelAsk(r.record_id)}>지우기</button>
+                    )}
                   </div>
                 ))}
                 <ApiNotice error={req.error} />
