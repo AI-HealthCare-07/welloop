@@ -117,7 +117,7 @@ export function LoginIntro({ onSignup, onLogin, predict = PREDICTION_ENABLED }: 
           {/* 예측 끔: 내 건강 'LDL 콜레스테롤 (검사 결과)' 그래프 모양. 검사마다 점 하나, 잇지 않는다 (REQ-DASH-005) */}
           <text x="120" y="198" fontSize="7.5" fill={MUTED}>LDL 검사 기록</text>
           <path d="M119 236h102" stroke="#ead8cc" strokeWidth=".8" />
-          {[[130, 218, "152"], [166, 212, "145"], [206, 222, "138"]].map(([cx, cy, v], i) => (
+          {[[130, 212, "152"], [166, 218, "145"], [206, 224, "138"]].map(([cx, cy, v], i) => (
             <g key={i}>
               <circle cx={cx} cy={cy} r={i === 2 ? 4.2 : 3.4} fill={i === 2 ? A : "#fff"} stroke={A} strokeWidth="1.6" />
               <text x={cx} y={Number(cy) - 7} textAnchor="middle" fontSize="6.5" fontWeight={i === 2 ? 800 : 400} fill={INK}>{v}</text>
