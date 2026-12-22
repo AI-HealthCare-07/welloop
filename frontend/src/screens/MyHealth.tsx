@@ -5,7 +5,7 @@ import { useReveal } from "../components/motion";
 import { weeklyRatesFromDashboard } from "../api/engagement";
 import { buildGuidance } from "../logic/guidance";
 import { addDays, fromKey, shortLabel, todayKey, weekKeys } from "../logic/dates";
-import { bmiOf, datedCheckups, dotDate, elapsedLabel, latestWaist, latestWeight, waistSeries, type Measured } from "../logic/bodyTrends";
+import { bmiOf, datedCheckups, dotDate, latestWaist, latestWeight, waistSeries, type Measured } from "../logic/bodyTrends";
 import { weeklyRates as w0 } from "../mocks/data";
 import { useApp } from "../state/AppState";
 import { hasHistoryBefore, overallWeekRate } from "../logic/notiStreak";
@@ -71,7 +71,7 @@ export default function MyHealth() {
       <h1>내 건강</h1>
       <GuidanceCard items={buildGuidance(assessment, profile.sex)} />
       <div className="card">
-        <h2>주간 달성률{weekly.length > 0 && !weekly.some((w) => w.week === thisWeek) && <span className="sub" style={{ fontWeight: 400 }}> · 지난 {weekly.length}주</span>}</h2>
+        <h2>주간 챌린지 달성률{weekly.length > 0 && !weekly.some((w) => w.week === thisWeek) && <span className="sub" style={{ fontWeight: 400 }}> · 지난 {weekly.length}주</span>}</h2>
         {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}
         {!err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>기록 없음 · 챌린지를 시작하면 주마다 쌓여요.</p>}
         <div className="bars">
@@ -97,8 +97,8 @@ export default function MyHealth() {
           <>
             <LdlChart points={ldl} />
             <p className="sub" style={{ margin: "6px 0 0" }}>
-              최근 검사: <b>{ldl[ldl.length - 1].v} mg/dL</b> · {dotDate(ldl[ldl.length - 1].date)} ({elapsedLabel(ldl[ldl.length - 1].date, t)})
-              {ldl.length >= 2 && <> · 지난 검사({dotDate(ldl[ldl.length - 2].date)})보다 {signed(ldl[ldl.length - 1].v - ldl[ldl.length - 2].v)} mg/dL</>}
+              {/* 비교는 점을 눌렀을 때 그 검사와 최근 검사 사이로만 보여 준다 (LdlChart) */}
+              최근 검사 <b>{ldl[ldl.length - 1].v} mg/dL</b> · {dotDate(ldl[ldl.length - 1].date)}
             </p>
             {ldl.length === 1 && <p className="sub" style={{ margin: "4px 0 0" }}>검사 결과가 2번 이상 쌓이면 변화가 보여요.</p>}
           </>
@@ -183,6 +183,8 @@ export default function MyHealth() {
 
 /** 검진 혈압 글자: 이완기압이 없으면 "수축기압 128 mmHg" */
 const bpText = (sbp: number, dbp: number | null | undefined) => (dbp != null ? `${sbp}/${dbp} mmHg` : `수축기압 ${sbp} mmHg`);
+/** 최근 값 - 그때 값 → "42 낮아졌어요" / "10 높아졌어요" / "같아요" */
+const changeText = (d: number) => (d === 0 ? "같아요" : `${Math.abs(Math.round(d * 10) / 10)} ${d < 0 ? "낮아졌어요" : "높아졌어요"}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 /** 측정일·출처: "12/18 실측", "6/12 검진", "가입 때 입력" */
 function measuredLabel(m: Measured): string {
@@ -219,6 +221,7 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
   const VH = H + (date2At.size ? 12 : 0);
   const [pick, setPick] = useState<number | null>(null);
   const picked = pick != null ? points[pick] : null;
+  const latest = points[points.length - 1]; // 비교 기준: 가장 최근 검사
   const dense = valueAt.size < points.length;
   return (
     <>
@@ -241,9 +244,13 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
           </g>
         ))}
       </svg>
-      {(dense || pick != null) && (
+      {(dense || pick != null || points.length >= 2) && (
         <p className="sub" style={{ margin: "2px 0 0", minHeight: 18 }} aria-live="polite">
-          {picked ? <><b>{dotDate(picked.date)}</b> 검사 · {picked.v} mg/dL</> : "점을 누르면 그 검사의 값을 볼 수 있어요."}
+          {picked ? (
+            pick === points.length - 1
+              ? <><b>{dotDate(picked.date)}</b> 검사 · {picked.v} mg/dL (최근)</>
+              : <><b>{dotDate(picked.date)}</b> 검사 {picked.v} mg/dL → 최근 {latest.v} mg/dL, {changeText(latest.v - picked.v)}</>
+          ) : points.length >= 2 ? "점을 누르면 최근 검사와 비교해 볼 수 있어요." : "점을 누르면 그 검사의 값을 볼 수 있어요."}
         </p>
       )}
     </>
