@@ -46,6 +46,8 @@ export default function Onboarding() {
   // REQ-AUTH-003: 건강정보 동의 없이도 가입할 수 있고, 나중에 설정에서 동의할 수 있다.
   const [agreePrivacy, setAgreePrivacy] = useState(false);
   const [agreeHealth, setAgreeHealth] = useState(false); // 미리 체크해 두지 않는다
+  // 가입을 마친 계정의 초기 평가 다시 하기: 여기서 건강정보 미동의를 보내면 서버가 기록을 바로 파기하므로(REQ-AUTH-005) 철회는 설정(확인 단계 있음)에서만 한다
+  const [existing] = useState(onboarded);
   const [height, setHeight] = useState(a.height_cm != null ? String(a.height_cm) : "");
   const [weight, setWeight] = useState(a.weight_kg != null ? String(a.weight_kg) : "");
   const [bodyAck, setBodyAck] = useState(false);
@@ -117,6 +119,7 @@ export default function Onboarding() {
         return setStep(1);
       case 1:
         // 건강정보에 동의하지 않으면 초기 평가(건강정보 수집)를 건너뛰고 바로 시작한다
+        if (existing && !agreeHealth) return finish(); // 동의 상태는 그대로 두고 평가만 건너뛴다
         if (live) { req.run(async () => { await sv.saveConsents(agreePrivacy, agreeHealth); if (agreeHealth) afterConsent(); else finish(); }); return; } // POST /consents
         update("consent_health_data", agreeHealth);
         return agreeHealth ? afterConsent() : finish();
@@ -190,7 +193,7 @@ export default function Onboarding() {
       );
       break;
     case 1:
-      primary = agreeHealth ? "동의하고 계속" : "건강정보 없이 시작하기";
+      primary = agreeHealth ? "동의하고 계속" : existing ? "평가 건너뛰기" : "건강정보 없이 시작하기";
       disabled = !agreePrivacy;
       body0 = (
         <>
@@ -210,7 +213,7 @@ export default function Onboarding() {
               <input type="checkbox" checked={agreeHealth} onChange={(e) => setAgreeHealth(e.target.checked)} />
             </label>
           </div>
-          {agreePrivacy && !agreeHealth && (
+          {agreePrivacy && !agreeHealth && !existing && (
             <p className="sub" style={{ margin: "0 0 8px" }}>건강정보에 동의하지 않아도 가입할 수 있어요. 이 경우 초기 평가를 건너뛰고, 나중에 설정에서 동의하면 그때 초기 평가를 해요.</p>
           )}
           <div className="notice">
