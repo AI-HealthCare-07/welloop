@@ -13,7 +13,7 @@ import { TIMING_TO_DTO, measuredAt } from "../api/healthLogs";
 import type { BpLogSaved } from "../api/types";
 import { BpBand, HIGH_BP_SYMPTOMS, LOW_BP_SYMPTOMS, RemeasureTimer, SymptomChips } from "../components/bpViz";
 import { SleepCard } from "../components/sleepCard";
-import { BP_WEEK_MIN_DAYS, weeklyHomeBp } from "../logic/bpStats";
+import { weeklyHomeBp } from "../logic/bpStats";
 
 // 기록 탭: 혈압·허리둘레·체중·증상(MRS)·LDL, 복약, 수면. 수면은 챌린지가 아닌 건강 기록이다.
 // 기록이 없는 지표는 목업 값 대신 "기록 없음"으로 보여 준다 (REQ-LOG-006, REQ-DASH-005).
@@ -80,8 +80,12 @@ export default function Records() {
           : `이번 주 혈압을 ${wk.need}일 더 재면 평균을 볼 수 있어요.`}</span>
       </div>
       <BpHoldCard />
-      <HomeBpCard />
-      <BodyCard weight={weight} />
+      {/* 입력은 눌러서 들어간 화면에서 한다 (혈압 · 허리둘레 · 체중 따로). 위 요약은 그대로 */}
+      <div className="card entry-list">
+        <EntryRow ico="♥" t="혈압 기록하기" to="/records/bp" />
+        <EntryRow ico="📏" t="허리둘레 기록하기" to="/records/waist" />
+        <EntryRow ico="⚖" t="체중 기록하기" to="/records/weight" d={weight ? `최근 ${weight.v}kg (${shortLabel(weight.date)})` : "기록 없음"} />
+      </div>
       <button className="ghost" style={{ width: "100%", marginBottom: 12 }} onClick={() => nav("/checkup")}>🩺 검진 결과 넣기 (사진·PDF·직접)</button>
       <div className="card">
         <div className="list-row" style={{ marginBottom: 10 }}><div className="ico">💊</div><div className="t">콜레스테롤 약</div></div>
@@ -114,6 +118,41 @@ function Stat({ ico, k, v, u }: { ico: string; k: string; v: string; u: string }
       <div className="k">{k}</div>
       <div className="v" style={u ? undefined : { fontSize: "var(--fs-md)", color: "var(--muted)" }}>{v}<span className="u">{u}</span></div>
     </div>
+  );
+}
+
+/** 기록 탭 항목 한 줄: 아이콘 · 이름 · 마지막 값 · › (누르면 입력 화면). to가 없으면 누를 수 없는 줄 */
+function EntryRow({ ico, t, d, v, u = "", when = "", to }: { ico: string; t: string; d?: string; v?: string | null; u?: string; when?: string; to?: string }) {
+  const nav = useNavigate();
+  const body = (
+    <>
+      <div className="ico">{ico}</div>
+      <div className="et"><div className="t">{t}</div>{d && <div className="d">{d}</div>}</div>
+      {v !== undefined && <div className="ev">
+        {v == null ? <span className="none">기록 없음</span> : !u ? <span className="none">{v}</span> : <><b>{v}</b><span className="u">{u}</span></>}
+        {when && <div className="w">{when}</div>}
+      </div>}
+      {to && <span className="chev" aria-hidden="true">›</span>}
+    </>
+  );
+  return to
+    ? <button type="button" className="entry-row" onClick={() => nav(to)} aria-label={v === undefined ? `${t}${d ? `, ${d}` : ""}` : `${t} ${v ?? "기록 없음"}${v != null && u ? ` ${u}` : ""}${when ? ` ${when}` : ""}, 기록하러 가기`}>{body}</button>
+    : <div className="entry-row">{body}</div>;
+}
+
+/** 기록 입력 화면 (기록 탭에서 항목을 눌러 들어온다): 혈압 · 허리둘레 · 체중을 따로 넣는다 */
+export function RecordEntry({ kind }: { kind: "bp" | "waist" | "weight" }) {
+  const nav = useNavigate();
+  const { assessment, logs } = useApp();
+  const title = { bp: "혈압 기록", waist: "허리둘레 기록", weight: "체중 기록" }[kind];
+  return (
+    <>
+      <button type="button" className="ck-back" onClick={() => nav("/records")}>‹ 기록으로</button>
+      <h1>{title}</h1>
+      {kind === "bp" ? (<><BpHoldCard /><HomeBpCard /></>)
+        : kind === "waist" ? <BodyCard field="waist" last={latestWaist(logs, assessment).now} />
+        : <BodyCard field="weight" last={latestOf(logs.weightLog)} />}
+    </>
   );
 }
 
@@ -338,7 +377,6 @@ function HomeBpCard() {
 
   return (
     <div className="card">
-      <h2>혈압 기록</h2>
       {(emergency || extremeShown) && (
         <div className="notice warn" style={{ marginBottom: 10 }}>
           <span>⚠</span>
@@ -543,67 +581,59 @@ function BpResult({ r, onRemeasure }: { r: BpResultState; onRemeasure?: () => vo
 
 // 허리둘레(실측)·체중 일상 기록 (REQ-LOG-002, IN-063, §3.6).
 // 키(IN-041)가 있으면 BMI 13 미만·50 초과, 허리둘레가 키의 80% 초과일 때 재확인한다. 키가 없으면 교차검증은 생략한다.
-function BodyCard({ weight }: { weight: { date: string; v: number } | null }) {
+/** 허리둘레 또는 체중 하나만 넣는 카드. 서버는 POST /health-logs 한 건에 다른 칸은 비워서 보낸다 */
+function BodyCard({ field, last }: { field: "waist" | "weight"; last: { date?: string | null; v: number; source?: string } | null }) {
   const { setLogs, assessment, live, sv } = useApp();
   const req = useAsync();
   const t = todayKey();
+  const isWaist = field === "waist";
   const [day, setDay] = useState(t);
-  const [waist, setWaist] = useState("");
-  const [kg, setKg] = useState("");
+  const [val, setVal] = useState("");
   const [typoOk, setTypoOk] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const wr = rangeCheck(waist, [55, 130], [40, 200], true);
-  const kr = rangeCheck(kg, [35, 150], [20, 300], true);
-  const bad = [wr, kr].some((x) => x === "INVALID" || x === "REJECT");
+  const rr = isWaist ? rangeCheck(val, [55, 130], [40, 200], true) : rangeCheck(val, [35, 150], [20, 300], true);
+  const bad = rr === "INVALID" || rr === "REJECT";
   const h = assessment.height_cm ?? null;
-  const bmi = h && kr !== "EMPTY" && !bad ? Number(kg) / (h / 100) ** 2 : null;
-  const crossOdd = (bmi != null && (bmi < 13 || bmi > 50)) || (h != null && wr !== "EMPTY" && !bad && Number(waist) > h * 0.8);
-  const needTypo = !bad && (wr === "CONFIRM" || kr === "CONFIRM" || crossOdd);
-  const any = wr !== "EMPTY" || kr !== "EMPTY";
+  const n = Number(val);
+  const bmi = !isWaist && h && rr !== "EMPTY" && !bad ? n / (h / 100) ** 2 : null;
+  const crossOdd = isWaist ? h != null && rr !== "EMPTY" && !bad && n > h * 0.8 : bmi != null && (bmi < 13 || bmi > 50);
+  const needTypo = !bad && (rr === "CONFIRM" || crossOdd);
   const dateOk = day >= addDays(t, -365) && day <= t;
-  const canSave = any && !bad && (!needTypo || typoOk) && dateOk;
+  const canSave = rr !== "EMPTY" && !bad && (!needTypo || typoOk) && dateOk;
 
   const save = (confirm = typoOk) => {
     if (live) {
-      // POST /health-logs (실측 허리둘레·체중). 오타 재확인·키 교차검증은 서버 CONFIRM_REQUIRED로도 온다.
+      // POST /health-logs (실측 허리둘레 또는 체중). 오타 재확인·키 교차검증은 서버 CONFIRM_REQUIRED로도 온다.
       req.run(async () => {
         try {
-          await sv.addHealthLog({
-            log_date: day,
-            waist_size: wr !== "EMPTY" ? Number(waist) : null,
-            weight: kr !== "EMPTY" ? Number(kg) : null,
-            confirm_extreme_value: confirm,
-          });
+          await sv.addHealthLog({ log_date: day, waist_size: isWaist ? n : null, weight: isWaist ? null : n, confirm_extreme_value: confirm });
         } catch (e) {
           if (e instanceof ApiError && e.needsConfirm) setTypoOk(false);
           throw e;
         }
-        setSaved(true); setWaist(""); setKg(""); setTypoOk(false);
+        setSaved(true); setVal(""); setTypoOk(false);
       });
       return;
     }
-    setLogs((l) => ({
-      ...l,
-      ...(wr !== "EMPTY" ? { waistLog: { ...(l.waistLog ?? {}), [day]: Number(waist) } } : {}),
-      ...(kr !== "EMPTY" ? { weightLog: { ...(l.weightLog ?? {}), [day]: Number(kg) } } : {}),
-    }));
-    setSaved(true); setWaist(""); setKg(""); setTypoOk(false);
+    setLogs((l) => (isWaist ? { ...l, waistLog: { ...(l.waistLog ?? {}), [day]: n } } : { ...l, weightLog: { ...(l.weightLog ?? {}), [day]: n } }));
+    setSaved(true); setVal(""); setTypoOk(false);
   };
-  const edit = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { set(e.target.value.replace(/[^\d.]/g, "")); setSaved(false); setTypoOk(false); };
+  const unit = isWaist ? "cm" : "kg";
+  const lastText = last ? `${last.v}${unit}${last.date ? ` (${shortLabel(last.date)}${last.source === "checkup" ? " 검진" : ""})` : last.source === "checkup" ? " (검진)" : ""}` : "기록 없음";
 
   return (
     <div className="card">
-      <h2>허리둘레 · 체중 기록</h2>
       <p className="sub" style={{ margin: "0 0 8px" }}>
-        최근 체중: {weight ? `${weight.v}kg (${shortLabel(weight.date)})` : "기록 없음"} · 허리둘레는 줄자로 잰 값만 넣어 주세요.
+        최근 {isWaist ? "허리둘레" : "체중"}: {lastText}
+        {isWaist && <><br />줄자로 잰 값만 넣어 주세요. 숨을 편히 내쉰 뒤 배꼽 높이에서 재요.</>}
       </p>
-      <div className="grid2">
-        <label className="field">허리둘레 (cm)<input inputMode="decimal" value={waist} onChange={edit(setWaist)} placeholder="예: 82.5" /></label>
-        <label className="field">체중 (kg)<input inputMode="decimal" value={kg} onChange={edit(setKg)} placeholder="예: 58.2" /></label>
-      </div>
+      <label className="field">{isWaist ? "허리둘레 (cm)" : "체중 (kg)"}
+        <input inputMode="decimal" value={val} placeholder={isWaist ? "예: 82.5" : "예: 58.2"}
+          onChange={(e) => { setVal(e.target.value.replace(/[^\d.]/g, "")); setSaved(false); setTypoOk(false); }} />
+      </label>
       <label className="field">잰 날 (최근 1년)<input type="date" value={day} min={addDays(t, -365)} max={t} onChange={(e) => { setDay(e.target.value); setSaved(false); }} /></label>
-      {bad && <div className="notice warn"><span>!</span><span>입력할 수 있는 범위를 벗어났어요 (허리둘레 40~200cm, 체중 20~300kg, 소수 첫째 자리까지).</span></div>}
+      {bad && <div className="notice warn"><span>!</span><span>입력할 수 있는 범위를 벗어났어요 ({isWaist ? "40~200cm" : "20~300kg"}, 소수 첫째 자리까지).</span></div>}
       {needTypo && (
         <div className="notice warn">
           <span>?</span>
