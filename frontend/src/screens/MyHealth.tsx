@@ -92,7 +92,7 @@ export default function MyHealth() {
       </div>
 
       <div className="card">
-        <h2>LDL 콜레스테롤 (검사 결과)</h2>
+        <h2>LDL 콜레스테롤</h2>
         {ldl.length > 0 ? (
           <>
             <LdlChart points={ldl} />
