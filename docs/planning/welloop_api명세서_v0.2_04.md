@@ -166,7 +166,7 @@
       "code": "ACT-13",
       "category": "ACTIVITY",
       "title": "앉아서 팔 들기",
-      "description": "의자에 앉아 1분 동안 칠판을 지우듯 팔을 좌우로 크게 움직여요. 운동 범위가 제한된 분도 할 수 있어요.",
+      "description": "의자에 앉아 1분 동안 팔을 들었다 내려요…",
       "challenge_cycle": "WEEKLY",
       "goal_type": "WEEKLY_DAYS",
       "intensity": "LIGHT",
@@ -499,7 +499,7 @@
 
 ### 35-1. 운동 기록 종목 마스터 목록 조회 · P0
 * **Method / Endpoint**: `GET /api/v1/exercise-types`
-* **Description**: `exercise_types` 테이블에 등록된 활성 운동 종목 목록(집 운동 3종, 일상 운동 15종 및 직접 입력용 **`기타` `exercise_type_id = 19`** 총 19종 `#137`)을 조회한다. 종목 선택 시 분류(`exercise_class`), 기본 체감 강도(`default_intensity`), 좌식 허용 여부(`is_seated`)를 제공한다(`#114`에 따라 실외·식후 구분 필드는 제외). `기타`(`id = 19`) 종목을 선택해 기록(`36번`)할 때는 사용자가 종목명(`custom_name`, 최대 30자)과 체감 강도(`intensity`)를 직접 입력해야 한다. 화면에서는 `"의자에 앉았다 일어나기"`로 바꿔 보여 줌(서버 DB 기본값: `"스쿼트"`).
+* **Description**: `exercise_types` 테이블에 등록된 활성 운동 종목 목록(집 운동 3종, 일상 운동 15종 및 직접 입력용 **`기타` `exercise_type_id = 19`** 총 19종 `#137`)을 조회한다. 종목 선택 시 분류(`exercise_class`), 기본 체감 강도(`default_intensity`), 좌식 허용 여부(`is_seated`)를 제공한다(`#114`에 따라 실외·식후 구분 필드는 제외). `기타`(`id = 19`) 종목을 선택해 기록(`36번`)할 때는 사용자가 종목명(`custom_name`, 최대 30자)과 체감 강도(`intensity`)를 직접 입력해야 한다. `exercise_type_id = 12`는 화면에서는 `"의자에 앉았다 일어나기"`로 바꿔 보여 줌(서버 DB 기본값: `"스쿼트"`).
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK`)**:
