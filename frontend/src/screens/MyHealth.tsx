@@ -95,12 +95,8 @@ export default function MyHealth() {
         <h2>LDL 콜레스테롤</h2>
         {ldl.length > 0 ? (
           <>
+            {/* 최근 검사 값과 차이는 LdlChart 아래 한 곳에서만 보여 준다 */}
             <LdlChart points={ldl} />
-            <p className="sub" style={{ margin: "6px 0 0" }}>
-              {/* 최근 검사 값과, 그 값이 바로 전 검사보다 얼마나 바뀌었는지. 다른 검사와는 점을 눌러 최근 값과 비교 (LdlChart) */}
-              최근 검사 <b>{ldl[ldl.length - 1].v} mg/dL</b> · {dotDate(ldl[ldl.length - 1].date)}
-              {ldl.length >= 2 && <><br />{dotDate(ldl[ldl.length - 2].date)} 검사({ldl[ldl.length - 2].v} mg/dL)보다 {changeText(ldl[ldl.length - 1].v - ldl[ldl.length - 2].v)}</>}
-            </p>
             {ldl.length === 1 && <p className="sub" style={{ margin: "4px 0 0" }}>검사 결과가 2번 이상 쌓이면 변화가 보여요.</p>}
           </>
         ) : undatedLdl != null ? (
@@ -221,9 +217,9 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
   { let lastX = Infinity; for (let i = last; i >= 0; i--) if (!dateAt.has(i) && lastX - xs[i] >= 46) { date2At.add(i); lastX = xs[i]; } }
   const VH = H + (date2At.size ? 12 : 0);
   const [pick, setPick] = useState<number | null>(null);
-  const picked = pick != null ? points[pick] : null;
   const latest = points[points.length - 1]; // 비교 기준: 가장 최근 검사
-  const dense = valueAt.size < points.length;
+  // 비교 대상: 누른 지난 검사, 아니면 바로 전 검사 (검사가 하나면 없음)
+  const base = pick != null && pick < points.length - 1 ? points[pick] : points.length >= 2 ? points[points.length - 2] : null;
   return (
     <>
       <svg viewBox={`0 0 ${W} ${VH}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
@@ -245,15 +241,12 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
           </g>
         ))}
       </svg>
-      {(dense || pick != null || points.length >= 2) && (
-        <p className="sub" style={{ margin: "2px 0 0", minHeight: 18 }} aria-live="polite">
-          {picked ? (
-            pick === points.length - 1
-              ? <><b>{dotDate(picked.date)}</b> 검사 · {picked.v} mg/dL (최근)</>
-              : <><b>{dotDate(picked.date)}</b> 검사 {picked.v} mg/dL → 최근 {latest.v} mg/dL, {changeText(latest.v - picked.v)}</>
-          ) : points.length >= 2 ? "점을 누르면 최근 검사와 비교해 볼 수 있어요." : "점을 누르면 그 검사의 값을 볼 수 있어요."}
-        </p>
-      )}
+      {/* 최근 검사 값 + 비교 한 줄. 기본은 바로 전 검사, 다른 점을 누르면 그 검사와 비교한다 (최근 값이 주어) */}
+      <p className="sub" style={{ margin: "6px 0 0" }} aria-live="polite">
+        최근 검사 <b>{latest.v} mg/dL</b> · {dotDate(latest.date)}
+        {base && <><br /><b>{dotDate(base.date)}</b> 검사({base.v} mg/dL)보다 {changeText(latest.v - base.v)}</>}
+      </p>
+      {points.length >= 3 && <p className="sub" style={{ margin: "2px 0 0", fontSize: "var(--fs-xs)" }}>다른 점을 누르면 그 검사와 비교해요.</p>}
     </>
   );
 }
