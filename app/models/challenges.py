@@ -375,6 +375,8 @@ class MealItem(models.Model):
         "models.MealLog", related_name="items", source_field="meal_log_id"
     )
     food_name = fields.CharField(max_length=100)  # 사용자가 확인·수정한 값
+    # ERD의 food_id(→ foods, 영양소 분석 REQ-FOOD-004)는 #234 제안이라 아직 두지 않는다.
+    # 하루 영양 합계 API(TBD-036)에 food_id가 들어가면 foods 모델과 함께 마이그레이션으로 추가.
 
     class Meta:
         table = "meal_items"
