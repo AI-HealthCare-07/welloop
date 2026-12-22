@@ -90,7 +90,7 @@ export function SleepCard() {
       {/* 제목은 입력 화면(h1 "수면·기상 시간")에 있어서 상태만 */}
       <p className="sub" style={{ margin: "0 0 10px" }}>{status}</p>
       <div className="grid2">
-        <button className={pending ? "primary" : "ghost"} disabled={busy} onClick={pending ? cancelSleep : sleepNow} aria-pressed={!!pending}>{pending ? "자는 중 · 취소하기" : "잘게요"}</button>
+        <button className={pending ? "primary" : "ghost"} disabled={busy} onClick={pending ? cancelSleep : sleepNow} aria-pressed={!!pending}>{pending ? <>자는 중<br /><small style={{ fontWeight: 400 }}>(누르면 취소)</small></> : "잘게요"}</button>
         <button className="ghost" disabled={busy} onClick={wakeNow}>일어났어요</button>
       </div>
       {!manual && (
