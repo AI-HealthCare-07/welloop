@@ -54,9 +54,9 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
         <use href="#intro-heart" fill={A} opacity=".3" />
         {/* 고리를 따라 도는 점 (움직임 줄이기면 CSS로 숨김) */}
         <circle className="intro-dot" r="7" fill="#fff" stroke={A} strokeWidth="3">
-          {/* 말풍선이 가장 밝을 때(각 1.5초 칸의 가운데) 그 옆을 지나게: PDF(고리의 0.94) → 위 틈을 건너 → 결과(0.12) → 챌린지(0.21) → 3년(0.31) → 커뮤니티(0.64), 7.5초 한 바퀴 */}
+          {/* 말풍선이 좌우를 번갈아 켜지므로 점은 말풍선과 맞추지 않고 고리를 고르게 돈다 (말풍선 한 바퀴와 같은 7.5초) */}
           <animateMotion dur="7.5s" repeatCount="indefinite" path={RING} calcMode="linear"
-            keyPoints="0.788;0.936;1;0;0.124;0.2125;0.306;0.64;0.788" keyTimes="0;0.1;0.168;0.1681;0.3;0.5;0.7;0.9;1" />
+            />
         </circle>
         <g transform="translate(0 30)">
 
@@ -116,12 +116,12 @@ export function LoginIntro({ onSignup, onLogin }: { onSignup: () => void; onLogi
 
         {/* 기능 말풍선 */}
         {/* 시계 방향으로 한 바퀴: 왼쪽 위 → 오른쪽 위 → 오른쪽 아래 → 왼쪽 아래 */}
-        {/* 시계 방향 한 바퀴: 결과지 PDF(왼쪽 위) → 결과 확인(카드1 옆) → 매일 챌린지(교실 옆) → 3년 흐름(카드3 옆) → 커뮤니티(일기장 옆) */}
-        <Chip x={0} y={0} w={122} step={0}>📄 검진 결과지 PDF</Chip>
-        <Chip x={222} y={70} w={118} step={1}>🔎 검진 결과 확인</Chip>
+        {/* 켜지는 순서: 결과지 PDF(오른쪽 위) → 결과 확인(카드1 왼쪽) → 매일 챌린지(교실 오른쪽) → 3년 흐름(카드3 왼쪽) → 커뮤니티(일기장 오른쪽) */}
+        <Chip x={218} y={18} w={122} step={0}>📄 검진 결과지 PDF</Chip>
+        <Chip x={0} y={70} w={112} step={1}>🔎 검진 결과 확인</Chip>
         <Chip x={228} y={135} w={112} step={2}>🏫 매일 챌린지</Chip>
-        <Chip x={228} y={200} w={112} step={3}>📈 3년 흐름 보기</Chip>
-        <Chip x={0} y={259} w={100} step={4}>📔 커뮤니티</Chip>
+        <Chip x={0} y={200} w={112} step={3}>📈 3년 흐름 보기</Chip>
+        <Chip x={240} y={259} w={100} step={4}>📔 커뮤니티</Chip>
         </g>
       </svg>
       {/* 로그인 전 첫 화면이라 실제 내 값으로 읽히지 않게 (#264 구슬 왕의 (예시)와 같은 이유). 휴대폰 안 6px 글자 대신 그림 밖에 읽히는 크기로 */}
