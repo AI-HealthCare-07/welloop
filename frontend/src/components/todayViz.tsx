@@ -10,7 +10,7 @@ import "./todayViz.css";
 
 /**
  * 같은 나이 100명 중 내 자리 (2026-12-22 명석님 의견: 점 100개가 잘 안 와닿음 → 가로 막대 하나).
- * 왼쪽이 LDL-C 낮은 쪽. 내 자리에 "나" 표시, 아래에 나보다 낮은·높은 사람 수. 중립색만 쓴다 (판단 기준 아님).
+ * 왼쪽이 LDL-C 낮은 쪽. 내 자리에 "나"(LDL 흐름 그래프와 같은 주황 공), 아래에 나보다 낮은·높은 사람 수. 막대는 중립색 (판단 기준 아님).
  * rank: 5~95(5 단위) 또는 "<5" / ">95"
  */
 export function PercentileBar({ rank }: { rank: number | "<5" | ">95" }) {
@@ -23,7 +23,7 @@ export function PercentileBar({ rank }: { rank: number | "<5" | ">95" }) {
       aria-label={`같은 나이 한국 여성 100명 중 나보다 LDL-C가 낮은 사람 ${below}, 높은 사람 ${above}`}>
       <div className="pb-track">
         <div className="pb-below" style={{ width: on ? `${at}%` : 0 }} />
-        <span className="pb-me" style={{ left: on ? `${Math.min(Math.max(at, 4), 96)}%` : 0 }}><i>나</i></span>
+        <span className="pb-me" style={{ left: `${on ? Math.min(Math.max(at, 4), 96) : 4}%` }}><i>나</i></span>
       </div>
       <div className="pb-counts">
         <span>나보다 낮은 사람<b>{below}</b></span>
@@ -64,7 +64,7 @@ export function ExamWindow({ examDate }: { examDate: string }) {
       <p className="ew-line">
         {over
           ? <>검사일부터 2년이 지나서 이 검사 결과는 교육용 AI 예측에 쓰지 않아요.</>
-          : <>이 검사 결과는 <b>{dateText(end)}</b>까지 교육용 AI 예측에 써요. <span className="ew-left">{leftText(end)}</span></>}
+          : <>이 검사 결과는 <b>{dateText(end)}</b>까지 교육용 AI 예측에 사용할 수 있어요. <span className="ew-left">{leftText(end)}</span></>}
       </p>
       <p className="ew-note">재검사 권고 시점이 아니에요. 검사 주기는 의료진 안내를 따라요.</p>
     </div>

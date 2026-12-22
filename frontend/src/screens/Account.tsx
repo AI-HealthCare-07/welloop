@@ -493,7 +493,7 @@ export function CheckupBasisPage() {
       <h1>검사 결과 비교 기준</h1>
       <div className="card">
         <section className="set-sec">
-          <h3>같은 나이 비교 (100명 막대)</h3>
+          <h3>같은 나이 비교</h3>
           <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
             내 LDL을 검사 당시 같은 나이 한국 여성 100명과 견줘 본 그림이에요. AI 모델이 아니라 공개 통계로 만든 표를 썼어요.
             정상·비정상을 판단하는 기준은 아니에요.
