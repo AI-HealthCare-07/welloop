@@ -13,7 +13,7 @@ export const mealLabels: Record<MealEntry["meal"], string> = { BREAKFAST: "아�
 export const MEAL_ORDER: MealEntry["meal"][] = ["BREAKFAST", "LUNCH", "DINNER", "SNACK"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const nowLocal = () => { const d = new Date(); return `${toKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+export const nowLocal = () => { const d = new Date(); return `${toKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
 export type DayMeals = { day: string; entries: MealEntry[] };
 
@@ -43,23 +43,28 @@ export function useMeals() {
     setLogs((l) => ({ ...l, meals: { ...(l.meals ?? {}), [day]: [...(l.meals?.[day] ?? []), entry] } }));
     done();
   };
-  const remove = (day: string, id: string) =>
-    live ? req.run(async () => { await deleteDiet(Number(id)); await reload(); }) : setLogs((l) => ({ ...l, meals: { ...(l.meals ?? {}), [day]: (l.meals?.[day] ?? []).filter((m) => m.id !== id) } }));
+  /** 그날 그 끼니에 남긴 기록을 모두 지운다. 서버는 한 건씩 지우므로 중간에 실패해도 남은 기록을 다시 불러온다 */
+  const removeMeal = (day: string, meal: MealEntry["meal"]) => {
+    if (!live) { setLogs((l) => ({ ...l, meals: { ...(l.meals ?? {}), [day]: (l.meals?.[day] ?? []).filter((m) => m.meal !== meal) } })); return; }
+    const ids = liveMeals.filter((m) => m.at.slice(0, 10) === day && m.meal === meal).map((m) => Number(m.id));
+    req.run(async () => {
+      try { for (const id of ids) await deleteDiet(id); } finally { await reload(); }
+    });
+  };
 
-  return { days, record, remove, req };
+  return { days, record, removeMeal, req };
 }
 export type Meals = ReturnType<typeof useMeals>;
 
-/** photo: 사진에서 확인한 음식 이름과 끼니(51-1). key가 바뀔 때마다 지금 시각으로 바로 기록한다(PHOTO_CONFIRMED).
- *  "담기"만 하고 아래 기록 버튼을 한 번 더 눌러야 저장되던 것을 한 번에 끝낸다 (12/18 시연 점검) */
-export function MealInput({ meals, photo }: { meals: Meals; photo?: { key: number; foods: string[]; meal: MealEntry["meal"] } }) {
+/** photoSaved: 사진에서 확인한 음식을 방금 기록했다는 안내. 저장은 DietCheck의 확인 버튼에서 한 번만 한다
+ *  (이 카드가 다시 그려질 때마다 같은 기록이 또 저장되지 않게, #270 시윤 리뷰) */
+export function MealInput({ meals, photoSaved, onSave }: { meals: Meals; photoSaved: string | null; onSave: () => void }) {
   const { record, req } = meals;
   const t = todayKey();
   const [meal, setMeal] = useState<MealEntry["meal"]>("LUNCH");
   const [at, setAt] = useState(nowLocal);
   const [food, setFood] = useState("");
   const [foods, setFoods] = useState<string[]>([]);
-  const [photoSaved, setPhotoSaved] = useState<string | null>(null);
   const minAt = `${addDays(t, -7)}T00:00`;
   const maxAt = nowLocal();
 
@@ -68,12 +73,7 @@ export function MealInput({ meals, photo }: { meals: Meals; photo?: { key: numbe
     if (f && !foods.includes(f)) setFoods([...foods, f]);
     setFood("");
   };
-  const save = () => { setPhotoSaved(null); record(meal, at, foods, "DIRECT", () => setFoods([])); };
-  useEffect(() => {
-    if (!photo || photo.foods.length === 0) return;
-    const list = photo.foods.slice(0, 30);
-    record(photo.meal, nowLocal(), list, "PHOTO_CONFIRMED", () => setPhotoSaved(`${mealLabels[photo.meal]} 기록으로 남겼어요: ${list.join(", ")}.`));
-  }, [photo?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = () => { onSave(); record(meal, at, foods, "DIRECT", () => setFoods([])); };
 
   return (
     <div className="card">

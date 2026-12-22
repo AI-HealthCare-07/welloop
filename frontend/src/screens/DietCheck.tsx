@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { dietItems } from "../mocks/data";
 import { weekKeys, todayKey } from "../logic/dates";
 import { useApp } from "../state/AppState";
-import { MealInput, useMeals } from "./notiMealInput";
+import { MealInput, mealLabels, nowLocal, useMeals } from "./notiMealInput";
 import { DietDayView, DietRecordCard } from "./dietRecord";
 import { Lunchbox } from "./lunchbox";
 import type { MealEntry } from "../types";
@@ -32,10 +32,10 @@ export default function DietCheck() {
   const { logs, setLogs, assessment, update, live, sv } = useApp();
   const t = todayKey();
   const [photoNote, setPhotoNote] = useState<string | null>(null);
-  const [photoMeal, setPhotoMeal] = useState<{ key: number; foods: string[]; meal: MealEntry["meal"] } | undefined>();
+  const [photoSaved, setPhotoSaved] = useState<string | null>(null);
   const meals = useMeals();
   const [openDay, setOpenDay] = useState<string | null>(null);
-  const showDay = (d: string | null) => { meals.req.setError(null); setOpenDay(d); }; // 앞 화면의 오류 안내를 끌고 가지 않는다
+  const showDay = (d: string | null) => { meals.req.setError(null); setPhotoSaved(null); setPhotoNote(null); setOpenDay(d); }; // 앞 화면의 오류·저장 안내를 끌고 가지 않는다
   useEffect(() => { window.scrollTo(0, 0); }, [openDay]); // 그날 식단을 열고 닫을 때 맨 위부터
 
   // 서버 모드: GET /challenges/active/{id}/checklist → PUT checklist-items(지킨 항목) → POST checklist/close
@@ -84,7 +84,9 @@ export default function DietCheck() {
     }));
   };
   const onPhotoConfirm = (foods: string[], codes: string[], meal: MealEntry["meal"]) => {
-    setPhotoMeal({ key: Date.now(), foods, meal });
+    const list = foods.slice(0, 30);
+    setPhotoSaved(null);
+    if (list.length > 0) meals.record(meal, nowLocal(), list, "PHOTO_CONFIRMED", () => setPhotoSaved(`${mealLabels[meal]} 기록으로 남겼어요: ${list.join(", ")}.`));
     applySuggested(codes);
     const labels = codes.map((c) => itemLabels[c]).filter(Boolean);
     setPhotoNote(
@@ -137,7 +139,7 @@ export default function DietCheck() {
         {photoNote && <div className="notice" style={{ marginTop: 8 }}><span>ⓘ</span><span>{photoNote}</span></div>}
       </div>
 
-      <MealInput meals={meals} photo={photoMeal} />
+      <MealInput meals={meals} photoSaved={photoSaved} onSave={() => setPhotoSaved(null)} />
       <DietRecordCard days={meals.days} onOpen={showDay} />
 
       <div className="card lunchbox">

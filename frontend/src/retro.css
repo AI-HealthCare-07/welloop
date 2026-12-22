@@ -186,21 +186,22 @@
 .dday-back { all: unset; cursor: pointer; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin-left: -10px; color: #2a241b; }
 .dday-meal { display: flex; gap: 16px; padding: 6px 0; font-size: var(--fs-base); line-height: 1.5; color: #2a241b; }
 .dday-ml { flex: 0 0 34px; font-weight: 700; color: #b8492e; }
+.dday-item + .dday-item { border-top: 1px dashed #cdbf9c; }
+.dday-meal { align-items: center; min-height: 44px; }
+.dday-foods { flex: 1 1 auto; min-width: 0; }
+.dday-del { flex: none; min-height: 44px; min-width: 52px; padding: 0 8px; border: 0; background: none; font-size: var(--fs-sm); color: #6b5d48; text-decoration: underline; text-underline-offset: 3px; }
+.dday-del.yes { color: #9a3b24; font-weight: 700; }
+.dday-ask { display: flex; align-items: center; gap: 4px; padding: 0 0 6px 50px; font-size: var(--fs-md); color: #2a241b; }
+.dday-ask > span { flex: 1 1 auto; }
 .dday-empty { color: #6b5d48; }
 .ntr { display: flex; flex-direction: column; gap: 12px; }
 .ntr h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
 .ntr-h3 { margin: 0; font-size: var(--fs-base); font-weight: 700; display: flex; align-items: center; gap: 8px; color: #2a241b; }
-.ntr-macro { display: flex; height: 36px; border-radius: 10px; overflow: hidden; border: 1.5px solid #d2c09a; }
-.ntr-macro > div { display: flex; align-items: center; justify-content: center; font-size: var(--fs-md); font-weight: 700; color: #2a241b; }
-.mc-carb { background: #e8c97f; } .mc-protein { background: #a9c495; } .mc-fat { background: #e2ad84; }
-.ntr-mrow { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); }
-.ntr-dot { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid #b9a77f; }
-.ntr-mname { flex: 1 1 auto; font-weight: 700; color: #2a241b; }
-.ntr-mname span { font-weight: 500; color: #5f5240; }
 .ntr-chip { flex: none; font-size: var(--fs-sm); font-weight: 700; border-radius: 999px; padding: 4px 11px; white-space: nowrap; }
 .ntr-chip.ok { background: #dde8d2; color: #2e4a3c; }
 .ntr-chip.watch { background: #f8dcbc; color: #8a4410; }
 .ntr-chip.low { background: #efe3c6; color: #6e5320; }
+.ntr-chip.tip { background: #e6ecd9; color: #4a5a2c; }
 .ntr-chip.none { background: #ece6da; color: #5f5240; font-weight: 500; }
 .ntr-group { border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
 .ntr-group.more { background: #f4f7ee; border: 1.5px solid #d3dec6; }
@@ -208,15 +209,18 @@
 .ntr-group.less { background: #fcf4e6; border: 1.5px solid #ead6b4; }
 .ntr-group.less .ntr-h3 svg { color: #9a5a1c; }
 .ntr-row { display: flex; flex-direction: column; gap: 7px; }
-.ntr-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.ntr-name { font-size: var(--fs-lg); font-weight: 700; color: #2a241b; }
+.ntr-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; } /* 글자를 크게 하면 상태 글자가 다음 줄로 */
+.ntr-name { white-space: nowrap; font-size: var(--fs-lg); font-weight: 700; color: #2a241b; }
 .ntr-track { position: relative; height: 14px; background: #ece2c8; border-radius: 7px; }
 .ntr-fill { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: #6f9a5c; }
-.ntr-fill.watch { background: #d9934a; } .ntr-fill.low, .ntr-fill.none { background: #c9b48a; }
+.ntr-fill.watch { background: #d9934a; } .ntr-fill.low, .ntr-fill.none, .ntr-fill.tip { background: #c9b48a; }
 .ntr-mark { position: absolute; left: 66.6%; top: -5px; width: 3px; height: 24px; border-radius: 2px; background: #2a241b; }
+.ntr-ear { position: absolute; top: -5px; height: 24px; border-left: 3px dashed #a5562a; margin-left: -1px; }
+.ntr-note { margin: 0; font-size: var(--fs-sm); color: #4a3e2e; }
 .ntr-detail { font-size: var(--fs-sm); color: #4a3e2e; }
 .ntr-legend { margin: -2px 0 0; font-size: var(--fs-xs); color: #4a3e2e; display: flex; align-items: center; gap: 6px; }
 .ntr-legend i { display: inline-block; width: 3px; height: 14px; border-radius: 2px; background: #2a241b; }
+.ntr-legend i.ear { width: 0; background: none; border-left: 3px dashed #a5562a; border-radius: 0; }
 .ntr-src { align-self: flex-start; min-height: 44px; font-size: var(--fs-md); color: var(--board); text-decoration: underline; }
 
 /* 양은 도시락 그림 (lunchbox.tsx). 지킨 항목의 칸이 위에서 떨어지듯 채워진다 */

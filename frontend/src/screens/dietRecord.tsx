@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fromKey, todayKey } from "../logic/dates";
-import { ageOn, judge, kdriFor, type MacroRow, type NutrientRow } from "../logic/nutrition";
+import { ageOn, judge, kdriFor, type NutrientRow } from "../logic/nutrition";
 import { sampleNutrition } from "../mocks/nutrition";
 import { useApp } from "../state/AppState";
+import type { MealEntry } from "../types";
 import { ApiNotice } from "../components/apiNotice";
 import { MEAL_ORDER, mealLabels, type DayMeals, type Meals } from "./notiMealInput";
 
@@ -64,7 +65,7 @@ export function DietDayView({ day, meals, onBack }: { day: DayMeals; meals: Meal
   const { live, profile, assessment } = useApp();
   // 의료진 식이 제한이 있거나 모르면 영양 안내와 함께 보여준다 (IN-049, REQ-FOOD-005, 설계서 5.1·4.3)
   const medDiet = assessment.diet_restriction === "YES" || assessment.diet_restriction === "UNKNOWN";
-  const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState<MealEntry["meal"] | null>(null); // 지울지 한 번 더 묻는 끼니
   const isToday = day.day === todayKey();
   const when = isToday ? "오늘" : "그날";
   const ref = kdriFor(profile.sex, profile.birth_date ? ageOn(profile.birth_date, day.day) : null);
@@ -88,40 +89,41 @@ export function DietDayView({ day, meals, onBack }: { day: DayMeals; meals: Meal
         {MEAL_ORDER.map((m) => {
           const foods = [...new Set(day.entries.filter((e) => e.meal === m).flatMap((e) => e.foods))];
           return (
-            <div key={m} className="dday-meal">
-              <span className="dday-ml">{mealLabels[m]}</span>
-              <span className={foods.length ? "" : "dday-empty"}>{foods.length ? foods.join(" · ") : "기록 없음"}</span>
+            <div key={m} className="dday-item">
+              <div className="dday-meal">
+                <span className="dday-ml">{mealLabels[m]}</span>
+                <span className={`dday-foods ${foods.length ? "" : "dday-empty"}`}>{foods.length ? foods.join(" · ") : "기록 없음"}</span>
+                {foods.length > 0 && asking !== m && (
+                  <button className="dday-del" aria-label={`${mealLabels[m]} 기록 지우기`} disabled={meals.req.busy} onClick={() => setAsking(m)}>지우기</button>
+                )}
+              </div>
+              {foods.length > 0 && asking === m && (
+                <div className="dday-ask" role="group" aria-label={`${mealLabels[m]} 기록 지우기 확인`}>
+                  <span>기록을 지울까요?</span>
+                  <button className="dday-del" onClick={() => setAsking(null)}>취소</button>
+                  <button className="dday-del yes" disabled={meals.req.busy} onClick={() => { setAsking(null); meals.removeMeal(day.day, m); }}>지울게요</button>
+                </div>
+              )}
             </div>
           );
         })}
-        {editing && (
-          <div style={{ marginTop: 8 }}>
-            {day.entries.map((e) => (
-              <div key={e.id} className="diet-row">
-                <div style={{ minWidth: 0 }}>
-                  <div className="t">{mealLabels[e.meal]} · {e.at.slice(11)}</div>
-                  <div className="d">{e.foods.join(", ")}</div>
-                </div>
-                <button className="link" disabled={meals.req.busy} onClick={() => meals.remove(day.day, e.id)}>지우기</button>
-              </div>
-            ))}
-          </div>
-        )}
-        <button className="link" style={{ marginTop: 6, minHeight: 44 }} onClick={() => setEditing(!editing)}>{editing ? "다 지웠어요" : "기록 지우기"}</button>
         <ApiNotice error={meals.req.error} />
       </div>
 
       <div className="card">
-        <h2>{when}의 영양안내</h2>
+        <h2>{when}의 영양안내 {r && !live && <span className="chip">예시</span>}</h2>
         {medDiet && <div className="notice"><span>ⓘ</span><span>의료진 안내를 먼저 따르세요.</span></div>}
         {!r ? (
           <div className="notice"><span>ⓘ</span><span>{!ref ? "가입 정보(성별·생년월일)가 있어야 기준과 비교할 수 있어요." : "영양 분석은 아직 연결 전이에요. 남긴 음식 이름은 그대로 기록돼 있어요."}</span></div>
         ) : (
           <>
             <p style={{ margin: 0 }}>{r.guide}</p>
+            {r.lacking.length > 0 && (
+              <div className="notice" style={{ marginTop: 10, marginBottom: 0 }}><span>ⓘ</span><span>{r.lacking.join("·")} 값이 없는 음식이 있어 판단하지 않았어요.</span></div>
+            )}
             {r.quiet && (
               <div className="notice" style={{ marginTop: 10, marginBottom: 0 }}><span>ⓘ</span><span>
-                {data!.missingFoods > 0 ? `${data!.missingFoods}개 음식은 영양 정보를 찾지 못했어요. 그래서 부족한 영양소는 판단하지 않았어요.` : "기록하지 않은 끼니가 있어 부족한 영양소는 판단하지 않았어요."}
+                {data!.missingFoods > 0 ? `${data!.missingFoods}개 음식은 영양 정보를 찾지 못했어요. 그래서 부족한 영양소는 판단하지 않았어요.` : "끼니를 모두 기록하면 부족한 영양소도 알려 드려요."}
               </span></div>
             )}
           </>
@@ -131,20 +133,10 @@ export function DietDayView({ day, meals, onBack }: { day: DayMeals; meals: Meal
       {r && (
         <div className="card ntr">
           <h2>{when}의 영양소 {!live && <span className="chip">예시 값</span>}</h2>
-          <h3 className="ntr-h3">탄수화물 · 단백질 · 지방 비율</h3>
-          <div className="ntr-macro" role="img" aria-label={r.macro.map((m) => `${m.name} ${m.pct}%`).join(", ")}>
-            {r.macro.map((m) => <div key={m.key} className={`mc-${m.key}`} style={{ width: `${m.pct}%` }}>{m.pct}%</div>)}
-          </div>
-          {r.macro.map((m: MacroRow) => (
-            <div key={m.key} className="ntr-mrow">
-              <i className={`ntr-dot mc-${m.key}`} />
-              <span className="ntr-mname">{m.name} <span>{m.pct}%</span></span>
-              <span className={`ntr-chip ${m.tone}`}>{m.word}</span>
-            </div>
-          ))}
+          <p className="ntr-note">음식마다 1인분을 먹었다고 보고 어림한 값이에요.</p>
           <NutrientGroup title="더 챙기면 좋은 것" kind="more" rows={r.more} />
           <NutrientGroup title="줄이면 좋은 것" kind="less" rows={r.less} />
-          <p className="ntr-legend"><i />세로선은 하루 권장량·기준이에요</p>
+          <p className="ntr-legend"><i className="ear" />점선은 평균필요량 <i style={{ marginLeft: 8 }} />실선은 권장량·기준</p>
           <button className="link ntr-src" onClick={() => nav("/challenges/guide", { state: { focus: "nutrition" } })}>ⓘ 근거 보기</button>
         </div>
       )}
@@ -162,7 +154,7 @@ function NutrientGroup({ title, kind, rows }: { title: string; kind: "more" | "l
       {rows.map((n) => (
         <div key={n.key} className="ntr-row">
           <div className="ntr-top"><span className="ntr-name">{n.name}</span><span className={`ntr-chip ${n.tone}`}>{n.word}</span></div>
-          <div className="ntr-track"><div className={`ntr-fill ${n.tone}`} style={{ width: `${Math.min(n.pct, 150) / 1.5}%` }} /><div className="ntr-mark" /></div>
+          <div className="ntr-track"><div className={`ntr-fill ${n.tone}`} style={{ width: `${Math.min(n.pct, 150) / 1.5}%` }} />{n.earPct != null && <div className="ntr-ear" style={{ left: `${n.earPct / 1.5}%` }} />}<div className="ntr-mark" /></div>
           <div className="ntr-detail">{n.detail}</div>
         </div>
       ))}
