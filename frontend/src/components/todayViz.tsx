@@ -16,7 +16,8 @@ import "./todayViz.css";
 export function PercentileBar({ rank }: { rank: number | "<5" | ">95" }) {
   const on = useReveal([rank]);
   const at = rank === "<5" ? 2.5 : rank === ">95" ? 97.5 : rank - 0.5; // 막대 위 위치(%)
-  const below = rank === "<5" ? "5명이 안 돼요" : rank === ">95" ? "95명 넘게" : `약 ${rank - 1}명`;
+  // 순위가 5단위 반올림 값이라 사람 수도 5단위로 (위 문장 "○번째쯤"과 같은 숫자, #294 도엽님 리뷰)
+  const below = rank === "<5" ? "5명이 안 돼요" : rank === ">95" ? "95명 넘게" : `약 ${rank}명`;
   const above = rank === "<5" ? "95명 넘게" : rank === ">95" ? "5명이 안 돼요" : `약 ${100 - rank}명`;
   return (
     <div className={`pct-bar ${on ? "on" : ""}`} role="img"
