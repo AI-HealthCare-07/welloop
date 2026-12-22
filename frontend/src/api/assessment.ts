@@ -21,6 +21,8 @@ export const getLatestQuestionnaire = () => http.get<Questionnaire>("/questionna
 export const postQuestionnaire = (body: QuestionnaireRequest) => http.post<QuestionnaireSaveResponse>("/questionnaires", body);
 
 export const listCheckups = () => http.get<Page<CheckupItem>>("/checkups", { size: 100 });
+/** 기록 관리 목록용 페이지 조회 (14번, 최근 검사일순, size ≤ 100) */
+export const listCheckupsPage = (page: number, size: number) => http.get<Page<CheckupItem>>("/checkups", { page, size });
 /** source: 결과지 인식 값을 사용자가 확인·수정해 저장하면 OCR_CONFIRMED (17번). 수정(PATCH)에는 출처 필드가 없다 */
 export const createCheckup = (c: Checkup, confirm: boolean, source: CheckupItem["input_source"] = "DIRECT") =>
   http.post<CheckupSaveResponse>("/checkups", { input_source: source, is_user_confirmed: true, confirm_extreme_value: confirm, ...checkupToDto(c) });

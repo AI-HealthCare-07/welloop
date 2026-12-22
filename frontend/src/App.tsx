@@ -11,6 +11,7 @@ import DietCheck from "./screens/DietCheck";
 import Smoking, { SmokingHelp } from "./screens/Smoking";
 import { ChallengeGuide, Emergency, ReportCard } from "./screens/ChallengeExtras";
 import Records from "./screens/Records";
+import RecordHistory from "./screens/RecordHistory";
 import Community from "./screens/Community";
 import Marbles from "./screens/Marbles";
 import MyHealth from "./screens/MyHealth";
@@ -30,9 +31,18 @@ function RequireAuth({ children }: { children: ReactNode }) {
 // 건강정보 미동의 시 제한하는 화면 (REQ-AUTH-003, SR-036): 맞춤 챌린지 추천·챌린지(교실)·내 건강·리포트.
 // 제한되는 기능을 알리고 동의를 강제하지 않는다. 기록·검진 입력·식단은 각 화면이 자체 안내를 보여 준다.
 function RequireHealthConsent({ children, name }: { children: ReactNode; name: string }) {
-  const { assessment } = useApp();
+  const { assessment, server } = useApp();
   const nav = useNavigate();
   if (assessment.consent_health_data) return <>{children}</>;
+  // 동의 조회 실패(이전 상태 없음)는 미동의가 아니다: 동의를 권하지 않고 확인하지 못했다고 알린다 (위 공통 안내에 다시 불러오기)
+  if (server.consentStatus === "unknown") {
+    return (
+      <>
+        <h1>{name}</h1>
+        <div className="notice"><span>ⓘ</span><span>건강정보 동의 상태를 확인하지 못해 {name} 화면을 열지 않았어요. 위 안내에서 다시 불러와 주세요.</span></div>
+      </>
+    );
+  }
   return (
     <>
       <h1>{name}</h1>
@@ -52,6 +62,13 @@ function RequireHealthConsent({ children, name }: { children: ReactNode; name: s
 function RecordsRoute() {
   const { restricted } = useApp();
   return restricted ? <RestrictedRecords /> : <Records />;
+}
+
+// 기록 내역: 지난 기록 보기·고치기·지우기 (REQ-LOG-005): 제한 계정은 기록 탭에서 같은 목록을 쓰므로 그쪽으로 보낸다
+function RecordHistoryRoute() {
+  const { restricted } = useApp();
+  if (restricted) return <Navigate to="/records" replace />;
+  return <RequireHealthConsent name="기록 내역"><RecordHistory /></RequireHealthConsent>;
 }
 
 export default function App() {
@@ -74,6 +91,7 @@ export default function App() {
         <Route path="/challenges/guide" element={<ChallengeGuide />} />
         <Route path="/challenges/marbles" element={<RequireActive name="구슬치기"><Marbles /></RequireActive>} />
         <Route path="/records" element={<RecordsRoute />} />
+        <Route path="/records/history" element={<RecordHistoryRoute />} />
         <Route path="/checkup" element={<RequireActive name="검진 결과 넣기"><CheckupInput /></RequireActive>} />
         <Route path="/community" element={<Community />} />
         <Route path="/my-health" element={<RequireActive name="내 건강"><RequireHealthConsent name="내 건강"><MyHealth /></RequireHealthConsent></RequireActive>} />
