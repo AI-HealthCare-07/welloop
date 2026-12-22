@@ -1,7 +1,7 @@
 <!-- 06 START -->
-# WELLOOP API 명세서 v0.2 — 영역 06 (관리자 기능)
+# WELLOOP API 명세서 v0.2 — 부록: 영역 06 (관리자 기능 · 후속/미구현)
 
-## 06. 관리자 (통계 집계 · 모니터링 · 마스터 및 안전 기준 관리)
+## [부록 · 후속(미구현)] 06. 관리자 (통계 집계 · 모니터링 · 마스터 및 안전 기준 관리)
 
 * **관련 테이블**: `users`, `model_determinations`, `determination_reasons`, `model_versions`, `challenges`, `user_challenges`, `challenge_logs`, `weekly_challenge_results`, `user_streaks`, `llm_usage_logs`, `safety_alerts`, `system_error_logs`, `wording_rules`, `message_templates`, `operational_policies`, `admin_logs` *(향후 커뮤니티 신고 처리 확장 시 `community_reports`, `community_posts`, `community_comments` 연계 `#146`)*
 * **관련 요구사항**: `REQ-ADMIN-001~007`, `REQ-AUTH-002`, `REQ-AUTH-005`, `REQ-CHAL-002`, `REQ-CHAL-004`, `REQ-CHAL-008`, `REQ-CHAL-010`, `REQ-PRED-001~002`, `REQ-PRED-006~008`, `REQ-PRED-011~014`, `REQ-NOTI-007`, `REQ-COMM-004`, `NFR-101~102`, `NFR-105`, `NFR-107~108`, `DR-021`, `DR-030`, `SR-004`, `SR-008~009`, `SR-012`, `SR-014`, `SR-030`, `SR-033`, `SR-035`, `SR-038~041`
@@ -16,7 +16,7 @@
   * `System_component`: `API_SERVER` / `ML_PREDICTION` / `LLM_COACH` / `OCR_IMAGE` / `DATABASE`
   * `Log_level`: `WARN` / `ERROR`
 
-> **구현 우선순위 안내 (`#137`)**: 관리자 기능(`54`~`68번`)은 요구사항 `8.1` 기준 P1(및 `TBD` / 안전 규칙 임의 변경 방지용 구현 보류) 범위로, MVP 핵심 서버 구현(`#137`)에는 포함하지 않고 P1 관리자 화면·권한 체계 도입 시 본 명세를 적용한다.
+> **후속(미구현) 부록 안내 (`2026-12-22` dev 기준)**: 관리자 기능(`54`~`68번`) 전체는 현행 백엔드에 미구현 상태이며 일정상 후속 범위로 분류해 부록으로 이동했습니다. 키워드·고정 문구(`63~66번`)는 현재 코드 상수로 동작합니다.
 
 ### 06 구역 API 목록 요약
 

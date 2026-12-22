@@ -3,7 +3,7 @@
 
 ## 04. 맞춤형 생활습관 챌린지 · 실천 · 증상 · 복약 · 게이미피케이션
 
-* **관련 테이블**: `user_categories`, `challenges`, `user_challenges`(`quit_intention`, `started_on` 포함), `challenge_logs`, `challenge_log_items`, `weekly_challenge_results`, `weekly_summaries`, `level_suggestions`(후속), `exercise_types`, `exercise_logs`, `mrs_logs`, `questionnaires`(현재 복약 상태 `IN-027`), `record_change_logs`, `safety_alerts`, `user_streaks`, `user_badges`(P2), `model_determinations`, `determination_reasons`, `risk_predictions` *(수면·기상 기록 `sleep_logs`는 챌린지 v0.3에 따라 03 구역 건강 기록 API `28-5`·`28-6번`으로 이동)*
+* **관련 테이블**: `user_categories`, `challenges`, `user_challenges`(`quit_intention`, `started_on` 포함), `challenge_logs`, `challenge_log_items`, `weekly_challenge_results`, `weekly_summaries`, `level_suggestions`(후속), `exercise_types`, `exercise_logs`, `mrs_logs`, `questionnaires`(현재 복약 상태 `IN-027`), `record_change_logs`, `safety_alerts`, `user_streaks`, `model_determinations`, `determination_reasons`, `risk_predictions` *(수면·기상 기록 `sleep_logs`는 챌린지 v0.3에 따라 03 구역 건강 기록 API `28-5`·`28-6번`으로 이동)*
 * **관련 요구사항**: `REQ-CHAL-001~011`, `REQ-LOG-001`, `REQ-LOG-005`, `REQ-LOG-007~008`, `REQ-PRED-005`, `REQ-DASH-004~005`, `REQ-GAME-001~006`, `REQ-FOOD-003`, `IN-050`, `IN-061~062`, `IN-066`, `IN-094`, `DR-023`, `DR-030`, `SR-003`, `SR-017~026`, `SR-033~035`, `SR-037`, `SR-043`, `TBD-011~018`, `TBD-025`, `TBD-030`, `TBD-032`, `TBD-036`
 * **공통 Enum 정의 (ERD v3.0 · 챌린지 설계 v0.3 정합)**:
   * `Challenge_category` *(v0.3 기준 MVP 챌린지 3개 영역 5종: `DIT-10`, `ACT-11~13`, `SMK-10`)*:
@@ -56,7 +56,7 @@
 | 39 | `GET` | `/api/v1/symptom-logs` | 폐경 관련 증상 MRS 11문항 기록 내역 조회 (`mrs_logs` · 이용 허락 전 `501`) | P1 | `REQ-LOG-007`, `IN-066`, `SR-003`, `SR-037` |
 | 40 | `GET` | `/api/v1/medication-status` | 현재 지질강하제 복용 여부 조회 (`IN-027`, 별도 변경 이력 미수집) | P0(최소 범위) | `REQ-LOG-008`, `SR-003`, `SR-037`, `SR-043` |
 | 41 | `PATCH` | `/api/v1/medication-status` | 현재 지질강하제 복용 여부 갱신 (`IN-027` · 통합 모델 재판정 및 B 분기 재평가 연동) | P0(최소 범위) | `REQ-LOG-008`, `REQ-PRED-005`, `REQ-DASH-004`, `SR-026`, `SR-043` |
-| 43 | `GET` | `/api/v1/gamification/summary` | 연속 실천 기록(`user_streaks` — MVP 연속 주 우선), 주간 생활통지표 요약 및 왕구슬/배지(P2) 조회 | P1 (배지 P2) | `REQ-GAME-001~004`, `REQ-CHAL-006`, `SR-034` |
+| 43 | `GET` | `/api/v1/gamification/summary` | 연속 실천 기록(`user_streaks` — MVP 연속 주 우선) 및 주간 생활통지표 요약 조회 | P1 | `REQ-GAME-001~004`, `REQ-CHAL-006`, `SR-034` |
 | 43-1 | `GET` | `/api/v1/marbles` | 구슬 주머니 조회 (일별 획득 구슬 내역 · 유리구슬 일일 상한 적용 · 누적 모은 구슬 수) | P0/P1 (v0.3) | `REQ-GAME-003~006`, `SR-034` |
 
 *(참고: 기존 `39-1`·`39-2번` `/api/v1/sleep-logs`는 03 구역 `28-5`·`28-6번`으로 이전되었으며, 기존 `42번` 복약 이력 목록 조회 및 `medication_status_logs` 테이블은 `IN-068` 폐기·`REQ-LOG-008` 개정에 따라 삭제되었다.)*
@@ -851,9 +851,9 @@
 
 ---
 
-### 43. 연속 실천 기록(Streak), 주간 생활통지표 요약 및 왕구슬(배지) 조회 · P1 (왕구슬/배지 P2)
+### 43. 연속 실천 기록(Streak) 및 주간 생활통지표 요약 조회 · P1
 * **Method / Endpoint**: `GET /api/v1/gamification/summary`
-* **Description**: 서비스 전체 연속 달성 주수(`user_streaks.current_weeks`, `best_weeks` — 전체 주간 달성률 60% 이상 주 연속 횟수, MVP는 연속 주 표시 우선 `REQ-GAME-001`), 이번 주 생활통지표 판정 현황(`Weekly_result` 확인 도장 — 성적 등급 미사용 `SR-034`, 기록 없는 주는 빈칸 `NO_RECORD` 처리 및 누적 모은 구슬 수, `REQ-GAME-002`), 그리고 P2 확장 왕구슬/배지 목록(`user_badges`, 회수 없음, P2 미도입 시 `[]` 반환 `REQ-GAME-003`)을 조회한다.
+* **Description**: 서비스 전체 연속 달성 주수(`user_streaks.current_weeks`, `best_weeks` — 전체 주간 달성률 60% 이상 주 연속 횟수, MVP는 연속 주 표시 우선 `REQ-GAME-001`)와 이번 주 생활통지표 판정 현황(`Weekly_result` 도장 및 누적 모은 구슬 수, `REQ-GAME-002`)을 조회한다. (`earned_king_marbles`는 배지 기능 미구현으로 현재 빈 배열 `[]`을 반환한다.)
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK`)**:
@@ -876,9 +876,10 @@
   "total_collected_marbles": 48,
   "earned_king_marbles": []
 }
+}
 ```
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-* **관련 테이블 · 요구사항**: `user_streaks`, `user_badges`(P2), `weekly_summaries`, `exercise_logs`, `challenge_logs` · `REQ-GAME-001~004`, `REQ-CHAL-006`, `SR-034`, `SR-037`
+* **관련 테이블 · 요구사항**: `user_streaks`, `weekly_summaries`, `exercise_logs`, `challenge_logs` · `REQ-GAME-001~004`, `REQ-CHAL-006`, `SR-034`, `SR-037`
 
 ---
 
@@ -915,7 +916,7 @@
 }
 ```
 * **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
-* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges`, `user_badges`(P2) · `REQ-GAME-005`, `REQ-GAME-003~006`, `SR-034`, `SR-037`
+* **관련 테이블 · 요구사항**: `exercise_logs`, `challenge_logs`, `user_challenges` · `REQ-GAME-005`, `REQ-GAME-003~006`, `SR-034`, `SR-037`
 * **비고 (P2 구슬치기 게임 규칙 확정 — `REQ-GAME-005~006`, `TBD-016`, `#154`, `#160`, `#167`, `#175`, `#181`)**:
   * **대결 방식 및 한 판 승부 (`#175`)**: 챌린지 탭의 구슬치기(`MarbleGame.tsx`)는 흙바닥 동그라미 안 구슬을 내 구슬을 끌었다 놓아 밖으로 쳐내는 컴퓨터 번갈아 쏘기 게임이다(친구 구슬 걸기·따먹기 없음). 나와 컴퓨터가 쳐서 **동그라미 안 구슬이 모두 밖으로 나가면 한 판**이 끝나며(점수 `0:0` 초기화 및 동그라미 새로 채움, 진행 중인 판은 저장 후 이어하기), 그 판에서 **컴퓨터보다 많이 내보내 이기면 보너스 구슬(승리구슬) 1개**를 얻어 한 번 더 던질 수 있다.
   * **던지는 순서 및 공정성 (`REQ-GAME-004`, `#175`)**: **`무료 던지기(하루 3번·주 21번, 흰 구슬)` → `보너스 구슬(승리구슬)` → `사용 가능 구슬(= 누적 획득 구슬 − 추가 던지기에 쓴 구슬, 1개로 1번)`** 순서로 소진한다. 보너스 구슬(승리구슬)은 게임 내 보너스 던지기 횟수일 뿐 **누적 획득 구슬·사용 가능 구슬 수에 포함하지 않으며**, 추가 던지기·보너스 구슬을 써도 누적 획득 구슬 수는 줄지 않는다. 모든 구슬 종류(흰·보너스·유리·사이다·호박색)는 색·겉모양만 다르고 크기·무게 물리 효과는 동일하다.
