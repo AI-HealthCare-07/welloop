@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useNavigate } from "react-router-dom";
-import { BpHoldCard, EvidenceLink, challengeIcon, pausedText } from "./ChallengePicker";
-import { boardName } from "./challengeHeader";
+import { BpHoldCard, EvidenceLink, pausedText } from "./ChallengePicker";
+import { boardName, ChallengeIcon } from "./challengeHeader";
 // 제목·뒤로가기는 challengeHeader.tsx로 옮겼다. ChallengePicker가 이 파일을 다시 가져오며 생기던 순환 import를 끊으려고.
 // 다른 화면의 import 경로는 그대로 두려고 여기서 다시 내보낸다.
 export { BackBar, BackToClass, BoardTitle, boardName } from "./challengeHeader";
@@ -26,7 +26,7 @@ const route: Record<Code, string> = {
   "ACT-13": "/challenges/play/ACT-13",
 };
 
-function BoardName({ code, icon }: { code: Code; icon: string }) {
+function BoardName({ code, icon }: { code: Code; icon: React.ReactNode }) {
   const [name, sub] = boardName[code];
   return <span className="cname">{icon} {name} <small className="cnamesub">{sub}</small></span>;
 }
@@ -91,7 +91,8 @@ export default function Challenges() {
   const nav = useNavigate();
   const { selectedChallenges } = useApp();
   const mine = useChallengeViews().filter((v) => selectedChallenges.includes(v.code));
-  const views = mine.filter((v) => !v.locked);
+  // 칠판 순서: 금연 출석부를 맨 위로 (매일 출석하는 것부터). 나머지는 원래 순서
+  const views = mine.filter((v) => !v.locked).sort((a, b) => Number(b.code === "SMK-10") - Number(a.code === "SMK-10"));
   const paused = mine.filter((v) => v.locked); // 안전 조건으로 잠긴 고른 챌린지: 조용히 빼지 않고 안내 (REQ-CHAL-008)
   const weeklyProgress = useBoardProgress(); // 서버 모드: GET /challenges/active (금연은 이번 주 출석)
 
@@ -112,7 +113,7 @@ export default function Challenges() {
                 <div key={v.code} className="crow" role="button" tabIndex={0}
                   onClick={() => nav(route[v.code])} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) nav(route[v.code]); }}>
                   <span className="grow">
-                    <BoardName code={v.code} icon={challengeIcon[v.category]} />
+                    <BoardName code={v.code} icon={<ChallengeIcon code={v.code} />} />
                     {/* 이번 주(월~일) 목표 대비 진행률 */}
                     {p.target != null && (
                       <span className="cmeterrow">
@@ -121,7 +122,7 @@ export default function Challenges() {
                       </span>
                     )}
                   </span>
-                  <span className="cchip">{v.game ? "한 판 하기" : v.code === "DIT-10" ? "기록하기" : "출석"}</span>
+                  <span className="cchip">{v.game ? "체육 시간" : v.code === "DIT-10" ? "식사 시간" : "출석 체크"}</span>
                 </div>
               );
             })}

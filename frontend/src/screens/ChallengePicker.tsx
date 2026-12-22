@@ -6,9 +6,8 @@ import { useApp } from "../state/AppState";
 import { useBpHold, useChallengeViews } from "../state/views";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import { HoldFlow } from "../components/viz3";
-import { BackBar, BoardTitle } from "./challengeHeader";
+import { BackBar, BoardTitle, ChallengeIcon } from "./challengeHeader";
 
-export const challengeIcon = { DIET: "🍱", ACTIVITY: "🏃", SMOKING: "🚭" } as const;
 
 /** 안내서의 해당 챌린지 근거로 바로 이동 (REQ-CHAL-010). MemoryRouter에서도 되도록 hash 대신 navigate state를 쓴다. */
 export function EvidenceLink({ code }: { code: Code }) {
@@ -137,7 +136,7 @@ export default function ChallengePicker() {
         const on = selectedChallenges.includes(c.code);
         return (
           <div key={c.code} className={`card list-row ${c.locked ? "locked" : ""}`}>
-            <div className="ico">{c.locked ? "🔒" : challengeIcon[c.category]}</div>
+            <div className="ico">{c.locked ? "🔒" : <ChallengeIcon code={c.code} />}</div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="t"><BoardTitle code={c.code} /></div>
               {/* 설명은 • 한 줄씩 (2026-12-21): 처음 목표 → 하는 방법 → 권하는 이유(또는 잠긴 이유). 게임 이름은 제목에 있어 빼요 */}

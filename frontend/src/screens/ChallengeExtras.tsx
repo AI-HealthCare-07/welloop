@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { challengeIcon } from "./ChallengePicker";
+import { ChallengeIcon } from "./challengeHeader";
 import { challenges, weeklyRates } from "../mocks/data";
 import { todayKey, weekKeys } from "../logic/dates";
 import { hasHistoryBefore } from "../logic/notiStreak";
@@ -132,7 +132,7 @@ export function ChallengeGuide() {
       {challenges.map((c) => (
         <div key={c.code} id={`guide-${c.code}`} className="card" style={{ scrollMarginTop: 12, ...(hi === c.code ? { outline: "2px solid var(--accent)" } : {}) }}>
           <div className="list-row" style={{ marginBottom: 8 }}>
-            <div className="ico">{challengeIcon[c.category]}</div>
+            <div className="ico"><ChallengeIcon code={c.code} /></div>
             <div><div className="t"><BoardTitle code={c.code} /></div><div className="d">{c.levels ? `주 ${c.levels.join(" → ")}${c.unit} (1→3단계)` : "단계 없음 · 매일"}</div></div>
           </div>
           <p style={{ fontSize: "var(--fs-xs)", margin: "0 0 6px", lineHeight: 1.6 }}>{c.how}</p>
