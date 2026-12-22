@@ -402,7 +402,7 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError, erro
           <span className="diary-label">댓글<br />{post.comment_count}개</span>
           {detail.comments.map((c) => (
             <div key={c.comment_id} className="comment">
-              <div style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
+              <div className="comment-head">
                 <b style={{ fontSize: "var(--fs-xs)" }}>{c.nickname}</b>
                 <span className="sub" style={{ margin: 0, fontSize: "var(--fs-xs)" }}>{when(c.created_at)}{c.edited ? " · 수정됨" : ""}{c.is_hidden ? " · 신고로 숨겨짐(나에게만 보여요)" : ""}</span>
                 <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
