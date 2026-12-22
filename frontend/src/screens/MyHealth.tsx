@@ -247,8 +247,8 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
       </svg>
       {/* 첫 줄: 누른 검사(안 눌렀으면 최근 검사). 둘째 줄: 그 값이 비교 대상보다 얼마나 높은지/낮은지 */}
       <p className="sub" style={{ margin: "6px 0 0" }} aria-live="polite">
-        <b>{dotDate(shown.date)}</b> 검사 <b>{shown.v} mg/dL</b>{shown === latest && points.length >= 2 ? " (최근)" : ""}
-        {other && <><br />{other === latest ? "최근 검사" : "바로 전 검사"}({dotDate(other.date)} · {other.v} mg/dL)보다 {diffText(shown.v - other.v)}</>}
+        <b>{dotDate(shown.date)}: {shown.v} mg/dL</b>
+        {other && <><br />{other === latest ? "최근 검사" : "바로 전 검사"} {dotDate(other.date)}보다 {diffText(shown.v - other.v)}</>}
       </p>
     </>
   );
