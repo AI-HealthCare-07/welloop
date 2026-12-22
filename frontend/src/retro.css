@@ -112,11 +112,11 @@
 .chul { color: var(--stamp); border: 2px solid var(--stamp); border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; font-weight: 700; transform: rotate(-8deg); font-size: .8rem; }
 
 /* 챌린지 화면 맨 위 "<" 뒤로가기 */
-.titleback { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.titleback h1 { margin: 0; }
-div.titleback { margin-bottom: 8px; }
+.retro .titleback { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.retro .titleback h1 { margin: 0; }
+.retro div.titleback { margin-bottom: 8px; }
 .rpage div.titleback { margin-bottom: 0; }
-.backbtn { flex: none; display: flex; background: none; border: 0; padding: 2px; margin-left: -2px; color: var(--ink); cursor: pointer; }
+.retro .backbtn { flex: none; display: flex; background: none; border: 0; padding: 2px; margin-left: -2px; color: var(--ink); cursor: pointer; }
 .retro .titlesub { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: max(.5em, .82rem); font-weight: 400; color: var(--muted); margin-left: 4px; }
 /* 운동 화면 짧은 안내 줄 (아이콘 + 한 줄) */
 .retro .steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: .95rem; }
