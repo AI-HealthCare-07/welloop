@@ -12,15 +12,14 @@ import { ApiNotice, SafetyAlertNotice, useAsync } from "../components/apiNotice"
 import { TIMING_TO_DTO, measuredAt } from "../api/healthLogs";
 import type { BpLogSaved } from "../api/types";
 import { BpBand, HIGH_BP_SYMPTOMS, LOW_BP_SYMPTOMS, RemeasureTimer, SymptomChips } from "../components/bpViz";
-import { SleepCard } from "../components/sleepCard";
+import { SleepCard, sleepStatusText } from "../components/sleepCard";
 import { weeklyHomeBp } from "../logic/bpStats";
 
 // 기록 탭: 혈압·허리둘레·체중·증상(MRS)·LDL, 복약, 수면. 수면은 챌린지가 아닌 건강 기록이다.
 // 기록이 없는 지표는 목업 값 대신 "기록 없음"으로 보여 준다 (REQ-LOG-006, REQ-DASH-005).
 export default function Records() {
   const nav = useNavigate();
-  const { assessment, logs, update, live, sv, server } = useApp();
-  const med = useAsync();
+  const { assessment, logs, live, server } = useApp();
   const t = todayKey();
   const bp = latestHomeBp(logs);
   const waist = latestWaist(logs, assessment).now; // 직접 잰 값·검진값 중 실제 측정일이 가장 늦은 값 (IN-063)
@@ -85,20 +84,11 @@ export default function Records() {
         <EntryRow ico="♥" t="혈압 기록하기" to="/records/bp" />
         <EntryRow ico="📏" t="허리둘레 기록하기" to="/records/waist" />
         <EntryRow ico="⚖" t="체중 기록하기" to="/records/weight" d={weight ? `최근 ${weight.v}kg (${shortLabel(weight.date)})` : "기록 없음"} />
+        {/* 복약·수면도 누르면 바로 저장되던 칸이라, 화면을 스치다 잘못 눌리지 않게 들어가서 바꾼다 */}
+        <EntryRow ico="💊" t="콜레스테롤 약" to="/records/med" d={MED_LABEL[assessment.lipid_med] ?? "기록 없음"} />
+        <EntryRow ico="🕒" t="수면·기상 시간" to="/records/sleep" d={sleepStatusText(logs.sleepLog, true)} />
       </div>
       <button className="ghost" style={{ width: "100%", marginBottom: 12 }} onClick={() => nav("/checkup")}>🩺 검진 결과 넣기 (사진·PDF·직접)</button>
-      <div className="card">
-        <div className="list-row" style={{ marginBottom: 10 }}><div className="ico">💊</div><div className="t">콜레스테롤 약</div></div>
-        {/* 현재 복용 여부만 IN-027(assessment.lipid_med)에 갱신한다. 이력·약 이름은 받지 않는다 (REQ-LOG-008) */}
-        <Segmented<YesNoUnknown>
-          options={[{ value: "YES", label: "먹어요" }, { value: "NO", label: "안 먹어요" }, { value: "UNKNOWN", label: "모름" }]}
-          value={assessment.lipid_med}
-          onChange={(v) => (live ? med.run(() => sv.setMedication(v)) : update("lipid_med", v))} // 서버: PATCH /medication-status
-        />
-        <ApiNotice error={med.error} />
-        <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>지금 먹는지만 남겨요. 약을 바꾸거나 끊는 건 의료진과 상의해요.</p>
-      </div>
-      <SleepCard />
     </>
   );
 }
@@ -141,17 +131,49 @@ function EntryRow({ ico, t, d, v, u = "", when = "", to }: { ico: string; t: str
 }
 
 /** 기록 입력 화면 (기록 탭에서 항목을 눌러 들어온다): 혈압 · 허리둘레 · 체중을 따로 넣는다 */
-export function RecordEntry({ kind }: { kind: "bp" | "waist" | "weight" }) {
+const MED_LABEL: Record<string, string> = { YES: "먹어요", NO: "안 먹어요", UNKNOWN: "모름" };
+
+/** 콜레스테롤 약: 고르고 "저장하기"를 눌러야 바뀐다 (예전엔 누르는 즉시 저장돼 잘못 눌리기 쉬웠다) */
+function MedCard() {
+  const { assessment, update, live, sv } = useApp();
+  const med = useAsync();
+  const [pick, setPick] = useState<YesNoUnknown>(assessment.lipid_med);
+  const [saved, setSaved] = useState(false);
+  const save = () => {
+    if (live) { med.run(async () => { await sv.setMedication(pick); setSaved(true); }); return; } // 서버: PATCH /medication-status
+    update("lipid_med", pick); setSaved(true);
+  };
+  return (
+    <div className="card">
+      {/* 현재 복용 여부만 IN-027(assessment.lipid_med)에 갱신한다. 이력·약 이름은 받지 않는다 (REQ-LOG-008) */}
+      <p className="sub" style={{ margin: "0 0 8px" }}>지금: {MED_LABEL[assessment.lipid_med] ?? "기록 없음"}</p>
+      <p style={{ margin: "0 0 6px", fontWeight: 700 }}>콜레스테롤 약을 지금 먹고 있나요?</p>
+      <Segmented<YesNoUnknown>
+        options={[{ value: "YES", label: "먹어요" }, { value: "NO", label: "안 먹어요" }, { value: "UNKNOWN", label: "모름" }]}
+        value={pick}
+        onChange={(v) => { setPick(v); setSaved(false); }}
+      />
+      <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>지금 먹는지만 남겨요. 약을 바꾸거나 끊는 건 의료진과 상의해요.</p>
+      <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={pick === assessment.lipid_med || med.busy} onClick={save}>저장하기</button>
+      <ApiNotice error={med.error} />
+      {saved && pick === assessment.lipid_med && <div className="notice" style={{ marginTop: 10 }}><span>✓</span><span>저장했어요.</span></div>}
+    </div>
+  );
+}
+
+export function RecordEntry({ kind }: { kind: "bp" | "waist" | "weight" | "med" | "sleep" }) {
   const nav = useNavigate();
   const { assessment, logs } = useApp();
-  const title = { bp: "혈압 기록", waist: "허리둘레 기록", weight: "체중 기록" }[kind];
+  const title = { bp: "혈압 기록", waist: "허리둘레 기록", weight: "체중 기록", med: "콜레스테롤 약", sleep: "수면·기상 시간" }[kind];
   return (
     <>
       <button type="button" className="ck-back" onClick={() => nav("/records")}>‹ 기록으로</button>
       <h1>{title}</h1>
       {kind === "bp" ? (<><BpHoldCard /><HomeBpCard /></>)
         : kind === "waist" ? <BodyCard field="waist" last={latestWaist(logs, assessment).now} />
-        : <BodyCard field="weight" last={latestOf(logs.weightLog)} />}
+        : kind === "weight" ? <BodyCard field="weight" last={latestOf(logs.weightLog)} />
+        : kind === "med" ? <MedCard />
+        : <SleepCard />}
     </>
   );
 }
