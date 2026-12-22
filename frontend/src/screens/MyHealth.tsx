@@ -97,8 +97,9 @@ export default function MyHealth() {
           <>
             <LdlChart points={ldl} />
             <p className="sub" style={{ margin: "6px 0 0" }}>
-              {/* 비교는 점을 눌렀을 때 그 검사와 최근 검사 사이로만 보여 준다 (LdlChart) */}
+              {/* 최근 검사 값과, 그 값이 바로 전 검사보다 얼마나 바뀌었는지. 다른 검사와는 점을 눌러 최근 값과 비교 (LdlChart) */}
               최근 검사 <b>{ldl[ldl.length - 1].v} mg/dL</b> · {dotDate(ldl[ldl.length - 1].date)}
+              {ldl.length >= 2 && <><br />{dotDate(ldl[ldl.length - 2].date)} 검사({ldl[ldl.length - 2].v} mg/dL)보다 {changeText(ldl[ldl.length - 1].v - ldl[ldl.length - 2].v)}</>}
             </p>
             {ldl.length === 1 && <p className="sub" style={{ margin: "4px 0 0" }}>검사 결과가 2번 이상 쌓이면 변화가 보여요.</p>}
           </>
