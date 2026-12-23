@@ -200,6 +200,13 @@ async def save_sleep_log(data: SleepLogSaveRequest, user: UserDep, service: Slee
     )
 
 
+@health_log_router.delete("/sleep-logs/{log_date}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_sleep_log(log_date: date, user: UserDep, service: SleepServiceDep) -> EmptyResponse:
+    """그날(일어난 날) 수면 줄 삭제 — 화면의 "잘게요" 취소."""
+    await service.delete(user, log_date)
+    return EmptyResponse(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @health_log_router.get("/sleep-logs", response_model=SleepLogListResponse, status_code=status.HTTP_200_OK)
 async def list_sleep_logs(
     user: UserDep,

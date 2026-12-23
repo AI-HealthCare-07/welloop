@@ -82,6 +82,20 @@ class TestSleepLogApis(TestCase):
             early = await client.post(URL, json={"log_date": day(1), "woke_at": at(1, 0, 30)}, headers=h)
             assert early.status_code == status.HTTP_400_BAD_REQUEST
 
+    async def test_cancel_pending_row(self):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
+            a = await signup_login(client, "sleep_cancel_a@example.com")
+            b = await signup_login(client, "sleep_cancel_b@example.com")
+            await client.post(URL, json={"log_date": day(0), "slept_at": at(1, 23)}, headers=a)
+            # 남의 줄은 없는 것처럼 404 (SR-003)
+            assert (await client.delete(f"{URL}/{day(0)}", headers=b)).status_code == status.HTTP_404_NOT_FOUND
+            ok = await client.delete(f"{URL}/{day(0)}", headers=a)
+            assert ok.status_code == status.HTTP_204_NO_CONTENT
+            assert (await client.get(URL, headers=a)).json()["total"] == 0
+            assert (await client.delete(f"{URL}/{day(0)}", headers=a)).status_code == status.HTTP_404_NOT_FOUND
+        changes = await RecordChangeLog.filter(record_table="sleep_logs")
+        assert [c.change_type for c in changes] == ["DELETE"]
+
     async def test_consent_and_ownership(self):
         async with AsyncClient(transport=ASGITransport(app=app), base_url=BASE) as client:
             no = await signup_login(client, "sleep_noconsent@example.com", consent=False)

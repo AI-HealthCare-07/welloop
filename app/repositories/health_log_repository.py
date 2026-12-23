@@ -100,6 +100,9 @@ class SleepLogRepository:
     async def save(self, log: SleepLog, fields: list[str]) -> None:
         await log.save(update_fields=[*fields, "updated_at"])
 
+    async def delete(self, log: SleepLog) -> None:
+        await log.delete()
+
 
 class RecordChangeLogRepository:
     """record_change_logs — 값은 남기지 않고 항목 이름만 (REQ-LOG-005)."""

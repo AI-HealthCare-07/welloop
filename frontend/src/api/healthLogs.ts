@@ -27,6 +27,7 @@ export const createHealthLog = (body: { log_date: string; weight?: number | null
 // 수면·기상 시간 (28-5·28-6): 같은 날(일어난 날) 줄이 있으면 서버가 보낸 시각만 채운다
 export const listSleepLogs = () => http.get<Page<SleepLogDto>>("/sleep-logs", { size: 31 });
 export const saveSleepLog = (body: SleepLogRequest) => http.post<SleepLogDto>("/sleep-logs", body);
+export const deleteSleepLog = (logDate: string) => http.del(`/sleep-logs/${logDate}`);
 export const sleepEntryFromDto = (d: SleepLogDto): SleepEntry => ({ slept_at: d.slept_at, woke_at: d.woke_at });
 export const sleepFromServer = (items: SleepLogDto[]): Record<string, SleepEntry> =>
   Object.fromEntries(items.map((d) => [d.log_date, sleepEntryFromDto(d)]));
