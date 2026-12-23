@@ -6,7 +6,7 @@ import { useApp } from "../state/AppState";
 import { useBpHold, useChallengeViews } from "../state/views";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 import { HoldFlow } from "../components/viz3";
-import { BackBar, BoardTitle, ChallengeIcon } from "./challengeHeader";
+import { BackBar, BoardTitle, boardName, ChallengeIcon } from "./challengeHeader";
 
 
 /** 안내서의 해당 챌린지 근거로 바로 이동 (REQ-CHAL-010). MemoryRouter에서도 되도록 hash 대신 navigate state를 쓴다. */
@@ -173,7 +173,7 @@ export default function ChallengePicker() {
             </div>
             <button
               className={`check ${on ? "on" : ""}`}
-              aria-label={`${c.title} ${on ? "선택 해제" : "선택"}`}
+              aria-label={`${boardName[c.code].join(" ")} ${on ? "선택 해제" : "선택"}`}
               disabled={!!c.locked && !on}
               onClick={() => toggleChallenge(c.code)}
             />
