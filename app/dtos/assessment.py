@@ -142,17 +142,19 @@ class CheckupCreateRequest(BaseModel):
     tg_status: TgStatus = TgStatus.UNKNOWN
     waist_size: float | None = None
     pressure_systolic: float | None = None
+    pressure_diastolic: float | None = None
     confirm_extreme_value: bool = False
 
 
 class CheckupUpdateRequest(BaseModel):
-    """보낸 필드만 수정. ldl_cholesterol·waist_size·pressure_systolic는 null로 지울 수 있다."""
+    """보낸 필드만 수정. ldl_cholesterol·waist_size·검진 혈압은 null로 지울 수 있다 (혈압은 두 값을 함께)."""
 
     checkup_date: date | None = None
     ldl_cholesterol: float | None = None
     tg_status: TgStatus | None = None
     waist_size: float | None = None
     pressure_systolic: float | None = None
+    pressure_diastolic: float | None = None
     is_user_confirmed: bool = False
     confirm_extreme_value: bool = False
 
@@ -166,6 +168,7 @@ class CheckupItemResponse(BaseModel):
     tg_status: TgStatus
     waist_size: float | None
     pressure_systolic: int | None
+    pressure_diastolic: int | None
     confirmed_at: datetime
     created_at: datetime
 

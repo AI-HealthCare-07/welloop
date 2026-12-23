@@ -44,6 +44,7 @@ def checkup_body(**kw: Any) -> dict[str, Any]:
         "tg_status": "UNDER_400",
         "waist_size": 81.0,
         "pressure_systolic": 124,
+        "pressure_diastolic": 78,
     }
     body.update(kw)
     return body
@@ -278,6 +279,68 @@ class TestCheckupApis(TestCase):
         log = await RecordChangeLog.get(record_id=rid, record_table="checkup_records")
         assert log.change_type == "UPDATE" and log.changed_fields == "tg_status"
         assert forbidden.status_code == status.HTTP_404_NOT_FOUND
+
+    async def test_checkup_diastolic_saved_and_pair_checked(self) -> None:
+        """검진 이완기 혈압 저장·쌍 검증 (명세서 17·18번, IN-064·NFR-103)."""
+        async with client() as c:
+            headers = await ready_user(c, "asmt_c_dbp@example.com")
+            created = await c.post("/api/v1/checkups", json=checkup_body(pressure_diastolic=86), headers=headers)
+            only_sbp = await c.post("/api/v1/checkups", json=checkup_body(pressure_diastolic=None), headers=headers)
+            only_dbp = await c.post("/api/v1/checkups", json=checkup_body(pressure_systolic=None), headers=headers)
+            swapped = await c.post(
+                "/api/v1/checkups", json=checkup_body(pressure_systolic=80, pressure_diastolic=120), headers=headers
+            )
+            dbp_out = await c.post("/api/v1/checkups", json=checkup_body(pressure_diastolic=210), headers=headers)
+            narrow = await c.post(
+                "/api/v1/checkups", json=checkup_body(pressure_systolic=100, pressure_diastolic=95), headers=headers
+            )
+            no_bp = await c.post(
+                "/api/v1/checkups",
+                json=checkup_body(pressure_systolic=None, pressure_diastolic=None, checkup_date=TODAY.isoformat()),
+                headers=headers,
+            )
+            listed = await c.get("/api/v1/checkups", headers=headers)
+        assert created.status_code == status.HTTP_201_CREATED, created.text
+        assert created.json()["pressure_systolic"] == 124 and created.json()["pressure_diastolic"] == 86
+        assert (await CheckupRecord.get(id=created.json()["record_id"])).pressure_diastolic == 86
+        for r in (only_sbp, only_dbp, swapped, dbp_out):
+            assert r.status_code == status.HTTP_400_BAD_REQUEST, r.text
+            assert r.headers["X-Error-Code"] == "VALIDATION_ERROR"
+        assert narrow.headers["X-Error-Code"] == "CONFIRM_REQUIRED"
+        assert no_bp.status_code == status.HTTP_201_CREATED
+        assert no_bp.json()["pressure_diastolic"] is None
+        assert any(i["pressure_diastolic"] == 86 for i in listed.json()["items"])
+
+    async def test_legacy_systolic_only_record_update(self) -> None:
+        """수축기만 저장된 예전 기록: 혈압을 고칠 땐 이완기도 함께, 다른 항목만 고칠 땐 그대로 (명세서 18번, #164)."""
+        async with client() as c:
+            headers = await ready_user(c, "asmt_c_legacy@example.com")
+            rid = (await c.post("/api/v1/checkups", json=checkup_body(pressure_diastolic=80), headers=headers)).json()[
+                "record_id"
+            ]
+            await CheckupRecord.filter(id=rid).update(pressure_diastolic=None)  # 이완기 저장 전 기록 재현
+            ldl_only = await c.patch(
+                f"/api/v1/checkups/{rid}", json={"ldl_cholesterol": 140, "is_user_confirmed": True}, headers=headers
+            )
+            sbp_only = await c.patch(
+                f"/api/v1/checkups/{rid}", json={"pressure_systolic": 126, "is_user_confirmed": True}, headers=headers
+            )
+            both = await c.patch(
+                f"/api/v1/checkups/{rid}",
+                json={"pressure_systolic": 126, "pressure_diastolic": 82, "is_user_confirmed": True},
+                headers=headers,
+            )
+            cleared = await c.patch(
+                f"/api/v1/checkups/{rid}",
+                json={"pressure_systolic": None, "pressure_diastolic": None, "is_user_confirmed": True},
+                headers=headers,
+            )
+        assert ldl_only.status_code == status.HTTP_200_OK, ldl_only.text
+        assert sbp_only.status_code == status.HTTP_400_BAD_REQUEST
+        assert both.status_code == status.HTTP_200_OK, both.text
+        assert both.json()["pressure_diastolic"] == 82
+        assert cleared.status_code == status.HTTP_200_OK, cleared.text
+        assert cleared.json()["pressure_systolic"] is None and cleared.json()["pressure_diastolic"] is None
 
     async def test_delete_logs_and_falls_back_to_a(self) -> None:
         async with client() as c:

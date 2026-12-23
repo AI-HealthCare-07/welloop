@@ -33,9 +33,11 @@ from app.services import prediction_policy as policy
 from app.services.assessment_consent import require_health_access
 from app.services.assessment_errors import not_found, validation_error
 from app.services.assessment_validation import (
+    DBP,
     LDL,
     SBP,
     WAIST,
+    check_bp_pair,
     check_range,
     check_waist_height,
     raise_if_unconfirmed,
@@ -51,7 +53,15 @@ CONSULT_MESSAGES = {
     "LDL_OVER_190": "LDL 콜레스테롤이 190 mg/dL 이상이에요. 의료진 상담을 꼭 받아 보세요.",
     "LDL_OVER_160": "LDL 콜레스테롤이 160 mg/dL 이상이에요. 검사 결과는 의료진과 상의해 보세요.",
 }
-EDITABLE_FIELDS = ("checkup_date", "ldl_cholesterol", "tg_status", "waist_size", "pressure_systolic")
+EDITABLE_FIELDS = (
+    "checkup_date",
+    "ldl_cholesterol",
+    "tg_status",
+    "waist_size",
+    "pressure_systolic",
+    "pressure_diastolic",
+)
+BP_FIELDS = ("pressure_systolic", "pressure_diastolic")
 
 
 def _today() -> date:
@@ -71,6 +81,7 @@ def item_response(r: CheckupRecord) -> CheckupItemResponse:
         tg_status=r.tg_status,
         waist_size=_f(r.waist_size),
         pressure_systolic=r.pressure_systolic,
+        pressure_diastolic=r.pressure_diastolic,
         confirmed_at=r.confirmed_at,
         created_at=r.created_at,
     )
@@ -96,8 +107,16 @@ class CheckupService:
         self.determination_service = DeterminationService()
 
     async def _validate_values(
-        self, user: User, ldl: float | None, waist: float | None, sbp: float | None, confirmed: bool
+        self,
+        user: User,
+        ldl: float | None,
+        waist: float | None,
+        sbp: float | None,
+        dbp: float | None,
+        bp_pair: tuple[float | None, float | None] | None,
+        confirmed: bool,
     ) -> None:
+        """범위는 새로 보낸 값만 본다. bp_pair는 저장될 (수축기, 이완기) 쌍이고, 혈압을 건드리지 않는 수정이면 None."""
         height = None
         if waist is not None:
             q = await self.q_repo.latest_completed(user.id)
@@ -107,6 +126,8 @@ class CheckupService:
                 check_range(LDL, ldl),
                 check_range(WAIST, waist),
                 check_range(SBP, sbp),
+                check_range(DBP, dbp),
+                check_bp_pair(*bp_pair) if bp_pair is not None else None,
                 check_waist_height(waist, height),
             ],
             confirmed,
@@ -151,7 +172,13 @@ class CheckupService:
             raise validation_error("값을 확인한 뒤 저장해 주세요. 확인하지 않은 값은 저장하지 않아요.")
         checkup_date = self._validate_date(data.checkup_date, is_new=True)
         await self._validate_values(
-            user, data.ldl_cholesterol, data.waist_size, data.pressure_systolic, data.confirm_extreme_value
+            user,
+            data.ldl_cholesterol,
+            data.waist_size,
+            data.pressure_systolic,
+            data.pressure_diastolic,
+            (data.pressure_systolic, data.pressure_diastolic),
+            data.confirm_extreme_value,
         )
         fields = {
             "checkup_date": checkup_date,
@@ -159,6 +186,7 @@ class CheckupService:
             "tg_status": data.tg_status,
             "waist_size": Decimal(str(data.waist_size)) if data.waist_size is not None else None,
             "pressure_systolic": int(data.pressure_systolic) if data.pressure_systolic is not None else None,
+            "pressure_diastolic": int(data.pressure_diastolic) if data.pressure_diastolic is not None else None,
             "input_source": data.input_source,
             "confirmed_at": datetime.now(config.TIMEZONE),
         }
@@ -174,6 +202,7 @@ class CheckupService:
         converters = {
             "ldl_cholesterol": lambda v: int(v),
             "pressure_systolic": lambda v: int(v),
+            "pressure_diastolic": lambda v: int(v),
             "waist_size": lambda v: Decimal(str(v)),
         }
         changes: dict[str, Any] = {}
@@ -194,11 +223,22 @@ class CheckupService:
         if "checkup_date" in data.model_fields_set:
             self._validate_date(data.checkup_date, is_new=False)
         sent = data.model_fields_set
+        # 혈압을 하나라도 보내면 보낸 값과 저장된 값을 합친 쌍으로 검사한다 (수축기만 남은 예전 기록도 여기서 걸러진다)
+        bp_pair = (
+            (
+                data.pressure_systolic if "pressure_systolic" in sent else record.pressure_systolic,
+                data.pressure_diastolic if "pressure_diastolic" in sent else record.pressure_diastolic,
+            )
+            if sent & set(BP_FIELDS)
+            else None
+        )
         await self._validate_values(
             user,
             data.ldl_cholesterol if "ldl_cholesterol" in sent else None,
             data.waist_size if "waist_size" in sent else None,
             data.pressure_systolic if "pressure_systolic" in sent else None,
+            data.pressure_diastolic if "pressure_diastolic" in sent else None,
+            bp_pair,
             data.confirm_extreme_value,
         )
         changes = self._changes(record, data)
