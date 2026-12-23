@@ -2,7 +2,9 @@
 
 원본: 전국통합식품영양성분정보(음식) 표준데이터 https://www.data.go.kr/data/15100070/standard.do (이용허락범위 제한 없음)
       원본은 커밋하지 않는다. 포털에서 JSON을 받아 아래처럼 실행한다. 파일을 여러 개로 나눠 받았으면 모두 적는다.
-사용: uv run python -m scripts.build_food_nutrients 받은파일.json [...]
+      우유·요거트·두유·두부는 음식 자료에 없어 전국통합식품영양성분정보(가공식품) 표준데이터에서 만든다.
+      https://www.data.go.kr/data/15100066/standard.do (포털에서 CSV로 받는다)
+사용: uv run python -m scripts.build_food_nutrients 음식.json [...] 가공식품.csv
 
 1인분 값 = 함량 × (식품중량 ÷ 영양성분함량기준량). 자료의 "1인(회)분량 참고량"이 모두 비어 있어 식품중량을 1인분으로 본다.
 같은 이름이 여러 개면 SOURCES 순서로 고른다. 실제로 분석한 값이 먼저고, 재료로 계산한 값은 그다음이다.
@@ -11,13 +13,14 @@
 - 외식(분석)의 "100g"은 1인분이 아니라 분석 단위라 쓰지 않는다. 피자·치킨처럼 한 판·한 마리 중량인 것도 뺀다.
 """
 
+import csv
 import json
 import re
 import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from app.services.food_names import food_key
 
@@ -84,6 +87,39 @@ ALIASES = {
 }  # fmt: skip
 
 
+class Processed(NamedTuple):
+    """가공식품 자료의 여러 제품을 한 음식으로 묶는 규칙. 값은 제품들의 중앙값이다."""
+
+    kind: str  # 식품소분류명
+    basis: str  # 영양성분함량기준량
+    serving: float  # 자료의 1회 섭취참고량 (요거트는 떠먹는 것 100g)
+    name: str  # 제품 이름에 있어야 하는 말
+    without: str = "^$"  # 제품 이름에 있으면 빼는 말
+    dairy: bool = False
+    aliases: tuple[str, ...] = ()
+
+
+# 맛을 내거나 영양소를 더한 제품은 기본 음식의 값이 아니라서 뺀다
+FLAVORED = (
+    "딸기|바나나|초코|초콜|커피|멜론|망고|베리|복숭아|사과|파인애플|포도|과일|바닐라|꿀|카페|라떼|말차|녹차|고구마|옥수수|밤"
+    "|단백|프로틴|비타민|칼슘|DHA|흑임자|콜라겐|귀리|그래놀라|토핑|유자|레몬|코코넛|치즈"
+)
+YOGURT = "요거트|요구르트"
+TOFU_DISHES = "유부|튀|구이|부침|동그랑|면|볼|스테이크|텐더|과자"
+PROCESSED = {
+    "우유": Processed("우유", "100ml", 200, "", FLAVORED + "|저지방|무지방|로우|라이트|LowFat|1%|2%|0%", True, ("흰우유", "생우유", "멸균우유")),
+    "저지방우유": Processed("우유", "100ml", 200, "저지방", FLAVORED + "|무지방", True, ("저지방흰우유",)),
+    "플레인요거트": Processed("발효유", "100g", 100, "플레인|무가당", FLAVORED + "|그릭|드링", True, ("요거트", "플레인요구르트", "떠먹는요구르트", "떠먹는요거트", "무가당요거트")),
+    "그릭요거트": Processed("발효유", "100g", 100, "그릭", FLAVORED + "|드링", True, ("그릭요구르트", "플레인그릭요거트")),
+    "두유": Processed("두유", "100ml", 200, "두유", FLAVORED, aliases=("검은콩두유", "콩두유")),
+    "두부": Processed("두부", "100g", 80, "두부", TOFU_DISHES + "|순두부|연두부", aliases=("생두부", "손두부", "데친두부", "찐두부")),
+    "순두부": Processed("두부", "100g", 80, "순두부|연두부", TOFU_DISHES, aliases=("연두부",)),
+}  # fmt: skip
+PROCESSED_COLUMNS = (
+    "에너지(kcal)", "단백질(g)", "식이섬유(g)", "칼슘(mg)", "포화지방산(g)", "나트륨(mg)", "콜레스테롤(mg)",
+)  # fmt: skip
+
+
 def number(value: str | None) -> float | None:
     try:
         return float(value or "")
@@ -102,6 +138,49 @@ def rows(paths: list[str]) -> list[dict[str, Any]]:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         out += data["records"] if isinstance(data, dict) else data
     return out
+
+
+def processed_foods(path: str) -> tuple[dict[str, list[Any]], str]:
+    """가공식품 CSV에서 PROCESSED의 1인분 값을 낸다. (코드 → 값, 자료 기준일)"""
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        products = list(csv.DictReader(f))
+    foods: dict[str, list[Any]] = {}
+    for name, rule in PROCESSED.items():
+        same = [
+            p
+            for p in products
+            if rule.kind in p["식품소분류명"]
+            and "콩기름" not in p["식품소분류명"]
+            and p["영양성분함량기준량"] == rule.basis
+            and re.search(rule.name, p["식품명"])
+            and not re.search(rule.without, p["식품명"])
+        ]
+        amount = grams(rule.basis)
+        assert amount
+        values: list[float | None] = []
+        counts = []
+        for column in PROCESSED_COLUMNS:
+            known = [v for p in same if (v := number(p[column])) is not None]
+            counts.append(len(known))
+            if rule.dairy and column == "식이섬유(g)":
+                # 식이섬유는 식물에 든 성분이다. 값을 적은 유제품은 몇 개뿐이고 식이섬유를 넣은 제품이 섞여 0으로 둔다
+                values.append(0.0)
+            else:
+                values.append(round(statistics.median(known) * rule.serving / amount[0], 2) if known else None)
+        print(
+            f"{name}: 제품 {len(same)}개, 값이 있는 제품 수 {dict(zip(COLUMNS, counts, strict=True))}, 1인분 {values}"
+        )
+        foods[f"P-{name}"] = [name, rule.serving, *values]
+    return foods, max(p["데이터기준일자"] for p in products)
+
+
+def add_processed_names(index: dict[str, str]) -> None:
+    for name, rule in PROCESSED.items():
+        for word in (name, *rule.aliases):
+            key = food_key(word)
+            if key in index:
+                raise SystemExit(f"가공식품 이름 '{word}'이 음식 자료에 이미 있어요.")
+            index[key] = f"P-{name}"
 
 
 def is_shared(row: dict[str, Any], size: float) -> bool:
@@ -143,7 +222,7 @@ def keys_of(name: str) -> list[str]:
     return out
 
 
-def build(raw: list[dict[str, Any]]) -> dict[str, Any]:
+def build(raw: list[dict[str, Any]], processed_csv: str) -> dict[str, Any]:
     groups: dict[str, list[tuple[int, dict[str, Any], float]]] = defaultdict(list)
     for row in raw:
         rank = next((i for i, s in enumerate(SOURCES) if row["FOOD_ORIGIN_NM"].startswith(s)), None)
@@ -179,11 +258,16 @@ def build(raw: list[dict[str, Any]]) -> dict[str, Any]:
         if target not in chosen:
             raise SystemExit(f"별칭 '{alias}'의 대상 '{target}'이 자료에 없어요.")
         index[food_key(alias)] = chosen[target][0]["FOOD_CD"]
+    processed, processed_version = processed_foods(processed_csv)
+    foods |= processed
+    add_processed_names(index)
     version = max(row["CRTR_YMD"] for row in raw)
     return {
-        "source": "식품의약품안전처, 전국통합식품영양성분정보(음식) 표준데이터",
+        "source": "식품의약품안전처, 전국통합식품영양성분정보(음식·가공식품) 표준데이터",
         "url": "https://www.data.go.kr/data/15100070/standard.do",
+        "processed_url": "https://www.data.go.kr/data/15100066/standard.do",
         "data_version": version,
+        "processed_data_version": processed_version,
         "columns": ["name", "serving", *COLUMNS],
         "foods": dict(sorted(foods.items())),
         "index": dict(sorted(index.items())),
@@ -204,9 +288,11 @@ def dump(table: dict[str, Any]) -> str:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
+    sheets = [p for p in sys.argv[1:] if p.endswith(".csv")]
+    records = [p for p in sys.argv[1:] if not p.endswith(".csv")]
+    if not records or len(sheets) != 1:
         raise SystemExit(__doc__)
-    result = build(rows(sys.argv[1:]))
+    result = build(rows(records), sheets[0])
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(dump(result), encoding="utf-8")
     energy = [f[2] for f in result["foods"].values()]

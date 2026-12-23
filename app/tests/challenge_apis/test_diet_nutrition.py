@@ -45,6 +45,15 @@ def test_shared_dishes_are_counted_as_one_serving() -> None:
     assert servings == {"해물탕": 300, "해물찜": 200, "연포탕": 400, "삼계탕": 900}
 
 
+def test_milk_and_tofu_are_found() -> None:
+    """칼슘 안내가 권하는 우유·두부를 남겨도 판단이 보류되지 않는다 (#300)."""
+    totals, missing, found, unknown = sum_nutrition(["우유", "생두부", "두유", "플레인 요거트"])
+    assert (found, unknown) == (4, [])
+    assert set(missing.model_dump().values()) == {0}
+    assert totals.calcium_mg > 400
+    assert food_table().find("그릭요거트") != food_table().find("요거트")
+
+
 def test_sum_adds_one_serving_each_and_reports_unknown_foods() -> None:
     rice, kimchi = food_table().find("잡곡밥"), food_table().find("배추김치")
     assert rice and kimchi and rice.sodium_mg is not None and kimchi.sodium_mg is not None
