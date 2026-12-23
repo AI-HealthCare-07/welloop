@@ -246,19 +246,23 @@ def evaluate_bp_safety(
 
     out_of_range = band not in (None, "NORMAL")
 
-    # 2) 3일 이상 전 값은 기록만 — 현재 급성 판정에 쓰지 않는다
+    # 2) 3일 이상 전 값은 기록만 — 현재 급성 판정에 쓰지 않는다. 기준 밖일 때만 지금 다시 재기·상담 안내
     if timing == BpMeasureTiming.THREE_PLUS_DAYS_AGO:
         d.template_code = "MSG-084" if out_of_range else None
-        d.notice = "예전에 잰 값으로 기록했어요. 지금 상태를 알려면 다시 재 보시고, 걱정되면 의료진과 상담해 보세요."
+        d.notice = (
+            "예전에 잰 값으로 기록했어요. 지금 상태를 알려면 다시 재 보시고, 걱정되면 의료진과 상담해 보세요."
+            if out_of_range
+            else "기록했어요."
+        )
         return d
 
-    # 3) 오늘·1~2일 전 값도 기록만 — 제한하지 않고 지금 다시 재서 '방금'으로 넣도록 안내한다
+    # 3) 오늘·1~2일 전 값도 기록만 — 제한하지 않는다. 기준 밖이면 지금 다시 재서 넣도록 안내하고, 정상이면 기록만 알린다
     if timing != BpMeasureTiming.JUST_NOW:
         if out_of_range:
             d.template_code = "MSG-083"
-            d.notice = "기록했어요. 기준 밖 수치예요. 지금 다시 재서 '방금'으로 넣어 주시면 그 값으로 안내해 드릴게요."
+            d.notice = "기록했어요. 기준 밖 수치예요. 지금 다시 재서 넣어 주시면 그 값으로 안내해 드릴게요."
         else:
-            d.notice = "기록했어요. 지금 상태는 다시 재서 '방금'으로 넣어 주세요."
+            d.notice = "기록했어요."
         return d
 
     # 4) 방금 잰 값

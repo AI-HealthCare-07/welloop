@@ -136,7 +136,7 @@ export function RemeasureTimer() {
         <div aria-live="polite" style={{ fontSize: "var(--fs-xs)", fontWeight: 600 }}>
           {left == null ? "편히 앉아 1~2분 쉬어요" : done ? "이제 다시 재 보세요" : `쉬는 중 · ${left}초`}
         </div>
-        <div className="sub" style={{ margin: 0, fontSize: "var(--fs-xs)" }}>다시 잰 값은 '방금'으로 넣어 주세요.</div>
+        <div className="sub" style={{ margin: 0, fontSize: "var(--fs-xs)" }}>다 쉬면 아래 '다시 잰 값 넣기'를 눌러 주세요.</div>
       </div>
       <button className="ghost" style={{ flex: "0 0 auto" }} onClick={() => setLeft(WAIT)}>{left == null ? "타이머 시작" : "다시 세기"}</button>
     </div>
