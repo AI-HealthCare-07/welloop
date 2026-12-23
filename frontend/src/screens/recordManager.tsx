@@ -334,8 +334,8 @@ export function RecordManager({ kinds, canAddNew }: { kinds: RecordKind[]; canAd
             <h2 style={{ margin: "8px 2px" }}>{SECTION[kind].title} <span className="sub" style={{ fontWeight: 400 }}>{sec.total}건</span></h2>
             {kind === "BP" && (
               <p className="sub" style={{ margin: "0 2px 8px" }}>
-                지난 기록을 고치거나 지워도 지금 혈압 상태를 새로 판단하지 않고, 이미 걸린 혈압 안전 제한도 풀리지 않아요.
-                {canAddNew && " 지금 혈압은 기록 탭에서 새로 재서 넣어 주세요."}
+                지난 기록을 고쳐도 혈압 제한은 풀리지 않아요.
+                {canAddNew && " 다시 재서 새로 넣어 주세요."}
               </p>
             )}
             {kind === "CHECKUP" && <p className="sub" style={{ margin: "0 2px 8px" }}>검사 결과를 지우면 되돌릴 수 없어요.</p>}
