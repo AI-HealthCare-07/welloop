@@ -85,12 +85,12 @@ def files(raw: bytes, name: str = "synthetic-meal.png", field: str = "image") ->
     return {field: (name, raw, "application/octet-stream")}
 
 
-async def image_consent(user_id: int, agreed: bool = True) -> None:
+async def photo_consent(user_id: int, consent_type: ConsentType = ConsentType.FOOD_PHOTO) -> None:
     await Consent.create(
         user_id=user_id,
-        consent_type=ConsentType.IMAGE_PROCESSING,
+        consent_type=consent_type,
         document_version="v3.0",
-        agreed=agreed,
+        agreed=True,
         agreed_at=datetime.now(config.TIMEZONE),
     )
 
@@ -215,6 +215,21 @@ class TestSuggestItems:
         }
 
 
+class TestGroupedSideDishes:
+    def names(self, *foods: str) -> list[str]:
+        raw = [{"name": f, "confidence": "high", "alternatives": ["다른 후보"]} for f in foods]
+        return [c.food_name for c in food_recognition._candidates(raw)]
+
+    def test_grouped_side_dishes_become_separate_foods(self) -> None:
+        assert self.names("김밥", "반찬(무말랭이, 어묵볶음)") == ["김밥", "무말랭이", "어묵볶음"]
+        assert self.names("밑반찬 (멸치볶음·콩자반)") == ["멸치볶음", "콩자반"]
+        assert self.names("어묵볶음", "반찬(어묵볶음, 배추김치)") == ["어묵볶음", "배추김치"]
+
+    def test_other_names_are_kept(self) -> None:
+        for name in ("비빔밥(고추장, 계란)", "삶은 달걀(반숙)", "반찬", "반찬()", "김치"):
+            assert self.names(name) == [name], name
+
+
 # ---------------------------------------------------------------- API
 
 
@@ -229,19 +244,22 @@ class TestPhotoRecognizeApi(TestCase):
         mp = {"Content-Type": "multipart/form-data; boundary=b"}
         async with _client() as c:
             no_health, _ = await signup(c, "photo_no_health@example.com")
-            no_image, u2 = await signup(c, "photo_no_image@example.com")
+            checkup_only, u2 = await signup(c, "photo_checkup_only@example.com")
             await give_consent(u2)
+            await photo_consent(u2.id, ConsentType.IMAGE_PROCESSING)  # 결과지 동의만으로는 음식 사진을 보낼 수 없다
             restricted, u3 = await signup(c, "photo_restricted@example.com")
             await give_consent(u3)
-            await image_consent(u3.id)
+            await photo_consent(u3.id)
             u3.status = UserStatus.RESTRICTED
             await u3.save()
             ready, u4 = await signup(c, "photo_no_key@example.com")
             await give_consent(u4)
-            await image_consent(u4.id)
+            await photo_consent(u4.id)
 
             with patch.object(config, "OPENAI_API_KEY", FAKE_KEY):
-                denied = [await c.post(URL, content=body(), headers=mp | h) for h in (no_health, no_image, restricted)]
+                denied = [
+                    await c.post(URL, content=body(), headers=mp | h) for h in (no_health, checkup_only, restricted)
+                ]
             with patch.object(config, "OPENAI_API_KEY", ""):
                 not_ready = await c.post(URL, content=body(), headers=mp | ready)
 
@@ -261,7 +279,7 @@ class TestPhotoRecognizeApi(TestCase):
         async with _client() as c:
             headers, user = await signup(c, "photo_ok@example.com")
             await give_consent(user)
-            await image_consent(user.id)
+            await photo_consent(user.id)
             with patch.object(config, "OPENAI_API_KEY", FAKE_KEY), fake_vision(handler):
                 res = await c.post(URL, files=files(synthetic_png()), headers=headers)
 
@@ -293,7 +311,7 @@ class TestPhotoRecognizeApi(TestCase):
         async with _client() as c:
             headers, user = await signup(c, "photo_fail@example.com")
             await give_consent(user)
-            await image_consent(user.id)
+            await photo_consent(user.id)
             with patch.object(config, "OPENAI_API_KEY", FAKE_KEY):
                 not_image = await c.post(URL, files=files(b"%PDF-1.7 synthetic"), headers=headers)
                 wrong_field = await c.post(URL, files=files(synthetic_png(), field="file"), headers=headers)

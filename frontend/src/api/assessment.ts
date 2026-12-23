@@ -125,6 +125,7 @@ export function assessmentFromServer(args: {
     ...base,
     consent_health_data: agreed("HEALTH_DATA"),
     consent_image_processing: agreed("IMAGE_PROCESSING"),
+    consent_food_photo: agreed("FOOD_PHOTO"),
     checkup: latest ? checkupFromDto(latest) : null,
     checkup_history: history.map(checkupFromDto),
     quit_intent: quitIntent,

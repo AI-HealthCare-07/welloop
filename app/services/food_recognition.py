@@ -1,7 +1,7 @@
 """식단 사진 음식명 후보 인식 (API 51-1, REQ-FOOD-001·003, SR-039·041, 챌린지 설계서 v0.3 5.1).
 
 처리 순서
-1. 미성년 제한·건강정보 동의 → IMAGE_PROCESSING 동의 → 외부 인식 키 설정 확인. 이 셋을 통과하기 전에는 본문을 읽지 않는다.
+1. 미성년 제한·건강정보 동의 → FOOD_PHOTO 동의(IN-008. 결과지 동의 IMAGE_PROCESSING과 별개) → 외부 인식 키 설정 확인. 이 셋을 통과하기 전에는 본문을 읽지 않는다.
    키(OPENAI_API_KEY)가 없으면 501 NOT_IMPLEMENTED로 직접 입력을 안내한다(지금까지와 같다).
 2. 본문은 검진 결과지 인식과 같은 메모리 수신기(checkup_recognition.read_upload)로 받는다. 디스크 임시 파일을 만들지 않는다.
    필드 이름은 image, 최대 10MB, JPEG·PNG·WebP만(매직 바이트).
@@ -16,6 +16,7 @@
 import asyncio
 import base64
 import json
+import re
 from typing import Any
 
 import httpx
@@ -43,7 +44,8 @@ SYSTEM_PROMPT = (
     "2. 칼로리·양·영양소·건강 평가·조언은 쓰지 마.\n"
     "3. 흰쌀밥과 잡곡밥, 김치 종류처럼 헷갈리면 confidence를 low로 하고 alternatives에 다른 후보를 2~3개 적어.\n"
     "4. 음식이 아니거나 알아볼 수 없으면 foods를 빈 목록으로 해.\n"
-    "5. 사람·글자·장소는 무시하고 음식만 봐. 최대 10개."
+    "5. 사람·글자·장소는 무시하고 음식만 봐. 최대 10개.\n"
+    "6. 반찬이 여러 개면 묶지 말고 하나씩 따로 적어. '반찬(무말랭이, 어묵볶음)'이 아니라 무말랭이무침, 어묵볶음 두 개로."
 )
 RESPONSE_SCHEMA = {
     "type": "json_schema",
@@ -74,10 +76,10 @@ RESPONSE_SCHEMA = {
 }
 
 _ERRORS: dict[str, tuple[int, str, str]] = {
-    "IMAGE_CONSENT": (
+    "PHOTO_CONSENT": (
         status.HTTP_403_FORBIDDEN,
         "CONSENT_REQUIRED",
-        "음식 사진 처리에 동의해야 쓸 수 있어요. 동의하지 않아도 음식 이름은 직접 적을 수 있어요.",
+        "음식 사진을 외부 AI로 보내는 데 동의해야 쓸 수 있어요. 동의하지 않아도 음식 이름은 직접 적을 수 있어요.",
     ),
     "NOT_READY": (
         status.HTTP_501_NOT_IMPLEMENTED,
@@ -167,10 +169,24 @@ def _clean(name: object) -> str:
     return " ".join(name.split())[:MAX_NAME_LENGTH]
 
 
+# "반찬(무말랭이, 어묵볶음)"처럼 여러 반찬을 묶은 이름. "비빔밥(고추장, 계란)" 같은 재료 설명은 나누지 않는다
+_SIDE_DISH_GROUP = re.compile(r"(?:(?:밑|기본|모둠|각종|여러)\s*)?반찬(?:류|들)?\s*[(（:]\s*([^()（）]+?)\s*[)）]?")
+
+
+def _split_grouped(food: dict[str, Any]) -> list[dict[str, Any]]:
+    """묶인 반찬을 음식 하나씩으로 나눈다. 묶음째로는 영양 정보와 체크 제안을 찾지 못한다."""
+    name = food.get("name")
+    group = _SIDE_DISH_GROUP.fullmatch(name.strip()) if isinstance(name, str) else None
+    if group is None:
+        return [food]
+    parts = [part for part in re.split(r"[,、·/]", group.group(1)) if part.strip()]
+    return [{**food, "name": part, "alternatives": []} for part in parts]
+
+
 def _candidates(foods: list[dict[str, Any]]) -> list[FoodCandidate]:
     out: list[FoodCandidate] = []
     seen: set[str] = set()
-    for food in foods:
+    for food in (part for raw in foods for part in _split_grouped(raw)):
         name = _clean(food.get("name"))
         if not name or name in seen:
             continue
@@ -195,8 +211,8 @@ def _candidates(foods: list[dict[str, Any]]) -> list[FoodCandidate]:
 
 async def recognize_food_photo(user: User, request: Request) -> PhotoRecognizeResponse:
     await require_health_consent(user)
-    if not await has_active_consent(user.id, ConsentType.IMAGE_PROCESSING):
-        raise _error("IMAGE_CONSENT")
+    if not await has_active_consent(user.id, ConsentType.FOOD_PHOTO):
+        raise _error("PHOTO_CONSENT")
     if not config.OPENAI_API_KEY:
         raise _error("NOT_READY")
 

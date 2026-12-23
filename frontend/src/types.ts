@@ -11,7 +11,8 @@ export interface Profile {
 
 export interface Assessment {
   consent_health_data: boolean; // IN-004 건강정보(민감정보) 별도 동의. 건강정보 기능 이용 시 필수
-  consent_image_processing?: boolean; // IN-005 사진·PDF 처리 동의. 인식 최초 사용 전 따로 받는다 (ERD IMAGE_PROCESSING)
+  consent_image_processing?: boolean; // IN-005 검진 결과지 사진·PDF 처리 동의. 인식 최초 사용 전 따로 받는다 (ERD IMAGE_PROCESSING)
+  consent_food_photo?: boolean; // IN-008 음식 사진을 외부 AI로 보내는 동의. 결과지 동의와 별개 (ERD FOOD_PHOTO)
   menstrual_confounder: "NONE" | "YES" | "UNKNOWN"; // Q0 통합 문항 (IN-024~025)
   last_period: "LT_3M" | "3_12M" | "GE_12M" | "NONE_OR_UNKNOWN";
   cycle_change: "NO_CHANGE" | "CHANGED" | "UNKNOWN";

@@ -88,6 +88,10 @@
 .rpage > .primary, .rpage > .link { margin: 0; }
 .dhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .dkick { font-size: .85rem; color: #5a4a36; }
+/* 금연 출석부: 좁은 폭이나 큰 글자에서 글자가 꺾이는 대신 도움말 버튼이 아랫줄로 내려간다 */
+.smkhead { flex-wrap: wrap; }
+.smkhead .titlesub, .smkhead .chip { white-space: nowrap; }
+.smkhead .chip { margin-left: auto; }
 .dtitle { font-family: "Noto Serif KR", "Gowun Batang", serif; font-size: 1.9rem; font-weight: 900; margin: 2px 0 0; }
 .dlogo { display: flex; flex-direction: column; align-items: center; gap: 1px; font: 700 .62rem "Noto Sans KR", sans-serif; letter-spacing: .05em; color: #4a3b2b; margin-top: 4px; }
 .dlogo img { width: 22px; height: auto; }

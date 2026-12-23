@@ -322,7 +322,7 @@
     2. **즉시 파기 및 비정상 종료 시 최대 30분 이내 강제 파기**: 정상 인식 완료 후뿐 아니라 인식 실패·타임아웃·사용자 취소·검증 오류 시에도 원본 및 임시 파일·캐시를 즉시 파기하며, **프로세스 크래시·비정상 종료 등 예외 상황에서도 잔여 임시 파일이 최대 30분 이내에 반드시 파기되도록 만료 정리(TTL/배치)를 적용**한다. 외부 인식 호출량·지연시간의 DB 집계(`llm_usage_logs`, `feature = 'FOOD_RECOGNITION'`, `NFR-108`)는 테이블 추가 이후 후속으로 연동한다.
     3. **외부 서비스 검토 전 합성 데이터 전용 제한**: 외부 이미지 인식 서비스의 개인정보 처리위탁·국외 이전 해당 여부, 제공자의 원본 미보관·재학습 미사용 보장 등 법적·계약적 검토(`SR-041`, `TBD-029`, `TBD-030`)가 완료되기 전까지는 실제 사용자 사진을 외부 서비스로 전송하지 않으며 **개발·시연·검증에는 합성 데이터(또는 적법하게 확보된 비개인 테스트 이미지)만 사용**한다(사진 외 개인 식별정보 동시 전송 금지). 실제 사용자 음식 사진 처리 전에는 `SR-042`(동의·접근통제·파기·처리방침 등) 출시 조건을 충족해야 한다.
 
-* **인증**: 필요 (`HEALTH_DATA` 및 ERD v3.0 기준 **`IMAGE_PROCESSING`** 사전 동의 필수 — 미동의·철회 시 `403 CONSENT_REQUIRED`)
+* **인증**: 필요 (`HEALTH_DATA` 및 ERD v3.0 기준 **`FOOD_PHOTO`**(`IN-008`) 사전 동의 필수 — 미동의·철회 시 `403 CONSENT_REQUIRED`. 검진 결과지 동의 `IMAGE_PROCESSING`만으로는 쓸 수 없음)
 
 * **Request Header**: `Content-Type: multipart/form-data`, `Authorization: Bearer {access_token}`
 
@@ -372,7 +372,7 @@
 
   * `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
 
-  * `403 Forbidden`: `HEALTH_DATA` 또는 `IMAGE_PROCESSING` 사전 동의 미확보·철회 (`CONSENT_REQUIRED`), 미성년 확인 계정 기능 중지 (`USER_RESTRICTED`)
+  * `403 Forbidden`: `HEALTH_DATA` 또는 `FOOD_PHOTO` 사전 동의 미확보·철회 (`CONSENT_REQUIRED`), 미성년 확인 계정 기능 중지 (`USER_RESTRICTED`)
 
   * `413 Payload Too Large`: 이미지 파일 크기 상한(10MB) 초과 (`FILE_TOO_LARGE` — 즉시 차단 및 버퍼 파기 `NFR-101`)
 
