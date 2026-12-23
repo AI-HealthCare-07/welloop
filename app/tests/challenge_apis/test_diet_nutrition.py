@@ -63,6 +63,16 @@ def test_milk_and_tofu_are_found() -> None:
     assert food_table().find("그릭요거트") != food_table().find("요거트")
 
 
+def test_fruit_nuts_and_raw_vegetables_are_found() -> None:
+    """과일·견과류·생채소를 남겨도 판단이 보류되지 않는다 (#300)."""
+    names = ["사과", "감귤", "참외", "아몬드", "땅콩", "상추", "방울 토마토"]
+    _, missing, found, unknown = sum_nutrition(names)
+    assert (found, unknown) == (len(names), [])
+    assert set(missing.model_dump().values()) == {0}
+    servings = [food.serving for name in names if (food := food_table().find(name))]
+    assert servings == [100, 100, 150, 10, 10, 70, 70]
+
+
 def test_sum_adds_one_serving_each_and_reports_unknown_foods() -> None:
     rice, kimchi = food_table().find("잡곡밥"), food_table().find("배추김치")
     assert rice and kimchi and rice.sodium_mg is not None and kimchi.sodium_mg is not None

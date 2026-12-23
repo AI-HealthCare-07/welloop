@@ -4,7 +4,9 @@
       원본은 커밋하지 않는다. 포털에서 JSON을 받아 아래처럼 실행한다. 파일을 여러 개로 나눠 받았으면 모두 적는다.
       우유·요거트·두유·두부는 음식 자료에 없어 전국통합식품영양성분정보(가공식품) 표준데이터에서 만든다.
       https://www.data.go.kr/data/15100066/standard.do (포털에서 CSV로 받는다)
-사용: uv run python -m scripts.build_food_nutrients 음식.json [...] 가공식품.csv
+      과일·견과류·생채소는 전국통합식품영양성분정보(원재료성식품) 표준데이터에서 만든다.
+      https://www.data.go.kr/data/15100065/standard.do (JSON으로 받는다. 음식 자료와 함께 적으면 알아서 나눈다)
+사용: uv run python -m scripts.build_food_nutrients 음식.json [...] 원재료.json 가공식품.csv
 
 1인분 값 = 함량 × (식품중량 ÷ 영양성분함량기준량). 자료의 "1인(회)분량 참고량"이 모두 비어 있어 식품중량을 1인분으로 본다.
 같은 이름이 여러 개면 SOURCES 순서로 고른다. 실제로 분석한 값이 먼저고, 재료로 계산한 값은 그다음이다.
@@ -21,6 +23,7 @@ import re
 import statistics
 import sys
 from collections import defaultdict
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -125,6 +128,46 @@ PROCESSED = {
     "두부": Processed("두부", "100g", 80, "두부", TOFU_DISHES + "|순두부|연두부", aliases=("생두부", "손두부", "데친두부", "찐두부")),
     "순두부": Processed("두부", "100g", 80, "순두부|연두부", TOFU_DISHES, aliases=("연두부",)),
 }  # fmt: skip
+
+
+class RawFood(NamedTuple):
+    """원재료성식품 자료(100g당 값)에서 그대로 먹는 음식 하나."""
+
+    row: str  # 자료의 식품명
+    serving: float
+    aliases: tuple[str, ...] = ()
+
+
+# 1인 1회 분량: 식약처 「노인 영양지수 교육자료」(출처: 한국인 영양소 섭취기준)의 과일 100g(참외 150g), 채소 70g, 땅콩 10g.
+# 교육자료에 이름이 없는 과일·견과류·채소도 같은 묶음의 분량을 쓴다. 깻잎·고추처럼 70g을 한 번에 먹기 어려운 채소는 넣지 않는다.
+FRUIT, NUTS, VEGETABLE = 100, 10, 70
+RAW_FOODS = {
+    "사과": RawFood("사과_생것", FRUIT), "배": RawFood("배_생것", FRUIT), "바나나": RawFood("바나나_생것", FRUIT),
+    "귤": RawFood("귤_온주밀감_생것", FRUIT, ("감귤", "밀감")), "한라봉": RawFood("귤_한라봉_생것", FRUIT),
+    "천혜향": RawFood("귤_천혜향_생것", FRUIT), "레드향": RawFood("귤_레드향_생것", FRUIT),
+    "오렌지": RawFood("오렌지_생것", FRUIT), "딸기": RawFood("딸기_개량종_생것", FRUIT),
+    "포도": RawFood("포도_캠벨얼리_생것", FRUIT, ("캠벨포도",)), "거봉": RawFood("포도_거봉_생것", FRUIT),
+    "샤인머스켓": RawFood("포도_청포도(샤인머스켓)_껍질 포함_생것", FRUIT, ("샤인머스캣", "청포도")),
+    "참외": RawFood("참외_씨 포함_생것", 150), "수박": RawFood("수박_적육질_생것", FRUIT),
+    "멜론": RawFood("멜론_머스크_생것", FRUIT), "복숭아": RawFood("복숭아_백도_생것", FRUIT, ("백도",)),
+    "황도": RawFood("복숭아_황도_생것", FRUIT), "천도복숭아": RawFood("복숭아_천도_생것", FRUIT),
+    "자두": RawFood("자두_후무사_생것", FRUIT), "살구": RawFood("살구_생것", FRUIT), "체리": RawFood("체리_생것", FRUIT),
+    "단감": RawFood("감_단감_생것", FRUIT, ("감",)), "연시": RawFood("감_연시_생것", FRUIT, ("홍시",)),
+    "키위": RawFood("키위_그린_생것", FRUIT, ("그린키위", "참다래")), "골드키위": RawFood("키위_골드_생것", FRUIT),
+    "블루베리": RawFood("블루베리_생것", FRUIT), "파인애플": RawFood("파인애플_생것", FRUIT),
+    "망고": RawFood("망고_생것", FRUIT), "석류": RawFood("석류_생것", FRUIT), "무화과": RawFood("무화과_승정도후인_생것", FRUIT),
+    "아보카도": RawFood("아보카도_생것", FRUIT),
+    "아몬드": RawFood("아몬드_볶은것", NUTS), "호두": RawFood("호두_말린것", NUTS), "땅콩": RawFood("땅콩_볶은것", NUTS),
+    "잣": RawFood("잣_볶은것", NUTS), "피스타치오": RawFood("피스타치오넛_볶은것", NUTS), "피칸": RawFood("피칸_말린것", NUTS),
+    "해바라기씨": RawFood("해바라기씨_볶은것", NUTS), "호박씨": RawFood("호박씨_말린것", NUTS),
+    "토마토": RawFood("토마토_생것", VEGETABLE), "방울토마토": RawFood("토마토_방울토마토_생것", VEGETABLE),
+    "상추": RawFood("상추_잎상추_적상추_생것", VEGETABLE, ("적상추", "상추쌈")),
+    "양상추": RawFood("상추_완전결구상추(양상추)_청상추_생것", VEGETABLE),
+    "오이": RawFood("오이_개량종_생것", VEGETABLE, ("생오이",)), "당근": RawFood("당근_뿌리_생것", VEGETABLE, ("생당근",)),
+    "양배추": RawFood("양배추_생것", VEGETABLE), "찐양배추": RawFood("양배추_삶은것", VEGETABLE, ("삶은양배추", "양배추쌈")),
+    "파프리카": RawFood("파프리카(착색단고추)_빨간색_생것", VEGETABLE),
+    "브로콜리": RawFood("브로콜리_데친것", VEGETABLE, ("데친브로콜리", "삶은브로콜리")),
+}  # fmt: skip
 PROCESSED_COLUMNS = (
     "에너지(kcal)", "단백질(g)", "식이섬유(g)", "칼슘(mg)", "포화지방산(g)", "나트륨(mg)", "콜레스테롤(mg)",
 )  # fmt: skip
@@ -184,13 +227,28 @@ def processed_foods(path: str) -> tuple[dict[str, list[Any]], str]:
     return foods, max(p["데이터기준일자"] for p in products)
 
 
-def add_processed_names(index: dict[str, str]) -> None:
-    for name, rule in PROCESSED.items():
+def raw_foods(raw: list[dict[str, Any]]) -> dict[str, list[Any]]:
+    """원재료성식품 자료에서 RAW_FOODS의 1인분 값을 낸다. (코드 → 값)"""
+    by_name = {row["FOOD_NM"]: row for row in raw}
+    foods: dict[str, list[Any]] = {}
+    for name, rule in RAW_FOODS.items():
+        row = by_name.get(rule.row)
+        if row is None or row["NUT_CON_SRTR_QUA"] != "100g":
+            raise SystemExit(f"원재료 자료에 100g당 값이 있는 '{rule.row}'이 없어요.")
+        values = [number(row[c]) for c in COLUMNS]
+        if None in values:
+            raise SystemExit(f"원재료 '{rule.row}'에 빈 값이 있어요.")
+        foods[f"R-{name}"] = [name, rule.serving, *(round((v or 0) * rule.serving / 100, 2) for v in values)]
+    return foods
+
+
+def add_names(index: dict[str, str], prefix: str, rules: Mapping[str, Processed | RawFood]) -> None:
+    for name, rule in rules.items():
         for word in (name, *rule.aliases):
             key = food_key(word)
             if key in index:
-                raise SystemExit(f"가공식품 이름 '{word}'이 음식 자료에 이미 있어요.")
-            index[key] = f"P-{name}"
+                raise SystemExit(f"'{word}'이 음식 자료에 이미 있어요.")
+            index[key] = f"{prefix}-{name}"
 
 
 def is_shared(row: dict[str, Any], size: float) -> bool:
@@ -230,7 +288,9 @@ def keys_of(name: str) -> list[str]:
     return out
 
 
-def build(raw: list[dict[str, Any]], processed_csv: str) -> dict[str, Any]:
+def build(records: list[dict[str, Any]], processed_csv: str) -> dict[str, Any]:
+    raw = [row for row in records if row["DATA_CD"] != "R"]
+    materials = [row for row in records if row["DATA_CD"] == "R"]
     groups: dict[str, list[tuple[int, dict[str, Any], float]]] = defaultdict(list)
     for row in raw:
         rank = next((i for i, s in enumerate(SOURCES) if row["FOOD_ORIGIN_NM"].startswith(s)), None)
@@ -268,15 +328,18 @@ def build(raw: list[dict[str, Any]], processed_csv: str) -> dict[str, Any]:
             raise SystemExit(f"별칭 '{alias}'의 대상 '{target}'이 자료에 없어요.")
         index[food_key(alias)] = chosen[target][0]["FOOD_CD"]
     processed, processed_version = processed_foods(processed_csv)
-    foods |= processed
-    add_processed_names(index)
+    foods |= processed | raw_foods(materials)
+    add_names(index, "P", PROCESSED)
+    add_names(index, "R", RAW_FOODS)
     version = max(row["CRTR_YMD"] for row in raw)
     return {
-        "source": "식품의약품안전처, 전국통합식품영양성분정보(음식·가공식품) 표준데이터",
+        "source": "식품의약품안전처, 전국통합식품영양성분정보(음식·가공식품·원재료성식품) 표준데이터",
         "url": "https://www.data.go.kr/data/15100070/standard.do",
         "processed_url": "https://www.data.go.kr/data/15100066/standard.do",
+        "raw_url": "https://www.data.go.kr/data/15100065/standard.do",
         "data_version": version,
         "processed_data_version": processed_version,
+        "raw_data_version": max(row["CRTR_YMD"] for row in materials),
         "columns": ["name", "serving", *COLUMNS],
         "foods": dict(sorted(foods.items())),
         "index": dict(sorted(index.items())),
