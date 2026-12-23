@@ -68,7 +68,7 @@ export default function MyHealth() {
   return (
     <>
       <h1>내 건강</h1>
-      <GuidanceCard items={buildGuidance(assessment, profile.sex)} />
+      <GuidanceCard items={buildGuidance(assessment, profile.sex)} titleClassName="dash-h2" />
       <div className="card">
         <h2 className="dash-h2">주간 챌린지 달성률{weekly.length > 0 && !weekly.some((w) => w.week === thisWeek) && <span className="sub" style={{ fontWeight: 400 }}> · 지난 {weekly.length}주</span>}</h2>
         {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}
@@ -164,7 +164,7 @@ export default function MyHealth() {
       </div>
 
       <button className="card list-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav("/report")}>
-        <div className="ico">📄</div><div className="t">건강관리 리포트 (의료진 상담용)</div><span style={{ marginLeft: "auto" }}>›</span>
+        <div className="ico">📄</div><div className="t dash-h2">건강관리 리포트 (의료진 상담용)</div><span style={{ marginLeft: "auto" }}>›</span>
       </button>
     </>
   );

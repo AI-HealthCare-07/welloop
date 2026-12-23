@@ -74,11 +74,12 @@ export function Pills<T extends string>({ options, value, onChange }: {
 const icons = { check: "✓", info: "ⓘ", diet: "🍴", warn: "!" } as const;
 
 // 2026-12-16: 주의(warn) 항목을 맨 위로 (같은 종류 안에서는 원래 순서). 누를 수 없던 장식 칩은 뺐다.
-export function GuidanceCard({ items }: { items: GuidanceItem[] }) {
+// titleClassName: 화면마다 카드 제목 크기를 맞출 때 (내 건강은 dash-h2)
+export function GuidanceCard({ items, titleClassName }: { items: GuidanceItem[]; titleClassName?: string }) {
   const sorted = [...items].sort((a, b) => Number(b.icon === "warn") - Number(a.icon === "warn"));
   return (
     <div className="card">
-      <h2>건강관리 안내</h2>
+      <h2 className={titleClassName}>건강관리 안내</h2>
       {sorted.map((g, i) => (
         <div key={i} className={`notice ${g.icon === "warn" ? "alert" : ""}`}>
           <span>{icons[g.icon]}</span>
