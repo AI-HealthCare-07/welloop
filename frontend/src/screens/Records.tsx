@@ -258,7 +258,7 @@ function HomeBpCard() {
   const [phase, setPhase] = useState<"input" | "symptom" | "done">("input");
   const [pickOpen, setPickOpen] = useState(false); // false면 "지금"
   const [pickDate, setPickDate] = useState(t);
-  const [pickTime, setPickTime] = useState(nowHM);
+  const [pickTime, setPickTime] = useState(""); // 비워 두고 직접 넣게 한다: 지금 시각이 미리 차 있으면 방금 잰 값이 '오늘'로 처리될 수 있다 (#312 리뷰)
   const [sbp, setSbp] = useState("");
   const [dbp, setDbp] = useState("");
   const [typoOk, setTypoOk] = useState(false);
@@ -331,7 +331,7 @@ function HomeBpCard() {
   const reset = (re: boolean) => {
     auto.current = null;
     setSbp(""); setDbp(""); setQ1(null); setQ2(null); changed();
-    setRemeasure(re); setPickOpen(false); setPickDate(t); setPickTime(nowHM()); setPhase("input");
+    setRemeasure(re); setPickOpen(false); setPickDate(t); setPickTime(""); setPhase("input");
   };
   const startRemeasure = () => reset(true); // 앱이 안내한 "다시 잰 값 넣기"
   const startNow = () => reset(false); // 지난 값 뒤 "지금 다시 재기", "새로 기록하기"
@@ -475,7 +475,7 @@ function HomeBpCard() {
           <label className="field">날짜<input type="date" value={pickDate} min={addDays(t, -365)} max={t} onChange={(e) => { setPickDate(e.target.value); changed(); }} /></label>
           <label className="field">시간<input type="time" value={pickTime} onChange={(e) => { setPickTime(e.target.value); changed(); }} /></label>
         </div>
-        {!pickOk && <div className="notice warn"><span>!</span><span>최근 1년 안, 지금보다 앞선 날짜·시간으로 넣어 주세요.</span></div>}
+        {pickTime && !pickOk && <div className="notice warn"><span>!</span><span>최근 1년 안, 지금보다 앞선 날짜·시간으로 넣어 주세요.</span></div>}
       </>)}
       <div className="grid2">
         <label className="field">수축기압<input inputMode="numeric" value={sbp} onChange={(e) => { setSbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 128" /></label>

@@ -256,7 +256,7 @@ def evaluate_bp_safety(
         )
         return d
 
-    # 3) 오늘·1~2일 전 값도 기록만 — 제한하지 않는다. 기준 밖이면 지금 다시 재서 '방금'으로 넣도록 안내하고, 정상이면 기록만 알린다
+    # 3) 오늘·1~2일 전 값도 기록만 — 제한하지 않는다. 기준 밖이면 지금 다시 재서 넣도록 안내하고, 정상이면 기록만 알린다
     if timing != BpMeasureTiming.JUST_NOW:
         if out_of_range:
             d.template_code = "MSG-083"
