@@ -139,7 +139,7 @@ export default function MyHealth() {
         <h2>허리둘레 · 체중</h2>
         <div className="stat-grid" style={{ marginBottom: 6 }}>
           <div className="stat">
-            <div className="k">허리둘레 (실측){waist.now ? ` · ${measuredLabel(waist.now)}` : ""}</div>
+            <div className="k">허리둘레{waist.now ? ` (${measuredLabel(waist.now)})` : ""}</div>
             {waist.now ? <div className="v">{waist.now.v}<span className="u">cm</span></div> : <div className="v" style={{ fontSize: "var(--fs-md)", color: "var(--muted)" }}>기록 없음</div>}
             {waist.now && waist.prev && <div className="k">지난 측정({measuredLabel(waist.prev)})보다 {signed(Math.round((waist.now.v - waist.prev.v) * 10) / 10)} cm</div>}
           </div>
@@ -175,11 +175,11 @@ const bpText = (sbp: number, dbp: number | null | undefined) => (dbp != null ? `
 /** 이 값 - 비교 값 → "42 높아요" / "100 낮아요" / "같아요" */
 const diffText = (d: number) => (d === 0 ? "같아요" : `${Math.abs(Math.round(d * 10) / 10)} ${d < 0 ? "낮아요" : "높아요"}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
-/** 측정일·출처: "12/18 실측", "6/12 검진", "가입 때 입력" */
+/** 측정일·출처: "12/18"(직접 잰 값), "6/12 검진", "가입 때 입력" */
 function measuredLabel(m: Measured): string {
   if (m.source === "initial") return "가입 때 입력";
   if (!m.date) return "검진 · 날짜 없음";
-  return `${shortLabel(m.date)} ${m.source === "checkup" ? "검진" : "실측"}`;
+  return m.source === "checkup" ? `${shortLabel(m.date)} 검진` : shortLabel(m.date);
 }
 
 // LDL-C 검사값: 검사마다 점 하나. 검사 사이를 잇지 않는다 (REQ-DASH-005). 160·190 상담 안내는 검사 결과 카드(오늘 화면)에 있다.
