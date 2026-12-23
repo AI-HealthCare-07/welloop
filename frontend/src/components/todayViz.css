@@ -14,9 +14,9 @@
 
 /* 검사일부터 2년 (2026-12-22): 막대 대신 날짜·남은 기간 한 줄 */
 .exam-win { margin: 10px 0 2px; }
-.ew-line { margin: 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--ink); }
+.ew-line { margin: 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--ink); word-break: keep-all; }
 .ew-left { display: inline-block; font-size: var(--fs-xs); padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; white-space: nowrap; }
-.ew-note { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--muted); }
+.ew-note { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--muted); word-break: keep-all; }
 
 .calc-check { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
 .calc-check li { display: flex; gap: 8px; align-items: flex-start; opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
@@ -105,7 +105,7 @@
 .lr-title { font-size: var(--fs-xl); margin: 0 0 10px; }
 .lr-k { font-size: var(--fs-md); color: var(--muted); }
 .lr-ago { font-size: var(--fs-xs); padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; white-space: nowrap; }
-.lr-then { margin: 4px 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-md); line-height: 1.5; }
+.lr-then { margin: 4px 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-md); line-height: 1.5; word-break: keep-all; }
 .lr-num { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
 /* 값 위치 막대 (2026-12-17 간소화): 굵은 막대 + 큰 눈금 글자 + 큰 내 점. 색은 중립 */
 .lr-bar { position: relative; height: 50px; margin: 12px 6px 6px; }
@@ -120,7 +120,7 @@
 .lr-val { display: inline-flex; align-items: baseline; gap: 6px; animation: lr-rise .7s ease-out both; }
 .lr-val b { font-size: calc(56px * var(--ui-scale)); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--ink); }
 .lr-val span { font-size: var(--fs-base); color: var(--muted); font-weight: 700; }
-.lr-pct { font-size: var(--fs-sm); line-height: 1.55; color: var(--ink); margin: 8px 0 6px; }
+.lr-pct { font-size: var(--fs-sm); line-height: 1.55; color: var(--ink); margin: 8px 0 6px; word-break: keep-all; }
 .lr-pct span { font-size: var(--fs-xs); }
 .lr-card .ghost, .lr-card .primary { font-size: var(--fs-base); min-height: 50px; }
 @keyframes lr-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
