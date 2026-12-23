@@ -162,7 +162,7 @@ export function RecordEntry({ kind }: { kind: "bp" | "waist" | "weight" | "med" 
     <>
       <button type="button" className="ck-back" onClick={() => nav("/records")}>‹ 기록으로</button>
       <h1>{title}</h1>
-      {kind === "bp" ? (<><HomeBpCard /><BpHoldCard /></>)
+      {kind === "bp" ? <HomeBpCard />
         : kind === "waist" ? <BodyCard field="waist" last={latestWaist(logs, assessment).now} />
         : kind === "weight" ? <BodyCard field="weight" last={latestOf(logs.weightLog)} />
         : kind === "med" ? <MedCard />
