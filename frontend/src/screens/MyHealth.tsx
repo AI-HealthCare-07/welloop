@@ -144,7 +144,7 @@ export default function MyHealth() {
             {waist.now && waist.prev && <div className="k">지난 측정({measuredLabel(waist.prev)})보다 {signed(Math.round((waist.now.v - waist.prev.v) * 10) / 10)} cm</div>}
           </div>
           <div className="stat">
-            <div className="k">BMI (키·체중으로 계산)</div>
+            <div className="k">BMI</div>
             {bmi != null ? <div className="v">{bmi}</div> : <div className="v" style={{ fontSize: "var(--fs-md)", color: "var(--muted)" }}>{weight ? "키 정보 없음" : "기록 없음"}</div>}
             {bmi != null && weight && <div className="k">키 {assessment.height_cm}cm · 체중 {weight.v}kg ({measuredLabel(weight)}) 기준 참고값</div>}
           </div>
