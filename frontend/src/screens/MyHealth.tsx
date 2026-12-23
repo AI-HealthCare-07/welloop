@@ -221,8 +221,6 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
     <>
       <svg viewBox={`0 0 ${W} ${VH}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
         <line x1="8" x2={W - 8} y1={H - 20} y2={H - 20} stroke="var(--line)" />
-        {/* 점만 떠 있으면 흐름이 안 보여 검사끼리 옅은 선으로 잇는다 (360px 점검 2026-12-23) */}
-        {points.length > 1 && <polyline points={points.map((p, i) => `${xs[i]},${y(p.v)}`).join(" ")} fill="none" stroke="var(--accent)" strokeOpacity=".35" strokeWidth="1.5" />}
         {points.map((p, i) => (
           <g key={p.date} onClick={() => choose(i)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
             aria-label={`${dotDate(p.date)} 검사 ${p.v} mg/dL${i === last ? " (최근)" : ""}`} aria-pressed={pick === i}
