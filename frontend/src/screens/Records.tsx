@@ -459,12 +459,11 @@ function HomeBpCard() {
           <span>1~2분 쉬고 다시 잰 혈압을 넣어 주세요. <button type="button" className="link" style={{ padding: 0, border: 0, background: "none", color: "var(--accent)", font: "inherit", textDecoration: "underline" }} onClick={startNow}>새로 잰 값이에요</button></span>
         </div>
       )}
+      {/* 언제 잰 값인지: 기본 "지금". 두 칸 중 지금 고른 쪽이 늘 보이게 (버튼 하나로 오가면 지금 상태가 헷갈림) */}
       {!remeasure && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 8px" }}>
-          <span className="sub" style={{ margin: 0 }}>{pickOpen ? "언제 잰 혈압인가요?" : "지금 잰 혈압"}</span>
-          <button type="button" className="ck-back" style={{ minHeight: 32, margin: "0 0 0 auto" }} onClick={() => { setPickOpen(!pickOpen); changed(); }}>
-            {pickOpen ? "지금 잰 값이에요" : "다른 날짜·시간 ›"}
-          </button>
+        <div style={{ margin: "0 0 10px" }}>
+          <Segmented<"NOW" | "PICK"> options={[{ value: "NOW", label: "지금 잰 값" }, { value: "PICK", label: "날짜·시간 입력" }]}
+            value={pickOpen ? "PICK" : "NOW"} onChange={(v) => { setPickOpen(v === "PICK"); changed(); }} />
         </div>
       )}
       {past && (<>
