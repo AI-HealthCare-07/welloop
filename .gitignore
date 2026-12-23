@@ -37,3 +37,6 @@ tools/guide-work/
 .coverage.*
 .pytest_cache/
 .ruff_cache/
+
+# macOS 폴더 정보 파일 (#309 리뷰)
+.DS_Store
