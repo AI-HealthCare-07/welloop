@@ -312,7 +312,7 @@
 //
 // ===== 하루 영양소 합계(PR #300 머지) 정합 — foods 삭제 (2026-12-23) =====
 // 1. foods 테이블·meal_items.food_id·Ref 삭제(위 #234 제안 1·2번 철회). API 53-3은 영양성분 자료를 DB가 아니라 app/data/food_nutrients.json
-//    (식약처 음식·가공식품 표준데이터 가공, scripts/build_food_nutrients.py로 생성)에 두고, 음식명(meal_items.food_name)으로 찾아 1인분씩 더함
+//    (식약처 음식·가공식품, 농촌진흥청·국립수산과학원 원재료성식품 표준데이터 가공, scripts/build_food_nutrients.py로 생성)에 두고, 음식명(meal_items.food_name)으로 찾아 1인분씩 더함
 // 2. 결과는 저장하지 않고 조회할 때 계산 — 위 #234 3번(TBD-036 ⑥) 그대로. meal_logs·meal_items 나머지 컬럼 변경 없음
 // 3. meal_items Note를 파일 기준으로 고침. 1인분 중량·자료 버전·못 찾은 음식 처리 규칙은 챌린지 설계서 v0.3 5.1과 API 53-3 참고
 //
