@@ -191,6 +191,13 @@ export interface Diet {
   diet_analysis_id: number; input_source: string; meal_date: string; meal_type: MealType; foods: { food_name: string }[];
   feedback_content: string | null; challenge_auto_completed: boolean; eaten_at: string; disclaimer: string; created_at: string; updated_at: string;
 }
+type NutrientKey = "fiber_g" | "protein_g" | "calcium_mg" | "sodium_mg" | "saturated_fat_energy_pct" | "cholesterol_mg";
+/** 53-3 하루 영양소 합계. 포화지방 비율은 계산할 음식이 없으면 null */
+export interface DietNutrition {
+  meal_date: string; recorded_meals: MealType[]; food_count: number; found_food_count: number;
+  nutrients: Record<Exclude<NutrientKey, "saturated_fat_energy_pct">, number> & { saturated_fat_energy_pct: number | null };
+  missing_values: Record<NutrientKey, number>; unknown_foods: string[]; source: string; data_version: string;
+}
 
 // ── 알림·대시보드·리포트 ──
 export type NtfType = "CHALLENGE_REMINDER" | "HEALTH_RECORD" | "WEEKLY_SUMMARY" | "CHECKUP" | "ACHIEVEMENT" | "SERVICE_NOTICE";

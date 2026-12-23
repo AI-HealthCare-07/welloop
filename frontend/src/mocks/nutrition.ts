@@ -1,7 +1,7 @@
 import type { DayNutrition } from "../logic/nutrition";
 
 // 가짜 데이터 모드에서 영양소 화면 모양을 보여 주는 예시 값. 실제 음식으로 계산한 값이 아니다.
-// 서버 모드에는 하루 영양 합계 API가 아직 없어 이 값을 쓰지 않는다 (TBD-036).
+// 서버 모드에서는 GET /diet-analyses/nutrition 값을 쓴다.
 const SAMPLES: DayNutrition[] = [
   { nutrients: { fiber: 20, protein: 60, calcium: 390, sodium: 4100, satFatPct: 8, cholesterol: 180 }, missingFoods: 0, partial: false },
   { nutrients: { fiber: 13, protein: 71, calcium: 430, sodium: 3900, satFatPct: 11, cholesterol: 330 }, missingFoods: 0, partial: false },

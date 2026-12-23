@@ -1,18 +1,20 @@
 // 식단 영양소 분석 (REQ-FOOD-004·005 제안, 챌린지 설계서 v0.3 5.1 "영양소 분석과 부족 영양소 피드백").
 // - 기준값은 「2025 한국인 영양소 섭취기준」 요약표(설계서 G19)에서 옮긴 코드 상수다 (TBD-036 ⑥: 조회 시 계산, 기준값은 코드 상수).
-// - 음식별 영양성분(식약처 표준데이터, G20)과 하루 합계 계산은 서버에 아직 없다. 그래서 이 파일은 "합계가 주어졌을 때"
-//   기준과 비교해 상태·안내 문장을 만드는 일만 한다. 합계는 서버가 생기면 그 응답을 넣는다.
+// - 음식별 영양성분(식약처 표준데이터, G20)과 하루 합계는 서버가 계산한다 (GET /diet-analyses/nutrition).
+//   이 파일은 그 합계를 기준과 비교해 상태·안내 문장을 만드는 일만 한다.
 // - 성별·나이만 쓴다. LDL-C, 진단·복약, 체중, 예측값으로 기준을 바꾸지 않는다 (검토서 6.5.2 가목).
 // - 부족은 평균필요량(단백질·칼슘, 설계서 5.1 표)보다 적을 때만 말한다. 식이섬유는 평균필요량이 없어(충분섭취량만) 부족이라 하지 않고 비율만 알린다.
 //   많음은 기준을 넘었을 때(포화지방·콜레스테롤은 "미만" 기준이라 같아도 넘은 것). 팀 확정 전 (TBD-036, #270 시윤 리뷰).
 // - 섭취기준 값은 공식 값이지만, 하루 추정값을 그 값과 견줘 안내하는 방식은 서비스 운영 기준이다(영양 상태 판정이 아님). 그래서 문구는 단정하지 않는다.
 import type { Sex } from "../types";
 
-export type Nutrients = { fiber: number; protein: number; calcium: number; sodium: number; satFatPct: number; cholesterol: number };
+export type Nutrients = { fiber: number; protein: number; calcium: number; sodium: number; satFatPct: number | null; cholesterol: number };
 /** 하루 합계. 칼로리 값은 화면에 보이지 않는다 (SR-018) */
 export type DayNutrition = {
   nutrients: Nutrients;
   missingFoods: number; // 영양 정보를 찾지 못한 음식 수 (TBD-036 ⑦)
+  noneFound?: boolean; // 찾은 음식이 하나도 없음. 합계 0을 보여 주지 않는다
+  missingNames?: string[]; // 그 음식 이름
   missingBy?: Partial<Record<keyof Nutrients, number>>; // 음식은 찾았지만 그 영양소 값만 자료에 없는 음식 수. 값은 0으로 보지 않는다
   partial: boolean; // 기록하지 않은 끼니가 있음
 };
@@ -68,8 +70,9 @@ export function judge(day: DayNutrition, ref: Ref & { ear: Ear }, isToday: boole
   const quiet = day.partial || day.missingFoods > 0;
   // 값이 없는 음식이 있는 영양소는 그 영양소만 같은 규칙으로 보류한다
   const lacks = (key: keyof Nutrients) => (day.missingBy?.[key] ?? 0) > 0;
-  const hold = (key: keyof Nutrients) => quiet || lacks(key);
+  const hold = (key: keyof Nutrients) => quiet || lacks(key) || day.nutrients[key] == null;
   const n = day.nutrients;
+  const fat = n.satFatPct; // null이면 열량을 아는 음식이 없어 비율을 낼 수 없다
   const HOLD: [Tone, string] = ["none", "판단 보류"];
   const more = (key: "protein" | "calcium", name: string, unit: string): NutrientRow => {
     const v = n[key], r = ref[key], ear = ref.ear[key];
@@ -92,7 +95,7 @@ export function judge(day: DayNutrition, ref: Ref & { ear: Ear }, isToday: boole
   const lessRows = [
     less("sodium", "나트륨", n.sodium, ref.sodium, n.sodium > ref.sodium, `${fmt(n.sodium)}mg · 기준 ${fmt(ref.sodium)}mg 이하`),
     // 포화지방은 하루 열량 중 비율이라 빠진 끼니·값이 있으면 달라질 수 있어 넘었다고도 하지 않는다
-    less("satFatPct", "포화지방", n.satFatPct, SAT_FAT_PCT, !hold("satFatPct") && n.satFatPct >= SAT_FAT_PCT, `열량의 ${n.satFatPct}% · 기준 ${SAT_FAT_PCT}% 미만`),
+    less("satFatPct", "포화지방", fat ?? 0, SAT_FAT_PCT, fat != null && !hold("satFatPct") && fat >= SAT_FAT_PCT, `${fat == null ? "계산할 음식이 없어요" : `열량의 ${fat}%`} · 기준 ${SAT_FAT_PCT}% 미만`),
     less("cholesterol", "콜레스테롤", n.cholesterol, CHOLESTEROL, n.cholesterol >= CHOLESTEROL, `${fmt(n.cholesterol)}mg · 기준 ${CHOLESTEROL}mg 미만`),
   ];
   // 끼니·음식은 다 있는데 값만 빠진 영양소 이름. 이미 "많아 보여요"인 것은 뺀다
