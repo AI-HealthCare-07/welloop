@@ -12,7 +12,7 @@ export default function RecordHistory() {
       <h1>기록 내역</h1>
       <div className="notice">
         <span>ⓘ</span>
-        <span>잘못 넣은 기록은 날짜와 관계없이 고치거나 지울 수 있어요. 고치거나 지운 기록은 되돌릴 수 없고, 고치기 전 값은 남지 않아요.</span>
+        <span>잘못 넣은 기록은 수정 및 삭제할 수 있어요. 수정·삭제 후 기록은 되돌릴 수 없어요.</span>
       </div>
       <RecordManager kinds={["BP", "BODY"]} canAddNew />
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/checkup")}>🩺 검진 결과 고치기·지우기</button>
