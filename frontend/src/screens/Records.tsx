@@ -451,7 +451,7 @@ function HomeBpCard() {
       )}
       {/* 정상 값이면 다시 재라고 하지 않는다 (기준 밖일 때만) */}
       {(timing === "TODAY" || timing === "DAYS_1_2") && band != null && band !== "NORMAL" && <p className="sub" style={{ margin: "6px 0 0" }}>기록은 남기고, 지금 상태는 다시 재서 '방금'으로 넣어 주세요.</p>}
-      {timing === "DAYS_3_PLUS" && <p className="sub" style={{ margin: "6px 0 0" }}>지난 수치로는 지금 상태를 판단하지 않아요. 기록은 남기고, 지금 혈압을 다시 재 보세요. 걱정되면 의료진과 상담해 보세요.</p>}
+      {timing === "DAYS_3_PLUS" && band != null && band !== "NORMAL" && <p className="sub" style={{ margin: "6px 0 0" }}>지난 수치로는 지금 상태를 판단하지 않아요. 기록은 남기고, 지금 혈압을 다시 재 보세요. 걱정되면 의료진과 상담해 보세요.</p>}
 
       {askHigh && (<>
       <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>{mixedSevere && !recheck ? "수축기 혈압이 220 이상이에요" : "다시 잰 혈압이 매우 높아요"}. 지금 이런 증상이 있나요?</p>
@@ -511,6 +511,7 @@ function BpResult({ r, onRemeasure }: { r: BpResultState; onRemeasure?: () => vo
   const outOfRange = r.band != null && r.band !== "NORMAL";
   const released = r.released ? " 다시 잰 혈압이 매우 높거나 낮지 않아서 몸을 움직이는 챌린지를 다시 할 수 있어요." : "";
   if (r.timing === "DAYS_3_PLUS") {
+    if (!outOfRange) return <div className="notice" style={{ marginTop: 10 }}><span>✓</span><span>기록했어요.</span></div>;
     return (
       <div className="notice" style={{ marginTop: 10 }}>
         <span>✓</span>
