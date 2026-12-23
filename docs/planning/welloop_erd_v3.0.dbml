@@ -322,7 +322,7 @@
 //
 // ===== 단계 조정 제안 테이블 후속 구역 이동 (2026-12-23) =====
 // 1. level_suggestions와 이 테이블만 쓰는 enum Suggestion_type·Suggestion_status, Ref 2개를 맨 아래 「후속(미구현)」 구역으로 옮김. 컬럼 변경 없음
-// 2. 이유: 백엔드 모델·마이그레이션에 없고 API 명세서 35-0·35-1도 level_suggestions(후속), suggestion_id null로 적음. API 35는 그대로 쓰며
+// 2. 이유: 백엔드 모델·마이그레이션에 없고 API 명세서 35-0·35도 level_suggestions(후속), suggestion_id null로 적음. API 35는 그대로 쓰며
 //    제안은 저장하지 않고 조회할 때 계산(위 #295 정합 3번의 "API 35 유지라 옮기지 않음"을 고침)
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
@@ -1550,7 +1550,7 @@ Table level_suggestions {
     (id) [pk]
     (user_challenge_id, week_start)
   }
-  Note: '후속(미구현, API 명세서 35-0·35-1은 suggestion_id 없이 그때그때 계산). 챌린지 설계서 7장. 사용자가 수락해야만 단계가 바뀜 (REQ-CHAL-002)'
+  Note: '후속(미구현, API 명세서 35-0·35은 suggestion_id 없이 그때그때 계산). 챌린지 설계서 7장. 사용자가 수락해야만 단계가 바뀜 (REQ-CHAL-002)'
 }
 
 TableGroup "후속_미구현" {
