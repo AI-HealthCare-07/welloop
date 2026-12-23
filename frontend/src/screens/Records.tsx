@@ -227,17 +227,16 @@ type BpResultState = {
   symptom: "YES" | "NO" | null;
 };
 
-// 가정혈압 입력: ① 언제 쟀나요 → ② 수치 → ③ (필요할 때만) 처음/다시 잰 값·증상 → ④ 결과. 한 화면에 다 펼치지 않고 단계로 넘긴다.
-// 측정 시점(§3.5, SR-035 세부, IN-064)은 사용자가 고르는 4칸 대신 아래처럼 정한다. 판정 로직은 4가지 그대로다.
-// - "지금 쟀어요"를 고르면 '방금'. ('방금'의 분 단위 한계는 두지 않고 사용자 선택을 따른다, §3.5)
-// - "날짜·시간 입력"이면 입력한 날짜로 오늘 / 1~2일 전 / 3일 이상 전을 앱이 고른다. 시각은 그래프·기록에 실제 측정 일시로 남는다.
-// - 오타 확인(NFR-103)과 응급 안내(SR-035)는 서로 독립이다. 증상 답과 관계없이 기록은 저장할 수 있다.
-// - '방금' 잰 극심한 값(수축기 ≥220, <80)은 증상을 묻지 않고 바로 119를 먼저 보여 준다(오타 확인보다 먼저).
-// - '방금' 잰 매우 높은 혈압·저혈압은 저장을 기다리지 않고 값을 넣는 즉시 일시 제한을 건다(#158 리뷰 1).
-// - 다시 잰 값은 사용자가 직접 고른다(#179 재측정 판단). 같은 날 이상 기록이나 입력 시간으로 추측하지 않는다.
-//   다시 잰 값은 바뀐 구간의 "다시 잰 뒤" 대응을 적용하고 또 재라고 하지 않는다(#152, #158 리뷰 2).
+// 가정혈압 기록 (§3.5, SR-035 세부, IN-064). 입력 화면은 하나: 수치 + 언제 쟀는지(기본 "지금").
+// - 측정 시점: 날짜·시간을 바꾸지 않으면 '방금'(사용자 선택, 분 단위 한계 없음 §3.5). 바꾸면 그 날짜로 오늘 / 1~2일 전 / 3일 이상 전.
+//   판정 로직은 4가지 그대로이고, 실제 측정 일시가 기록·그래프에 남는다.
+// - 다시 잰 값(재측정)은 사용자에게 따로 묻지 않고 흐름으로 구분한다: 앱이 "다시 재 주세요"라고 안내한 버튼
+//   (결과 화면의 "다시 잰 값 넣기", 혈압 쉼 카드의 "혈압 다시 재서 기록하기")으로 들어온 값만 다시 잰 값이다.
+//   같은 날 이상 기록이나 입력 시간으로 추측하지 않고, 처음 값을 저장했는지·같은 값인지와 관계없다 (§3.5 재측정 판단, #179).
+// - 정상 값을 지금 재면 질문 없이 바로 저장한다. 질문(증상)은 다시 잰 값이 매우 높음·낮음일 때와 수축기 ≥220 동시 충족일 때만.
+// - 오타 확인(NFR-103)과 응급 안내(SR-035)는 독립이다. '방금' 극심한 값은 저장 전에 바로 119를 보여 준다(오타 확인보다 먼저).
+// - '방금' 매우 높음·저혈압은 저장을 기다리지 않고 값을 넣는 즉시 일시 제한을 건다(#158 리뷰 1).
 // - 다시 재도 고·저혈압 동시 충족이면 저장하지 않고 진료를 권한다(NFR-103). 안전 안내·제한은 저장과 관계없이 적용한다.
-// - 증상은 다시 잰 값이 매우 높은 혈압·저혈압일 때만 묻는다. 하나라도 있으면 119. 답하지 않고 저장하면 "없어요"와 다르게 안내한다.
 const nowHM = () => new Date().toTimeString().slice(0, 5);
 /** 직접 넣은 날짜 → 판정용 측정 시점 (오늘 / 1~2일 전 / 3일 이상 전) */
 function timingOfDate(day: string, today: string): BpTiming {
@@ -254,10 +253,10 @@ function HomeBpCard() {
   const [rejectAlert, setRejectAlert] = useState<SafetyAlertLike | null>(null); // 400 본문의 safety_alert
   const t = todayKey();
   const [params] = useSearchParams();
-  const viaRemeasure = params.get("remeasure") === "1";
-  // 혈압 쉼 카드의 "혈압 다시 재서 기록하기"로 오면 '지금'·다시 잰 값으로 수치 단계부터
-  const [step, setStep] = useState<"when" | "values" | "detail" | "done">(viaRemeasure ? "values" : "when");
-  const [when, setWhen] = useState<"NOW" | "PICK" | null>(viaRemeasure ? "NOW" : null);
+  // 혈압 쉼 카드의 "혈압 다시 재서 기록하기"로 오면 다시 잰 값
+  const [remeasure, setRemeasure] = useState(params.get("remeasure") === "1");
+  const [phase, setPhase] = useState<"input" | "symptom" | "done">("input");
+  const [pickOpen, setPickOpen] = useState(false); // false면 "지금"
   const [pickDate, setPickDate] = useState(t);
   const [pickTime, setPickTime] = useState(nowHM);
   const [sbp, setSbp] = useState("");
@@ -265,18 +264,18 @@ function HomeBpCard() {
   const [typoOk, setTypoOk] = useState(false);
   const [q1, setQ1] = useState<"YES" | "NO" | null>(null); // 고혈압 관련 증상
   const [q2, setQ2] = useState<"YES" | "NO" | null>(null); // 저혈압 관련 증상
-  const [kind, setKind] = useState<"FIRST" | "RE">(viaRemeasure ? "RE" : "FIRST");
-  // 앱이 다시 재라고 안내한 뒤 들어온 경우 (혈압 쉼 카드의 링크, 저장 뒤 "다시 잰 값 넣기")
-  const [remeasureMode, setRemeasureMode] = useState(viaRemeasure);
   const [result, setResult] = useState<BpResultState | null>(null);
+  const [savedWhen, setSavedWhen] = useState("");
 
-  // ① 측정 시점
+  // 측정 시점
   const pickOk = /^\d{4}-\d{2}-\d{2}$/.test(pickDate) && /^\d{2}:\d{2}$/.test(pickTime)
     && pickDate >= addDays(t, -365) && pickDate <= t && !(pickDate === t && pickTime > nowHM());
-  const timing: BpTiming | null = when === "NOW" ? "NOW" : when === "PICK" && pickOk ? timingOfDate(pickDate, t) : null;
-  const day = when === "PICK" ? pickDate : t;
+  const past = pickOpen && !remeasure;
+  const timing: BpTiming | null = !past ? "NOW" : pickOk ? timingOfDate(pickDate, t) : null;
+  const day = past ? pickDate : t;
+  const whenText = past ? `${shortLabel(pickDate)} ${pickTime}에 잰 혈압` : remeasure ? "지금 다시 잰 혈압" : "지금 잰 혈압";
 
-  // ② 수치
+  // 수치 검증 (NFR-103)
   const sr = rangeCheck(sbp, [70, 250], [50, 300], false);
   const dr = rangeCheck(dbp, [30, 170], [20, 200], false);
   const s = Number(sbp), d = Number(dbp);
@@ -286,42 +285,34 @@ function HomeBpCard() {
   const lowPulse = bothNumbers && !swapped && s - d < 10;
   const canSave0 = bothNumbers && !swapped && (!needTypo || typoOk) && timing != null;
 
-  // 응급 판단에는 입력 범위 밖 수치도 쓴다 (검증 통과가 응급 안내의 선행 조건이 아님, §3.5)
+  // 안전 판단 (SR-035). 입력 범위 밖 수치도 쓴다. 수축기가 이완기보다 클 때만 (칸을 고치는 중의 값으로 119가 뜨지 않게)
   const rawS = /^\d+$/.test(sbp) ? s : null, rawD = /^\d+$/.test(dbp) ? d : null;
-  const bothRaw = rawS != null && rawD != null;
-  // 수축기가 이완기보다 클 때만 안전 판단에 쓴다. 한 칸을 고치는 중(예: 145를 치다 "14")에 119가 잘못 뜨지 않게 한다.
-  const band = bothRaw && rawS! > rawD! ? bpBand(rawS, rawD) : null;
-  const extremeNow = bpBandExtreme(band) && timing === "NOW";
-  // "어떤 측정인가요?"는 다시 재는 게 의미 있을 때만 묻는다 (#275 후속 ③)
-  const releasableHold = !!logs.bpHold && logs.bpHold.reason !== "EMERGENCY";
-  const askKind = timing === "NOW" && band != null && !bpBandExtreme(band) && (band !== "NORMAL" || releasableHold || remeasureMode);
-  const recheck = askKind && kind === "RE";
+  const band = rawS != null && rawD != null && rawS > rawD ? bpBand(rawS, rawD) : null;
+  const isNow = timing === "NOW";
+  const extremeNow = isNow && bpBandExtreme(band);
+  const recheck = isNow && remeasure;
   const mixedStill = recheck && bothNumbers && bpMixed(s, d);
-  // 수축기 ≥220 동시 충족(이완기 <60)은 처음 잰 값부터 고혈압 증상을 먼저 묻는다 (#179, 바로 119 아님)
-  const mixedSevere = timing === "NOW" && band === "MIXED_EXTREME_HIGH";
+  const mixedSevere = isNow && band === "MIXED_EXTREME_HIGH"; // 수축기 ≥220 + 이완기 <60: 처음부터 증상 먼저 (바로 119 아님)
   const askHigh = (recheck && band === "VERY_HIGH") || mixedSevere;
   const askLow = recheck && band === "LOW";
   const symptomYes = (askHigh && q1 === "YES") || (askLow && q2 === "YES");
-  const emergency = extremeNow || symptomYes;
-  const restrictNow = timing === "NOW" && bothNumbers && !swapped && !bpBandExtreme(band) ? bpBandSide(band) : null;
+  const restrictNow = isNow && bothNumbers && !swapped && !bpBandExtreme(band) ? bpBandSide(band) : null;
   const canSave = canSave0 && !mixedStill;
-  // ③ 단계가 필요한지: 처음/다시 잰 값을 묻거나, 220 이상 동시 충족이라 증상을 먼저 물을 때
-  const needDetail = askKind || mixedSevere;
 
   useEffect(() => { if (!askHigh) setQ1(null); }, [askHigh]);
   useEffect(() => { if (!askLow) setQ2(null); }, [askLow]);
 
-  // 응급 의심 증상에 "있어요"라고 답하면 관련 챌린지·독려를 멈춘다 (SR-035). 저장 여부와 관계없고, 답을 바꿔도 풀지 않는다.
+  // 응급 의심 증상에 "있어요" → 관련 챌린지·독려를 멈춘다 (저장과 관계없고, 답을 바꿔도 풀지 않는다)
   useEffect(() => {
     if (!symptomYes) return;
     if (live) { void sv.reportEmergency("BP_LOG"); return; }
     if (logs.bpHold?.reason !== "EMERGENCY") setLogs((l) => ({ ...l, bpHold: { reason: "EMERGENCY", since: todayKey() } }));
   }, [symptomYes]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 수치로 거는 제한: 극심한 값은 응급 제한, 매우 높은 혈압·저혈압은 일시 제한. 저장과 관계없이 값을 넣는 즉시 건다 (SR-035 "최초 측정부터").
-  // 이 카드가 건 제한은 기억해 두고, 저장 전에 값이 바뀌어 더 이상 그 구간이 아니면 걸기 전 상태(base)로 되돌린다 (#158 리뷰).
+  // 수치로 거는 제한은 값을 넣는 즉시 건다 (SR-035 "최초 측정부터"). 이 카드가 건 제한은 기억해 두고,
+  // 저장 전에 값이 바뀌어 더 이상 그 구간이 아니면 걸기 전 상태로 되돌린다 (칸을 고치는 중의 값, #158 리뷰).
+  // 다시 잰 값이면 처음 값으로 걸린 제한은 이미 실제 측정으로 건 제한이라 되돌리지 않는다.
   const auto = useRef<{ hold: BpHold; base: BpHold | null } | null>(null);
   const autoWant: BpHold["reason"] | null = extremeNow ? "EMERGENCY" : restrictNow;
-  useEffect(() => { if (kind === "RE") auto.current = null; }, [kind]);
   useEffect(() => {
     const cur = logs.bpHold ?? null;
     if (auto.current && cur !== auto.current.hold) auto.current = null;
@@ -334,37 +325,35 @@ function HomeBpCard() {
     if (next === undefined) return;
     auto.current = autoWant && next ? { hold: next, base: mine ? mine.base : cur } : null;
     setLogs((l) => ({ ...l, bpHold: next }));
-  }, [autoWant, kind, logs.bpHold, s, d]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [autoWant, logs.bpHold, s, d]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changed = () => { setResult(null); setSaved(null); setTypoOk(false); setRejectAlert(null); };
-  const clearValues = () => { setSbp(""); setDbp(""); setQ1(null); setQ2(null); changed(); };
-  // 저장 뒤 "다시 잰 값 넣기": '지금'·다시 잰 값으로 수치 단계부터
-  const startRemeasure = () => { clearValues(); setWhen("NOW"); setKind("RE"); setRemeasureMode(true); setStep("values"); };
-  // "새로 기록하기": 처음부터
-  const startNew = () => { clearValues(); setWhen(null); setPickDate(t); setPickTime(nowHM()); setKind("FIRST"); setRemeasureMode(false); setStep("when"); };
+  const reset = (re: boolean) => {
+    auto.current = null;
+    setSbp(""); setDbp(""); setQ1(null); setQ2(null); changed();
+    setRemeasure(re); setPickOpen(false); setPickDate(t); setPickTime(nowHM()); setPhase("input");
+  };
+  const startRemeasure = () => reset(true); // 앱이 안내한 "다시 잰 값 넣기"
+  const startNow = () => reset(false); // 지난 값 뒤 "지금 다시 재기", "새로 기록하기"
 
   const save = (confirm = typoOk) => {
     if (!timing) return;
     auto.current = null;
-    const wasRecheck = recheck;
-    setKind("FIRST");
-    setRemeasureMode(false);
-    const at = when === "PICK" ? pickTime : nowHM();
+    const at = past ? pickTime : nowHM();
+    setSavedWhen(whenText);
     if (live) {
-      // POST /blood-pressure-logs. 측정 일시는 실제 시각(지금이면 지금, 직접 넣었으면 그 날짜·시각). 증상 답은 판정에만 쓴다.
-      setResult(null);
-      setSaved(null);
-      setRejectAlert(null);
+      // POST /blood-pressure-logs. 측정 일시는 실제 시각. 증상 답은 판정에만 쓰고 저장하지 않는다.
+      setResult(null); setSaved(null); setRejectAlert(null);
       const [y, m, dd] = day.split("-").map(Number);
       const [hh, mm] = at.split(":").map(Number);
-      const iso = when === "PICK" ? new Date(y, m - 1, dd, hh, mm, 0).toISOString() : new Date().toISOString();
+      const iso = past ? new Date(y, m - 1, dd, hh, mm, 0).toISOString() : new Date().toISOString();
       req.run(async () => {
         const r = await sv.addBp({
           measured_at: iso,
           pressure_systolic: s,
           pressure_diastolic: d,
           measure_timing: TIMING_TO_DTO[timing],
-          is_remeasure: wasRecheck, // 사용자가 고른 재측정 여부 (ERD 정합 7, #179)
+          is_remeasure: recheck, // 앱 안내로 들어온 다시 잰 값 (ERD 정합 7, #179)
           confirm_extreme_value: confirm,
           has_emergency_symptom: symptomYes,
           high_bp_symptom: !askHigh || q1 == null ? null : q1 === "YES",
@@ -376,32 +365,30 @@ function HomeBpCard() {
           throw e;
         });
         setSaved(r);
-        setStep("done");
+        setPhase("done");
       });
       return;
     }
     const b = bpBand(s, d);
     const cur = symptomYes ? { reason: "EMERGENCY" as const, since: t } : logs.bpHold;
-    const { released, hold } = nextHold(cur, b, timing, day, wasRecheck);
+    const { released, hold } = nextHold(cur, b, timing, day, recheck);
     setLogs((l: PracticeLogs) => ({
       ...l,
       homeBp: { ...(l.homeBp ?? {}), [day]: { sbp: s, dbp: d, at } },
-      homeBpAll: { ...(l.homeBpAll ?? {}), [day]: [...(l.homeBpAll?.[day] ?? (l.homeBp?.[day] ? [l.homeBp[day]] : [])), { sbp: s, dbp: d, at, remeasure: wasRecheck }] },
+      homeBpAll: { ...(l.homeBpAll ?? {}), [day]: [...(l.homeBpAll?.[day] ?? (l.homeBp?.[day] ? [l.homeBp[day]] : [])), { sbp: s, dbp: d, at, remeasure: recheck }] },
       bpTiming: { ...(l.bpTiming ?? {}), [day]: timing },
       bpHold: hold,
     }));
-    setResult({ band: b, timing, released, emergencyHold: hold?.reason === "EMERGENCY", recheck: wasRecheck, held: !!hold && hold.reason !== "EMERGENCY", symptom: askHigh ? q1 : askLow ? q2 : null });
-    setStep("done");
+    setResult({ band: b, timing, released, emergencyHold: hold?.reason === "EMERGENCY", recheck, held: !!hold && hold.reason !== "EMERGENCY", symptom: askHigh ? q1 : askLow ? q2 : null });
+    setPhase("done");
   };
+  // 저장하기: 증상을 물어야 하면 증상 화면으로, 아니면 바로 저장
+  const onSave = () => (askHigh || askLow ? setPhase("symptom") : save());
 
-  const yn = (v: "YES" | "NO" | null, set: (v: "YES" | "NO") => void, labels = ["있어요", "없어요"]) => (
-    <Segmented<"YES" | "NO" | ""> options={[{ value: "YES", label: labels[0] }, { value: "NO", label: labels[1] }]} value={v ?? ""} onChange={(x) => { if (x) set(x); }} />
+  const yn = (v: "YES" | "NO" | null, set: (v: "YES" | "NO") => void) => (
+    <Segmented<"YES" | "NO" | ""> options={[{ value: "YES", label: "있어요" }, { value: "NO", label: "없어요" }]} value={v ?? ""} onChange={(x) => { if (x) set(x); }} />
   );
-  const back = (to: "when" | "values") => <button type="button" className="ck-back" onClick={() => setStep(to)}>‹ 이전</button>;
-  const whenText = when === "NOW" ? "지금 잰 혈압" : `${shortLabel(pickDate)} ${pickTime}에 잰 혈압`;
-  const stepNo = (n: number, title: string) => <p style={{ margin: "0 0 8px", fontWeight: 700 }}><span className="sub" style={{ fontWeight: 400 }}>{n}/3 · </span>{title}</p>;
-
-  const emergencyNotice = emergency && (
+  const emergencyNotice = (extremeNow || symptomYes) && (
     <div className="notice warn" style={{ marginBottom: 10 }}>
       <span>⚠</span>
       <span>
@@ -416,118 +403,108 @@ function HomeBpCard() {
     <ApiNotice error={req.error} onConfirm={() => save(true)} />
   </>);
 
-  // ① 언제 쟀나요
-  if (step === "when") {
+  // 결과
+  if (phase === "done") {
+    const pastOut = timing !== "NOW" && band != null && band !== "NORMAL";
     return (
       <div className="card">
-        {stepNo(1, "언제 잰 혈압인가요?")}
-        <div className="choices" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
-          <button type="button" className={`choice ${when === "NOW" ? "on" : ""}`} onClick={() => setWhen("NOW")}>지금 쟀어요</button>
-          <button type="button" className={`choice ${when === "PICK" ? "on" : ""}`} onClick={() => setWhen("PICK")}>날짜·시간 입력</button>
-        </div>
-        {when === "PICK" && (<>
-          <div className="grid2" style={{ marginTop: 10 }}>
-            <label className="field">날짜<input type="date" value={pickDate} min={addDays(t, -365)} max={t} onChange={(e) => setPickDate(e.target.value)} /></label>
-            <label className="field">시간<input type="time" value={pickTime} onChange={(e) => setPickTime(e.target.value)} /></label>
-          </div>
-          {!pickOk && <div className="notice warn"><span>!</span><span>최근 1년 안, 지금보다 앞선 날짜·시간으로 넣어 주세요.</span></div>}
-        </>)}
-        <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={timing == null} onClick={() => setStep("values")}>다음</button>
-      </div>
-    );
-  }
-
-  // ④ 결과
-  if (step === "done") {
-    return (
-      <div className="card">
-        <p className="sub" style={{ margin: "0 0 4px" }}>{whenText}</p>
-        <p style={{ margin: "0 0 4px", fontWeight: 700 }}>{s}/{d} mmHg</p>
+        <p className="sub" style={{ margin: "0 0 2px" }}>{savedWhen}</p>
+        <p style={{ margin: "0 0 4px", fontWeight: 700, fontSize: "var(--fs-lg)" }}>{s}/{d} mmHg</p>
         {result && <BpResult r={result} onRemeasure={startRemeasure} />}
         {saved && <LiveBpResult r={saved} onEmergency={() => nav("/emergency")} />}
-        {saved && timing === "NOW" && saved.safety_alert?.alert_type === "REMEASURE" && (
+        {saved && isNow && saved.safety_alert?.alert_type === "REMEASURE" && (
           <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={startRemeasure}>다시 잰 값 넣기</button>
         )}
+        {pastOut && <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={startNow}>지금 다시 재기</button>}
         <div className="grid2" style={{ marginTop: 12 }}>
-          <button className="ghost" onClick={startNew}>새로 기록하기</button>
+          <button className="ghost" onClick={startNow}>새로 기록하기</button>
           <button className="ghost" onClick={() => nav("/records")}>나가기</button>
         </div>
       </div>
     );
   }
 
-  // ② 수치
-  if (step === "values") {
+  // 증상 (다시 잰 값이 매우 높음·낮음, 또는 수축기 ≥220 동시 충족일 때만)
+  if (phase === "symptom") {
     return (
       <div className="card">
         {emergencyNotice}
-        {!remeasureMode && back("when")}
-        {stepNo(2, remeasureMode ? "1~2분 쉬고 다시 잰 혈압을 넣어 주세요" : "혈압을 넣어 주세요")}
-        <p className="sub" style={{ margin: "0 0 8px" }}>{whenText}</p>
-        <div className="grid2">
-          <label className="field">수축기압<input inputMode="numeric" value={sbp} onChange={(e) => { setSbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 128" /></label>
-          <label className="field">이완기압<input inputMode="numeric" value={dbp} onChange={(e) => { setDbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 82" /></label>
-        </div>
-        {(sr === "INVALID" || dr === "INVALID") && <div className="notice warn"><span>!</span><span>0보다 큰 숫자(mmHg)로 넣어 주세요.</span></div>}
-        {(sr === "REJECT" || dr === "REJECT") && (
-          <div className="notice warn"><span>!</span><span>입력할 수 있는 범위를 벗어났어요 (수축기 50~300, 이완기 20~200). 숫자를 다시 확인해 주세요.</span></div>
-        )}
-        {swapped && <div className="notice warn"><span>!</span><span>수축기압이 이완기압보다 커야 해요. 칸이 바뀌었을 수 있어요.</span></div>}
-        {needTypo && (
-          <div className="notice warn">
-            <span>?</span>
-            <span>
-              흔하지 않은 수치예요. 잘못 누르지 않았는지 확인해 주세요.
-              <span className="choices" style={{ marginTop: 6 }}>
-                <button className={`choice ${typoOk ? "on" : ""}`} onClick={() => setTypoOk(!typoOk)}>오타가 아니에요</button>
-              </span>
-            </span>
+        <button type="button" className="ck-back" onClick={() => setPhase("input")}>‹ 이전</button>
+        <p className="sub" style={{ margin: "0 0 6px" }}>{whenText} · {s}/{d} mmHg</p>
+        <p style={{ margin: "0 0 4px", fontWeight: 700 }}>
+          {askLow ? "다시 잰 혈압이 낮아요" : mixedSevere && !recheck ? "수축기 혈압이 220 이상이에요" : "다시 잰 혈압이 매우 높아요"}. 지금 이런 증상이 있나요?
+        </p>
+        <SymptomChips items={askLow ? LOW_BP_SYMPTOMS : HIGH_BP_SYMPTOMS} label={askLow ? "저혈압 관련 증상" : "고혈압 관련 증상"} />
+        {askLow ? yn(q2, setQ2) : yn(q1, setQ1)}
+        {mixedStill && (
+          <div className="notice warn" style={{ marginTop: 10 }}>
+            <span>!</span>
+            <span>다시 재도 수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 이 값은 저장하지 않아요. 혈압계와 재는 자세를 확인해 보시고, 의료진 상담이나 진료를 받아 보세요.</span>
           </div>
         )}
-        {bothNumbers && !swapped && <BpBand sbp={s} dbp={d} />}
-        {lowPulse && <div className="notice"><span>ⓘ</span><span>수축기압과 이완기압 차이가 10 미만이에요. 한 번 더 확인해 주세요. 맞으면 그대로 저장할 수 있어요.</span></div>}
-        {/* 지난 값은 기준 밖일 때만 지금 다시 재 보도록 (정상이면 안내 없음) */}
-        {(timing === "TODAY" || timing === "DAYS_1_2") && band != null && band !== "NORMAL" && <p className="sub" style={{ margin: "6px 0 0" }}>기록은 남기고, 지금 상태는 다시 재서 '지금 쟀어요'로 넣어 주세요.</p>}
-        {timing === "DAYS_3_PLUS" && band != null && band !== "NORMAL" && <p className="sub" style={{ margin: "6px 0 0" }}>지난 수치로는 지금 상태를 판단하지 않아요. 기록은 남기고, 지금 혈압을 다시 재 보세요. 걱정되면 의료진과 상담해 보세요.</p>}
-        {needDetail
-          ? <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave0} onClick={() => setStep("detail")}>다음</button>
-          : <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave || req.busy} onClick={() => save()}>저장하기</button>}
-        {!needDetail && serverNotices}
+        <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave || req.busy} onClick={() => save()}>저장하기</button>
+        {!mixedStill && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
+        {serverNotices}
       </div>
     );
   }
 
-  // ③ 처음/다시 잰 값 · 증상 (필요할 때만)
+  // 입력
   return (
     <div className="card">
       {emergencyNotice}
-      {back("values")}
-      {stepNo(3, askKind ? "어떤 측정인가요?" : "지금 이런 증상이 있나요?")}
-      <p className="sub" style={{ margin: "0 0 8px" }}>{whenText} · {s}/{d} mmHg</p>
-      {askKind && (<>
-        <Segmented<"FIRST" | "RE"> options={[{ value: "FIRST", label: "처음 잰 값" }, { value: "RE", label: "1~2분 쉬고 다시 잰 값" }]} value={kind} onChange={(v) => { setKind(v); setResult(null); }} />
-        {kind === "RE" && <p className="sub" style={{ margin: "6px 0 0" }}>안내를 받고 다시 잰 값이에요. 처음 값과 같아도, 처음 값을 저장하지 않았어도 괜찮아요.</p>}
+      {remeasure && (
+        <div className="notice" style={{ marginBottom: 10 }}>
+          <span>↻</span>
+          <span>1~2분 쉬고 다시 잰 혈압을 넣어 주세요. <button type="button" className="link" style={{ padding: 0, border: 0, background: "none", color: "var(--accent)", font: "inherit", textDecoration: "underline" }} onClick={startNow}>새로 잰 값이에요</button></span>
+        </div>
+      )}
+      {!remeasure && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 8px" }}>
+          <span className="sub" style={{ margin: 0 }}>{pickOpen ? "언제 잰 혈압인가요?" : "지금 잰 혈압"}</span>
+          <button type="button" className="ck-back" style={{ minHeight: 32, margin: "0 0 0 auto" }} onClick={() => { setPickOpen(!pickOpen); changed(); }}>
+            {pickOpen ? "지금 잰 값이에요" : "다른 날짜·시간 ›"}
+          </button>
+        </div>
+      )}
+      {past && (<>
+        <div className="grid2">
+          <label className="field">날짜<input type="date" value={pickDate} min={addDays(t, -365)} max={t} onChange={(e) => { setPickDate(e.target.value); changed(); }} /></label>
+          <label className="field">시간<input type="time" value={pickTime} onChange={(e) => { setPickTime(e.target.value); changed(); }} /></label>
+        </div>
+        {!pickOk && <div className="notice warn"><span>!</span><span>최근 1년 안, 지금보다 앞선 날짜·시간으로 넣어 주세요.</span></div>}
       </>)}
-      {askHigh && (<>
-        <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>{mixedSevere && !recheck ? "수축기 혈압이 220 이상이에요" : "다시 잰 혈압이 매우 높아요"}. 지금 이런 증상이 있나요?</p>
-        <SymptomChips items={HIGH_BP_SYMPTOMS} label="고혈압 관련 증상" />
-        {yn(q1, setQ1)}
-      </>)}
-      {askLow && (<>
-        <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>다시 잰 혈압이 낮아요. 지금 이런 증상이 있나요?</p>
-        <SymptomChips items={LOW_BP_SYMPTOMS} label="저혈압 관련 증상" />
-        {yn(q2, setQ2)}
-      </>)}
-      {mixedStill && (<>
+      <div className="grid2">
+        <label className="field">수축기압<input inputMode="numeric" value={sbp} onChange={(e) => { setSbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 128" /></label>
+        <label className="field">이완기압<input inputMode="numeric" value={dbp} onChange={(e) => { setDbp(e.target.value.replace(/\D/g, "")); changed(); }} placeholder="예: 82" /></label>
+      </div>
+      {(sr === "INVALID" || dr === "INVALID") && <div className="notice warn"><span>!</span><span>0보다 큰 숫자(mmHg)로 넣어 주세요.</span></div>}
+      {(sr === "REJECT" || dr === "REJECT") && (
+        <div className="notice warn"><span>!</span><span>입력할 수 있는 범위를 벗어났어요 (수축기 50~300, 이완기 20~200). 숫자를 다시 확인해 주세요.</span></div>
+      )}
+      {swapped && <div className="notice warn"><span>!</span><span>수축기압이 이완기압보다 커야 해요. 칸이 바뀌었을 수 있어요.</span></div>}
+      {needTypo && (
+        <div className="notice warn">
+          <span>?</span>
+          <span>
+            흔하지 않은 수치예요. 잘못 누르지 않았는지 확인해 주세요.
+            <span className="choices" style={{ marginTop: 6 }}>
+              <button className={`choice ${typoOk ? "on" : ""}`} onClick={() => setTypoOk(!typoOk)}>오타가 아니에요</button>
+            </span>
+          </span>
+        </div>
+      )}
+      {bothNumbers && !swapped && <BpBand sbp={s} dbp={d} />}
+      {lowPulse && <div className="notice"><span>ⓘ</span><span>수축기압과 이완기압 차이가 10 미만이에요. 한 번 더 확인해 주세요. 맞으면 그대로 저장할 수 있어요.</span></div>}
+      {mixedStill && !(askHigh || askLow) && (
         <div className="notice warn" style={{ marginTop: 10 }}>
           <span>!</span>
           <span>다시 재도 수축기압과 이완기압이 높은 쪽과 낮은 쪽 기준에 함께 걸려서 이 값은 저장하지 않아요. 혈압계와 재는 자세를 확인해 보시고, 의료진 상담이나 진료를 받아 보세요.</span>
         </div>
-        {/* 저장과 관계없이 그 값의 안전 안내는 그대로 보여 준다 (NFR-103 "입력·저장 제한과 안전 대응은 독립") */}
-        {canSave0 && <BpResult r={{ band, timing: "NOW", released: false, emergencyHold: logs.bpHold?.reason === "EMERGENCY", recheck: true, held: !!logs.bpHold && logs.bpHold.reason !== "EMERGENCY", symptom: askHigh ? q1 : null }} />}
-      </>)}
-      <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!canSave || req.busy} onClick={() => save()}>저장하기</button>
-      {(askHigh || askLow) && !mixedStill && <p className="sub" style={{ margin: "6px 0 0" }}>증상 답과 관계없이 혈압은 기록할 수 있어요.</p>}
+      )}
+      <button className="primary" style={{ width: "100%", marginTop: 12 }} disabled={!(askHigh || askLow ? canSave0 : canSave) || req.busy} onClick={onSave}>
+        {askHigh || askLow ? "다음" : "저장하기"}
+      </button>
       {serverNotices}
     </div>
   );
@@ -573,7 +550,7 @@ function BpResult({ r, onRemeasure }: { r: BpResultState; onRemeasure?: () => vo
       <div className={`notice ${outOfRange ? "warn" : ""}`} style={{ marginTop: 10 }}>
         <span>{outOfRange ? "⚠" : "✓"}</span>
         <span>
-          기록했어요. 지금 다시 재서 '지금 쟀어요'로 넣어 주세요.
+          기록했어요. 아래 '지금 다시 재기'로 지금 혈압을 넣어 주세요.
           {outOfRange && " 지금 잰 값을 보고 안내해 드릴게요."}
         </span>
       </div>
