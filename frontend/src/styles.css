@@ -43,7 +43,7 @@
 * { box-sizing: border-box; }
 /* rem으로 적은 크기(retro.css)도 배율을 따르게 */
 html { font-size: calc(100% * var(--ui-scale)); }
-body { margin: 0; background: var(--bg); font-size: var(--fs-base); }
+body { margin: 0; background: var(--bg); font-size: var(--fs-base); word-break: keep-all; overflow-wrap: break-word; } /* 한글을 단어 단위로 줄바꿈 (360px·크게 점검 2026-12-23). 공백 없는 긴 글만 글자 단위로 */
 button { font: inherit; color: inherit; cursor: pointer; }
 
 .phone {
@@ -364,11 +364,12 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .feed .sub, .feed .link { color: var(--muted); }
 .feed-empty { margin: 0; padding: 28px 14px; text-align: center; font-size: var(--fs-md); }
 /* 목차: 날짜 · 제목 · 좋아요/댓글 수 */
-.post-row { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 12px 12px; border: 0; border-bottom: 1px dashed var(--line); border-radius: 10px; background: none; text-align: left; color: inherit; }
+.post-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 12px; border: 0; border-bottom: 1px dashed var(--line); border-radius: 10px; background: none; text-align: left; color: inherit; }
 .post-row:last-child { border-bottom: 0; }
 .post-date { flex: none; min-width: 40px; font-family: "Nanum Pen Script", cursive; font-size: var(--fs-xl); color: var(--accent); }
-.post-title { flex: 1; min-width: 0; font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.post-count { flex: none; font-size: var(--fs-xs); color: var(--muted); }
+.post-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.post-title { font-size: var(--fs-md); line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.post-count { font-size: var(--fs-xs); color: var(--muted); }
 /* 좋아요 1~5위: 도장 + 연한 로즈 바탕 + 굵은 제목 */
 .post-row.top { align-items: center; background: var(--top-bg); }
 .post-row.top .post-title { font-weight: 700; }

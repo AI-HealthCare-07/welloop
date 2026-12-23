@@ -49,7 +49,7 @@
 .crow .grow { flex: 1; min-width: 0; }
 .crow.paused { opacity: .75; cursor: default; }
 .cname { display: block; font-family: "Jua", "Gowun Dodum", sans-serif; font-size: 1.05rem; }
-.cnamesub { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: .78rem; opacity: .8; margin-left: 4px; }
+.cnamesub { display: block; font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: .84rem; opacity: .85; padding-left: 12px; } /* 이름 옆에 두면 길 때 아이콘 아래로 떨어져서 아랫줄로 (360px 점검 2026-12-23), 들여쓰기는 .csub와 같게 */
 /* 챌린지 화면 아래 오늘 상태 · 이번 주 진행 상자 */
 .retro .cstatus { background: #fffaf0; border: 1.5px dashed #cdbf9c; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; color: var(--ink); }
 .retro .cstatus-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -73,9 +73,10 @@
 .cpaper { background: #f8f2e2; border-radius: 2px; padding: 14px; display: flex; flex-direction: column; gap: 10px; color: #3b2f22; box-shadow: inset 0 0 0 1px #e3d6b6; }
 .cpaper h2 { margin: 0; font-size: 1.1rem; }
 .pouches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center; }
-.pouchbox { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: .74rem; }
+.pouchbox { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: var(--fs-xs); text-align: center; }
 .pouchbox b { font-family: var(--serif); font-size: 1.3rem; line-height: 1.1; }
-.pouchbox .how { color: var(--muted); font-size: .68rem; }
+.pouchbox b + span { font-weight: 700; } /* 설명(.how)과 글자 크기가 같아져 구슬 이름을 굵게 구분 */
+.pouchbox .how { color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; } /* 읽는 글 최소 크기 (40~60대, 2026-12-23) */
 .pframe { width: 100%; max-width: 112px; aspect-ratio: 244 / 262; margin: 0 auto 4px; display: grid; place-items: center; border: 7px solid #a8763f; border-image: linear-gradient(135deg, #c8955c, #8a5c34) 1; background: radial-gradient(ellipse at 40% 30%, #365a46, #24392d); box-shadow: inset 0 0 8px rgba(0, 0, 0, .5), 0 2px 4px rgba(0, 0, 0, .25); }
 .pouchimg { height: 72%; max-width: 80%; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .35)); }
 

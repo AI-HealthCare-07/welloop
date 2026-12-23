@@ -111,6 +111,8 @@ export default function MyHealth() {
         )}
       </div>
 
+      {/* 카드 사이에 버튼만 떠 있으면 어느 그래프를 바꾸는지 몰라 이름을 붙인다 (360px 점검 2026-12-23) */}
+      <p className="sub" style={{ margin: "4px 2px 6px", fontSize: "var(--fs-sm)" }} aria-hidden>아래 혈압·허리둘레·체중 그래프 기간</p>
       <div className="seg-mini" role="group" aria-label="그래프 기간 (혈압·허리둘레·체중)">
         {PERIODS.map((p) => (
           <button key={p.d} type="button" className={days === p.d ? "on" : ""} aria-pressed={days === p.d} onClick={() => setDays(p.d)}>{p.label}</button>
@@ -202,12 +204,12 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
     for (let i = points.length - 1; i >= 0; i--) if (lastX - xs[i] >= gap) { out.add(i); lastX = xs[i]; }
     return out;
   };
-  const valueAt = keep(26), dateAt = keep(46);
+  const valueAt = keep(30), dateAt = keep(54); // 글자를 키워(2026-12-23) 간격도 넓힘
   const last = points.length - 1;
   // 겹쳐서 빠진 날짜는 둘째 줄에 (첫 검사 날짜가 안 보이던 문제, 2026-12-22 UX 점검)
   const date2At = new Set<number>();
-  { let lastX = Infinity; for (let i = last; i >= 0; i--) if (!dateAt.has(i) && lastX - xs[i] >= 46) { date2At.add(i); lastX = xs[i]; } }
-  const VH = H + (date2At.size ? 12 : 0);
+  { let lastX = Infinity; for (let i = last; i >= 0; i--) if (!dateAt.has(i) && lastX - xs[i] >= 54) { date2At.add(i); lastX = xs[i]; } }
+  const VH = H + (date2At.size ? 14 : 0);
   const [pick, setPick] = useState<number | null>(null);
   const latest = points[points.length - 1]; // 비교 기준: 가장 최근 검사
   // 혈압·허리둘레 그래프처럼 점을 누르면 그 검사를 보여 주고, 같은 점을 다시 누르면 풀린다
@@ -219,6 +221,8 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
     <>
       <svg viewBox={`0 0 ${W} ${VH}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
         <line x1="8" x2={W - 8} y1={H - 20} y2={H - 20} stroke="var(--line)" />
+        {/* 점만 떠 있으면 흐름이 안 보여 검사끼리 옅은 선으로 잇는다 (360px 점검 2026-12-23) */}
+        {points.length > 1 && <polyline points={points.map((p, i) => `${xs[i]},${y(p.v)}`).join(" ")} fill="none" stroke="var(--accent)" strokeOpacity=".35" strokeWidth="1.5" />}
         {points.map((p, i) => (
           <g key={p.date} onClick={() => choose(i)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
             aria-label={`${dotDate(p.date)} 검사 ${p.v} mg/dL${i === last ? " (최근)" : ""}`} aria-pressed={pick === i}
@@ -227,10 +231,10 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
             <rect x={i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2} y="0" width={(i === last ? xs[i] + 14 : (xs[i] + xs[i + 1]) / 2) - (i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2)} height={H - 20} fill="transparent" />
             <circle cx={xs[i]} cy={y(p.v)} r={i === last || pick === i ? 5 : 4} fill={i === last ? "var(--accent)" : "var(--card)"} stroke="var(--accent)" strokeWidth="2" />
             {(valueAt.has(i) || pick === i) && (
-              <text x={xs[i]} y={y(p.v) - 9} fontSize="11" fontWeight={i === last ? 700 : 400} fill="var(--ink)" textAnchor="middle">{p.v}</text>
+              <text x={xs[i]} y={y(p.v) - 10} fontSize="13" fontWeight={i === last ? 700 : 400} fill="var(--ink)" textAnchor="middle">{p.v}</text>
             )}
             {(dateAt.has(i) || date2At.has(i)) && (
-              <text x={xs[i]} y={date2At.has(i) ? H + 7 : H - 5} fontSize="10" fill="var(--muted)" textAnchor={points.length > 1 && i === 0 ? "start" : i === last && points.length > 1 ? "end" : "middle"}
+              <text x={xs[i]} y={date2At.has(i) ? H + 10 : H - 4} fontSize="12" fill="var(--muted)" textAnchor={points.length > 1 && i === 0 ? "start" : i === last && points.length > 1 ? "end" : "middle"}
                 dx={points.length > 1 && i === 0 ? -8 : i === last && points.length > 1 ? 8 : 0}>{dotDate(p.date)}</text>
             )}
           </g>
@@ -273,7 +277,7 @@ function SeriesChart({ data, unit, color, name }: { data: { label: string; v: nu
         {[min, max].map((g) => (
           <g key={g}>
             <line x1="30" x2={W - 8} y1={y(g)} y2={y(g)} stroke="var(--line)" />
-            <text x="0" y={y(g) + 3.5} fontSize="10" fill="var(--muted)">{g}</text>
+            <text x="0" y={y(g) + 3.5} fontSize="12" fill="var(--muted)">{g}</text>
           </g>
         ))}
         {segs.filter((s) => s.includes("L")).map((s, i) => <path key={i} d={s} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
@@ -288,7 +292,7 @@ function SeriesChart({ data, unit, color, name }: { data: { label: string; v: nu
           </g>
         ))}
         {[0, data.length - 1].map((i) => (
-          <text key={i} x={x(i)} y={H - 1} fontSize="10" fill="var(--muted)" textAnchor={i === 0 ? "start" : "end"}>{data[i].label}</text>
+          <text key={i} x={x(i)} y={H - 1} fontSize="12" fill="var(--muted)" textAnchor={i === 0 ? "start" : "end"}>{data[i].label}</text>
         ))}
       </svg>
       <p className="sub" style={{ margin: "2px 0 0", minHeight: 18 }} aria-live="polite">
@@ -311,8 +315,8 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
   const [pick, setPick] = useState<number | null>(null);
   const on = useReveal([data.length]);
   useEffect(() => setPick(null), [data.length]);
-  const R = 54; // 오른쪽 여백: 선 끝에 "수축기압"·"이완기압" 이름을 바로 붙인다 (범례 색 맞추기 대신)
-  const x = (i: number) => 16 + (i * (W - 16 - R)) / Math.max(1, data.length - 1);
+  const R = 60; // 오른쪽 여백: 선 끝에 "수축기압"·"이완기압" 이름을 바로 붙인다 (범례 색 맞추기 대신)
+  const x = (i: number) => 24 + (i * (W - 24 - R)) / Math.max(1, data.length - 1);
   const y = (v: number) => H - 14 - ((v - min) / (max - min)) * (H - 28);
   const dots = data.length <= 30;
   const segs = (key: "sbp" | "dbp") => {
@@ -347,8 +351,8 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`최근 ${data.length}일 혈압`}>
         {grid.map((g) => (
           <g key={g}>
-            <line x1="16" x2={W - R + 4} y1={y(g)} y2={y(g)} stroke="var(--line)" />
-            <text x="0" y={y(g) + 3.5} fontSize="10" fill="var(--muted)">{g}</text>
+            <line x1="24" x2={W - R + 4} y1={y(g)} y2={y(g)} stroke="var(--line)" />
+            <text x="0" y={y(g) + 4} fontSize="12" fill="var(--muted)">{g}</text>
           </g>
         ))}
         {pick != null && <line x1={x(pick)} x2={x(pick)} y1="8" y2={H - 14} stroke="var(--muted)" strokeDasharray="2 2" />}
@@ -378,10 +382,10 @@ function BpChart({ data, marks = [] }: { data: { date: string; sbp: number | nul
             {m.dbp != null && <rect x={x(m.i) - 4} y={y(m.dbp) - 4} width="8" height="8" fill="var(--card)" stroke="var(--sage)" strokeWidth="2" />}
           </g>
         ))}
-        {lsY != null && <text x={W - R + 8} y={lsY + 3.5} fontSize="10" fontWeight="600" fill="var(--accent)" aria-hidden="true">수축기압</text>}
-        {ldY != null && <text x={W - R + 8} y={ldY + 3.5} fontSize="10" fontWeight="600" fill="var(--sage)" aria-hidden="true">이완기압</text>}
+        {lsY != null && <text x={W - R + 8} y={lsY + 3.5} fontSize="12" fontWeight="600" fill="var(--accent)" aria-hidden="true">수축기압</text>}
+        {ldY != null && <text x={W - R + 8} y={ldY + 3.5} fontSize="12" fontWeight="600" fill="var(--sage)" aria-hidden="true">이완기압</text>}
         {[0, Math.floor(data.length / 2), data.length - 1].map((i) => (
-          <text key={i} x={x(i)} y={H - 1} fontSize="10" fill="var(--muted)" textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}>{data[i].date}</text>
+          <text key={i} x={x(i)} y={H - 1} fontSize="12" fill="var(--muted)" textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}>{data[i].date}</text>
         ))}
       </svg>
       <p className="sub" style={{ margin: "4px 0 0", minHeight: 18 }} aria-live="polite">

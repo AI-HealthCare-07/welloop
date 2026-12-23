@@ -279,6 +279,10 @@ function NicknameForm({ onDone, error, initial = "", title = "닉네임 정하�
       {msg && <p className="sub" role="alert" style={{ margin: "0 0 8px", color: "#9b3b26" }}>{msg}</p>}
       {done && <p className="sub" role="status" style={{ margin: "0 0 8px" }}>✓ {done}</p>}
       <button className="primary" style={{ width: "100%" }} disabled={value.trim().length < 2 || value.trim() === initial} onClick={save}>{submit}</button>
+      {/* 흐린 버튼만 있으면 고장 난 것처럼 보여 왜 못 누르는지 알려 준다 (360px 점검 2026-12-23) */}
+      {!done && (value.trim().length < 2 || value.trim() === initial) && (
+        <p className="sub" style={{ margin: "6px 0 0", textAlign: "center" }}>{value.trim().length < 2 ? "2자 이상 적으면 누를 수 있어요." : "새 닉네임을 적으면 바꿀 수 있어요."}</p>
+      )}
     </>
   );
   return framed ? <div className="card">{body}</div> : body;
@@ -333,8 +337,11 @@ function PostCard({ post, rank, open, onToggle, onChanged, onGone, onError, erro
     <button className={`post-row${rank ? " top" : ""}`} aria-haspopup="dialog" onClick={onToggle}>
       <span className="post-date">{d.getMonth() + 1}.{d.getDate()}</span>
       {rank > 0 && <Stamp />}
-      <span className="post-title">{title}</span>
-      <span className="post-count">♥{post.like_count} · 댓글 {post.comment_count}</span>
+      {/* 제목이 3~5글자만 보여 수를 제목 아래 줄로 내리고 제목은 두 줄까지 (360px 점검 2026-12-23) */}
+      <span className="post-main">
+        <span className="post-title">{title}</span>
+        <span className="post-count">♥{post.like_count} · 댓글 {post.comment_count}</span>
+      </span>
     </button>
   );
   if (!open) return row;

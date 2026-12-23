@@ -38,14 +38,13 @@
 .ldl-traj svg { display: block; overflow: visible; }
 .lt-grid { stroke: var(--line); stroke-width: 1; }
 .lt-ref { stroke: var(--ink); stroke-opacity: .45; stroke-width: 1; stroke-dasharray: 2 3; }
-.lt-ref-label { font-size: 11.5px; fill: var(--ink); fill-opacity: .8; }
 .lt-tick { font-size: 11.5px; fill: var(--muted); }
 .lt-band-outer { fill: var(--ink); fill-opacity: .07; }
 .lt-band-inner { fill: var(--ink); fill-opacity: .1; }
 .lt-median { fill: none; stroke: var(--ink); stroke-opacity: .4; stroke-width: 1.2; stroke-dasharray: 5 4; }
 .lt-me-line { fill: none; stroke: var(--lt-me); stroke-width: 2.2; stroke-linejoin: round; }
 /* 글자가 띠·점선 위에 겹쳐도 읽히게 바탕색 테두리 */
-.lt-ref-label, .lt-fc-label { paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
+.lt-fc-label { paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
 .lt-fc-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; stroke-linecap: round; }
 .lt-fc-band { fill: var(--accent); fill-opacity: .12; }
 .lt-fc-label { font-size: 12px; font-weight: 700; fill: var(--accent); }
@@ -59,7 +58,6 @@
 /* 3년 그래프 글자 (2026-12-17 간소화): 휴대폰 폭에서 viewBox 340이 거의 1:1이라 px 그대로 보인다. 50~60대 기준으로 키움 */
 .ldl-traj-yr .lt-tick { font-size: 14px; }
 .ldl-traj-yr .lt-unit { font-size: 11.5px; }
-.ldl-traj-yr .lt-ref-label { font-size: 13.5px; font-weight: 700; }
 .ldl-traj-yr .lt-bub text { font-size: 16px; }
 .ldl-traj-yr .lt-legend { font-size: var(--fs-sm); gap: 6px 16px; margin-top: 8px; color: var(--ink); }
 .ldl-traj-yr .lt-sw { width: 18px; height: 10px; }
@@ -77,6 +75,7 @@
 .lt-sw.lt-sw-ball { width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffb27f, #f47230 60%, #c9521a); }
 .lt-sw-fcyr { height: 4px; border-radius: 2px; background: #257de0; }
 .lt-sw-fcband { background: linear-gradient(#5aa0ef88, #257de022); }
+.lt-sw.lt-sw-ref { height: 0; border-top: 2px dotted var(--muted); border-radius: 0; } /* 160 기준선(.lt-ref·.lt-ref-yr)과 같은 점선 */
 .ldl-traj-yr .lt-me-yr, .ldl-traj-yr .lt-fc-line-yr, .ldl-traj-yr .lt-fc-band-yr, .ldl-traj-yr .lt-fc-dot, .ldl-traj-yr .lt-bub-fc { opacity: 0; transition: opacity .5s ease .35s; }
 .ldl-traj-yr .lt-me-yr { transition-delay: 0s; }
 .ldl-traj-yr.on .lt-me-yr, .ldl-traj-yr.on .lt-fc-line-yr, .ldl-traj-yr.on .lt-fc-band-yr, .ldl-traj-yr.on .lt-fc-dot, .ldl-traj-yr.on .lt-bub-fc { opacity: 1; }
