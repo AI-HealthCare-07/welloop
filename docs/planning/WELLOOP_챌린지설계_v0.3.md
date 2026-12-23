@@ -1437,11 +1437,11 @@ flowchart LR
 ERD v3.0에 이미 맞춰진 것:
 
 - `Challenge_end_reason`(사용자 중단·관리자 비활성화·안전 조건 변경·완료, REQ-CHAL-008)
-- `user_challenges`의 챌린지별 연속 일수 컬럼(`streak_days`·`total_days`·`best_streak_days`·`streak_confirmed_until`, REQ-CHAL-006). 연속 금연 배지는 `streak_confirmed_until`까지 확정된 연속 일수로만 지급
+- `user_challenges`의 챌린지별 연속 일수 컬럼(`streak_days`·`total_days`·`best_streak_days`·`streak_confirmed_until`, REQ-CHAL-006). 연속 금연 배지는 `streak_confirmed_until`까지 확정된 연속 일수로만 지급(배지 P2 — ERD 테이블 없음)
 - `Challenge_category`(7개, `ALCOHOL` MVP 제외 표시), `Intensity`(`VIGOROUS`), `Goal_type` 8개(`DAILY_CHECKLIST`·`STREAK` 포함)
 - `user_challenges` + `challenge_logs` + `weekly_challenge_results`·`weekly_summaries` 분리, 미집계(`NO_RECORD`)와 0% 구분, `User_challenge_status`의 `SAFETY_HOLD`
 - **#76(2026-12-02) 반영:** `Goal_type`에 `DAILY_CHECKLIST`·`STREAK` 추가와 `WEEKLY_TOTAL` 산정 메모(6.1·6.2), `challenges.verify_method`·`is_physical`·`source_label`, `challenge_log_items`·`Checklist_result`(`KEPT`·`NOT_KEPT`)·`challenge_logs.checklist_closed_at`(날 단위 미기록, 5.1), 폐경 증상 기록 `mrs_logs`(MRS 11문항, 4.2 `R-REST`)
-- `exercise_types`·`exercise_logs`(메모 없음), `Care_track`, `Exercise_restriction`, `user_streaks`·`user_badges`, `level_suggestions`, `meal_logs`·`meal_items`(사진 원본·영양성분 없음), `safety_alerts`, `users.sex`(가입 때 여성/남성 필수, 초기 평가에서 재사용 — #80)
+- `exercise_types`·`exercise_logs`(메모 없음), `Care_track`, `Exercise_restriction`, `user_streaks`(`user_badges`는 #299에서 삭제, 배지는 P2), `level_suggestions`, `meal_logs`·`meal_items`(사진 원본·영양성분 없음), `safety_alerts`, `users.sex`(가입 때 여성/남성 필수, 초기 평가에서 재사용 — #80)
 - **#80(2026-12-03) 반영:** `Challenge_category.WAIST` 노트(MVP 챌린지 없음, 건강 기록만), `Exercise_restriction` 노트(`LIGHT_WALK_OK` → ACT-13·14·OUT-10, `SEATED_ONLY` → ACT-13), `exercise_types.is_seated`(ACT-13), `exercise_logs.source`(`TIMER`·`MANUAL`, 6.2 `WEEKLY_TOTAL` 합산 구분)·`sets`·`reps`(선택), `sleep_logs.slept_at`·`woke_at`(RST-13, `sleep_hours`는 두 시각이 있을 때 계산)
 
 이번 수정으로 아직 맞출 것:
