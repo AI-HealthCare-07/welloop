@@ -295,17 +295,20 @@
 //    예외: 정정 요청의 증상 답으로 응급 의심이 확인되면 수치 저장·거부와 관계없이 119 안내·응급 제한 적용 (measure_timing 메모, #276 시윤 리뷰)
 // 3. 테이블·컬럼 변경 없음. 정정·삭제 기록(record_change_logs)은 바뀐 컬럼 이름만, 정정 전 값 미보존 그대로
 //
-// ===== API 명세서 현행화(PR #295) 정합 — 미구현 테이블 후속 구역 이동 (2026-12-23) =====
-// 1. 백엔드 모델·마이그레이션에 없고 API 명세서에서 후속(미구현) 부록으로 옮긴 테이블 9개를 파일 맨 아래 「후속(미구현)」 구역(TableGroup 후속_미구현)으로 옮김.
+// ===== API 명세서 현행화(PR #295) 정합 — 미구현 테이블 후속 구역 이동·삭제 (2026-12-23) =====
+// 1. 백엔드 모델·마이그레이션에 없고 API 명세서에서 후속(미구현) 부록으로 옮긴 테이블 7개를 파일 맨 아래 「후속(미구현)」 구역(TableGroup 후속_미구현)으로 옮김.
 //    삭제하지 않고 Note 앞에 "후속(미구현)"을 붙임. 요구사항은 그대로 두고 구현 범위만 뒤로 미룸(#295 시윤님 리뷰)
 //    - 비밀번호 재설정(API 4-1·4-2): password_reset_tokens
-//    - 브라우저 Push(REQ-NOTI-005): push_subscriptions. 동의 유형 Consent_type.PUSH_NOTIFICATION은 코드에 있어 그대로 둠
-//    - 배지(API 43 배지 지급 삭제): user_badges. weekly_summaries·user_streaks는 그대로
 //    - LLM·문구(API 44·45 삭제): llm_usage_logs, message_templates(지금은 코드 상수), wording_rules
 //    - 관리자(API 54~68): operational_policies, admin_logs, system_error_logs
 // 2. 위 테이블만 쓰는 enum 7개(Wording_channel, Wording_rule_kind, Wording_rule_level, Keyword_severity, Admin_action_type,
-//    System_component, Log_level)와 관계(Ref) 9개도 같은 구역으로 옮김. notifications.template_code는 계속 코드 값만 저장(#137)
+//    System_component, Log_level)와 관계(Ref) 6개도 같은 구역으로 옮김. notifications.template_code는 계속 코드 값만 저장(#137)
 // 3. 컬럼 변경 없음. foods(TBD-036 진행 중)·level_suggestions(API 35 유지)는 #295에서 유지라 옮기지 않음
+// 4. 삭제: API 명세서 어디에도 없는(후속 부록에도 없음) 테이블 3개 — 일정 안에 만들지 않음. 다시 필요하면 git 이력 참고
+//    - user_care_plans: 목표 LDL-C 제안 테이블. 입력 사전 미등재, API 05는 목표 LDL 수치를 미등재 항목으로 리포트에서 뺌
+//    - push_subscriptions: 브라우저 Push(REQ-NOTI-005, P2). 동의 유형 Consent_type.PUSH_NOTIFICATION은 코드에 있어 그대로 둠
+//    - user_badges: 배지(REQ-GAME-003, P2). API 43 배지 지급 삭제(#295). weekly_summaries·user_streaks는 그대로
+//    관련 메모의 "배지" 문구(Challenge_end_reason.ADMIN_DEACTIVATED, Notification_type.ACHIEVEMENT, user_challenges.streak_confirmed_until)도 정리
 //
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
@@ -498,7 +501,7 @@ enum User_challenge_status {
 
 enum Challenge_end_reason {
   USER_STOPPED [note: '사용자가 그만둠·다른 챌린지로 변경 — 미달성으로 처리하지 않음 (REQ-CHAL-008)']
-  ADMIN_DEACTIVATED [note: '관리자 비활성화 — 미달성으로 처리하지 않음, 기존 기록·배지 유지 (REQ-CHAL-008)']
+  ADMIN_DEACTIVATED [note: '관리자 비활성화 — 미달성으로 처리하지 않음, 기존 기록 유지 (REQ-CHAL-008)']
   SAFETY_EXCLUDED [note: '안전 조건 변경으로 더 이상 허용되지 않음 (IN-048, SR-020, REQ-CHAL-008)']
   COMPLETED [note: '완료']
 }
@@ -596,7 +599,7 @@ enum Notification_type {
   HEALTH_RECORD [note: '건강 기록 (가정혈압·체중 등, 사용자가 켠 경우만). 허리둘레 측정 독려 알림은 두지 않음 (#141)']
   WEEKLY_SUMMARY [note: '주간 요약 (월요일)']
   CHECKUP [note: '검진 시기 안내']
-  ACHIEVEMENT [note: '성취 (연속 기록·배지)']
+  ACHIEVEMENT [note: '성취 (연속 기록)']
   SERVICE_NOTICE [note: '서비스 공지 — 끌 수 없음']
 }
 
@@ -836,16 +839,6 @@ Table mrs_logs {
   Note: 'REQ-LOG-007 MRS 11문항(각 0~4점). v3.0 symptom_logs(증상 3종 발생·빈도·불편도) 대체 — IN-066 개정(PR #78): 문항별 0~4, 미응답 null·0점 대체 금지, 총점은 완료 시만. 문항명은 한국어판 이용 허락 후 확정, 공개 이용 전 이용 허락·근거 검증 필요(TBD-032 미결). 점수 구간(0~4 거의 없음, 5~8 경도, 9~15 중등도, 16~44 중증)은 화면 계산값이라 저장하지 않음. 점수로 질환·응급을 판단하지 않고 챌린지 효과로 해석하지 않음. 홍조·야간발한 빈도는 #104에서 폐기(IN-014·015) — 증상은 MRS로만 기록. 수면 시간(sleep_logs)은 별도 유지. 달성률·게이미피케이션에 쓰지 않음'
 }
 
-Table user_care_plans {
-  user_id bigint [not null, note: '사용자 id']
-  target_ldl_c integer [note: '의료진이 알려준 목표 LDL-C — 화면에 "직접 입력한 목표"로 표시 (REQ-DASH-001 제안)']
-  updated_at timestamp
-
-  indexes {
-    (user_id) [pk]
-  }
-  Note: '제안 테이블. 입력 사전(3.2) 등재 후 수집 — 등재 전에는 만들지 않음. 서비스가 목표치를 정하지 않음. 다음 검사 예정일은 IN-035 폐기로 삭제(#104)'
-}
 
 // ===== 모델 적용 판정·예측 =====
 
@@ -969,7 +962,7 @@ Table user_challenges {
   streak_days integer [note: '연속 일수형 챌린지(금연 등)의 현재 연속 일수 (REQ-CHAL-006). 그 밖의 챌린지는 null']
   total_days integer [note: '연속 일수형 챌린지의 누적 일수 — 연속이 멈춰도 유지 (REQ-CHAL-006)']
   best_streak_days integer [note: '연속 일수형 챌린지의 최고 연속 일수']
-  streak_confirmed_until date [note: '실천 기록으로 확정된 마지막 날. 이후 수정 허용 기간(TBD-013) 동안의 연속은 임시 유지값. 연속 금연 배지(SMOKE_FREE_*)는 이 날짜까지의 연속만으로 판정']
+  streak_confirmed_until date [note: '실천 기록으로 확정된 마지막 날. 이후 수정 허용 기간(TBD-013) 동안의 연속은 임시 유지값.']
   created_at timestamp [not null]
   updated_at timestamp [not null]
 
@@ -1335,7 +1328,6 @@ Ref: users.user_id < health_logs.user_id [delete: cascade]
 Ref: users.user_id < blood_pressure_logs.user_id [delete: cascade]
 Ref: users.user_id < sleep_logs.user_id [delete: cascade]
 Ref: users.user_id < mrs_logs.user_id [delete: cascade]
-Ref: users.user_id - user_care_plans.user_id
 
 Ref: users.user_id < model_determinations.user_id [delete: cascade]
 Ref: questionnaires.id < model_determinations.questionnaire_id [delete: cascade]
@@ -1450,29 +1442,7 @@ Table password_reset_tokens {
   Note: '후속(미구현, API 명세서 PR #295).'
 }
 
-Table push_subscriptions {
-  id bigint [not null, note: 'push_subscriptions TBL id']
-  user_id bigint [not null, note: '사용자 id']
-  endpoint text [not null, note: '브라우저 Push 구독 정보 (발송 목적으로만 저장)']
-  created_at timestamp [not null]
 
-  indexes {
-    (id) [pk]
-    (user_id)
-  }
-  Note: '후속(미구현, API 명세서 PR #295). P2 (REQ-NOTI-005). PUSH_NOTIFICATION 동의와 브라우저 권한이 모두 있을 때만 생성. 권한 해제·동의 철회·탈퇴·이용 제한 시 즉시 삭제'
-}
-
-Table user_badges {
-  user_id bigint [not null, note: '사용자 id']
-  badge_code varchar [not null, note: '배지 코드 (예: STREAK_4W, DIET_LEVEL3, SMOKE_FREE_12W)']
-  earned_at timestamp [not null, note: '획득 일시 — 연속이 끊겨도 회수하지 않음']
-
-  indexes {
-    (user_id, badge_code) [pk]
-  }
-  Note: '후속(미구현, API 명세서 PR #295). P2 (REQ-GAME-003). 실천 행동만 기준(체중·LDL 변화·복약 제외). 순위·SNS 공유·포인트 없음. SMOKE_FREE_1W·4W·12W는 user_challenges.streak_confirmed_until까지 확정된 연속 일수로만 지급(수정 허용 기간의 임시 연속으로 지급하지 않음, REQ-CHAL-006)'
-}
 
 Table llm_usage_logs {
   id bigint [not null, note: 'llm_usage_logs TBL id']
@@ -1594,8 +1564,6 @@ Table system_error_logs {
 
 TableGroup "후속_미구현" {
   password_reset_tokens
-  push_subscriptions
-  user_badges
   llm_usage_logs
   message_templates
   wording_rules
@@ -1605,8 +1573,6 @@ TableGroup "후속_미구현" {
 }
 
 Ref: users.user_id < password_reset_tokens.user_id
-Ref: users.user_id < push_subscriptions.user_id
-Ref: users.user_id < user_badges.user_id
 Ref: message_templates.template_code < notifications.template_code
 Ref: users.user_id < message_templates.updated_by
 Ref: users.user_id < wording_rules.updated_by
