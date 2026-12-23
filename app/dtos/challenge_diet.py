@@ -78,3 +78,40 @@ class PhotoRecognizeResponse(BaseModel):
     suggestion_basis: list[SuggestionBasis]
     requires_user_confirmation: bool = True
     notice: str
+
+
+# ── 53-3 하루 영양소 합계 (미저장 · 조회할 때 계산) ──
+
+
+class NutrientTotals(BaseModel):
+    """음식마다 1인분을 먹었다고 본 하루 합계. 에너지는 넣지 않는다 (SR-018)."""
+
+    fiber_g: float
+    protein_g: float
+    calcium_mg: float
+    sodium_mg: float
+    saturated_fat_energy_pct: float | None  # 기록한 음식의 에너지 중 포화지방 비율(%). 계산할 음식이 없으면 null
+    cholesterol_mg: float
+
+
+class NutrientMissing(BaseModel):
+    """음식은 찾았지만 그 영양소 값이 자료에 없는 음식 수."""
+
+    fiber_g: int
+    protein_g: int
+    calcium_mg: int
+    sodium_mg: int
+    saturated_fat_energy_pct: int
+    cholesterol_mg: int
+
+
+class DietNutritionResponse(BaseModel):
+    meal_date: date
+    recorded_meals: list[MealType]
+    food_count: int
+    found_food_count: int  # 그중 자료에서 찾아 합계에 넣은 음식 수. 0이면 합계를 보여 주지 않는다
+    nutrients: NutrientTotals
+    missing_values: NutrientMissing
+    unknown_foods: list[str]  # 자료에서 찾지 못해 합계에 없는 음식
+    source: str
+    data_version: str

@@ -36,6 +36,7 @@ from app.dtos.challenge import (
 from app.dtos.challenge_diet import (
     DietCreateRequest,
     DietListResponse,
+    DietNutritionResponse,
     DietResponse,
     DietUpdateRequest,
     PhotoRecognizeResponse,
@@ -46,6 +47,7 @@ from app.services.challenge_activity import ActivityLogService
 from app.services.challenge_diet import DietService
 from app.services.challenge_gamification import GamificationService
 from app.services.challenge_service import ChallengeService
+from app.services.diet_nutrition import day_nutrition
 from app.services.food_recognition import recognize_food_photo
 
 challenge_router = APIRouter(tags=["challenge"])
@@ -236,6 +238,12 @@ async def list_diets(
     size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> Response:
     return _ok(await service.list(user, from_date, to_date, meal_type, page, size))
+
+
+@challenge_router.get("/diet-analyses/nutrition", response_model=DietNutritionResponse)
+async def diet_nutrition(user: CurrentUser, meal_date: date) -> Response:
+    """그날 남긴 음식의 영양소 합계 (REQ-FOOD-004). 저장하지 않고 음식마다 1인분으로 어림한다."""
+    return _ok(await day_nutrition(user, meal_date))
 
 
 @challenge_router.patch("/diet-analyses/{diet_analysis_id}", response_model=DietResponse)

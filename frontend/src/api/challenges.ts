@@ -1,11 +1,12 @@
 // 챌린지 추천·배정·진행(32~35), 식단 확인(36-1~36-3), 실천 기록(36·37), 구슬·생활통지표(43·43-1), 식단 기록(51-1·52~53) + 매퍼.
 import { http } from "./client";
 import type {
-  ActiveItem, ActiveList, ActivityLogRequest, ActivityLogResponse, AssignedItem, ChallengeCode, Checklist, Diet, DietInputSource,
+  ActiveItem, ActiveList, ActivityLogRequest, ActivityLogResponse, AssignedItem, ChallengeCode, Checklist, Diet, DietInputSource, DietNutrition,
   GamificationSummary, Marbles, MealType, ModifyResponse, Page, PhotoRecognizeResponse, Recommendations, TransitionList, YN,
 } from "./types";
 import { challenges as META } from "../mocks/data";
 import type { ChallengeView, WeeklyProgress } from "../logic/challenges";
+import type { DayNutrition } from "../logic/nutrition";
 import type { MealEntry } from "../types";
 import { toKey } from "../logic/dates";
 
@@ -40,6 +41,7 @@ export const recognizeFoodPhoto = (image: Blob) => {
   return http.postForm<PhotoRecognizeResponse>("/diet-analyses/photo-recognize", form);
 };
 export const deleteDiet = (id: number) => http.del(`/diet-analyses/${id}`);
+export const getDietNutrition = (day: string) => http.get<DietNutrition>("/diet-analyses/nutrition", { meal_date: day });
 
 // ── 집 운동 종목 (백엔드 마이그레이션 초기 데이터, challenge_rules.HOME_EXERCISE_TYPE_BY_CODE) ──
 export const HOME_EXERCISE: Record<"ACT-11" | "ACT-12" | "ACT-13", { id: number; intensity: "LIGHT" | "MODERATE" }> = {
@@ -108,4 +110,17 @@ export function mealFromDiet(d: Diet): MealEntry {
   const at = new Date(d.eaten_at);
   const pad = (n: number) => String(n).padStart(2, "0");
   return { id: String(d.diet_analysis_id), meal: d.meal_type, at: `${toKey(at)}T${pad(at.getHours())}:${pad(at.getMinutes())}`, foods: d.foods.map((f) => f.food_name) };
+}
+
+/** 하루 영양소 합계 → 화면 판단에 넣는 모양. 아침·점심·저녁이 모두 있어야 하루치로 본다 */
+export function dayNutritionFromServer(d: DietNutrition): DayNutrition {
+  const n = d.nutrients, m = d.missing_values;
+  return {
+    nutrients: { fiber: n.fiber_g, protein: n.protein_g, calcium: n.calcium_mg, sodium: n.sodium_mg, satFatPct: n.saturated_fat_energy_pct, cholesterol: n.cholesterol_mg },
+    noneFound: d.food_count > 0 && d.found_food_count === 0,
+    missingFoods: d.unknown_foods.length,
+    missingNames: d.unknown_foods,
+    missingBy: { fiber: m.fiber_g, protein: m.protein_g, calcium: m.calcium_mg, sodium: m.sodium_mg, satFatPct: m.saturated_fat_energy_pct, cholesterol: m.cholesterol_mg },
+    partial: !(["BREAKFAST", "LUNCH", "DINNER"] as const).every((k) => d.recorded_meals.includes(k)),
+  };
 }

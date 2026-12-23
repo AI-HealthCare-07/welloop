@@ -44,6 +44,7 @@
 | 53 | `GET` | `/api/v1/diet-analyses` | 식단 기록 목록 조회 (섭취 일시 최신순) | P1 | REQ-FOOD-001~002, SR-003, SR-037 |
 | 53-1 | `PATCH` | `/api/v1/diet-analyses/{diet_analysis_id}` | 식단 기록 수정 (`record_change_logs` 30일 메타데이터 보관) | P1 | REQ-FOOD-001~002, REQ-LOG-005, SR-003, SR-037 |
 | 53-2 | `DELETE` | `/api/v1/diet-analyses/{diet_analysis_id}` | 식단 기록 삭제 (`record_change_logs` 30일 메타데이터 보관) | P1 | REQ-FOOD-001~002, REQ-LOG-005, SR-003, SR-037 |
+| 53-3 | `GET` | `/api/v1/diet-analyses/nutrition` | 하루 영양소 합계 조회 (음식마다 1인분으로 어림 · 미저장 · 칼로리 미제공) | P1 | REQ-FOOD-004, SR-018, SR-037 |
 
 ### 46. 코칭 대화 내역 조회 · MVP 제외
 
@@ -539,6 +540,56 @@
 * **Status Code**: `204 No Content` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found` (존재하지 않거나 타인 소유의 `diet_analysis_id` 접근 시 `SR-003`)
 
 * **관련 테이블 · 요구사항**: `meal_logs`, `meal_items`, `record_change_logs` · `REQ-FOOD-001~002`, `REQ-LOG-005`, `SR-003`, `SR-037`, `TBD-030`
+
+### 53-3. 하루 영양소 합계 조회 · P1
+
+* **Method / Endpoint**: `GET /api/v1/diet-analyses/nutrition`
+
+* **Description**: 그날 남긴 음식명을 식품의약품안전처 음식 영양성분 자료에서 찾아 음식마다 1인분을 먹었다고 보고 더한다(`REQ-FOOD-004`, 챌린지 설계 v0.3 §5.1). 결과는 저장하지 않고 조회할 때 계산한다. 자료는 DB 테이블이 아니라 `app/data/food_nutrients.json`에 두며 `scripts/build_food_nutrients.py`로 만든다. 한 끼에 같은 음식을 두 번 남겨도 한 번만 더한다. 자료에 없는 음식은 0으로 더하지 않고 `unknown_foods`로 알린다. 부족·많음 판단과 안내 문장은 화면이 성별·나이 기준으로 만들며, 챌린지 달성·구슬에는 쓰지 않는다. 칼로리는 응답에 넣지 않는다(`SR-018`).
+
+* **인증**: 필요 (건강정보 처리 동의 필요)
+
+* **Request Header**: `Authorization: Bearer {access_token}`
+
+* **Request Parameter (Query)**: `meal_date` (`YYYY-MM-DD`, 필수)
+
+* **Response Body (`200 OK`)**: (값은 형식 예시)
+
+  ```json
+  {
+    "meal_date": "2026-12-23",
+    "recorded_meals": ["BREAKFAST", "LUNCH"],
+    "food_count": 5,
+    "found_food_count": 4,
+    "nutrients": {
+      "fiber_g": 18.2,
+      "protein_g": 41.5,
+      "calcium_mg": 260.0,
+      "sodium_mg": 1650.0,
+      "saturated_fat_energy_pct": 5.1,
+      "cholesterol_mg": 95.0
+    },
+    "missing_values": {
+      "fiber_g": 0,
+      "protein_g": 0,
+      "calcium_mg": 0,
+      "sodium_mg": 0,
+      "saturated_fat_energy_pct": 0,
+      "cholesterol_mg": 0
+    },
+    "unknown_foods": ["사과"],
+    "source": "식품의약품안전처, 전국통합식품영양성분정보(음식) 표준데이터",
+    "data_version": "2026-11-25"
+  }
+  ```
+
+  * `found_food_count`: 자료에서 찾아 합계에 넣은 음식 수. 0이면 화면은 합계를 보여 주지 않는다
+  * `saturated_fat_energy_pct`: 기록한 음식의 에너지 중 포화지방 비율(%). 계산할 음식이 없으면 `null`
+  * `missing_values`: 음식은 찾았지만 그 영양소 값이 자료에 없는 음식 수
+
+* **Status Code**: `200 OK` / `400 Bad Request` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)
+
+* **관련 테이블 · 요구사항**: `meal_logs`, `meal_items` · `REQ-FOOD-004`, `SR-018`, `SR-037`, `TBD-036`
 
 ### 📋 05 구역 미확정 사항(TBD) 및 팀 확인 포인트
 
