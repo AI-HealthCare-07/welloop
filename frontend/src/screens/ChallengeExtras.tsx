@@ -155,7 +155,7 @@ export function ChallengeGuide() {
           기록하지 않은 끼니나 영양 정보를 찾지 못한 음식이 있는 날은 부족한지, 기준 안인지 판단하지 않아요. 일부 영양소 값만 없으면 그 영양소만 판단하지 않아요.
         </p>
         <div className="gmeta">
-          <div className="gmrow"><span className="gmtag">근거</span><span>G19 보건복지부·한국영양학회, 2025 한국인 영양소 섭취기준 · G20·G20-1·G20-3 식품의약품안전처, 전국통합식품영양성분정보(음식·가공식품·원재료성식품) 표준데이터</span></div>
+          <div className="gmrow"><span className="gmtag">근거</span><span>G19 보건복지부·한국영양학회, 2025 한국인 영양소 섭취기준 · G20·G20-1 식품의약품안전처(음식·가공식품), G20-3 농촌진흥청·국립수산과학원(원재료성식품), 전국통합식품영양성분정보 표준데이터 · G20-4 식품의약품안전처, 노인 영양지수 교육자료(과일·견과류·채소의 1회 분량)</span></div>
         </div>
       </div>
       <div className="card">
