@@ -9,7 +9,9 @@
 1인분 값 = 함량 × (식품중량 ÷ 영양성분함량기준량). 자료의 "1인(회)분량 참고량"이 모두 비어 있어 식품중량을 1인분으로 본다.
 같은 이름이 여러 개면 SOURCES 순서로 고른다. 실제로 분석한 값이 먼저고, 재료로 계산한 값은 그다음이다.
 - 뺀 것: 업체 제공(식이섬유·칼슘 값이 없음), 초등학교급식(어린이 분량), 간편조리세트(여러 명 분량)
-- 500g 이상인 국·찌개·찜은 나눠 먹는 분량으로 보고 1인분으로 줄인다(SHARED_SERVING). 그 밖에 1kg 이상은 뺀다
+- 가정식·외식(분석)의 국·탕·찌개·면·국밥은 1kg이 넘어도 그대로 쓴다. 식약처 「외식 영양성분 자료집」의 1회 제공량이
+  음식점 72곳의 1인분이고(제3권 2015), 울면 1,000g·부대찌개 600g처럼 국물까지 잰 중량이다(제2권 2013)
+- 500g 이상인 찜과, 재료량으로 계산한 500g 이상 국·찌개는 1인분으로 줄인다(SHARED_SERVING). 재료량으로 계산한 그 밖의 1kg 이상은 뺀다
 - 외식(분석)의 "100g"은 1인분이 아니라 분석 단위라 쓰지 않는다. 피자·치킨처럼 한 판·한 마리 중량인 것도 뺀다.
 """
 
@@ -29,9 +31,11 @@ SOURCES = ("가정식(분석", "외식(분석", "산업체급식", "외식(재�
 # 표에 넣는 순서. app/services/diet_nutrition.py Food의 순서와 같다.
 COLUMNS = ("ENERC", "PROT", "FIBTG", "CA", "FASAT", "NAT", "CHOLE")
 SHARED_MAX = {"튀김류": 300, "빵 및 과자류": 300}  # 외식(분석)에서 이보다 무거우면 여럿이 먹는 분량
-TOO_LARGE = 1000  # 어느 출처든 이 이상이면 1인분으로 보지 않는다 (#300 시윤 리뷰)
+MEASURED = 2  # SOURCES의 앞 두 개는 음식의 무게를 실제로 잰 값이다
+TOO_LARGE = 1000  # 재료량으로 계산한 값이 이 이상이면 1인분으로 보지 않는다 (#300 시윤 리뷰)
 
-# 국·찌개·찜은 500g 이상이면 여럿이 나눠 먹는 분량으로 보고 1인분으로 줄여 계산한다.
+# 찜은 자료집에도 1인분이 아니라 접시로 적혀 있어, 500g 이상이면 여럿이 나눠 먹는 분량으로 보고 1인분으로 줄여 계산한다.
+# 국·찌개는 재료량으로 계산한 값만 줄인다.
 # 1인분은 같은 자료의 가정식(분석) 중 500g 미만인 값의 중앙값이다. 공식 기준이 아니라 웰루프가 정한 값이다.
 SHARED_FROM = 500
 SHARED_SERVING = {"국 및 탕류": 400, "찌개 및 전골류": 300, "찜류": 200}
@@ -72,7 +76,7 @@ ALIASES = {
     "채소샐러드": "샐러드_양상추", "양상추샐러드": "샐러드_양상추", "카레": "카레라이스", "카레밥": "카레라이스",
     "초밥": "초밥_모듬", "두부찌개": "두부찌개_고추장", "소고기국": "무국_소고기", "소고기무국": "무국_소고기",
     "시래기국": "된장국_시래기", "아욱국": "된장국_아욱", "황태국": "북어국", "뼈해장국": "해장국_뼈다귀",
-    "돼지국밥": "돼지머리국밥", "돼지고기국밥": "돼지머리국밥", "샤브샤브": "샤브샤브_소고기", "물김치": "나박김치", "갈치조림": "갈치조림_무",
+    "돼지국밥": "국밥_돼지고기", "샤브샤브": "샤브샤브_소고기", "물김치": "나박김치", "갈치조림": "갈치조림_무",
     "굴비": "굴비구이", "장어구이": "장어구이_양념", "진미채": "오징어채볶음", "도라지무침": "도라지나물무침",
     "가지볶음": "가지볶음_가지", "호박볶음": "애호박볶음", "버섯볶음": "버섯볶음_느타리버섯", "감자채볶음": "감자볶음",
     "콩자반": "콩조림(콩자반)", "소시지야채볶음": "소시지볶음_채소", "도토리묵": "도토리묵무침", "두부구이": "두부부침",
@@ -82,6 +86,9 @@ ALIASES = {
     "곱창구이": "곱창구이_소고기", "메밀국수": "메밀국수_온면", "소바": "메밀소바", "알리오올리오": "스파게티_오일소스",
     "돈가스": "돈가스_돼지등심", "김말이": "김말이튀김", "김치만두": "만두_김치만두", "케이크": "케이크_생크림케이크",
     "송편": "송편_깨", "절편": "절편_쑥", "찹쌀떡": "찹쌀떡_팥", "쿠키": "비스킷/쿠키/크래커", "군고구마": "고구마_찐고구마",
+    # 재료량으로 계산해 줄인 값보다 실제로 잰 값을 쓴다
+    "우럭매운탕": "매운탕_우럭", "광어매운탕": "매운탕_광어", "메기매운탕": "매운탕_메기", "해물매운탕": "매운탕_해물",
+    "소고기샤브샤브": "샤브샤브_소고기",
     "옥수수": "옥수수_찐옥수수", "단호박": "단호박찜", "아메리카노": "커피_아메리카노", "믹스커피": "커피(타먹는커피)",
     "과일주스": "과ㆍ채주스_혼합과일주스", "토스트": "식빵", "장조림": "소고기 장조림", "청국장": "청국장찌개", "겉절이": "겉절이_배추", "어묵탕": "어묵국(어묵탕)", "제육덮밥": "덮밥_돼지고기(제육)",
 }  # fmt: skip
@@ -183,8 +190,11 @@ def add_processed_names(index: dict[str, str]) -> None:
             index[key] = f"P-{name}"
 
 
-def is_shared(row: dict[str, Any], size: float) -> bool:
-    return size >= SHARED_FROM and row["FOOD_LV3_NM"] in SHARED_SERVING and not SINGLE_BOWL.search(row["FOOD_NM"])
+def is_shared(row: dict[str, Any], rank: int, size: float) -> bool:
+    kind = row["FOOD_LV3_NM"]
+    if size < SHARED_FROM or kind not in SHARED_SERVING:
+        return False
+    return kind == "찜류" or (rank >= MEASURED and not SINGLE_BOWL.search(row["FOOD_NM"]))
 
 
 def serving(row: dict[str, Any], rank: int) -> float | None:
@@ -195,9 +205,9 @@ def serving(row: dict[str, Any], rank: int) -> float | None:
         return fixed if SOURCES[rank] == "외식(분석" and basis and basis[1] == "g" else None
     if size is None or basis is None or size[1] != basis[1]:
         return None
-    if is_shared(row, size[0]):
+    if is_shared(row, rank, size[0]):
         return SHARED_SERVING[row["FOOD_LV3_NM"]]
-    if size[0] >= TOO_LARGE:
+    if rank >= MEASURED and size[0] >= TOO_LARGE:
         return None
     if SOURCES[rank] == "외식(분석" and (size[0] == 100 or size[0] > SHARED_MAX.get(row["FOOD_LV3_NM"], 9999)):
         return None
@@ -237,7 +247,7 @@ def build(raw: list[dict[str, Any]], processed_csv: str) -> dict[str, Any]:
         if size:
             # 중량을 어림한 행은 같은 이름의 실제 1인분 중량이 없을 때만 쓴다
             original = grams(row["FOOD_SIZE"])
-            estimated = original is not None and is_shared(row, original[0])
+            estimated = original is not None and is_shared(row, rank, original[0])
             groups[row["FOOD_NM"]].append((rank + len(SOURCES) * estimated, row, size))
 
     foods: dict[str, list[Any]] = {}

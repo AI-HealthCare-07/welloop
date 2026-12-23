@@ -34,15 +34,16 @@ def test_same_food_written_differently_is_found() -> None:
 def test_every_name_points_to_a_food_with_a_serving() -> None:
     table = food_table()
     assert set(table.codes.values()) <= set(table.foods)
-    assert all(0 < food.serving < 1000 for food in table.foods.values())  # 1kg 이상은 1인분으로 보지 않는다
+    assert all(0 < food.serving <= 1500 for food in table.foods.values())
     assert all(food_key(name) == name for name in table.codes)
 
 
-def test_shared_dishes_are_counted_as_one_serving() -> None:
-    """여럿이 나눠 먹는 찌개·찜은 1인분으로 줄이고, 한 그릇씩 나오는 탕은 자료 값을 쓴다 (#300)."""
+def test_measured_soup_keeps_its_serving_and_shared_dish_is_reduced() -> None:
+    """국물까지 잰 국·찌개·면은 자료의 1인분 중량을 쓰고, 여럿이 나눠 먹는 찜은 줄인다 (#300)."""
     table = food_table()
-    servings = {name: food.serving for name in ("해물탕", "해물찜", "연포탕", "삼계탕") if (food := table.find(name))}
-    assert servings == {"해물탕": 300, "해물찜": 200, "연포탕": 400, "삼계탕": 900}
+    names = ("울면", "연포탕", "부대찌개", "우럭매운탕", "삼계탕", "해물찜")
+    servings = {name: food.serving for name in names if (food := table.find(name))}
+    assert servings == {"울면": 1000, "연포탕": 1000, "부대찌개": 600, "우럭매운탕": 600, "삼계탕": 900, "해물찜": 200}
 
 
 def test_milk_and_tofu_are_found() -> None:
