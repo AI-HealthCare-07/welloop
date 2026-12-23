@@ -295,6 +295,21 @@
 //    예외: 정정 요청의 증상 답으로 응급 의심이 확인되면 수치 저장·거부와 관계없이 119 안내·응급 제한 적용 (measure_timing 메모, #276 시윤 리뷰)
 // 3. 테이블·컬럼 변경 없음. 정정·삭제 기록(record_change_logs)은 바뀐 컬럼 이름만, 정정 전 값 미보존 그대로
 //
+// ===== API 명세서 현행화(PR #295) 정합 — 미구현 테이블 후속 구역 이동·삭제 (2026-12-23) =====
+// 1. 백엔드 모델·마이그레이션에 없고 API 명세서에서 후속(미구현) 부록으로 옮긴 테이블 7개를 파일 맨 아래 「후속(미구현)」 구역(TableGroup 후속_미구현)으로 옮김.
+//    삭제하지 않고 Note 앞에 "후속(미구현)"을 붙임. 요구사항은 그대로 두고 구현 범위만 뒤로 미룸(#295 시윤님 리뷰)
+//    - 비밀번호 재설정(API 4-1·4-2): password_reset_tokens
+//    - LLM·문구(API 44·45 삭제): llm_usage_logs, message_templates(지금은 코드 상수), wording_rules
+//    - 관리자(API 54~68): operational_policies, admin_logs, system_error_logs
+// 2. 위 테이블만 쓰는 enum 7개(Wording_channel, Wording_rule_kind, Wording_rule_level, Keyword_severity, Admin_action_type,
+//    System_component, Log_level)와 관계(Ref) 6개도 같은 구역으로 옮김. notifications.template_code는 계속 코드 값만 저장(#137)
+// 3. 컬럼 변경 없음. foods(TBD-036 진행 중)·level_suggestions(API 35 유지)는 #295에서 유지라 옮기지 않음
+// 4. 삭제: API 명세서 어디에도 없는(후속 부록에도 없음) 테이블 3개 — 일정 안에 만들지 않음. 다시 필요하면 git 이력 참고
+//    - user_care_plans: 목표 LDL-C 제안 테이블. 입력 사전 미등재, API 05는 목표 LDL 수치를 미등재 항목으로 리포트에서 뺌
+//    - push_subscriptions: 브라우저 Push(REQ-NOTI-005, P2). 동의 유형 Consent_type.PUSH_NOTIFICATION은 코드에 있어 그대로 둠
+//    - user_badges: 배지(REQ-GAME-003, P2). API 43 배지 지급 삭제(#295). weekly_summaries·user_streaks는 그대로
+//    관련 메모의 "배지" 문구(Challenge_end_reason.ADMIN_DEACTIVATED, Notification_type.ACHIEVEMENT, user_challenges.streak_confirmed_until)도 정리
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -486,7 +501,7 @@ enum User_challenge_status {
 
 enum Challenge_end_reason {
   USER_STOPPED [note: '사용자가 그만둠·다른 챌린지로 변경 — 미달성으로 처리하지 않음 (REQ-CHAL-008)']
-  ADMIN_DEACTIVATED [note: '관리자 비활성화 — 미달성으로 처리하지 않음, 기존 기록·배지 유지 (REQ-CHAL-008)']
+  ADMIN_DEACTIVATED [note: '관리자 비활성화 — 미달성으로 처리하지 않음, 기존 기록 유지 (REQ-CHAL-008)']
   SAFETY_EXCLUDED [note: '안전 조건 변경으로 더 이상 허용되지 않음 (IN-048, SR-020, REQ-CHAL-008)']
   COMPLETED [note: '완료']
 }
@@ -584,36 +599,8 @@ enum Notification_type {
   HEALTH_RECORD [note: '건강 기록 (가정혈압·체중 등, 사용자가 켠 경우만). 허리둘레 측정 독려 알림은 두지 않음 (#141)']
   WEEKLY_SUMMARY [note: '주간 요약 (월요일)']
   CHECKUP [note: '검진 시기 안내']
-  ACHIEVEMENT [note: '성취 (연속 기록·배지)']
+  ACHIEVEMENT [note: '성취 (연속 기록)']
   SERVICE_NOTICE [note: '서비스 공지 — 끌 수 없음']
-}
-
-enum Wording_channel {
-  SCREEN [note: '화면 고정 문구']
-  NOTIFICATION [note: '웹 내부 알림']
-  PUSH [note: '외부 Push']
-  LLM [note: 'LLM 출력']
-  ADMIN [note: '관리자 등록 문구']
-  REPORT [note: '의료진 상담용 리포트']
-}
-
-// API 63~66 Safety_keyword_kind(EMERGENCY·MEDICAL_BAN·HORMONE_BAN)를 포함하도록 확장.
-// API의 MENTAL_CRISIS(109 안내)는 요구사항 근거가 없어(SR-033은 119만) 기획 반영 전까지 추가하지 않음
-enum Wording_rule_kind {
-  BANNED_EXPRESSION [note: '금지 표현 — 출력 문구 검사 (문구 표준표 5장 BAN-xxx)']
-  EMERGENCY [note: '응급 의심 증상 키워드 → 규칙 기반 119 안내, LLM 호출 안 함 (SR-033, 문구 표준표 8.3). v3.0 EMERGENCY_SIGNAL']
-  MEDICAL_BAN [note: '진단·처방·복용 변경 요청 차단 (SR-030, 문구 표준표 8.3)']
-  HORMONE_BAN [note: '질환 예방 목적 호르몬 요법 시작·중단·변경 권고 차단 (SR-030)']
-}
-
-enum Wording_rule_level {
-  BLOCK [note: '차단']
-  REVIEW [note: '문맥 확인 (LLM 출력이면 차단)']
-}
-
-enum Keyword_severity {
-  HIGH [note: '높음']
-  MEDIUM [note: '중간']
 }
 
 // --- 커뮤니티 ---
@@ -631,31 +618,6 @@ enum Report_reason {
   PRIVACY [note: '개인정보 노출']
   ABUSE [note: '욕설·혐오']
   ETC [note: '기타']
-}
-
-// --- 관리자 ---
-
-enum Admin_action_type {
-  LOGIN [note: '관리자 로그인']
-  STATS_VIEW [note: '집계·모니터링 조회']
-  CHALLENGE_CHANGE [note: '챌린지 노출 여부·안내 문구 변경']
-  SAFETY_KEYWORD_CHANGE [note: '안전 키워드(wording_rules) 등록·수정·삭제']
-  POLICY_CHANGE [note: '운영·안전 기준 변경']
-  PERSONAL_DATA_VIEW [note: '개인정보·건강정보 조회 (REQ-ADMIN-006)']
-  PERSONAL_DATA_DOWNLOAD [note: '개인정보 다운로드, 사유 필수 (REQ-ADMIN-006)']
-}
-
-enum System_component {
-  API_SERVER [note: 'API 서버']
-  ML_PREDICTION [note: '모델 판정·추론']
-  LLM_COACH [note: 'LLM 코칭']
-  OCR_IMAGE [note: '결과지 인식·식단 이미지 인식']
-  DATABASE [note: '데이터베이스']
-}
-
-enum Log_level {
-  WARN [note: '경고']
-  ERROR [note: '오류']
 }
 
 // ===== 회원 =====
@@ -680,20 +642,6 @@ Table users {
     (user_id) [pk]
   }
   Note: 'v3.0: name 삭제(입력 사전에 없음, SR-002). 성별은 2026-12-02 기획 결정으로 가입 시 필수 수집(users.sex) — v3.0 초안의 questionnaires.sex에서 다시 이동'
-}
-
-Table password_reset_tokens {
-  id bigint [not null, note: 'password_reset_tokens TBL id']
-  user_id bigint [not null, note: '사용자 id']
-  token_hash varchar [not null, note: '재설정 토큰 해시 (원문 저장 금지)']
-  expires_at timestamp [not null, note: '만료 시각']
-  used_at timestamp [note: '사용 시각 — 한 번만 사용 (REQ-AUTH-006, P1)']
-  created_at timestamp [not null]
-
-  indexes {
-    (id) [pk]
-    (token_hash) [unique]
-  }
 }
 
 Table consents {
@@ -733,19 +681,6 @@ Table notification_settings {
     (user_id, ntf_type) [unique]
   }
   Note: 'v3.0: ntf_frequency 삭제 — 빈도는 정책으로 고정(하루 최대 2건, 미기록 7일 이상 주 1회, 28일 이상 중지, REQ-NOTI-006)'
-}
-
-Table push_subscriptions {
-  id bigint [not null, note: 'push_subscriptions TBL id']
-  user_id bigint [not null, note: '사용자 id']
-  endpoint text [not null, note: '브라우저 Push 구독 정보 (발송 목적으로만 저장)']
-  created_at timestamp [not null]
-
-  indexes {
-    (id) [pk]
-    (user_id)
-  }
-  Note: 'P2 (REQ-NOTI-005). PUSH_NOTIFICATION 동의와 브라우저 권한이 모두 있을 때만 생성. 권한 해제·동의 철회·탈퇴·이용 제한 시 즉시 삭제'
 }
 
 // ===== 초기 건강 평가 =====
@@ -904,16 +839,6 @@ Table mrs_logs {
   Note: 'REQ-LOG-007 MRS 11문항(각 0~4점). v3.0 symptom_logs(증상 3종 발생·빈도·불편도) 대체 — IN-066 개정(PR #78): 문항별 0~4, 미응답 null·0점 대체 금지, 총점은 완료 시만. 문항명은 한국어판 이용 허락 후 확정, 공개 이용 전 이용 허락·근거 검증 필요(TBD-032 미결). 점수 구간(0~4 거의 없음, 5~8 경도, 9~15 중등도, 16~44 중증)은 화면 계산값이라 저장하지 않음. 점수로 질환·응급을 판단하지 않고 챌린지 효과로 해석하지 않음. 홍조·야간발한 빈도는 #104에서 폐기(IN-014·015) — 증상은 MRS로만 기록. 수면 시간(sleep_logs)은 별도 유지. 달성률·게이미피케이션에 쓰지 않음'
 }
 
-Table user_care_plans {
-  user_id bigint [not null, note: '사용자 id']
-  target_ldl_c integer [note: '의료진이 알려준 목표 LDL-C — 화면에 "직접 입력한 목표"로 표시 (REQ-DASH-001 제안)']
-  updated_at timestamp
-
-  indexes {
-    (user_id) [pk]
-  }
-  Note: '제안 테이블. 입력 사전(3.2) 등재 후 수집 — 등재 전에는 만들지 않음. 서비스가 목표치를 정하지 않음. 다음 검사 예정일은 IN-035 폐기로 삭제(#104)'
-}
 
 // ===== 모델 적용 판정·예측 =====
 
@@ -1037,7 +962,7 @@ Table user_challenges {
   streak_days integer [note: '연속 일수형 챌린지(금연 등)의 현재 연속 일수 (REQ-CHAL-006). 그 밖의 챌린지는 null']
   total_days integer [note: '연속 일수형 챌린지의 누적 일수 — 연속이 멈춰도 유지 (REQ-CHAL-006)']
   best_streak_days integer [note: '연속 일수형 챌린지의 최고 연속 일수']
-  streak_confirmed_until date [note: '실천 기록으로 확정된 마지막 날. 이후 수정 허용 기간(TBD-013) 동안의 연속은 임시 유지값. 연속 금연 배지(SMOKE_FREE_*)는 이 날짜까지의 연속만으로 판정']
+  streak_confirmed_until date [note: '실천 기록으로 확정된 마지막 날. 이후 수정 허용 기간(TBD-013) 동안의 연속은 임시 유지값.']
   created_at timestamp [not null]
   updated_at timestamp [not null]
 
@@ -1129,17 +1054,6 @@ Table user_streaks {
     (user_id) [unique]
   }
   Note: 'REQ-GAME-001. 챌린지 실천 기록만 근거, TOOL 챌린지 제외'
-}
-
-Table user_badges {
-  user_id bigint [not null, note: '사용자 id']
-  badge_code varchar [not null, note: '배지 코드 (예: STREAK_4W, DIET_LEVEL3, SMOKE_FREE_12W)']
-  earned_at timestamp [not null, note: '획득 일시 — 연속이 끊겨도 회수하지 않음']
-
-  indexes {
-    (user_id, badge_code) [pk]
-  }
-  Note: 'P2 (REQ-GAME-003). 실천 행동만 기준(체중·LDL 변화·복약 제외). 순위·SNS 공유·포인트 없음. SMOKE_FREE_1W·4W·12W는 user_challenges.streak_confirmed_until까지 확정된 연속 일수로만 지급(수정 허용 기간의 임시 연속으로 지급하지 않음, REQ-CHAL-006)'
 }
 
 Table level_suggestions {
@@ -1257,25 +1171,7 @@ Table foods {
 
 // coach_messages(코칭 문구 저장)는 삭제(2026-12-03): REQ-LLM-003(요구사항 PR #81)에 따라 코칭 대화·응답 원문은 현재 세션 안에서만 쓰고
 // 세션 종료 시 파기하며 DB에 지속 저장하지 않음. API 44~46도 저장 테이블을 쓰지 않음(46번 MVP 제외)
-
-Table llm_usage_logs {
-  id bigint [not null, note: 'llm_usage_logs TBL id']
-  feature varchar [not null, note: '기능 (OCR 결과지 인식, FOOD_RECOGNITION 식단 사진 인식 — MVP 기록 / COACH LLM 코칭 — 구현 보류)']
-  model_name varchar [not null, note: '모델명']
-  input_tokens integer [note: '입력 토큰']
-  output_tokens integer [note: '출력 토큰']
-  cost decimal(10,4) [note: '추정 비용']
-  latency_ms integer [note: '응답 시간 (NFR-101 측정)']
-  blocked_rule_codes varchar [note: '걸린 금지어 규칙 코드 (예: BAN-A02). 문장 원문은 저장하지 않음']
-  regenerated bool [not null, default: false, note: '금지어로 재생성했는지']
-  created_at timestamp [not null]
-
-  indexes {
-    (id) [pk]
-    (created_at)
-  }
-  Note: '외부 AI 사용량 집계용 (REQ-ADMIN-004, NFR-108, API 57). 요구사항 PR #81 (a)안: 외부 OCR·식단 사진 인식 사용량은 MVP에서 기록, LLM 코칭(COACH) 기록만 구현 보류 — blocked_rule_codes·regenerated는 LLM 재개 시 사용. user_id·건강정보·프롬프트 원문을 남기지 않음 (SR-004). API 45의 사용자별 일일 호출 상한(429)은 DB가 아니라 TTL 캐시 카운터로 처리하는 안 — 백엔드 확인. 월 예산 기준(API 57)은 operational_policies 정책 키'
-}
+// LLM 건강 코칭(API 44·45)은 API 명세서 PR #295에서 삭제. llm_usage_logs는 맨 아래 후속(미구현) 구역
 
 // ===== 의료진 상담 리포트 =====
 
@@ -1324,21 +1220,6 @@ Table safety_alerts {
     (user_id, cleared_at)
   }
   Note: '입력 화면에서 바로 보여준 안전 안내 이력 (SR-014, SR-033, SR-035). 증상 내용·수치는 저장하지 않음. 혈압 기록이 입력 검증으로 저장되지 않아도 안전 대응 행은 남김(blood_pressure_logs와 FK 없음, #179). 알림에 의존하지 않음. 미해제(cleared_at null)·restricts_challenge = true 행이 있으면 관련 챌린지 독려 알림을 만들지 않고, alert_type = EMERGENCY_119이면 모든 챌린지 실천 독려를 중단 (REQ-NOTI-002). 챌린지별 제한·재개 세부 TBD-015'
-}
-
-Table message_templates {
-  template_code varchar [not null, note: '문구 코드 (문구 표준표 MSG-xxx)']
-  channel Wording_channel [not null, note: '사용 채널']
-  content varchar [not null, note: '문구 — 검사 수치·질환명·예측 결과 자리표시자 금지']
-  version integer [not null, default: 1, note: '문구 버전']
-  is_active bool [not null, default: true]
-  updated_by bigint [note: '수정한 관리자 id']
-  updated_at timestamp
-
-  indexes {
-    (template_code) [pk]
-  }
-  Note: '알림은 미리 정한 템플릿만 사용 (REQ-NOTI-007)'
 }
 
 Table notifications {
@@ -1436,7 +1317,166 @@ Table user_blocks {
   Note: 'REQ-COMM-004. 차단하면 서로의 글·댓글이 양방향으로 보이지 않음. 차단 목록·해제는 차단한 사람만'
 }
 
-// ===== 관리자 =====
+// ===== 관계 =====
+
+Ref: users.user_id < consents.user_id [delete: cascade]
+Ref: users.user_id < notification_settings.user_id [delete: cascade]
+Ref: users.user_id < questionnaires.user_id [delete: cascade]
+Ref: users.user_id < checkup_records.user_id [delete: cascade]
+Ref: users.user_id < record_change_logs.user_id [delete: cascade]
+Ref: users.user_id < health_logs.user_id [delete: cascade]
+Ref: users.user_id < blood_pressure_logs.user_id [delete: cascade]
+Ref: users.user_id < sleep_logs.user_id [delete: cascade]
+Ref: users.user_id < mrs_logs.user_id [delete: cascade]
+
+Ref: users.user_id < model_determinations.user_id [delete: cascade]
+Ref: questionnaires.id < model_determinations.questionnaire_id [delete: cascade]
+Ref: checkup_records.id < model_determinations.checkup_record_id [delete: set null]
+Ref: model_determinations.id < determination_reasons.determination_id [delete: cascade]
+Ref: model_determinations.id - risk_predictions.determination_id [delete: cascade]
+Ref: model_versions.model_version < risk_predictions.model_version [delete: restrict]
+Ref: model_versions.model_version < model_determinations.model_version [delete: restrict]
+
+Ref: users.user_id < user_categories.user_id [delete: cascade]
+Ref: users.user_id < user_challenges.user_id [delete: cascade]
+Ref: challenges.challenge_id < user_challenges.challenge_id [delete: restrict]
+Ref: user_challenges.id < challenge_logs.user_challenge_id [delete: cascade]
+Ref: exercise_logs.id < challenge_logs.exercise_log_id [delete: set null]
+Ref: challenge_logs.id < challenge_log_items.challenge_log_id [delete: cascade]
+Ref: user_challenges.id < weekly_challenge_results.user_challenge_id [delete: cascade]
+Ref: users.user_id < weekly_summaries.user_id [delete: cascade]
+Ref: users.user_id - user_streaks.user_id [delete: cascade]
+Ref: user_challenges.id < level_suggestions.user_challenge_id
+Ref: challenges.challenge_id < level_suggestions.suggested_challenge_id
+Ref: users.user_id < challenges.updated_by [delete: set null]
+
+Ref: users.user_id < exercise_logs.user_id [delete: cascade]
+Ref: exercise_types.id < exercise_logs.exercise_type_id [delete: restrict]
+
+Ref: users.user_id < meal_logs.user_id [delete: cascade]
+Ref: meal_logs.id < meal_items.meal_log_id [delete: cascade]
+Ref: foods.id < meal_items.food_id [delete: restrict]
+
+Ref: users.user_id < health_reports.user_id [delete: cascade]
+Ref: users.user_id < safety_alerts.user_id [delete: cascade]
+Ref: users.user_id < notifications.user_id [delete: cascade]
+
+Ref: users.user_id < community_posts.user_id [delete: cascade]
+Ref: community_posts.post_id < community_comments.post_id [delete: cascade]
+Ref: users.user_id < community_comments.user_id [delete: cascade]
+Ref: community_posts.post_id < community_likes.post_id [delete: cascade]
+Ref: users.user_id < community_likes.user_id [delete: cascade]
+Ref: users.user_id < community_reports.reporter_id [delete: cascade]
+Ref: community_posts.post_id < community_reports.post_id [delete: cascade]
+Ref: community_comments.comment_id < community_reports.comment_id [delete: cascade]
+Ref: users.user_id < user_blocks.blocker_id [delete: cascade]
+Ref: users.user_id < user_blocks.blocked_id [delete: cascade]
+
+// ===== 후속(미구현) — API 명세서 PR #295 =====
+// 백엔드 모델·마이그레이션에 없고 API 명세서에서 후속(미구현) 부록으로 옮긴 테이블. 요구사항은 그대로 두고 구현 범위만 뒤로 미룸
+// 구현할 때 이 구역에서 본문으로 다시 옮기고 API 명세서 부록과 함께 맞춤
+
+enum Wording_channel {
+  SCREEN [note: '화면 고정 문구']
+  NOTIFICATION [note: '웹 내부 알림']
+  PUSH [note: '외부 Push']
+  LLM [note: 'LLM 출력']
+  ADMIN [note: '관리자 등록 문구']
+  REPORT [note: '의료진 상담용 리포트']
+}
+
+// API 63~66 Safety_keyword_kind(EMERGENCY·MEDICAL_BAN·HORMONE_BAN)를 포함하도록 확장.
+// API의 MENTAL_CRISIS(109 안내)는 요구사항 근거가 없어(SR-033은 119만) 기획 반영 전까지 추가하지 않음
+enum Wording_rule_kind {
+  BANNED_EXPRESSION [note: '금지 표현 — 출력 문구 검사 (문구 표준표 5장 BAN-xxx)']
+  EMERGENCY [note: '응급 의심 증상 키워드 → 규칙 기반 119 안내, LLM 호출 안 함 (SR-033, 문구 표준표 8.3). v3.0 EMERGENCY_SIGNAL']
+  MEDICAL_BAN [note: '진단·처방·복용 변경 요청 차단 (SR-030, 문구 표준표 8.3)']
+  HORMONE_BAN [note: '질환 예방 목적 호르몬 요법 시작·중단·변경 권고 차단 (SR-030)']
+}
+
+enum Wording_rule_level {
+  BLOCK [note: '차단']
+  REVIEW [note: '문맥 확인 (LLM 출력이면 차단)']
+}
+
+enum Keyword_severity {
+  HIGH [note: '높음']
+  MEDIUM [note: '중간']
+}
+
+enum Admin_action_type {
+  LOGIN [note: '관리자 로그인']
+  STATS_VIEW [note: '집계·모니터링 조회']
+  CHALLENGE_CHANGE [note: '챌린지 노출 여부·안내 문구 변경']
+  SAFETY_KEYWORD_CHANGE [note: '안전 키워드(wording_rules) 등록·수정·삭제']
+  POLICY_CHANGE [note: '운영·안전 기준 변경']
+  PERSONAL_DATA_VIEW [note: '개인정보·건강정보 조회 (REQ-ADMIN-006)']
+  PERSONAL_DATA_DOWNLOAD [note: '개인정보 다운로드, 사유 필수 (REQ-ADMIN-006)']
+}
+
+enum System_component {
+  API_SERVER [note: 'API 서버']
+  ML_PREDICTION [note: '모델 판정·추론']
+  LLM_COACH [note: 'LLM 코칭']
+  OCR_IMAGE [note: '결과지 인식·식단 이미지 인식']
+  DATABASE [note: '데이터베이스']
+}
+
+enum Log_level {
+  WARN [note: '경고']
+  ERROR [note: '오류']
+}
+
+Table password_reset_tokens {
+  id bigint [not null, note: 'password_reset_tokens TBL id']
+  user_id bigint [not null, note: '사용자 id']
+  token_hash varchar [not null, note: '재설정 토큰 해시 (원문 저장 금지)']
+  expires_at timestamp [not null, note: '만료 시각']
+  used_at timestamp [note: '사용 시각 — 한 번만 사용 (REQ-AUTH-006, P1)']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (token_hash) [unique]
+  }
+  Note: '후속(미구현, API 명세서 PR #295).'
+}
+
+
+
+Table llm_usage_logs {
+  id bigint [not null, note: 'llm_usage_logs TBL id']
+  feature varchar [not null, note: '기능 (OCR 결과지 인식, FOOD_RECOGNITION 식단 사진 인식 — MVP 기록 / COACH LLM 코칭 — 구현 보류)']
+  model_name varchar [not null, note: '모델명']
+  input_tokens integer [note: '입력 토큰']
+  output_tokens integer [note: '출력 토큰']
+  cost decimal(10,4) [note: '추정 비용']
+  latency_ms integer [note: '응답 시간 (NFR-101 측정)']
+  blocked_rule_codes varchar [note: '걸린 금지어 규칙 코드 (예: BAN-A02). 문장 원문은 저장하지 않음']
+  regenerated bool [not null, default: false, note: '금지어로 재생성했는지']
+  created_at timestamp [not null]
+
+  indexes {
+    (id) [pk]
+    (created_at)
+  }
+  Note: '후속(미구현, API 명세서 PR #295). 외부 AI 사용량 집계용 (REQ-ADMIN-004, NFR-108, API 57). 요구사항 PR #81 (a)안: 외부 OCR·식단 사진 인식 사용량은 MVP에서 기록, LLM 코칭(COACH) 기록만 구현 보류 — blocked_rule_codes·regenerated는 LLM 재개 시 사용. user_id·건강정보·프롬프트 원문을 남기지 않음 (SR-004). API 45의 사용자별 일일 호출 상한(429)은 DB가 아니라 TTL 캐시 카운터로 처리하는 안 — 백엔드 확인. 월 예산 기준(API 57)은 operational_policies 정책 키'
+}
+
+Table message_templates {
+  template_code varchar [not null, note: '문구 코드 (문구 표준표 MSG-xxx)']
+  channel Wording_channel [not null, note: '사용 채널']
+  content varchar [not null, note: '문구 — 검사 수치·질환명·예측 결과 자리표시자 금지']
+  version integer [not null, default: 1, note: '문구 버전']
+  is_active bool [not null, default: true]
+  updated_by bigint [note: '수정한 관리자 id']
+  updated_at timestamp
+
+  indexes {
+    (template_code) [pk]
+  }
+  Note: '후속(미구현, API 명세서 PR #295). 알림은 미리 정한 템플릿만 사용 (REQ-NOTI-007)'
+}
 
 Table wording_rules {
   id bigint [not null, note: 'wording_rules TBL id (API 63~66의 keyword_id)']
@@ -1461,7 +1501,7 @@ Table wording_rules {
     (rule_code)
     (kind, keyword) [unique]
   }
-  Note: 'v3.0: safety_keywords 대체. 서버 금지어·응급 키워드 검사 사전 (문구 표준표 8장, 11/17 회의 관리자 위험 키워드 관리). API v0.2 63~66(안전 키워드) 필드 반영. 변경 사유는 admin_logs.change_reason'
+  Note: '후속(미구현, API 명세서 PR #295). v3.0: safety_keywords 대체. 서버 금지어·응급 키워드 검사 사전 (문구 표준표 8장, 11/17 회의 관리자 위험 키워드 관리). API v0.2 63~66(안전 키워드) 필드 반영. 변경 사유는 admin_logs.change_reason'
 }
 
 Table operational_policies {
@@ -1481,7 +1521,7 @@ Table operational_policies {
   indexes {
     (policy_id) [pk]
   }
-  Note: 'API v0.2 67~68 운영·안전 기준. 위험 등급 경계값(v2.0 risk_thresholds)이 아님. 모델 적용 조건은 DR-026에 따라 관리자 화면에서 임의로 바꾸지 않으며(재검증 후 반영), 개별 예측 사용자 제공 여부는 TBD-009·SR-040 결정 사항이라 설정값으로 켜지 않음. 변경 전·후 값과 사유는 admin_logs에 남김. 관리자 집계 최소 인원은 policy_key ADMIN_MIN_CELL_SIZE(기준안 5명, 역산 방지 포함, REQ-ADMIN-002·003, TBD-020)'
+  Note: '후속(미구현, API 명세서 PR #295). API v0.2 67~68 운영·안전 기준. 위험 등급 경계값(v2.0 risk_thresholds)이 아님. 모델 적용 조건은 DR-026에 따라 관리자 화면에서 임의로 바꾸지 않으며(재검증 후 반영), 개별 예측 사용자 제공 여부는 TBD-009·SR-040 결정 사항이라 설정값으로 켜지 않음. 변경 전·후 값과 사유는 admin_logs에 남김. 관리자 집계 최소 인원은 policy_key ADMIN_MIN_CELL_SIZE(기준안 5명, 역산 방지 포함, REQ-ADMIN-002·003, TBD-020)'
 }
 
 Table admin_logs {
@@ -1503,7 +1543,7 @@ Table admin_logs {
     (action_type, occurred_at)
     (expires_at)
   }
-  Note: 'REQ-ADMIN-006. 건강정보 수치를 남기지 않음. 애플리케이션에서는 추가만 가능(수정·삭제 불가), 위·변조 방지. 보존기간(expires_at)이 지난 행은 정기 파기 작업으로만 삭제 — 회원 탈퇴 후에도 보존기간 동안 유지. 보존기간 기준안 2년 이상(TBD-030, 고시 원문 확인 필요). 운영 오류 로그(system_error_logs)와 분리'
+  Note: '후속(미구현, API 명세서 PR #295). REQ-ADMIN-006. 건강정보 수치를 남기지 않음. 애플리케이션에서는 추가만 가능(수정·삭제 불가), 위·변조 방지. 보존기간(expires_at)이 지난 행은 정기 파기 작업으로만 삭제 — 회원 탈퇴 후에도 보존기간 동안 유지. 보존기간 기준안 2년 이상(TBD-030, 고시 원문 확인 필요). 운영 오류 로그(system_error_logs)와 분리'
 }
 
 Table system_error_logs {
@@ -1519,70 +1559,22 @@ Table system_error_logs {
     (id) [pk]
     (component, level, occurred_at)
   }
-  Note: 'API v0.2 58~59 모니터링 (REQ-ADMIN-005, NFR-105). 개인 식별정보·user_id, 검사·TG 수치, 결과지·식단 사진 경로, OCR 전체 텍스트, 암호화 PDF 비밀번호, 개인별 추론 결과를 남기지 않음 (SR-004, SR-039, NFR-105, REQ-PRED-013). 외부 로깅 도구를 쓰면 이 테이블은 만들지 않음(백엔드 결정), 보관 기간 TBD-030'
+  Note: '후속(미구현, API 명세서 PR #295). API v0.2 58~59 모니터링 (REQ-ADMIN-005, NFR-105). 개인 식별정보·user_id, 검사·TG 수치, 결과지·식단 사진 경로, OCR 전체 텍스트, 암호화 PDF 비밀번호, 개인별 추론 결과를 남기지 않음 (SR-004, SR-039, NFR-105, REQ-PRED-013). 외부 로깅 도구를 쓰면 이 테이블은 만들지 않음(백엔드 결정), 보관 기간 TBD-030'
 }
 
-// ===== 관계 =====
+TableGroup "후속_미구현" {
+  password_reset_tokens
+  llm_usage_logs
+  message_templates
+  wording_rules
+  operational_policies
+  admin_logs
+  system_error_logs
+}
 
 Ref: users.user_id < password_reset_tokens.user_id
-Ref: users.user_id < consents.user_id [delete: cascade]
-Ref: users.user_id < notification_settings.user_id [delete: cascade]
-Ref: users.user_id < push_subscriptions.user_id
-Ref: users.user_id < questionnaires.user_id [delete: cascade]
-Ref: users.user_id < checkup_records.user_id [delete: cascade]
-Ref: users.user_id < record_change_logs.user_id [delete: cascade]
-Ref: users.user_id < health_logs.user_id [delete: cascade]
-Ref: users.user_id < blood_pressure_logs.user_id [delete: cascade]
-Ref: users.user_id < sleep_logs.user_id [delete: cascade]
-Ref: users.user_id < mrs_logs.user_id [delete: cascade]
-Ref: users.user_id - user_care_plans.user_id
-
-Ref: users.user_id < model_determinations.user_id [delete: cascade]
-Ref: questionnaires.id < model_determinations.questionnaire_id [delete: cascade]
-Ref: checkup_records.id < model_determinations.checkup_record_id [delete: set null]
-Ref: model_determinations.id < determination_reasons.determination_id [delete: cascade]
-Ref: model_determinations.id - risk_predictions.determination_id [delete: cascade]
-Ref: model_versions.model_version < risk_predictions.model_version [delete: restrict]
-Ref: model_versions.model_version < model_determinations.model_version [delete: restrict]
-
-Ref: users.user_id < user_categories.user_id [delete: cascade]
-Ref: users.user_id < user_challenges.user_id [delete: cascade]
-Ref: challenges.challenge_id < user_challenges.challenge_id [delete: restrict]
-Ref: user_challenges.id < challenge_logs.user_challenge_id [delete: cascade]
-Ref: exercise_logs.id < challenge_logs.exercise_log_id [delete: set null]
-Ref: challenge_logs.id < challenge_log_items.challenge_log_id [delete: cascade]
-Ref: user_challenges.id < weekly_challenge_results.user_challenge_id [delete: cascade]
-Ref: users.user_id < weekly_summaries.user_id [delete: cascade]
-Ref: users.user_id - user_streaks.user_id [delete: cascade]
-Ref: users.user_id < user_badges.user_id
-Ref: user_challenges.id < level_suggestions.user_challenge_id
-Ref: challenges.challenge_id < level_suggestions.suggested_challenge_id
-Ref: users.user_id < challenges.updated_by [delete: set null]
-
-Ref: users.user_id < exercise_logs.user_id [delete: cascade]
-Ref: exercise_types.id < exercise_logs.exercise_type_id [delete: restrict]
-
-Ref: users.user_id < meal_logs.user_id [delete: cascade]
-Ref: meal_logs.id < meal_items.meal_log_id [delete: cascade]
-Ref: foods.id < meal_items.food_id [delete: restrict]
-
-Ref: users.user_id < health_reports.user_id [delete: cascade]
-Ref: users.user_id < safety_alerts.user_id [delete: cascade]
-Ref: users.user_id < notifications.user_id [delete: cascade]
 Ref: message_templates.template_code < notifications.template_code
 Ref: users.user_id < message_templates.updated_by
-
-Ref: users.user_id < community_posts.user_id [delete: cascade]
-Ref: community_posts.post_id < community_comments.post_id [delete: cascade]
-Ref: users.user_id < community_comments.user_id [delete: cascade]
-Ref: community_posts.post_id < community_likes.post_id [delete: cascade]
-Ref: users.user_id < community_likes.user_id [delete: cascade]
-Ref: users.user_id < community_reports.reporter_id [delete: cascade]
-Ref: community_posts.post_id < community_reports.post_id [delete: cascade]
-Ref: community_comments.comment_id < community_reports.comment_id [delete: cascade]
-Ref: users.user_id < user_blocks.blocker_id [delete: cascade]
-Ref: users.user_id < user_blocks.blocked_id [delete: cascade]
-
 Ref: users.user_id < wording_rules.updated_by
 Ref: users.user_id < admin_logs.admin_user_id
 Ref: users.user_id < operational_policies.updated_by
