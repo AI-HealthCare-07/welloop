@@ -70,7 +70,7 @@ export default function MyHealth() {
       <h1>내 건강</h1>
       <GuidanceCard items={buildGuidance(assessment, profile.sex)} />
       <div className="card">
-        <h2>주간 챌린지 달성률{weekly.length > 0 && !weekly.some((w) => w.week === thisWeek) && <span className="sub" style={{ fontWeight: 400 }}> · 지난 {weekly.length}주</span>}</h2>
+        <h2 className="dash-h2">주간 챌린지 달성률{weekly.length > 0 && !weekly.some((w) => w.week === thisWeek) && <span className="sub" style={{ fontWeight: 400 }}> · 지난 {weekly.length}주</span>}</h2>
         {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}
         {!err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>기록 없음 · 챌린지를 시작하면 주마다 쌓여요.</p>}
         <div className="bars">
@@ -91,7 +91,7 @@ export default function MyHealth() {
       </div>
 
       <div className="card">
-        <h2>LDL 콜레스테롤</h2>
+        <h2 className="dash-h2">LDL 콜레스테롤</h2>
         {ldl.length > 0 ? (
           <>
             {/* 최근 검사 값과 차이는 LdlChart 아래 한 곳에서만 보여 준다 */}
@@ -117,7 +117,7 @@ export default function MyHealth() {
         ))}
       </div>
       <div className="card">
-        <h2>혈압</h2>
+        <h2 className="dash-h2">혈압</h2>
         {hasBp ? (
           <>
             <BpChart data={bp} marks={bpMarks} />
@@ -136,7 +136,7 @@ export default function MyHealth() {
       </div>
 
       <div className="card">
-        <h2>허리둘레 · 체중</h2>
+        <h2 className="dash-h2">허리둘레 · 체중</h2>
         <div className="stat-grid" style={{ marginBottom: 6 }}>
           <div className="stat">
             <div className="k">허리둘레{waist.now ? ` (${measuredLabel(waist.now)})` : ""}</div>
