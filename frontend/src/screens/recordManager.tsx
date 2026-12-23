@@ -334,7 +334,7 @@ export function RecordManager({ kinds, canAddNew }: { kinds: RecordKind[]; canAd
             <h2 style={{ margin: "8px 2px" }}>{SECTION[kind].title} <span className="sub" style={{ fontWeight: 400 }}>{sec.total}건</span></h2>
             {kind === "BP" && (
               <p className="sub" style={{ margin: "0 2px 8px" }}>
-                지난 기록을 고쳐도 혈압 제한은 풀리지 않아요.
+                지난 기록을 고치거나 지워도 혈압 제한은 풀리지 않아요.
                 {canAddNew && " 다시 재서 새로 넣어 주세요."}
               </p>
             )}
