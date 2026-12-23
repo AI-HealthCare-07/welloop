@@ -5,11 +5,11 @@ import { useReveal } from "../components/motion";
 import { weeklyRatesFromDashboard } from "../api/engagement";
 import { buildGuidance } from "../logic/guidance";
 import { addDays, fromKey, shortLabel, todayKey, weekKeys } from "../logic/dates";
-import { bmiOf, datedCheckups, dotDate, elapsedLabel, latestWaist, latestWeight, waistSeries, type Measured } from "../logic/bodyTrends";
+import { bmiOf, datedCheckups, dotDate, latestWaist, latestWeight, waistSeries, type Measured } from "../logic/bodyTrends";
 import { weeklyRates as w0 } from "../mocks/data";
 import { useApp } from "../state/AppState";
 import { hasHistoryBefore, overallWeekRate } from "../logic/notiStreak";
-import { BP_WEEK_MIN_DAYS, averageBp, dayReadings, weeklyHomeBp } from "../logic/bpStats";
+import { averageBp, dayReadings, weeklyHomeBp } from "../logic/bpStats";
 import type { BpReading } from "../types";
 
 // 내 건강(대시보드, 4.7). 실측·기록 기반이며 예측 확률·추이는 표시하지 않는다 (REQ-DASH-001~005).
@@ -54,7 +54,6 @@ export default function MyHealth() {
   // 이번 주 평균: 잰 날 5일 이상, 그 주 첫 측정일은 빼고 같은 날 여러 번 잰 값도 모두 (설계서 8장 G9, logic/bpStats.ts)
   const wk = weeklyHomeBp(logs, weekKeys());
   const ck = assessment.checkup;
-  const lastCkBp = [...checkups].reverse().find((c) => c.sbp != null) ?? (ck?.sbp != null ? ck : null);
 
   const ldl = checkups.filter((c) => c.ldl != null).map((c) => ({ date: c.exam_date, v: c.ldl! }));
   const undatedLdl = ldl.length === 0 && ck?.ldl != null ? ck.ldl : null;
@@ -69,9 +68,9 @@ export default function MyHealth() {
   return (
     <>
       <h1>내 건강</h1>
-      <GuidanceCard items={buildGuidance(assessment, profile.sex)} />
+      <GuidanceCard items={buildGuidance(assessment, profile.sex)} titleClassName="dash-h2" />
       <div className="card">
-        <h2>주간 달성률{weekly.length > 0 && !weekly.some((w) => w.week === thisWeek) && <span className="sub" style={{ fontWeight: 400 }}> · 지난 {weekly.length}주</span>}</h2>
+        <h2 className="dash-h2">주간 챌린지 달성률{weekly.length > 0 && !weekly.some((w) => w.week === thisWeek) && <span className="sub" style={{ fontWeight: 400 }}> · 지난 {weekly.length}주</span>}</h2>
         {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}
         {!err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>기록 없음 · 챌린지를 시작하면 주마다 쌓여요.</p>}
         <div className="bars">
@@ -92,14 +91,11 @@ export default function MyHealth() {
       </div>
 
       <div className="card">
-        <h2>LDL 콜레스테롤 (검사 결과)</h2>
+        <h2 className="dash-h2">LDL 콜레스테롤</h2>
         {ldl.length > 0 ? (
           <>
+            {/* 최근 검사 값과 차이는 LdlChart 아래 한 곳에서만 보여 준다 */}
             <LdlChart points={ldl} />
-            <p className="sub" style={{ margin: "6px 0 0" }}>
-              최근 검사: <b>{ldl[ldl.length - 1].v} mg/dL</b> · {dotDate(ldl[ldl.length - 1].date)} ({elapsedLabel(ldl[ldl.length - 1].date, t)})
-              {ldl.length >= 2 && <> · 지난 검사({dotDate(ldl[ldl.length - 2].date)})보다 {signed(ldl[ldl.length - 1].v - ldl[ldl.length - 2].v)} mg/dL</>}
-            </p>
             {ldl.length === 1 && <p className="sub" style={{ margin: "4px 0 0" }}>검사 결과가 2번 이상 쌓이면 변화가 보여요.</p>}
           </>
         ) : undatedLdl != null ? (
@@ -121,7 +117,7 @@ export default function MyHealth() {
         ))}
       </div>
       <div className="card">
-        <h2>혈압</h2>
+        <h2 className="dash-h2">혈압</h2>
         {hasBp ? (
           <>
             <BpChart data={bp} marks={bpMarks} />
@@ -133,28 +129,22 @@ export default function MyHealth() {
           <p className="sub" style={{ margin: 0 }}>기록 없음 · 기록 탭에서 가정혈압을 남기면 여기에 보여요.</p>
         )}
         <p className="sub" style={{ margin: "6px 0 0" }}>
-          이번 주 평균: {wk.avg
-            ? <b>{wk.avg.sbp}/{wk.avg.dbp} mmHg</b>
-            : `${BP_WEEK_MIN_DAYS}일 재면 보여 줘요 · 지금 ${wk.measuredDays}일`}
+          {wk.avg
+            ? <>이번 주 평균 <b>{wk.avg.sbp}/{wk.avg.dbp} mmHg</b></>
+            : `이번 주 ${wk.need}일 더 재면 평균을 볼 수 있어요`}
         </p>
-        {/* 검진 혈압은 출처를 나눠 보여 주고 가정혈압 평균에는 넣지 않는다 (IN-064, REQ-LOG-002) */}
-        {lastCkBp && (
-          <p className="sub" style={{ margin: "4px 0 0" }}>
-            최근 검진: {bpText(lastCkBp.sbp!, lastCkBp.dbp)}{lastCkBp.exam_date ? ` · ${dotDate(lastCkBp.exam_date)}` : ""}
-          </p>
-        )}
       </div>
 
       <div className="card">
-        <h2>허리둘레 · 체중</h2>
+        <h2 className="dash-h2">허리둘레 · 체중</h2>
         <div className="stat-grid" style={{ marginBottom: 6 }}>
           <div className="stat">
-            <div className="k">허리둘레 (실측){waist.now ? ` · ${measuredLabel(waist.now)}` : ""}</div>
+            <div className="k">허리둘레{waist.now ? ` (${measuredLabel(waist.now)})` : ""}</div>
             {waist.now ? <div className="v">{waist.now.v}<span className="u">cm</span></div> : <div className="v" style={{ fontSize: "var(--fs-md)", color: "var(--muted)" }}>기록 없음</div>}
             {waist.now && waist.prev && <div className="k">지난 측정({measuredLabel(waist.prev)})보다 {signed(Math.round((waist.now.v - waist.prev.v) * 10) / 10)} cm</div>}
           </div>
           <div className="stat">
-            <div className="k">BMI (키·체중으로 계산)</div>
+            <div className="k">BMI</div>
             {bmi != null ? <div className="v">{bmi}</div> : <div className="v" style={{ fontSize: "var(--fs-md)", color: "var(--muted)" }}>{weight ? "키 정보 없음" : "기록 없음"}</div>}
             {bmi != null && weight && <div className="k">키 {assessment.height_cm}cm · 체중 {weight.v}kg ({measuredLabel(weight)}) 기준 참고값</div>}
           </div>
@@ -171,11 +161,10 @@ export default function MyHealth() {
         ) : (
           <p className="sub" style={{ margin: 0 }}>이 기간에 남긴 체중 기록이 없어요.</p>
         )}
-        <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)" }}>잰 날만 점으로 보여 줘요. 재지 않은 날은 비워 둬요.</p>
       </div>
 
       <button className="card list-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav("/report")}>
-        <div className="ico">📄</div><div className="t">건강관리 리포트 (의료진 상담용)</div><span style={{ marginLeft: "auto" }}>›</span>
+        <div className="ico">📄</div><div className="t dash-h2">건강관리 리포트 (의료진 상담용)</div><span style={{ marginLeft: "auto" }}>›</span>
       </button>
     </>
   );
@@ -183,17 +172,19 @@ export default function MyHealth() {
 
 /** 검진 혈압 글자: 이완기압이 없으면 "수축기압 128 mmHg" */
 const bpText = (sbp: number, dbp: number | null | undefined) => (dbp != null ? `${sbp}/${dbp} mmHg` : `수축기압 ${sbp} mmHg`);
+/** 이 값 - 비교 값 → "42 높아요" / "100 낮아요" / "같아요" */
+const diffText = (d: number) => (d === 0 ? "같아요" : `${Math.abs(Math.round(d * 10) / 10)} ${d < 0 ? "낮아요" : "높아요"}`);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
-/** 측정일·출처: "12/18 실측", "6/12 검진", "가입 때 입력" */
+/** 측정일·출처: "12/18"(직접 잰 값), "6/12 검진", "가입 때 입력" */
 function measuredLabel(m: Measured): string {
   if (m.source === "initial") return "가입 때 입력";
   if (!m.date) return "검진 · 날짜 없음";
-  return `${shortLabel(m.date)} ${m.source === "checkup" ? "검진" : "실측"}`;
+  return m.source === "checkup" ? `${shortLabel(m.date)} 검진` : shortLabel(m.date);
 }
 
 // LDL-C 검사값: 검사마다 점 하나. 검사 사이를 잇지 않는다 (REQ-DASH-005). 160·190 상담 안내는 검사 결과 카드(오늘 화면)에 있다.
 // - 가로 위치는 검사일 간격에 맞춘다 (1년 간격과 1달 간격이 같은 거리로 보이지 않게, #271 시윤 리뷰).
-// - 검사가 많아 글자가 겹치면 값·날짜 글자를 일부만 쓰고(최근 검사는 항상), 점을 누르면 그 검사의 값을 아래에 보여 준다.
+// - 검사가 많아 글자가 겹치면 값·날짜 글자를 일부만 쓰고(최근 검사는 항상), 점을 누르면 그 검사의 값과 비교를 아래에 보여 준다.
 function LdlChart({ points }: { points: { date: string; v: number }[] }) {
   const W = 300, H = 108, L = 30, R = W - 30;
   const vals = points.map((p) => p.v);
@@ -218,16 +209,20 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
   { let lastX = Infinity; for (let i = last; i >= 0; i--) if (!dateAt.has(i) && lastX - xs[i] >= 46) { date2At.add(i); lastX = xs[i]; } }
   const VH = H + (date2At.size ? 12 : 0);
   const [pick, setPick] = useState<number | null>(null);
-  const picked = pick != null ? points[pick] : null;
-  const dense = valueAt.size < points.length;
+  const latest = points[points.length - 1]; // 비교 기준: 가장 최근 검사
+  // 혈압·허리둘레 그래프처럼 점을 누르면 그 검사를 보여 주고, 같은 점을 다시 누르면 풀린다
+  const choose = (i: number) => setPick(pick === i ? null : i);
+  // 비교: 지난 검사면 최근 검사와, 최근 검사면 바로 전 검사와 (검사가 하나면 비교 없음)
+  const shown = pick != null ? points[pick] : null;
+  const other = !shown ? null : shown !== latest ? latest : points.length >= 2 ? points[points.length - 2] : null;
   return (
     <>
       <svg viewBox={`0 0 ${W} ${VH}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
         <line x1="8" x2={W - 8} y1={H - 20} y2={H - 20} stroke="var(--line)" />
         {points.map((p, i) => (
-          <g key={p.date} onClick={() => setPick(pick === i ? null : i)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
-            aria-label={`${dotDate(p.date)} 검사 ${p.v} mg/dL`}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPick(pick === i ? null : i); } }}>
+          <g key={p.date} onClick={() => choose(i)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
+            aria-label={`${dotDate(p.date)} 검사 ${p.v} mg/dL${i === last ? " (최근)" : ""}`} aria-pressed={pick === i}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(i); } }}>
             {/* 누르는 범위: 이웃 검사와의 가운데까지 (가까운 검사끼리 겹치지 않게) */}
             <rect x={i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2} y="0" width={(i === last ? xs[i] + 14 : (xs[i] + xs[i + 1]) / 2) - (i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2)} height={H - 20} fill="transparent" />
             <circle cx={xs[i]} cy={y(p.v)} r={i === last || pick === i ? 5 : 4} fill={i === last ? "var(--accent)" : "var(--card)"} stroke="var(--accent)" strokeWidth="2" />
@@ -241,11 +236,13 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
           </g>
         ))}
       </svg>
-      {(dense || pick != null) && (
-        <p className="sub" style={{ margin: "2px 0 0", minHeight: 18 }} aria-live="polite">
-          {picked ? <><b>{dotDate(picked.date)}</b> 검사 · {picked.v} mg/dL</> : "점을 누르면 그 검사의 값을 볼 수 있어요."}
-        </p>
-      )}
+      {/* 안 눌렀을 때는 다른 그래프와 같은 안내. 누르면 첫 줄에 그 검사, 둘째 줄에 비교 대상보다 얼마나 높은지/낮은지 */}
+      <p className="sub" style={{ margin: "6px 0 0" }} aria-live="polite">
+        {shown ? <>
+          <b>{dotDate(shown.date)}: {shown.v} mg/dL</b>
+          {other && <><br />{other === latest ? "최근 검사" : "바로 전 검사"} {dotDate(other.date)}보다 {diffText(shown.v - other.v)}</>}
+        </> : "점을 누르면 그날 값을 볼 수 있어요."}
+      </p>
     </>
   );
 }
