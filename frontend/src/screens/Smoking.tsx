@@ -86,7 +86,7 @@ export default function Smoking() {
   return (
     <div className="rpage">
       {/* 갱지 출석부 (데모 디자인). 문구는 프로토타입 그대로 */}
-      <div className="dhead">
+      <div className="dhead smkhead">
         <span className="titleback"><BackBar /><h1 className="dtitle"><BoardTitle code="SMK-10" /></h1></span>
         <button className="chip" onClick={() => nav("/challenges/smoking-help")}>금연 도움말</button>
       </div>
