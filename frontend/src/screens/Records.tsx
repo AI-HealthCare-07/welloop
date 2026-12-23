@@ -416,7 +416,10 @@ function HomeBpCard() {
         {saved && isNow && saved.safety_alert?.alert_type === "REMEASURE" && (
           <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={startRemeasure}>다시 잰 값 넣기</button>
         )}
-        {pastOut && <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={startNow}>지금 다시 재기</button>}
+        {/* 오늘·1~2일 전 기준 밖 값 뒤에 지금 재는 값은 "재측정 안내에 따른 측정"이라 다시 잰 값으로 받는다
+            (SR-035 세부 "오늘 또는 1~2일 전 측정은 현재 재측정 후 위 경로 적용" → 재측정 후 대응. 또 재라고 하지 않는다).
+            3일 이상 전 값은 지금 상태 판단에 쓰지 않으므로 지금 재는 값을 처음 잰 값으로 받는다. */}
+        {pastOut && <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={timing === "DAYS_3_PLUS" ? startNow : startRemeasure}>지금 다시 재기</button>}
         <div className="grid2" style={{ marginTop: 12 }}>
           <button className="ghost" onClick={startNow}>새로 기록하기</button>
           <button className="ghost" onClick={() => nav("/records")}>나가기</button>
