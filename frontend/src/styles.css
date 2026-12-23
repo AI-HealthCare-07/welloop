@@ -254,6 +254,10 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .seg-mini button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* 내 건강 카드 제목: 카드가 길어 스크롤할 때 어디서 시작하는지 보이게 한 단계 크게 (굵기는 다른 카드 제목과 같게) */
 .dash-h2, .list-row .t.dash-h2 { font-size: var(--fs-lg); } /* 목록 줄 글자(.list-row .t)보다 우선 */
+/* 위쪽 "‹ 돌아가기" 링크 (검진 입력·기록 내역·기록 입력 화면). checkupBig.css에 있으면 검진 화면을 열기 전엔
+   불러오지 않아(화면 나눠 받기 #290) 기록 내역 등에서 기본 버튼 모양으로 보였다 → 전체 스타일로 */
+.ck-back { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 6px; padding: 4px 2px; border: 0; background: none; font: inherit; font-size: var(--fs-base); font-weight: 700; color: var(--accent); cursor: pointer; }
+.ck-back:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .trend-h3 { font-size: var(--fs-base); font-weight: 600; color: var(--muted); margin: 10px 0 2px; }
 @media (prefers-reduced-motion: reduce) {
   .grow-x, .bar .b, .bp-line { transition: none; }
