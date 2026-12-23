@@ -409,6 +409,10 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-xs); line-he
 .comments > .diary-label { grid-row: 1 / span 99; }
 .comments > :not(.diary-label) { grid-column: 2; padding: 8px 10px; }
 .comment { border-bottom: 1px dashed var(--line); }
+/* 댓글 칸은 휴대폰에서 220px 남짓이라: 닉네임·신고·차단은 한 단어로 두고, 시각은 아랫줄로 (2026-12-22 QA) */
+.comment-head { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; }
+.comment-head > b, .comment-head .link { white-space: nowrap; }
+.comment-head > .sub { order: 3; flex-basis: 100%; }
 .comment p { font-size: var(--fs-sm); line-height: 1.55; }
 /* 일기 쓰기 창: 글 보기 창(.diary.post-sheet)과 같은 일기장 양식. 날짜 줄·'오늘의 중요한 일' 칸·줄 공책 본문을 그대로 쓰고 칸 안에 바로 적는다 */
 .composer-pop { --ink-faint: #dcc3b6; --rule: 32px; display: flex; flex-direction: column; gap: 8px; font-family: "Gowun Dodum", sans-serif; }
