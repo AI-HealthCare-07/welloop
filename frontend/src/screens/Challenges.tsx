@@ -104,7 +104,7 @@ export default function Challenges() {
         <div className="cboard">
           <h1 className="ctitle">우리 반 교실</h1>
           <p className="clead">오늘 할 일을 칠판에 적어 뒀어요.</p>
-          <div className="chead">• 오늘의 할 일 · {todayLabel()}</div>
+          <div className="chead">• 오늘의 할 일 · <span style={{ whiteSpace: "nowrap" }}>{todayLabel()}</span></div>
           <div className="crows">
             {views.length === 0 && paused.length === 0 && <p className="csub">아직 고른 챌린지가 없어요.</p>}
             {views.map((v) => {

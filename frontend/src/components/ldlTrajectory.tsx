@@ -146,7 +146,6 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
           ))}
           {/* 2026-12-17 간소화: 같은 나이 범위 배경 띠는 뺐다(나·평균 흐름·참고 범위 세 가지만). 같은 나이 비교는 검사 결과 카드 '자세히 보기' */}
           <line x1={PAD.l} x2={W - PAD.r} y1={y(160)} y2={y(160)} className="lt-ref-yr" />
-          <text x={W - PAD.r} y={y(160) - 5} textAnchor="end" className="lt-ref-label">160 상담 안내 기준</text>
           {ages.map((a) => (
             <text key={a} x={x(a)} y={HT - 8} textAnchor="middle" className={`lt-tick lt-yr${a === A0 || a === A1 ? " lt-yr-end" : ""}`}>{yrLabel(a)}</text>
           ))}
@@ -170,6 +169,8 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
           <span><i className="lt-sw lt-sw-ball" />{example ? "예시 검사 값" : "나 (검사 값)"}</span>
           {fc.length > 0 && <span><i className="lt-sw lt-sw-fcyr" />AI 예측 (평균 흐름)</span>}
           {fcBand && <span><i className="lt-sw lt-sw-fcband" />참고 범위</span>}
+          {/* 그래프 안 이름표는 예측 선(≈160)·평균 말풍선과 겹쳐서 범례로 (2026-12-23) */}
+          <span><i className="lt-sw lt-sw-ref" />160 상담 안내 기준</span>
         </figcaption>
       </figure>
     );
@@ -186,7 +187,6 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
             <text x={PAD.l - 6} y={y(v) + 3.5} textAnchor="end" className="lt-tick">{v}</text>
           </g>
         ))}
-        <text x={W - PAD.r} y={y(160) - 4} textAnchor="end" className="lt-ref-label">160 mg/dL 상담 안내 기준</text>
         <path d={bandPath(10, 90)} className="lt-band-outer" />
         <path d={bandPath(25, 75)} className="lt-band-inner" />
         <path d={linePath(ages.map((a) => ({ age: a, v: cut(a, 50) })))} className="lt-median" />
@@ -221,6 +221,8 @@ export function LdlTrajectory({ points, forecast, example = false, span = [40, 5
         <span><i className="lt-sw lt-sw-band" />같은 나이 여성 가운데 50%·80%</span>
         <span><i className="lt-sw lt-sw-med" />중앙값</span>
         {fc.length > 0 && <span><i className="lt-sw lt-sw-fc" />{example ? "예시 흐름" : "AI 예측 (평균 흐름)"}</span>}
+        {/* 그래프 안 이름표는 360px에서 오른쪽이 잘려서 범례로 (2026-12-23) */}
+        <span><i className="lt-sw lt-sw-ref" />160 mg/dL 상담 안내 기준</span>
       </figcaption>
     </figure>
   );
