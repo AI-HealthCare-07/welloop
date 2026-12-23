@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { PasswordInput, Segmented, TopBar } from "../components/ui";
 import { LoginIntro } from "../components/LoginIntro";
 import { LogoMark, Wordmark } from "../components/Logo";
-import { FONT_SCALES, loadFontScale, saveFontScale } from "../logic/fontScale";
+import { currentFontScale, FONT_SCALES, saveLocalFontScale, scaleFromCode, type FontScale } from "../logic/fontScale";
 import { NicknameSetting } from "./communityBoard";
 import { notiIcon } from "../logic/notiRules";
 import { useNotifications } from "./notiBanner";
@@ -170,7 +170,16 @@ export function Settings() {
   const nav = useNavigate();
   const { auth, logout, assessment, update, setAssessment, setLogs, setSelected, setJar, profile, setProfile, notificationSettings: ns, setNotificationSettings, resetAll, live, sv, restricted, server } = useApp();
   const [confirm, setConfirm] = useState<"withdraw" | "reset" | "blank" | null>(null);
-  const [fontScale, setFontScale] = useState(loadFontScale);
+  // 서버 모드는 계정 값(users.font_size)을 그대로 보여 준다. 가짜 데이터 모드는 지금 화면에 적용된 값
+  const [localFontScale, setLocalFontScale] = useState(currentFontScale);
+  const [pendingFontScale, setPendingFontScale] = useState<FontScale | null>(null);
+  const fontScale = pendingFontScale ?? (live && server.user ? scaleFromCode(server.user.font_size) : localFontScale);
+  const freq = useAsync();
+  const changeFontScale = (v: FontScale) => {
+    if (!live) { setLocalFontScale(v); saveLocalFontScale(v); return; }
+    setPendingFontScale(v);
+    freq.run(() => sv.updateFontSize(v)).finally(() => setPendingFontScale(null));
+  };
   const req = useAsync();
   // 건강정보 동의 철회 (REQ-AUTH-005, SR-037): 사전 파기 안내 → 확인 → 건강정보·파생정보 파기, 계정은 유지. 재동의 시 새로 입력.
   const [consentStep, setConsentStep] = useState<"confirm-withdraw" | "withdrawn" | "reconsented" | null>(null);
@@ -268,8 +277,9 @@ export function Settings() {
       </div>
       <div className="card">
         <h2>글자 크기</h2>
-        <p className="sub" style={{ margin: "0 0 8px" }}>글자가 커져요. 이 기기에만 저장돼요.</p>
-        <Segmented options={[...FONT_SCALES]} value={fontScale} onChange={(v) => { setFontScale(v); saveFontScale(v); }} />
+        <p className="sub" style={{ margin: "0 0 8px" }}>{live ? "글자가 커져요. 내 계정에 저장돼서 다른 기기에서도 같아요." : "글자가 커져요. 이 기기에만 저장돼요."}</p>
+        <Segmented options={[...FONT_SCALES]} value={fontScale} onChange={changeFontScale} />
+        <ApiNotice error={freq.error} />
       </div>
       {live && !restricted && <NicknameSetting />}
       <div className="card">

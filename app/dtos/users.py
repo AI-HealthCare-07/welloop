@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.core.validators import optional_after_validator, validate_birth_date_correction
 from app.dtos.base import BaseSerializerModel
-from app.models.users import Role, Sex, UserStatus
+from app.models.users import FontSize, Role, Sex, UserStatus
 
 
 class UserUpdateRequest(BaseModel):
@@ -20,6 +20,10 @@ class UserUpdateRequest(BaseModel):
         Sex | None,
         Field(None, description="'MALE' or 'FEMALE'"),
     ]
+    font_size: Annotated[
+        FontSize | None,
+        Field(None, description="설정 > 글자 크기: 'NORMAL'(보통) · 'LARGE'(크게) · 'XLARGE'(아주 크게)"),
+    ]
 
 
 class UserInfoResponse(BaseSerializerModel):
@@ -29,6 +33,7 @@ class UserInfoResponse(BaseSerializerModel):
     sex: Sex
     role: Role
     status: UserStatus
+    font_size: FontSize
     created_at: datetime
 
 

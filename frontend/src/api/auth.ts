@@ -65,7 +65,7 @@ export function providerOfEmail(email: string): "EMAIL" | SocialProvider {
 }
 
 export const getMe = () => http.get<UserInfo>("/users/me");
-export const updateMe = (body: { birth_date?: string; sex?: Sex }) => http.patch<UserInfo>("/users/me", body);
+export const updateMe = (body: { birth_date?: string; sex?: Sex; font_size?: UserInfo["font_size"] }) => http.patch<UserInfo>("/users/me", body);
 
 /**
  * 회원 탈퇴 (API 7, DELETE /users/me, REQ-AUTH-005). 이메일 가입 계정은 비밀번호 확인이 필요하다(소셜 계정은 null).

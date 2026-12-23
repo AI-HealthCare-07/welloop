@@ -316,6 +316,12 @@
 // 2. 결과는 저장하지 않고 조회할 때 계산 — 위 #234 3번(TBD-036 ⑥) 그대로. meal_logs·meal_items 나머지 컬럼 변경 없음
 // 3. meal_items Note를 파일 기준으로 고침. 1인분 중량·자료 버전·못 찾은 음식 처리 규칙은 챌린지 설계서 v0.3 5.1과 API 53-3 참고
 //
+// ===== 글자 크기 계정 저장 (2026-12-23) =====
+// 1. users.font_size(Font_size, 기본 LARGE) 추가. 11/18 회의의 users.font_size(NORMAL/BIG)를 앱 3단계에 맞춰 NORMAL/LARGE/XLARGE로 구현
+//    (화면 배율 1 · 1.15 · 1.3). 예전에는 브라우저(localStorage)에만 저장돼 계정·기기마다 달랐음
+// 2. 기존 계정도 마이그레이션 기본값으로 LARGE(크게). 멘토 피드백으로 40~60대 기본을 '크게'로 (#307)
+// 3. API 5·6: GET /users/me 응답에 font_size, PATCH /users/me로 변경
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -331,6 +337,12 @@
 enum Role {
   USER [note: '일반 회원']
   ADMIN [note: '관리자']
+}
+
+enum Font_size {
+  NORMAL [note: '보통 (화면 배율 1)']
+  LARGE [note: '크게 (화면 배율 1.15, 기본값) — 40~60대 기준']
+  XLARGE [note: '아주 크게 (화면 배율 1.3)']
 }
 
 enum User_status {
@@ -638,6 +650,7 @@ Table users {
   nickname varchar(12) [unique, note: '커뮤니티 표시 이름 (REQ-COMM-001) — 2~12자 한글·영문·숫자·밑줄, 커뮤니티 글·댓글 작성 전에 설정. 다른 화면에는 쓰지 않음, 탈퇴 시 null']
   role Role [not null, default: 'USER', note: '역할 (REQ-ADMIN-001)']
   status User_status [not null, default: 'ACTIVE', note: '이용 상태']
+  font_size Font_size [not null, default: 'LARGE', note: '설정 > 글자 크기. 계정에 저장해 어느 기기에서 로그인해도 같음. 로그인 전 화면은 기본 크게 (2026-12-23)']
   failed_login_count integer [not null, default: 0, note: '로그인 연속 실패 횟수']
   locked_until timestamp [note: '잠금 해제 시각 (임시 기준: 5회 실패 시 10분)']
   last_login_at timestamp [note: '마지막 로그인 일시 — 로그인(API 2·54) 성공 시 갱신. 2년 미접속 계정 삭제 기산일(없으면 created_at, REQ-AUTH-005·TBD-030), 관리자 활성 사용자 집계(API 55)']
