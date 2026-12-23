@@ -161,7 +161,6 @@ export default function MyHealth() {
         ) : (
           <p className="sub" style={{ margin: 0 }}>이 기간에 남긴 체중 기록이 없어요.</p>
         )}
-        <p className="sub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)" }}>잰 날만 점으로 보여 줘요. 재지 않은 날은 비워 둬요.</p>
       </div>
 
       <button className="card list-row" style={{ width: "100%", textAlign: "left" }} onClick={() => nav("/report")}>
