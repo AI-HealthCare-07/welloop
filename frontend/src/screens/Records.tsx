@@ -450,7 +450,7 @@ function HomeBpCard() {
         )}
         <div className="grid2" style={{ marginTop: 12 }}>
           <button className="ghost" onClick={startNew}>새로 기록하기</button>
-          <button className="ghost" onClick={() => nav("/records")}>기록으로</button>
+          <button className="ghost" onClick={() => nav("/records")}>나가기</button>
         </div>
       </div>
     );
