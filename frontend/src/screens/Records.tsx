@@ -410,6 +410,7 @@ function HomeBpCard() {
       <div className="card">
         <p className="sub" style={{ margin: "0 0 2px" }}>{savedWhen}</p>
         <p style={{ margin: "0 0 4px", fontWeight: 700, fontSize: "var(--fs-lg)" }}>{s}/{d} mmHg</p>
+        <BpBand sbp={s} dbp={d} />
         {result && <BpResult r={result} onRemeasure={startRemeasure} />}
         {saved && <LiveBpResult r={saved} onEmergency={() => nav("/emergency")} />}
         {saved && isNow && saved.safety_alert?.alert_type === "REMEASURE" && (
@@ -493,7 +494,7 @@ function HomeBpCard() {
           </span>
         </div>
       )}
-      {bothNumbers && !swapped && <BpBand sbp={s} dbp={d} />}
+      {/* 구간 막대(BpBand)는 입력 중에 끼어들어 버튼을 밀어서 결과 화면에서만 보여 준다 */}
       {lowPulse && <div className="notice"><span>ⓘ</span><span>수축기압과 이완기압 차이가 10 미만이에요. 한 번 더 확인해 주세요. 맞으면 그대로 저장할 수 있어요.</span></div>}
       {mixedStill && !(askHigh || askLow) && (
         <div className="notice warn" style={{ marginTop: 10 }}>
