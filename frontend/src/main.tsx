@@ -5,9 +5,10 @@ import App from "./App";
 import { AppStateProvider } from "./state/AppState";
 import "./styles.css";
 import "./retro.css";
-import { applyFontScale, loadFontScale } from "./logic/fontScale";
+import { applyFontScale, initialFontScale } from "./logic/fontScale";
 
-applyFontScale(loadFontScale());
+// 서버 모드는 로그인 전이라 기본 '크게'. 로그인하면 hydrate가 계정 값(users.font_size)으로 바꾼다
+applyFontScale(initialFontScale());
 
 // 나중에 받는 화면(App.tsx lazy)은 배포마다 파일 이름이 바뀌고 옛 파일은 지워진다. 배포 전부터 열려 있던 탭에서
 // 그 화면에 들어가면 옛 파일을 못 받아 앱 전체가 빈 화면이 되므로, 새로고침해 새 파일을 받는다.

@@ -13,6 +13,7 @@ import type {
   NotificationSetting, Questionnaire, Recommendations, SleepLogRequest, TransitionList, UserInfo,
 } from "../api/types";
 import { addDays, ageOn, todayKey } from "../logic/dates";
+import { applyFontScale, codeFromScale, DEFAULT_FONT_SCALE, scaleFromCode, type FontScale } from "../logic/fontScale";
 import { clearPendingEmergency, getPendingEmergency, markPendingEmergency, type EmergencySource } from "../logic/pendingEmergency";
 import { createSessionGuard, decideConsent, decideHold, emergencyHoldFromRejection, keepPendingEmergency, newlyWithdrawn, type CheckStatus, type KnownConsent, type KnownHold } from "../logic/hydrateSafety";
 
@@ -106,6 +107,8 @@ export interface ServerActions {
   saveNotificationSettings: (s: NotificationSettings) => Promise<void>;
   /** PATCH /users/me. 초기 평가 다시 하기(성별·생년월일)와 계정 화면(생년월일)이 같이 쓴다 */
   updateProfile: (body: { birth_date?: string; sex?: Sex }) => Promise<void>;
+  /** 설정 > 글자 크기: 바로 적용하고 계정에 저장한다 (PATCH /users/me font_size). 실패하면 원래 크기로 되돌리고 오류를 던진다 */
+  updateFontSize: (v: FontScale) => Promise<void>;
   /** 회원 탈퇴 (DELETE /users/me). 성공하면 세션·화면 상태를 비운다 */
   withdrawAccount: (password: string | null) => Promise<void>;
   loadDashboard: () => Promise<void>;
@@ -246,6 +249,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     authApi.logout();
     setServer(emptyServer());
     setS(initial());
+    applyFontScale(DEFAULT_FONT_SCALE); // 글자 크기는 계정 값이라 로그아웃하면 로그인 전 기본 '크게'로
   }, []);
 
   // ── 서버에서 불러오기 (hydrate) ──
@@ -254,6 +258,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     let current = guard.beginLoad();
     const user = await authApi.getMe();
     if (!current()) return sRef.current;
+    applyFontScale(scaleFromCode(user.font_size)); // 계정에 저장된 글자 크기 (어느 기기에서 로그인해도 같게)
     // 다른 계정으로 바뀌었으면(로그아웃 없이 다시 로그인) 이전 계정의 조회·확인 상태·화면 값을 하나도 이어 쓰지 않는다
     const switched = serverRef.current.user != null && serverRef.current.user.id !== user.id;
     if (switched) {
@@ -666,6 +671,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       // RESTRICTED로 바뀌었으면 바로 제한 화면으로 (REQ-AUTH-004). 서버 안내 문구(restriction_notice)도 함께 보여 준다
       setServer((x) => ({ ...x, user: u, restrictedMsg: u.status === "RESTRICTED" ? (u.restriction_notice ?? x.restrictedMsg) : null }));
       await hydrate(); // 나이가 바뀌면 판정이 바뀔 수 있다
+    },
+    updateFontSize: async (v) => {
+      const alive = sameSession();
+      const prev = scaleFromCode(serverRef.current.user?.font_size);
+      applyFontScale(v);
+      try {
+        const u = await authApi.updateMe({ font_size: codeFromScale(v) });
+        if (alive()) setServer((x) => ({ ...x, user: u }));
+      } catch (e) {
+        if (alive()) applyFontScale(prev);
+        throw e;
+      }
     },
     withdrawAccount: async (password) => {
       const uid = serverRef.current.user?.id;

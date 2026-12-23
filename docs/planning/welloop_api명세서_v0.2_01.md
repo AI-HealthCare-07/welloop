@@ -61,8 +61,8 @@
 | 4 | `POST` | `/api/v1/auth/logout` | 로그아웃 (`httpOnly` `refresh_token` 쿠키 삭제) | P0 | REQ-AUTH-002 |
 | 4-3 | `POST` | `/api/v1/auth/oauth/{provider}` | 소셜 로그인 (카카오·네이버, 성인·성별 미확인 시 직접 입력) | P2 | REQ-AUTH-007, REQ-AUTH-001 |
 | 4-4 | `GET` | `/api/v1/auth/oauth/{provider}/start` | 소셜 로그인 시작 (로그인 주소·서명한 state 발급) | P2 | REQ-AUTH-007 |
-| 5 | `GET` | `/api/v1/users/me` | 내 회원정보 조회 (`user_id`, `sex`, `status`, `updated_at` 포함) | P0 | REQ-AUTH-004, SR-003 |
-| 6 | `PATCH` | `/api/v1/users/me` | 내 회원정보 수정 (이메일 수정 불가, 미성년 정정 시 `status = RESTRICTED` 전환) | P0 | REQ-AUTH-004, REQ-PRED-005, SR-037 |
+| 5 | `GET` | `/api/v1/users/me` | 내 회원정보 조회 (`user_id`, `sex`, `status`, `font_size`, `updated_at` 포함) | P0 | REQ-AUTH-004, SR-003 |
+| 6 | `PATCH` | `/api/v1/users/me` | 내 회원정보 수정 (이메일 수정 불가, 미성년 정정 시 `status = RESTRICTED` 전환, 글자 크기 `font_size`) | P0 | REQ-AUTH-004, REQ-PRED-005, SR-037 |
 | 7 | `DELETE` | `/api/v1/users/me` | 회원 탈퇴 및 건강·커뮤니티 데이터 파기 (`WITHDRAWN` 전환·이메일 비식별화·쿠키 삭제) | P0 | REQ-AUTH-005, REQ-COMM-005, SR-037, TBD-030 |
 | 8 | `POST` | `/api/v1/consents` | 일반·민감정보·이미지(PDF 포함)·Push·외부AI 동의/철회 이력 추가 저장 | P0 | REQ-AUTH-003, SR-001, SR-036, SR-039, SR-041 |
 | 9 | `GET` | `/api/v1/consents` | 내 동의 내역 종류별 최신 상태 조회 | P0 | REQ-AUTH-003, SR-001, SR-036 |
@@ -246,7 +246,7 @@
 
 ### 5. 내 회원정보 조회 · P0
 - **Method / Endpoint**: `GET /api/v1/users/me`
-- **Description**: 로그인한 사용자 본인의 기본 계정 정보(`users` 테이블 기준: `user_id`, `email`, `birth_date`, 가입 시 선택한 필수 성별 `sex`, `role`, `status`, `created_at`, `updated_at`)를 조회한다. 타인의 정보는 조회할 수 없으며(`SR-003`), `users.sex`는 초기 건강 평가(02 구역)에서 중복 수집하지 않고 그대로 재사용하며 모델 적용 조건 판정(03 구역)의 기준값으로 활용한다(`REQ-ASMT-001`). *(커뮤니티 표시용 `users.nickname`은 `07 구역` `GET /api/v1/community/me`에서 별도 조회한다.)*
+- **Description**: 로그인한 사용자 본인의 기본 계정 정보(`users` 테이블 기준: `user_id`, `email`, `birth_date`, 가입 시 선택한 필수 성별 `sex`, `role`, `status`, 글자 크기 `font_size`, `created_at`, `updated_at`)를 조회한다. `font_size`(`NORMAL`·`LARGE`·`XLARGE`, 기본 `LARGE`)는 프론트가 로그인할 때 화면 글자 배율(1·1.15·1.3)로 적용한다. 타인의 정보는 조회할 수 없으며(`SR-003`), `users.sex`는 초기 건강 평가(02 구역)에서 중복 수집하지 않고 그대로 재사용하며 모델 적용 조건 판정(03 구역)의 기준값으로 활용한다(`REQ-ASMT-001`). *(커뮤니티 표시용 `users.nickname`은 `07 구역` `GET /api/v1/community/me`에서 별도 조회한다.)*
 - **인증**: 필요 (`WITHDRAWN` 계정은 `401 ACCOUNT_NOT_FOUND` 차단)
 - **Request Header**: `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -260,6 +260,7 @@
     "sex": "FEMALE",
     "role": "USER",
     "status": "ACTIVE",
+    "font_size": "LARGE",
     "created_at": "2026-12-08T10:00:00+09:00",
     "updated_at": "2026-12-08T10:00:00+09:00"
   }
@@ -273,7 +274,7 @@
 
 ### 6. 내 회원정보 수정 · P0
 - **Method / Endpoint**: `PATCH /api/v1/users/me`
-- **Description**: 본인의 비밀번호 변경(`current_password` + `new_password`) 또는 오입력된 생년월일(`birth_date`)·성별(`sex`) 정정 등 허용된 계정 정보만 수정한다. **토큰 탈취 시 계정 탈취 경로를 차단하기 위해 이메일(`email`) 변경은 허용하지 않는다.** `birth_date` 또는 `sex` 변경 시 만 19세 이상 여부를 먼저 재검증하며, 성인인 경우에만 모델 적용 조건 재판정(`trigger_type = PROFILE_UPDATE`, `REQ-PRED-005`)을 수행한다(`REQ-AUTH-004`).
+- **Description**: 본인의 비밀번호 변경(`current_password` + `new_password`) 또는 오입력된 생년월일(`birth_date`)·성별(`sex`) 정정, 설정 > 글자 크기(`font_size`: `NORMAL`·`LARGE`·`XLARGE`) 등 허용된 계정 정보만 수정한다. `font_size`만 바꾸면 재판정하지 않는다. **토큰 탈취 시 계정 탈취 경로를 차단하기 위해 이메일(`email`) 변경은 허용하지 않는다.** `birth_date` 또는 `sex` 변경 시 만 19세 이상 여부를 먼저 재검증하며, 성인인 경우에만 모델 적용 조건 재판정(`trigger_type = PROFILE_UPDATE`, `REQ-PRED-005`)을 수행한다(`REQ-AUTH-004`).
 - **인증**: 필요 (`WITHDRAWN` 차단)
 - **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -282,6 +283,7 @@
   {
     "birth_date": "1976-05-14",
     "sex": "FEMALE",
+    "font_size": "LARGE",
     "current_password": "Welloop!2345",
     "new_password": "NewPassword!987"
   }
@@ -293,6 +295,7 @@
     "birth_date": "1976-05-14",
     "sex": "FEMALE",
     "status": "ACTIVE",
+    "font_size": "LARGE",
     "restriction_notice": null,
     "updated_at": "2026-12-08T11:20:00+09:00"
   }

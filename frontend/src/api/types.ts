@@ -6,6 +6,8 @@ export interface LoginResponse { access_token: string }
 export interface UserInfo {
   id: number; email: string; birth_date: string; sex: "FEMALE" | "MALE";
   role: string; status: "ACTIVE" | "RESTRICTED" | "WITHDRAWN" | string; created_at: string;
+  /** 설정 > 글자 크기 (계정에 저장, 기본 LARGE). logic/fontScale.ts가 화면 배율로 바꾼다 */
+  font_size: "NORMAL" | "LARGE" | "XLARGE";
   /** PATCH /users/me 응답에만: 미성년 정정으로 RESTRICTED가 되면 탈퇴 안내 문구 (API 6) */
   restriction_notice?: string | null;
 }
