@@ -68,7 +68,7 @@ _GUIDES: dict[tuple[AlertType, str | None], dict[str, Any]] = {
         "title": "지금 혈압을 한 번 더 재 주세요",
         "primary_action": None,
         "action_guides": [
-            "새로 잰 값을 '방금'으로 기록하면 다시 확인해요. 응급 의심 증상이 있으면 먼저 119에 연락하세요."
+            "새로 잰 값을 '지금 쟀어요'로 기록하면 다시 확인해요. 응급 의심 증상이 있으면 먼저 119에 연락하세요."
         ],
     },
     (AlertType.CONTACT_CLINICIAN, None): {

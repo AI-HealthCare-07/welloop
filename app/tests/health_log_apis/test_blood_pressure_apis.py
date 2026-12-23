@@ -111,7 +111,7 @@ class TestBloodPressureApis(TestCase):
             user = await User.get(email="bp_low@example.com")
             past = await client.post(URL, json=bp(85, 55, "ONE_TWO_DAYS_AGO"), headers=h)
             assert past.json()["safety_alert"] is None
-            assert "'방금'" in past.json()["notice"]
+            assert "'지금 쟀어요'" in past.json()["notice"]
             assert (await get_bp_hold(user.id))["held"] is False
 
             first = await client.post(URL, json=bp(85, 55), headers=h)

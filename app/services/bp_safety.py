@@ -260,7 +260,9 @@ def evaluate_bp_safety(
     if timing != BpMeasureTiming.JUST_NOW:
         if out_of_range:
             d.template_code = "MSG-083"
-            d.notice = "기록했어요. 기준 밖 수치예요. 지금 다시 재서 '방금'으로 넣어 주시면 그 값으로 안내해 드릴게요."
+            d.notice = (
+                "기록했어요. 기준 밖 수치예요. 지금 다시 재서 '지금 쟀어요'로 넣어 주시면 그 값으로 안내해 드릴게요."
+            )
         else:
             d.notice = "기록했어요."
         return d
