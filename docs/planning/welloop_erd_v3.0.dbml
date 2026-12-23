@@ -310,6 +310,12 @@
 //    - user_badges: 배지(REQ-GAME-003, P2). API 43 배지 지급 삭제(#295). weekly_summaries·user_streaks는 그대로
 //    관련 메모의 "배지" 문구(Challenge_end_reason.ADMIN_DEACTIVATED, Notification_type.ACHIEVEMENT, user_challenges.streak_confirmed_until)도 정리
 //
+// ===== 하루 영양소 합계(PR #300 머지) 정합 — foods 삭제 (2026-12-23) =====
+// 1. foods 테이블·meal_items.food_id·Ref 삭제(위 #234 제안 1·2번 철회). API 53-3은 영양성분 자료를 DB가 아니라 app/data/food_nutrients.json
+//    (식약처 음식·가공식품 표준데이터 가공, scripts/build_food_nutrients.py로 생성)에 두고, 음식명(meal_items.food_name)으로 찾아 1인분씩 더함
+// 2. 결과는 저장하지 않고 조회할 때 계산 — 위 #234 3번(TBD-036 ⑥) 그대로. meal_logs·meal_items 나머지 컬럼 변경 없음
+// 3. meal_items Note를 파일 기준으로 고침. 1인분 중량·자료 버전·못 찾은 음식 처리 규칙은 챌린지 설계서 v0.3 5.1과 API 53-3 참고
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -1136,36 +1142,14 @@ Table meal_items {
   id bigint [not null, note: 'meal_items TBL id']
   meal_log_id bigint [not null, note: '식단 기록 id']
   food_name varchar(100) [not null, note: '음식명 (IN-082) — 인식 결과도 사용자가 확인·수정한 값']
-  food_id bigint [note: '영양성분 자료 음식 id (foods, REQ-FOOD-004, #234 제안). 자료에서 찾지 못한 음식은 null — 영양소 합계에서 빼고 0으로 계산하지 않음 (TBD-036 ⑦)']
 
   indexes {
     (id) [pk]
     (meal_log_id)
   }
-  Note: '영양성분 값은 이 테이블에 두지 않고 food_id로 foods를 참조. 칼로리·식사 등급·중량 추정 컬럼 없음. 섭취량·단위는 IN-083 폐기로 삭제(#104) — 영양소는 1인(회) 분량을 먹었다고 보고 추정 (REQ-FOOD-002·004)'
+  Note: '영양성분 값은 이 테이블에 두지 않음 — 하루 합계는 API 53-3이 음식명(food_name)으로 영양성분 파일(app/data/food_nutrients.json)에서 찾아 조회할 때 계산 (#300). 칼로리·식사 등급·중량 추정 컬럼 없음. 섭취량·단위는 IN-083 폐기로 삭제(#104) — 영양소는 1인(회) 분량을 먹었다고 보고 추정 (REQ-FOOD-002·004)'
 }
 
-Table foods {
-  id bigint [not null, note: 'foods TBL id']
-  food_code varchar(30) [unique, not null, note: '자료의 음식 코드 (식약처 전국통합식품영양성분정보(음식) 표준데이터, 챌린지 설계서 v0.3 G20)']
-  name varchar(100) [not null, note: '음식명 — 사진 분류 결과·직접 입력과 맞출 때 사용']
-  nutrient_basis_g decimal(6,1) [not null, note: '영양성분함량 기준량(g, 예: 100) — 아래 영양소 값의 기준. 100g인지는 자료 파일로 확인 (TBD-036 ②·⑧)']
-  serving_size_g decimal(6,1) [note: '1인(회) 분량 중량(g) — 환산: 함량 × serving_size_g ÷ nutrient_basis_g. 1인(회)분량 참고량과 식품중량 중 무엇을 쓸지는 TBD-036 ⑧. null이면 분석에서 제외']
-  energy_kcal decimal(6,1) [note: '에너지 — 포화지방 비율(에너지의 7% 미만) 계산용, 화면에 보여주지 않음 (SR-018, TBD-036 ⑨)']
-  protein_g decimal(6,1) [note: '단백질 (부족 확인 안)']
-  dietary_fiber_g decimal(6,1) [note: '식이섬유 (부족 확인 안)']
-  calcium_mg decimal(7,1) [note: '칼슘 (부족·상한 확인 안)']
-  saturated_fat_g decimal(6,1) [note: '포화지방산 (과다 확인 안)']
-  sodium_mg decimal(7,1) [note: '나트륨 (과다 확인 안)']
-  cholesterol_mg decimal(6,1) [note: '콜레스테롤 (과다 확인 안)']
-  data_version varchar(20) [not null, note: '자료 수정일·버전 — 지금 값이 어느 자료인지 표시. 기록이 참조한 행은 지울 수 없어(restrict) 새 자료는 food_code 기준으로 값을 고쳐 넣고, 지난 기록이 예전 값으로 어떻게 계산됐는지는 남기지 않음(결과 미저장, TBD-036 ⑥). 자료에서 빠진 음식 처리는 구현 때 정함']
-
-  indexes {
-    (id) [pk]
-    (name)
-  }
-  Note: '식단 영양소 분석용 참조 자료 (REQ-FOOD-004, #234 제안, 팀 확정 전). 사용자 데이터 아님 — 공공 자료를 초기 데이터로 넣음. 영양소 컬럼은 TBD-036 ① 목록(안)에 맞춘 것으로 확정 시 바뀔 수 있음. 자료에 값이 없는 영양소는 null로 두고 0으로 바꾸지 않음. 성별·나이별 섭취기준 값과 평균필요량(단백질·칼슘)은 테이블 없이 코드 상수(챌린지 설계서 v0.3 5.1 표). 탄수화물·지방 비율은 보여주지 않아 컬럼을 두지 않음(REQ-FOOD-004, 2026-12-22). 서버 하루 영양 합계 API 전이라 아직 DB 모델에 없음. 분석 결과는 저장하지 않고 조회할 때 계산 (TBD-036 ⑥)'
-}
 
 // ===== AI 코치 =====
 
@@ -1355,7 +1339,6 @@ Ref: exercise_types.id < exercise_logs.exercise_type_id [delete: restrict]
 
 Ref: users.user_id < meal_logs.user_id [delete: cascade]
 Ref: meal_logs.id < meal_items.meal_log_id [delete: cascade]
-Ref: foods.id < meal_items.food_id [delete: restrict]
 
 Ref: users.user_id < health_reports.user_id [delete: cascade]
 Ref: users.user_id < safety_alerts.user_id [delete: cascade]
