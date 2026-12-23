@@ -336,7 +336,7 @@
 * **Method / Endpoint**: `POST /api/v1/blood-pressure-logs`
 * **Description**: ERD v3.0 `blood_pressure_logs`에 따라 가정혈압(`pressure_systolic`, `pressure_diastolic` 둘 다 필수), 측정 일시(`measured_at`), 측정 시점 분류(`measure_timing`), 재측정 여부(`is_remeasure`)를 기록하고 개정된 `SR-035` **7개 혈압 구간 안전 프로토콜(`#148`, `#149`, `#152`, `#158`)**을 입력 검증·저장 여부와 독립적으로 적용한다(`REQ-LOG-002`, `REQ-CHAL-002`, `NFR-103`). 증상 문진 응답 원문은 DB에 저장하지 않으며, **증상 응답 여부와 관계없이 혈압 기록은 저장하고** 안전 안내는 `safety_alert`(400 오류 본문 포함)로 즉시 반환한다.
   * **혈압 7개 구간별 안전 대응 및 신체활동 제한 (`SR-035`, `measure_timing == "JUST_NOW"` 기준)**:
-    1. **극심한 고혈압 (`SBP ≥ 220`, 동시 충족 미해당) / 극심한 저혈압 (`SBP < 80`)**: 증상 문진 없이 **최초 측정 즉시 `EMERGENCY_119`(오타 확인 `CONFIRM_REQUIRED`보다 우선)** 안내, 신체활동(`is_physical`) 챌린지 응급 제한(`restricts_challenge = true`) 및 모든 챌린지 독려 알림 중단.
+    1. **극심한 고혈압 (`SBP ≥ 220`, 동시 충족 미해당) / 극심한 저혈압 (`SBP < 80`)**: 증상 문진 없이 **최초 측정 즉시 `EMERGENCY_119`(`BP_EXTREME_HIGH_220` / `BP_EXTREME_LOW_80`, 오타 확인 `CONFIRM_REQUIRED`보다 우선)** 안내, 신체활동(`is_physical`) 챌린지 응급 제한(`restricts_challenge = true`) 및 모든 챌린지 독려 알림 중단.
     2. **매우 높은 혈압 (`SBP > 180` 또는 `DBP > 120`) / 저혈압 (`SBP < 90` 또는 `DBP < 60`)**: **최초 측정 즉시 신체활동 챌린지 일시 제한(`SAFETY_HOLD`, `restricts_challenge = true`)** + 1~2분 안정 후 재측정(`REMEASURE`) 안내. 재측정 후에도 해당 구간이 유지되면 증상 문진(고혈압 7항목 / 저혈압 8항목 — **저혈압 목록에서 '피로' 제외**)을 적용해 하나라도 양성이면 즉시 `EMERGENCY_119`(응급 제한 전환), 음성이면 당일 의료진 상담·진료 안내(`CONTACT_CLINICIAN` / `CLINIC_VISIT`) 및 일시 제한 유지(**미응답은 음성으로 간주하지 않으며**, 일시 제한을 유지하고 증상 발생 시 즉시 119 및 당일 상담·진료를 함께 안내 `#179`).
     3. **높은 혈압 (`SBP ≥ 160` 또는 `DBP ≥ 100`) / 일반 고혈압 (`SBP ≥ 135` 또는 `DBP ≥ 85`)**: **신체활동 챌린지 제한 미적용(`restricts_challenge = false`)**. 최초 측정 시 1~2분 후 재측정(`REMEASURE`) 안내, 재측정 후에도 지속 시 무리한 활동 자제 및 상담·진료(`CONSULT`) 안내.
     4. **일반 범위 (`SBP 90~134` 및 `DBP 60~84`)**: 별도 안전 경고 없음.
@@ -383,7 +383,7 @@
   "warnings": [],
   "safety_alert": {
     "alert_type": "REMEASURE",
-    "reason_code": "BP_VERY_HIGH",
+    "reason_code": "BP_HIGH_180_120",
     "restricts_challenge": true,
     "title": "혈압이 매우 높아요. 1~2분 쉬고 다시 재 보세요",
     "message": "수축기 180 mmHg 초과 또는 이완기 120 mmHg 초과가 확인되었습니다. 다시 잴 때까지 몸을 움직이는 챌린지는 쉬어요."
@@ -417,13 +417,16 @@
 ### 28-3. 가정혈압 기록 수정 · P0
 
 * **Method / Endpoint**: `PATCH /api/v1/blood-pressure-logs/{bp_log_id}`
-* **Description**: 본인의 가정혈압 기록을 정정하고 `record_change_logs`(30일 보관 후 파기)에 메타데이터를 남긴다(`REQ-LOG-005`, `SR-035`, `#179`). **기존 기록의 정정이나 오타 수정(`PATCH`) 자체는 재측정(`is_remeasure`)으로 간주하지 않으며, 실제 새로운 `"방금"` 재측정(`28-1번 POST`) 없이 기존 기록을 수정하는 것만으로는 이미 확인·적용된 안전 제한(`SAFETY_HOLD` 및 응급 제한)이 자동 해제되지 않는다**(단, 정정된 값이 `SBP ≤ DBP`이면 입력을 거부하고, 새로운 이상·응급 기준에 해당하면 필요한 안전 안내를 제공한다).
+* **Description**: 본인의 가정혈압 기록을 기간 제한 없이 정정하고 `record_change_logs`(30일 보관 후 파기)에 메타데이터를 남긴다(`REQ-LOG-005`, `SR-035`, `#179`, `#275`). **기존 기록의 정정이나 오타 수정(`PATCH`)은 새 측정·재측정이 아니므로, 수치 정정만으로는 안전 제한(`SAFETY_HOLD` 및 응급 제한)을 새로 걸거나 해제하지 않으며 정정 안내(`notice`)만 반환한다.**
+  * **`is_remeasure` 변경 불가**: 재측정 여부를 기존과 다른 값으로 바꾸려 하면 `400 VALIDATION_ERROR`로 거부한다.
+  * **`measure_timing` 서버 자동 결정**: `measured_at`을 수정하면 기록 생성일(`created_at`, KST) 기준으로 서버가 시점 분류를 다시 정한다(생성일 당일이면 기존 `JUST_NOW`·`TODAY` 유지, 다른 분류를 `JUST_NOW`로 변경 불가, 기록 생성일 이후 일시 수정 불가). 서버 산출값과 다른 `measure_timing`을 전달하면 `400 VALIDATION_ERROR`를 반환한다.
+  * **응급 증상 예외**: 현재 응급 의심 증상(`has_emergency_symptom: true` 또는 `*_acute: true`)이 포함되면 입력이 거부(`400`)되는 경우를 포함해 `EMERGENCY_119` `safety_alert` 반환 및 응급 제한을 적용한다.
 * **인증**: 필요
 * **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 * **Request Parameter (Path)**: `bp_log_id` (bigint)
-* **Request Body**: `{ "pressure_systolic": 126, "pressure_diastolic": 82, "measure_timing": "JUST_NOW", "confirm_extreme_value": false }`
+* **Request Body**: `{ "measured_at": "2026-12-10T07:30:00+09:00", "pressure_systolic": 126, "pressure_diastolic": 82, "confirm_extreme_value": false }`
 * **Response Body (`200 OK`)**: 수정된 가정혈압 기록 객체 및 `safety_alert` 반환
-* **Status Code**: `200 OK` / `400 Bad Request` (`VALIDATION_ERROR` | `CONFIRM_REQUIRED`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found` (`SR-003`)
+* **Status Code**: `200 OK` / `400 Bad Request` (`SBP ≤ DBP`, `is_remeasure` 변경 시도, 생성일 이후 `measured_at`, 서버 산출값과 다른 `measure_timing` 등 `VALIDATION_ERROR` | `CONFIRM_REQUIRED` — 현재 응급 의심 증상 동반 시 400 본문에 `safety_alert` 포함) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `404 Not Found` (`SR-003`)
 * **관련 테이블 · 요구사항**: `blood_pressure_logs`, `record_change_logs`, `safety_alerts` · `REQ-LOG-002`, `REQ-LOG-005`, `SR-003`, `SR-035`, `SR-037`
 
 ---
@@ -444,19 +447,17 @@
 ### 28-4-1. 현재 혈압·응급 안전 제한 상태 조회 · P0
 
 * **Method / Endpoint**: `GET /api/v1/safety/hold`
-* **Description**: 미해제된 `safety_alerts`(`restricts_challenge = true`, `cleared_at IS NULL`)를 기준으로 현재 신체활동(`is_physical`) 챌린지 안전 제한 상태와 제한 사유(`HIGH` | `LOW` | `EMERGENCY`), 제한 시작 시각을 조회한다(`SR-035`, `REQ-CHAL-002`, `#137`, `#138`). 안전 제한은 다음 날이 되어도 자동으로 풀리지 않는다.
+* **Description**: 미해제된 `safety_alerts`(`restricts_challenge = true`, `cleared_at IS NULL`)를 기준으로 현재 안전 제한 여부(`held`), 제한 사유(`reason`: `HIGH` | `LOW` | `EMERGENCY`), 제한 시작 시각(`since`), 제한 범위(`hold_physical_challenges`, 응급 제한 시 `hold_all_challenges = true`)를 조회한다(`SR-035`, `REQ-CHAL-002`, `#137`, `#138`). 안전 제한은 다음 날이 되어도 자동으로 풀리지 않는다.
 * **인증**: 필요
 * **Request Header**: `Authorization: Bearer {access_token}`
 * **Response Body (`200 OK`)**:
 ```json
 {
-  "is_held": true,
-  "hold_reason": "HIGH",
-  "is_emergency": false,
-  "alert_type": "REMEASURE",
-  "reason_code": "BP_VERY_HIGH",
+  "held": true,
+  "reason": "HIGH",
   "since": "2026-12-10T07:30:05+09:00",
-  "requires_clinician_confirmation": false
+  "hold_physical_challenges": true,
+  "hold_all_challenges": false
 }
 ```
 * **Status Code**: `200 OK` / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`)
@@ -480,13 +481,11 @@
 ```json
 {
   "cleared_count": 1,
-  "is_held": false,
-  "hold_reason": null,
-  "is_emergency": false,
-  "alert_type": null,
-  "reason_code": null,
+  "held": false,
+  "reason": null,
   "since": null,
-  "requires_clinician_confirmation": false
+  "hold_physical_challenges": false,
+  "hold_all_challenges": false
 }
 ```
 * **Status Code**: `200 OK` / `400 Bad Request` (`confirmed != true` 시 `VALIDATION_ERROR`) / `401 Unauthorized` (`UNAUTHORIZED` | `ACCOUNT_NOT_FOUND`) / `403 Forbidden` (`CONSENT_REQUIRED` | `USER_RESTRICTED`)

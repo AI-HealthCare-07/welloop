@@ -42,7 +42,7 @@
 <!-- 01 START · 인증·회원·동의·알림 · 담당: 엄태은 -->
 ## 01. 인증 · 회원 · 동의 · 알림 설정
 
-- **관련 테이블**: `users`(`sex`, `nickname`, `last_login_at` 포함), `password_reset_tokens`, `consents`, `notification_settings`, `push_subscriptions`, `notifications`, `message_templates` *(로그인 요청 제한 및 리프레시 토큰 블랙리스트 확장 시 Redis 사용)*
+- **관련 테이블**: `users`(`sex`, `nickname`, `last_login_at` 포함), `consents`, `notification_settings`, `notifications`, `message_templates`(후속 · 현재 코드 상수) *(로그인 요청 제한 및 리프레시 토큰 블랙리스트 확장 시 Redis 사용)*
 - **관련 요구사항**: `REQ-AUTH-001~007`, `REQ-ASMT-001`, `REQ-NOTI-001~007`, `REQ-COMM-001`, `REQ-COMM-005`, `SR-001~004`, `SR-008`, `SR-034`, `SR-036~039`, `SR-041`
 - **공통 Enum 정의**:
   - `Sex` *(ERD v3.0 `users.sex` · 12/2 가입 필수 결정 반영)*: `FEMALE` (여성) / `MALE` (남성 — 모델 적용 제외 `MALE` 사유 코드로 C 분기 안내 `REQ-PRED-001`)
@@ -59,8 +59,6 @@
 | 2 | `POST` | `/api/v1/auth/login` | 로그인 (`access_token` + `httpOnly` `refresh_token` 쿠키 발급 · 5회 실패 잠금 · `last_login_at` 갱신) | P0 | REQ-AUTH-002, REQ-AUTH-005, SR-008 |
 | 3 | `GET` | `/api/v1/auth/token/refresh` | 액세스 토큰 재발급 (`httpOnly` `refresh_token` 쿠키 검증) | P0 | REQ-AUTH-002, REQ-AUTH-005, SR-008 |
 | 4 | `POST` | `/api/v1/auth/logout` | 로그아웃 (`httpOnly` `refresh_token` 쿠키 삭제) | P0 | REQ-AUTH-002 |
-| 4-1 | `POST` | `/api/v1/auth/password-reset/request` | 비밀번호 재설정 요청 (계정 존재 여부 미노출) | P1 | REQ-AUTH-006, SR-008 |
-| 4-2 | `POST` | `/api/v1/auth/password-reset/confirm` | 비밀번호 재설정 확인 (1회용·만료 토큰 해시 검증) | P1 | REQ-AUTH-006, SR-008 |
 | 4-3 | `POST` | `/api/v1/auth/oauth/{provider}` | 소셜 로그인 (카카오·네이버, 성인·성별 미확인 시 직접 입력) | P2 | REQ-AUTH-007, REQ-AUTH-001 |
 | 4-4 | `GET` | `/api/v1/auth/oauth/{provider}/start` | 소셜 로그인 시작 (로그인 주소·서명한 state 발급) | P2 | REQ-AUTH-007 |
 | 5 | `GET` | `/api/v1/users/me` | 내 회원정보 조회 (`user_id`, `sex`, `status`, `updated_at` 포함) | P0 | REQ-AUTH-004, SR-003 |
@@ -196,59 +194,6 @@
 
 ---
 
-### 4-1. 비밀번호 재설정 요청 · P1
-- **Method / Endpoint**: `POST /api/v1/auth/password-reset/request`
-- **Description**: 가입된 이메일로 만료 시간이 설정된 1회용 비밀번호 재설정 링크(토큰)를 발송하고 `password_reset_tokens`에는 토큰 원문 대신 해시(`token_hash`)만 저장한다. **계정 존재 여부가 외부에 노출되지 않도록 미가입 이메일을 입력하더라도 동일한 `200 OK` 응답과 안내 문구를 반환**한다(`REQ-AUTH-006`, `SR-008`).
-- **인증**: 불필요
-- **Request Header**: `Content-Type: application/json`
-- **Request Parameter**: -
-- **Request Body**:
-  ```json
-  {
-    "email": "user@example.com"
-  }
-  ```
-- **Response Body (`200 OK`)**:
-  ```json
-  {
-    "message": "입력하신 이메일로 가입된 계정이 있는 경우 비밀번호 재설정 안내 메일이 발송되었습니다."
-  }
-  ```
-- **Status Code**:
-  - `200 OK`: 요청 접수 완료 (가입 여부와 무관하게 동일 응답)
-  - `400 Bad Request`: 이메일 형식 오류 (`VALIDATION_ERROR`)
-  - `429 Too Many Requests`: 단시간 반복 재설정 요청 제한 (`RATE_LIMIT_EXCEEDED`)
-- **관련 테이블 · 요구사항**: `users`, `password_reset_tokens` · `REQ-AUTH-006`, `SR-008`
-
----
-
-### 4-2. 비밀번호 재설정 확인 · P1
-- **Method / Endpoint**: `POST /api/v1/auth/password-reset/confirm`
-- **Description**: 이메일로 발급된 1회용·만료 제한 재설정 토큰의 해시(`token_hash`, `expires_at`, `used_at == null`)를 검증하고 새 비밀번호로 변경한 뒤 `used_at`을 기록하고 기존 활성 리프레시 세션을 즉시 폐기한다(`REQ-AUTH-006`, `SR-008`).
-- **인증**: 불필요 (재설정 토큰 검증)
-- **Request Header**: `Content-Type: application/json`
-- **Request Parameter**: -
-- **Request Body**:
-  ```json
-  {
-    "reset_token": "rst_8f3d9a1c...",
-    "new_password": "NewPassword!987"
-  }
-  ```
-- **Response Body (`200 OK`)**:
-  ```json
-  {
-    "message": "비밀번호가 재설정되었습니다. 새 비밀번호로 다시 로그인해 주세요."
-  }
-  ```
-- **Status Code**:
-  - `200 OK`: 비밀번호 재설정 완료 및 토큰 즉시 사용 완료(`used_at` 기록) 처리
-  - `400 Bad Request`: 새 비밀번호 규칙 미충족, 만료되었거나 이미 사용된 `reset_token` (`INVALID_OR_EXPIRED_TOKEN`)
-  - `429 Too Many Requests`: 반복 토큰 대입 시도 차단 (`RATE_LIMIT_EXCEEDED`)
-- **관련 테이블 · 요구사항**: `users`, `password_reset_tokens` · `REQ-AUTH-006`, `SR-008`
-
----
-
 ### 4-3. 소셜 로그인 (카카오·네이버) · P2
 - **Method / Endpoint**: `POST /api/v1/auth/oauth/{provider}`
 - **Description**: 카카오(`kakao`) 또는 네이버(`naver`) 인가 코드로 로그인한다. 서버는 인가 코드를 토큰으로 바꿔 **회원번호만** 받고, 이름·이메일·전화번호·생년월일은 받지 않는다(최소 수집). 처음 오는 사람이면 `202`와 가입 토큰을 주고, 화면이 성별(`sex`: `FEMALE` | `MALE`)과 생년월일을 받아 같은 주소로 다시 보내면 계정을 만든다. 만 19세 미만이면 가입을 막는다(`REQ-AUTH-007`, `REQ-AUTH-001`). 동의(`IN-003`·`IN-004`)는 이메일 가입과 같이 다음 화면에서 8번 API로 받는다.
@@ -353,10 +298,10 @@
   }
   ```
 - **Status Code**:
-  - `200 OK`: 수정 성공 (**가입용 연령 검증기로 거절하지 않고**, `birth_date` 정정 결과 만 19세 미만으로 확인된 경우 `users.status = "RESTRICTED"`로 전환, `push_subscriptions` 즉시 삭제 및 탈퇴 안내 문구를 `restriction_notice`로 함께 반환; 다시 성인 생년월일로 정정 시 `ACTIVE` 복구 — 확인 절차 `TBD-027`)
+  - `200 OK`: 수정 성공 (**가입용 연령 검증기로 거절하지 않고**, `birth_date` 정정 결과 만 19세 미만으로 확인된 경우 `users.status = "RESTRICTED"`로 전환 및 탈퇴 안내 문구를 `restriction_notice`로 함께 반환; 다시 성인 생년월일로 정정 시 `ACTIVE` 복구 — 확인 절차 `TBD-027`)
   - `400 Bad Request`: 수정할 값 없음, 미래 날짜 등 유효하지 않은 날짜 형식, 허용되지 않은 `sex` 값, 새 비밀번호 형식 오류 또는 `new_password` 요청 시 `current_password` 누락 (`VALIDATION_ERROR`)
   - `401 Unauthorized`: 토큰 만료·비밀번호 변경 시 `current_password` 불일치 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
-- **관련 테이블 · 요구사항**: `users`, `push_subscriptions`, `model_determinations` · `REQ-AUTH-004`, `REQ-PRED-005`, `SR-037`, `TBD-027~028`
+- **관련 테이블 · 요구사항**: `users`, `model_determinations` · `REQ-AUTH-004`, `REQ-PRED-005`, `SR-037`, `TBD-027~028`
 - **비고**:
   - **생년월일 정정으로 미성년 확인 시 처리 규칙 (`REQ-AUTH-004`, ERD `User_status.RESTRICTED`)**: `birth_date` 수정으로 만 19세 미만임이 확인되면 `users.status = 'RESTRICTED'`로 전환하여 건강정보 추가 수집·이용, 개인 기능(대시보드 등) 및 커뮤니티(읽기·쓰기 전체) 이용을 즉시 중지(`403 USER_RESTRICTED`)하고 **AI 재판정 및 예측을 수행하지 않으며** 탈퇴를 안내한다. **단, 정보주체 권리 보장을 위해 본인 정보·기록 열람(`GET`), 정정(`PATCH`), 삭제(`DELETE`), 동의 철회(`POST /api/v1/consents`), 회원 탈퇴(`DELETE /api/v1/users/me`) API 호출은 차단하지 않고 계속 허용한다(`SR-037`).**
 
@@ -366,7 +311,7 @@
 - **Method / Endpoint**: `DELETE /api/v1/users/me`
 - **Description**: 비밀번호를 재확인한 뒤 서비스에서 탈퇴하고 관련 법령 및 확정된 개인정보 처리 방침(`TBD-030`)에 따라 민감 건강정보·파생정보·동의 이력·알림 설정 및 커뮤니티 데이터를 즉시 파기하며, 계정 상태를 `status = 'WITHDRAWN'`(`withdrawn_at` 기록)으로 전환하고 `httpOnly` `refresh_token` 쿠키를 삭제하여 세션을 종료한다(`REQ-AUTH-005`, `REQ-COMM-005`, `#137`, `#146`).
   - **즉시 파기 및 비식별화 처리 항목 (`#137`, `#144`, `#146`)**:
-    1. **건강정보·파생정보·설정 전면 삭제**: `questionnaires`, `checkup_records`, `model_determinations`, `determination_reasons`, `risk_predictions`, `health_logs`, `blood_pressure_logs`, `safety_alerts`, `sleep_logs`, `mrs_logs`, `user_categories`, `user_challenges`, `challenge_logs`, `challenge_log_items`, `exercise_logs`, `meal_logs`, `meal_items`, `weekly_challenge_results`, `weekly_summaries`, `user_streaks`, `health_reports`, `notifications`, `notification_settings`, `consents`, `record_change_logs`, `push_subscriptions` 삭제
+    1. **건강정보·파생정보·설정 전면 삭제**: `questionnaires`, `checkup_records`, `model_determinations`, `determination_reasons`, `risk_predictions`, `health_logs`, `blood_pressure_logs`, `safety_alerts`, `sleep_logs`, `mrs_logs`, `user_categories`, `user_challenges`, `challenge_logs`, `challenge_log_items`, `exercise_logs`, `meal_logs`, `meal_items`, `weekly_challenge_results`, `weekly_summaries`, `user_streaks`, `health_reports`, `notifications`, `notification_settings`, `consents`, `record_change_logs` 삭제
     2. **커뮤니티 정리 (`REQ-COMM-005`)**: 본인의 댓글(`community_comments`), 공감(`community_likes`), 신고(`community_reports`), 양방향 차단(`user_blocks`)을 삭제한다. 게시글(`community_posts`) 중 **다른 사용자의 댓글이 남아 있는 글은 `is_deleted = true`, `content = ""`("삭제된 글")로 전환**하고, 단독 글은 물리 삭제한다. `users.nickname`은 `null`로 비워 다른 사용자가 재사용할 수 있게 한다.
     3. **계정 비식별화**: `users.email`을 비식별 도메인(`user_{id}@withdrawn.invalid` 등)으로 치환하고 비밀번호 해시를 무작위 값으로 덮어써 동일 이메일 재가입을 허용한다(물리 행 완전 삭제 시점은 `TBD-030` 기준 적용).
 - **인증**: 필요 (`ACTIVE` 및 `RESTRICTED` 허용)
@@ -470,11 +415,11 @@
   }
   ```
 - **Status Code**:
-  - `201 Created`: 동의·철회 이력 저장 성공 (`HEALTH_DATA` 철회 시 문진·검진·판정/예측·신체계측·혈압·수면·MRS·카테고리·챌린지·식단·리포트·알림 기록·`record_change_logs` 등 건강정보 및 파생정보를 지체 없이 파기하고 건강 기능과 건강정보 기반 알림을 즉시 중단하되 **계정·동의/철회 이력(`consents`)·알림 설정(`notification_settings`)은 유지**하며, 재동의 시 신규 입력으로 처리 `REQ-AUTH-005`, `#151`; `PUSH_NOTIFICATION` 철회 시 `push_subscriptions` 즉시 삭제)
+  - `201 Created`: 동의·철회 이력 저장 성공 (`HEALTH_DATA` 철회 시 문진·검진·판정/예측·신체계측·혈압·수면·MRS·카테고리·챌린지·식단·리포트·알림 기록·`record_change_logs` 등 건강정보 및 파생정보를 지체 없이 파기하고 건강 기능과 건강정보 기반 알림을 즉시 중단하되 **계정·동의/철회 이력(`consents`)·알림 설정(`notification_settings`)은 유지**하며, 재동의 시 신규 입력으로 처리 `REQ-AUTH-005`, `#151`)
   - `400 Bad Request`: 빈 배열, 허용되지 않은 `consent_type`, `document_version` 누락, 또는 회원 탈퇴 없이 필수 `PRIVACY_GENERAL` 단독 철회 시도 (`VALIDATION_ERROR`)
   - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
   - `403 Forbidden`: `RESTRICTED` 계정의 신규 동의(`agreed: true`) 시도 (`USER_RESTRICTED`)
-- **관련 테이블 · 요구사항**: `consents`, `push_subscriptions`, `record_change_logs` 및 건강정보 테이블 · `REQ-AUTH-003`, `REQ-AUTH-005`, `IN-003~006`, `SR-001`, `SR-036~037`, `SR-039`, `SR-041`, `TBD-030`
+- **관련 테이블 · 요구사항**: `consents`, `record_change_logs` 및 건강정보 테이블 · `REQ-AUTH-003`, `REQ-AUTH-005`, `IN-003~006`, `SR-001`, `SR-036~037`, `SR-039`, `SR-041`, `TBD-030`
 - **비고**:
   - 같은 문서 버전에 대해서도 `동의 → 철회 → 재동의`가 발생할 수 있으므로 `consents`는 PK `id` 기반 이력으로 쌓고 `(user_id, consent_type, agreed_at)` 인덱스를 이용해 종류별 최신 행을 현재 상태로 판정한다.
   - **동의와 알림 설정의 분리 (`#62`)**: `consents`에서는 외부 Push 발송 선택 동의(`PUSH_NOTIFICATION`)만 관리하며, 웹 내부 알림 켜기·끄기는 10~11번 서비스 설정 API(`notification_settings`)에서 관리한다.
@@ -726,7 +671,7 @@
 - **Status Code**:
   - `200 OK`: 조회 성공
   - `401 Unauthorized`: 토큰 없음·만료 (`UNAUTHORIZED`) 또는 탈퇴 계정 (`ACCOUNT_NOT_FOUND`)
-- **관련 테이블 · 요구사항**: `notifications`, `message_templates` · `REQ-NOTI-001`, `REQ-NOTI-003~004`, `REQ-NOTI-006~007`, `SR-025`, `SR-034`, `SR-035`
+- **관련 테이블 · 요구사항**: `notifications`, `message_templates`(후속 · 현재 코드 상수) · `REQ-NOTI-001`, `REQ-NOTI-003~004`, `REQ-NOTI-006~007`, `SR-025`, `SR-034`, `SR-035`
 - **비고**:
   - 건강정보 미동의(`HEALTH_DATA: false`) 사용자에게는 건강정보 기반 알림을 생성하지 않는다(`REQ-AUTH-003`).
   - 당일 기록을 이미 마쳤으면 실천 독려를 보내지 않으며, 미기록 7일 이상 시 주 1회, 28일 이상 시 발송을 중지한다(`REQ-NOTI-006`).
@@ -761,9 +706,73 @@
 | # | 항목 | 관련 TBD / REQ | 확인 대상 및 내용 |
 |---|---|---|---|
 | 1 | 리프레시 토큰 전달 방식 및 2년 미접속 파기 기산일 | `REQ-AUTH-002`, `REQ-AUTH-005` | `users.last_login_at`(2년 미접속 파기 기산일) 및 `#137` 기준 `httpOnly` 쿠키(`GET /auth/token/refresh`, `POST /auth/logout` 쿠키 삭제) 구현 반영 완료. 운영 시 Redis 블랙리스트 추가 연동 여부 확인 |
-| 2 | 이메일 인증·비밀번호 재설정 만료 및 소셜 로그인 도입 | `TBD-027`, `REQ-AUTH-006~007` | 12/2 결정 및 ERD `users.sex`(`not null`, `FEMALE \| MALE`) 일치 반영 완료. 이메일 인증·성인 재확인 절차(`TBD-027`), 1회용 비밀번호 재설정 토큰 만료 시간 및 P2 소셜 로그인(`4-3번`) 도입 시점 확인 필요 |
+| 2 | 이메일 인증 및 소셜 로그인 도입 | `TBD-027`, `REQ-AUTH-007` | 12/2 결정 및 ERD `users.sex`(`not null`, `FEMALE \| MALE`) 일치 반영 완료. 이메일 인증·성인 재확인 절차(`TBD-027`) 및 P2 소셜 로그인(`4-3번`) 도입 시점 확인 필요 *(비밀번호 재설정 `4-1`·`4-2번`은 후속 이동)* |
 | 3 | 동의 문서 분리 여부 및 외부 AI 고지 | `TBD-030`, `TBD-035`, `REQ-AUTH-003`, `IN-005`, `SR-036`, `SR-041` | ERD v3.0 5종(`PRIVACY_GENERAL`, `HEALTH_DATA`, `IMAGE_PROCESSING`[검진 PDF 포함], `PUSH_NOTIFICATION`, `EXTERNAL_AI`) 및 편의용 전체 동의 허용 조건(`#147`, `#153`) 반영 완료 |
 | 4 | 탈퇴 시 데이터 파기 및 알림 보관 만료 기간 | `TBD-030`, `REQ-AUTH-005`, `REQ-COMM-005`, `REQ-NOTI-001` | `#137`·`#146` 기준 건강정보·커뮤니티 즉시 파기 및 이메일 비식별화 반영 완료. `users` 행 물리 삭제 시점(`TBD-030`) 및 `notifications.expires_at`(기준안 30일) 최종 확정 필요 |
-| 5 | 외부 브라우저 Push 구독 API (P2) | `REQ-NOTI-005`, `push_subscriptions` | P2 외부 Push 도입 확정 시 `POST/DELETE /api/v1/users/me/push-subscriptions` 엔드포인트 추가(`PUSH_NOTIFICATION` 동의 필수) |
+
+## 부록. 후속(미구현) API — 영역 01
+
+> **안내 (`2026-12-22` dev 기준)**: 아래 항목은 현재 백엔드에 경로가 구현되어 있지 않아, 명세서와 실제 서비스가 어긋나지 않도록 본문에서 분리해 후속(미구현) 부록으로 이동했습니다. 관련 테이블은 ERD의 "후속" 구역(또는 별도 관리) 기준으로 맞춥니다.
+
+- **관련 테이블**: `password_reset_tokens`
+- **관련 요구사항**: `REQ-AUTH-006`, `SR-008`
+
+### 부록 API 목록 요약
+
+| No | Method | Endpoint | 설명 | 기존 우선순위 | 상태 | 비고 |
+|---|---|---|---|---|---|---|
+| 4-1 | `POST` | `/api/v1/auth/password-reset/request` | 비밀번호 재설정 요청 (계정 존재 여부 미노출) | P1 | 후속(미구현) | 로그인 화면 `"준비 중이에요"` 안내만 존재 |
+| 4-2 | `POST` | `/api/v1/auth/password-reset/confirm` | 비밀번호 재설정 확인 (1회용·만료 토큰 해시 검증) | P1 | 후속(미구현) | `4-1`과 동일 테이블(`password_reset_tokens`) 사용 — 동반 이동 시 유지 |
+
+### 4-1. 비밀번호 재설정 요청 · P1
+- **Method / Endpoint**: `POST /api/v1/auth/password-reset/request`
+- **Description**: 가입된 이메일로 만료 시간이 설정된 1회용 비밀번호 재설정 링크(토큰)를 발송하고 `password_reset_tokens`에는 토큰 원문 대신 해시(`token_hash`)만 저장한다. **계정 존재 여부가 외부에 노출되지 않도록 미가입 이메일을 입력하더라도 동일한 `200 OK` 응답과 안내 문구를 반환**한다(`REQ-AUTH-006`, `SR-008`).
+- **인증**: 불필요
+- **Request Header**: `Content-Type: application/json`
+- **Request Parameter**: -
+- **Request Body**:
+  ```json
+  {
+    "email": "user@example.com"
+  }
+  ```
+- **Response Body (`200 OK`)**:
+  ```json
+  {
+    "message": "입력하신 이메일로 가입된 계정이 있는 경우 비밀번호 재설정 안내 메일이 발송되었습니다."
+  }
+  ```
+- **Status Code**:
+  - `200 OK`: 요청 접수 완료 (가입 여부와 무관하게 동일 응답)
+  - `400 Bad Request`: 이메일 형식 오류 (`VALIDATION_ERROR`)
+  - `429 Too Many Requests`: 단시간 반복 재설정 요청 제한 (`RATE_LIMIT_EXCEEDED`)
+- **관련 테이블 · 요구사항**: `users`, `password_reset_tokens` · `REQ-AUTH-006`, `SR-008`
+
+---
+
+### 4-2. 비밀번호 재설정 확인 · P1
+- **Method / Endpoint**: `POST /api/v1/auth/password-reset/confirm`
+- **Description**: 이메일로 발급된 1회용·만료 제한 재설정 토큰의 해시(`token_hash`, `expires_at`, `used_at == null`)를 검증하고 새 비밀번호로 변경한 뒤 `used_at`을 기록하고 기존 활성 리프레시 세션을 즉시 폐기한다(`REQ-AUTH-006`, `SR-008`).
+- **인증**: 불필요 (재설정 토큰 검증)
+- **Request Header**: `Content-Type: application/json`
+- **Request Parameter**: -
+- **Request Body**:
+  ```json
+  {
+    "reset_token": "rst_8f3d9a1c...",
+    "new_password": "NewPassword!987"
+  }
+  ```
+- **Response Body (`200 OK`)**:
+  ```json
+  {
+    "message": "비밀번호가 재설정되었습니다. 새 비밀번호로 다시 로그인해 주세요."
+  }
+  ```
+- **Status Code**:
+  - `200 OK`: 비밀번호 재설정 완료 및 토큰 즉시 사용 완료(`used_at` 기록) 처리
+  - `400 Bad Request`: 새 비밀번호 규칙 미충족, 만료되었거나 이미 사용된 `reset_token` (`INVALID_OR_EXPIRED_TOKEN`)
+  - `429 Too Many Requests`: 반복 토큰 대입 시도 차단 (`RATE_LIMIT_EXCEEDED`)
+- **관련 테이블 · 요구사항**: `users`, `password_reset_tokens` · `REQ-AUTH-006`, `SR-008`
 
 <!-- 01 END -->
