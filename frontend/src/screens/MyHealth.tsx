@@ -54,7 +54,6 @@ export default function MyHealth() {
   // 이번 주 평균: 잰 날 5일 이상, 그 주 첫 측정일은 빼고 같은 날 여러 번 잰 값도 모두 (설계서 8장 G9, logic/bpStats.ts)
   const wk = weeklyHomeBp(logs, weekKeys());
   const ck = assessment.checkup;
-  const lastCkBp = [...checkups].reverse().find((c) => c.sbp != null) ?? (ck?.sbp != null ? ck : null);
 
   const ldl = checkups.filter((c) => c.ldl != null).map((c) => ({ date: c.exam_date, v: c.ldl! }));
   const undatedLdl = ldl.length === 0 && ck?.ldl != null ? ck.ldl : null;
@@ -134,12 +133,6 @@ export default function MyHealth() {
             ? <b>{wk.avg.sbp}/{wk.avg.dbp} mmHg</b>
             : `${BP_WEEK_MIN_DAYS}일 재면 보여 줘요 · 지금 ${wk.measuredDays}일`}
         </p>
-        {/* 검진 혈압은 출처를 나눠 보여 주고 가정혈압 평균에는 넣지 않는다 (IN-064, REQ-LOG-002) */}
-        {lastCkBp && (
-          <p className="sub" style={{ margin: "4px 0 0" }}>
-            최근 검진: {bpText(lastCkBp.sbp!, lastCkBp.dbp)}{lastCkBp.exam_date ? ` · ${dotDate(lastCkBp.exam_date)}` : ""}
-          </p>
-        )}
       </div>
 
       <div className="card">
