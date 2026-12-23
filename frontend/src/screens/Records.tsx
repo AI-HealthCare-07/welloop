@@ -449,7 +449,8 @@ function HomeBpCard() {
           <input type="date" value={oldDate} min={addDays(t, -365)} max={addDays(t, -3)} onChange={(e) => setOldDate(e.target.value)} />
         </label>
       )}
-      {(timing === "TODAY" || timing === "DAYS_1_2") && <p className="sub" style={{ margin: "6px 0 0" }}>기록은 남기고, 지금 상태는 다시 재서 '방금'으로 넣어 주세요.</p>}
+      {/* 정상 값이면 다시 재라고 하지 않는다 (기준 밖일 때만) */}
+      {(timing === "TODAY" || timing === "DAYS_1_2") && band != null && band !== "NORMAL" && <p className="sub" style={{ margin: "6px 0 0" }}>기록은 남기고, 지금 상태는 다시 재서 '방금'으로 넣어 주세요.</p>}
       {timing === "DAYS_3_PLUS" && <p className="sub" style={{ margin: "6px 0 0" }}>지난 수치로는 지금 상태를 판단하지 않아요. 기록은 남기고, 지금 혈압을 다시 재 보세요. 걱정되면 의료진과 상담해 보세요.</p>}
 
       {askHigh && (<>
@@ -517,8 +518,9 @@ function BpResult({ r, onRemeasure }: { r: BpResultState; onRemeasure?: () => vo
       </div>
     );
   }
-  // 오늘·1~2일 전 값은 기록만 하고 제한하지 않는다. 지금 다시 잰 값으로 안내한다 (§3.5)
+  // 오늘·1~2일 전 값은 기록만 하고 제한하지 않는다. 기준 밖이면 지금 다시 잰 값으로 안내한다 (§3.5). 정상이면 "기록했어요."만
   if (r.timing !== "NOW") {
+    if (!outOfRange) return <div className="notice" style={{ marginTop: 10 }}><span>✓</span><span>기록했어요.</span></div>;
     return (
       <div className={`notice ${outOfRange ? "warn" : ""}`} style={{ marginTop: 10 }}>
         <span>{outOfRange ? "⚠" : "✓"}</span>
