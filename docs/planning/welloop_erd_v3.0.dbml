@@ -316,6 +316,15 @@
 // 2. 결과는 저장하지 않고 조회할 때 계산 — 위 #234 3번(TBD-036 ⑥) 그대로. meal_logs·meal_items 나머지 컬럼 변경 없음
 // 3. meal_items Note를 파일 기준으로 고침. 1인분 중량·자료 버전·못 찾은 음식 처리 규칙은 챌린지 설계서 v0.3 5.1과 API 53-3 참고
 //
+// ===== 음식 사진 동의 분리(PR #306 머지) 정합 (2026-12-23) =====
+// 1. Consent_type에 FOOD_PHOTO 추가 — 음식 사진을 국외 외부 AI로 보내 음식명 찾기(IN-008). 검진 결과지(IMAGE_PROCESSING, 서버 안 처리)와 따로 받음
+// 2. EXTERNAL_AI 메모에 "음식 사진은 FOOD_PHOTO"를 적음(#306 리뷰). 마이그레이션 8_20261223114142_food_photo_consent, 컬럼 변경 없음
+//
+// ===== 단계 조정 제안 테이블 후속 구역 이동 (2026-12-23) =====
+// 1. level_suggestions와 이 테이블만 쓰는 enum Suggestion_type·Suggestion_status, Ref 2개를 맨 아래 「후속(미구현)」 구역으로 옮김. 컬럼 변경 없음
+// 2. 이유: 백엔드 모델·마이그레이션에 없고 API 명세서 35-0·35도 level_suggestions(후속), suggestion_id null로 적음. API 35는 그대로 쓰며
+//    제안은 저장하지 않고 조회할 때 계산(위 #295 정합 3번의 "API 35 유지라 옮기지 않음"을 고침)
+//
 // ===== 아직 정하지 않은 것 (TBD) =====
 // - TBD-009: 교육 프로젝트는 B 분기 예측·SHAP 제공(risk_predictions 행 생성), 실제 출시 시 제외(SR-040, 요구사항 PR #109).
 //   잔여: 시연 모드 진입 방식·가상 인물 구성·SHAP 시연 포함 여부, 시연용 엔드포인트 또는 정적 데이터 방식(API·ERD 담당 협의), 모델 전용 입력(Q3·IN-014·015)은 #104에서 수집하지 않기로 결정
@@ -532,19 +541,6 @@ enum Weekly_result {
   STARTED [note: '시작함 (1~59%)']
   RESTED [note: '쉬어 간 주 (0%)']
   NO_RECORD [note: '이번 주 기록이 없어요 — 0%와 구분 (REQ-DASH-005)']
-}
-
-enum Suggestion_type {
-  LEVEL_UP [note: '다음 단계로 올리기']
-  LEVEL_DOWN [note: '한 단계 내리기']
-  SWITCH [note: '더 가벼운 챌린지·다른 카테고리로 바꾸기']
-  MAINTAIN [note: '유지 모드로 바꾸기']
-}
-
-enum Suggestion_status {
-  PENDING [note: '응답 대기']
-  ACCEPTED [note: '수락 — 다음 주 월요일부터 적용']
-  DECLINED [note: '거절']
 }
 
 enum Exercise_class {
@@ -1063,23 +1059,6 @@ Table user_streaks {
   Note: 'REQ-GAME-001. 챌린지 실천 기록만 근거, TOOL 챌린지 제외'
 }
 
-Table level_suggestions {
-  id bigint [not null, note: 'level_suggestions TBL id']
-  user_challenge_id bigint [not null, note: '진행 챌린지 id']
-  week_start date [not null, note: '제안을 만든 주 (월요일)']
-  suggestion_type Suggestion_type [not null, note: '제안 종류']
-  suggested_level integer [note: '제안 단계']
-  suggested_challenge_id bigint [note: '바꾸기 제안일 때 대상 챌린지']
-  status Suggestion_status [not null, default: 'PENDING', note: '응답 상태']
-  responded_at timestamp [note: '응답 일시']
-
-  indexes {
-    (id) [pk]
-    (user_challenge_id, week_start)
-  }
-  Note: '챌린지 설계서 7장. 사용자가 수락해야만 단계가 바뀜 (REQ-CHAL-002)'
-}
-
 // ===== 운동 기록 =====
 
 Table exercise_types {
@@ -1331,8 +1310,6 @@ Ref: challenge_logs.id < challenge_log_items.challenge_log_id [delete: cascade]
 Ref: user_challenges.id < weekly_challenge_results.user_challenge_id [delete: cascade]
 Ref: users.user_id < weekly_summaries.user_id [delete: cascade]
 Ref: users.user_id - user_streaks.user_id [delete: cascade]
-Ref: user_challenges.id < level_suggestions.user_challenge_id
-Ref: challenges.challenge_id < level_suggestions.suggested_challenge_id
 Ref: users.user_id < challenges.updated_by [delete: set null]
 
 Ref: users.user_id < exercise_logs.user_id [delete: cascade]
@@ -1546,6 +1523,36 @@ Table system_error_logs {
   Note: '후속(미구현, API 명세서 PR #295). API v0.2 58~59 모니터링 (REQ-ADMIN-005, NFR-105). 개인 식별정보·user_id, 검사·TG 수치, 결과지·식단 사진 경로, OCR 전체 텍스트, 암호화 PDF 비밀번호, 개인별 추론 결과를 남기지 않음 (SR-004, SR-039, NFR-105, REQ-PRED-013). 외부 로깅 도구를 쓰면 이 테이블은 만들지 않음(백엔드 결정), 보관 기간 TBD-030'
 }
 
+enum Suggestion_type {
+  LEVEL_UP [note: '다음 단계로 올리기']
+  LEVEL_DOWN [note: '한 단계 내리기']
+  SWITCH [note: '더 가벼운 챌린지·다른 카테고리로 바꾸기']
+  MAINTAIN [note: '유지 모드로 바꾸기']
+}
+
+enum Suggestion_status {
+  PENDING [note: '응답 대기']
+  ACCEPTED [note: '수락 — 다음 주 월요일부터 적용']
+  DECLINED [note: '거절']
+}
+
+Table level_suggestions {
+  id bigint [not null, note: 'level_suggestions TBL id']
+  user_challenge_id bigint [not null, note: '진행 챌린지 id']
+  week_start date [not null, note: '제안을 만든 주 (월요일)']
+  suggestion_type Suggestion_type [not null, note: '제안 종류']
+  suggested_level integer [note: '제안 단계']
+  suggested_challenge_id bigint [note: '바꾸기 제안일 때 대상 챌린지']
+  status Suggestion_status [not null, default: 'PENDING', note: '응답 상태']
+  responded_at timestamp [note: '응답 일시']
+
+  indexes {
+    (id) [pk]
+    (user_challenge_id, week_start)
+  }
+  Note: '후속(미구현, API 명세서 35-0·35은 suggestion_id 없이 그때그때 계산). 챌린지 설계서 7장. 사용자가 수락해야만 단계가 바뀜 (REQ-CHAL-002)'
+}
+
 TableGroup "후속_미구현" {
   password_reset_tokens
   llm_usage_logs
@@ -1554,6 +1561,7 @@ TableGroup "후속_미구현" {
   operational_policies
   admin_logs
   system_error_logs
+  level_suggestions
 }
 
 Ref: users.user_id < password_reset_tokens.user_id
@@ -1563,3 +1571,5 @@ Ref: users.user_id < wording_rules.updated_by
 Ref: users.user_id < admin_logs.admin_user_id
 Ref: users.user_id < operational_policies.updated_by
 Ref: message_templates.template_code < wording_rules.template_code
+Ref: user_challenges.id < level_suggestions.user_challenge_id
+Ref: challenges.challenge_id < level_suggestions.suggested_challenge_id
