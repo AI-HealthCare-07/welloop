@@ -192,7 +192,7 @@ function measuredLabel(m: Measured): string {
 
 // LDL-C 검사값: 검사마다 점 하나. 검사 사이를 잇지 않는다 (REQ-DASH-005). 160·190 상담 안내는 검사 결과 카드(오늘 화면)에 있다.
 // - 가로 위치는 검사일 간격에 맞춘다 (1년 간격과 1달 간격이 같은 거리로 보이지 않게, #271 시윤 리뷰).
-// - 검사가 많아 글자가 겹치면 값·날짜 글자를 일부만 쓰고(최근 검사는 항상), 점을 누르면 그 검사의 값을 아래에 보여 준다.
+// - 검사가 많아 글자가 겹치면 값·날짜 글자를 일부만 쓰고(최근 검사는 항상), 점을 누르면 그 검사의 값과 비교를 아래에 보여 준다.
 function LdlChart({ points }: { points: { date: string; v: number }[] }) {
   const W = 300, H = 108, L = 30, R = W - 30;
   const vals = points.map((p) => p.v);
@@ -218,19 +218,18 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
   const VH = H + (date2At.size ? 12 : 0);
   const [pick, setPick] = useState<number | null>(null);
   const latest = points[points.length - 1]; // 비교 기준: 가장 최근 검사
-  // 누른 검사와 비교한다. 같은 점을 다시 눌러도 풀리지 않게(두 번 누르면 기본 비교로 돌아가 헷갈렸다), 최근 점을 누르면 기본으로
-  const choose = (i: number) => setPick(i === points.length - 1 ? null : i);
-  // 보여 줄 검사: 누른 검사, 안 눌렀으면 최근 검사.
+  // 혈압·허리둘레 그래프처럼 점을 누르면 그 검사를 보여 주고, 같은 점을 다시 누르면 풀린다
+  const choose = (i: number) => setPick(pick === i ? null : i);
   // 비교: 지난 검사면 최근 검사와, 최근 검사면 바로 전 검사와 (검사가 하나면 비교 없음)
-  const shown = pick != null ? points[pick] : latest;
-  const other = pick != null ? latest : points.length >= 2 ? points[points.length - 2] : null;
+  const shown = pick != null ? points[pick] : null;
+  const other = !shown ? null : shown !== latest ? latest : points.length >= 2 ? points[points.length - 2] : null;
   return (
     <>
       <svg viewBox={`0 0 ${W} ${VH}`} width="100%" role="img" aria-label={`LDL 검사 결과 ${points.map((p) => `${dotDate(p.date)} ${p.v}`).join(", ")} mg/dL`}>
         <line x1="8" x2={W - 8} y1={H - 20} y2={H - 20} stroke="var(--line)" />
         {points.map((p, i) => (
           <g key={p.date} onClick={() => choose(i)} style={{ cursor: "pointer" }} role="button" tabIndex={0}
-            aria-label={`${dotDate(p.date)} 검사 ${p.v} mg/dL${i === last ? " (최근)" : ""}`} aria-pressed={i === last ? pick == null : pick === i}
+            aria-label={`${dotDate(p.date)} 검사 ${p.v} mg/dL${i === last ? " (최근)" : ""}`} aria-pressed={pick === i}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(i); } }}>
             {/* 누르는 범위: 이웃 검사와의 가운데까지 (가까운 검사끼리 겹치지 않게) */}
             <rect x={i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2} y="0" width={(i === last ? xs[i] + 14 : (xs[i] + xs[i + 1]) / 2) - (i === 0 ? xs[i] - 14 : (xs[i - 1] + xs[i]) / 2)} height={H - 20} fill="transparent" />
@@ -245,10 +244,12 @@ function LdlChart({ points }: { points: { date: string; v: number }[] }) {
           </g>
         ))}
       </svg>
-      {/* 첫 줄: 누른 검사(안 눌렀으면 최근 검사). 둘째 줄: 그 값이 비교 대상보다 얼마나 높은지/낮은지 */}
+      {/* 안 눌렀을 때는 다른 그래프와 같은 안내. 누르면 첫 줄에 그 검사, 둘째 줄에 비교 대상보다 얼마나 높은지/낮은지 */}
       <p className="sub" style={{ margin: "6px 0 0" }} aria-live="polite">
-        <b>{dotDate(shown.date)}: {shown.v} mg/dL</b>
-        {other && <><br />{other === latest ? "최근 검사" : "바로 전 검사"} {dotDate(other.date)}보다 {diffText(shown.v - other.v)}</>}
+        {shown ? <>
+          <b>{dotDate(shown.date)}: {shown.v} mg/dL</b>
+          {other && <><br />{other === latest ? "최근 검사" : "바로 전 검사"} {dotDate(other.date)}보다 {diffText(shown.v - other.v)}</>}
+        </> : "점을 누르면 그날 값을 볼 수 있어요."}
       </p>
     </>
   );
