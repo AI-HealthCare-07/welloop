@@ -177,6 +177,7 @@ export function Settings() {
   const freq = useAsync();
   const changeFontScale = (v: FontScale) => {
     if (!live) { setLocalFontScale(v); saveLocalFontScale(v); return; }
+    if (freq.busy) return; // 저장 중에는 다시 누르지 못하게: 요청이 겹치면 실패한 앞 요청이 뒤 값을 되돌릴 수 있다 (#309 태은님 리뷰)
     setPendingFontScale(v);
     freq.run(() => sv.updateFontSize(v)).finally(() => setPendingFontScale(null));
   };
@@ -278,7 +279,9 @@ export function Settings() {
       <div className="card">
         <h2>글자 크기</h2>
         <p className="sub" style={{ margin: "0 0 8px" }}>{live ? "글자가 커져요. 내 계정에 저장돼서 다른 기기에서도 같아요." : "글자가 커져요. 이 기기에만 저장돼요."}</p>
-        <Segmented options={[...FONT_SCALES]} value={fontScale} onChange={changeFontScale} />
+        <fieldset disabled={freq.busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <Segmented options={[...FONT_SCALES]} value={fontScale} onChange={changeFontScale} />
+        </fieldset>
         <ApiNotice error={freq.error} />
       </div>
       {live && !restricted && <NicknameSetting />}
