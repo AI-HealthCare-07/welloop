@@ -353,16 +353,23 @@ export function Settings() {
           </div>
         )}
         <label className="toggle-row">
-          <span>검진 결과지·음식 사진 처리<br /><span className="sub">사진·PDF 인식을 쓸 때 필수</span></span>
+          <span>검진 결과지 처리<br /><span className="sub">결과지 사진·PDF를 읽을 때 필수</span></span>
           <input type="checkbox" checked={!!assessment.consent_image_processing} disabled={restricted && !assessment.consent_image_processing} onChange={(e) => {
             if (live) req.run(() => sv.setConsent("IMAGE_PROCESSING", e.target.checked));
             else update("consent_image_processing", e.target.checked);
           }} />
         </label>
+        <label className="toggle-row">
+          <span>음식 사진을 외부 AI로 보내기<br /><span className="sub">사진으로 음식을 찾을 때 필수</span></span>
+          <input type="checkbox" checked={!!assessment.consent_food_photo} disabled={restricted && !assessment.consent_food_photo} onChange={(e) => {
+            if (live) req.run(() => sv.setConsent("FOOD_PHOTO", e.target.checked));
+            else update("consent_food_photo", e.target.checked);
+          }} />
+        </label>
         <FoodPhotoNoticeMore label="음식 사진은 어디로 가나요?" />
         <ApiNotice error={req.error} />
         <p className="sub" style={{ marginTop: 8, marginBottom: 0 }}>
-          건강정보 동의를 철회하면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없어요. 사진 처리 동의를 철회해도 직접 입력은 계속 쓸 수 있어요.
+          건강정보 동의를 철회하면 초기 평가·건강 기록·맞춤 추천을 쓸 수 없어요. 결과지·음식 사진 동의를 철회해도 직접 입력은 계속 쓸 수 있어요.
         </p>
       </div>
       {/* 2026-12-18 멘토링: 오늘 화면에서 옮긴 설명. 누르면 각 화면으로 들어가 본다 (오늘 화면 맨 밑에도 같은 바로가기, #246) */}

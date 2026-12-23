@@ -48,7 +48,7 @@
   - `Sex` *(ERD v3.0 `users.sex` · 12/2 가입 필수 결정 반영)*: `FEMALE` (여성) / `MALE` (남성 — 모델 적용 제외 `MALE` 사유 코드로 C 분기 안내 `REQ-PRED-001`)
   - `Role` *(ERD v3.0)*: `USER` / `ADMIN`
   - `User_status` *(ERD v3.0)*: `ACTIVE` (이용 중) / `RESTRICTED` (생년월일 정정 결과 미성년 확인으로 건강·커뮤니티 기능 중지 — 정보주체 권리 행사만 허용 `REQ-AUTH-004`) / `WITHDRAWN` (탈퇴 처리 완료 `REQ-AUTH-005`)
-  - `Consent_type` *(ERD v3.0 통일)*: `PRIVACY_GENERAL` (일반 개인정보 수집·이용 필수 동의 `IN-003`) / `HEALTH_DATA` (건강정보 별도 선택 동의 — 건강 기능 이용 시 필수 `IN-004`) / `IMAGE_PROCESSING` (검진 결과지 사진·**PDF** 및 음식 사진 처리 동의 `IN-005`) / `PUSH_NOTIFICATION` (외부 Push 알림 선택 동의 `IN-006`, P2 — 웹 내부 알림 켜기·끄기는 `notification_settings`에서 별도 관리) / `EXTERNAL_AI` (외부 LLM·OCR 처리 고지·동의 후보 `SR-041`, `TBD-030`)
+  - `Consent_type` *(ERD v3.0 통일)*: `PRIVACY_GENERAL` (일반 개인정보 수집·이용 필수 동의 `IN-003`) / `HEALTH_DATA` (건강정보 별도 선택 동의 — 건강 기능 이용 시 필수 `IN-004`) / `IMAGE_PROCESSING` (검진 결과지 사진·**PDF** 처리 동의 `IN-005`) / `FOOD_PHOTO` (음식 사진을 국외 외부 AI로 보내 음식명을 찾는 데 대한 별도 동의 `IN-008`, `photo-recognize` 이용 시 필수) / `PUSH_NOTIFICATION` (외부 Push 알림 선택 동의 `IN-006`, P2 — 웹 내부 알림 켜기·끄기는 `notification_settings`에서 별도 관리) / `EXTERNAL_AI` (외부 LLM·OCR 처리 고지·동의 후보 `SR-041`, `TBD-030`)
   - `Notification_type` *(ERD v3.0 · `REQ-NOTI` 6종)*: `CHALLENGE_REMINDER` (챌린지 실천 독려 — 진행 중 챌린지를 묶어 하루 1건만 발송) / `HEALTH_RECORD` (건강 기록 안내 — 사용자가 켠 가정혈압·체중 알림용; 허리둘레 주 1회 측정 독려 알림 `MSG-065`는 12/10 정책 `#141`에 따라 기능에서 영구 제외) / `WEEKLY_SUMMARY` (주간 요약·생활통지표 — 월요일) / `CHECKUP` (검진 시기 안내 — 마지막 LDL 검사일 + 12개월) / `ACHIEVEMENT` (연속 기록·왕구슬/배지 성취) / `SERVICE_NOTICE` (서비스 공지 — 비활성화 불가, `notification_settings` 행 미생성)
 
 ### 01 구역 API 목록 요약
@@ -336,7 +336,7 @@
 
 ### 8. 일반·민감정보·이미지(PDF 포함)·Push·외부AI 동의/철회 이력 저장 · P0
 - **Method / Endpoint**: `POST /api/v1/consents`
-- **Description**: ERD v3.0 `consents` 테이블 기준에 맞춰 동의 종류(`consent_type`), 동의 문서 버전(`document_version`), 동의·철회 여부(`agreed`) 및 일시(`agreed_at`)를 **기존 행 덮어쓰기 없이 새 이력 행으로 추가(Insert)** 한다(`REQ-AUTH-003`, `SR-001`, `SR-036`, `SR-039`, `SR-041`). `IMAGE_PROCESSING` 동의 범위에는 검진 결과지 사진·**PDF** 및 음식 사진 인식 처리가 포함되며(`IN-005`), 화면에서 편의용 "전체 동의" 버튼을 제공하더라도 서버에는 각 `consent_type`별로 분리된 배열로 전달·기록한다(`#147`, `#153`).
+- **Description**: ERD v3.0 `consents` 테이블 기준에 맞춰 동의 종류(`consent_type`), 동의 문서 버전(`document_version`), 동의·철회 여부(`agreed`) 및 일시(`agreed_at`)를 **기존 행 덮어쓰기 없이 새 이력 행으로 추가(Insert)** 한다(`REQ-AUTH-003`, `SR-001`, `SR-036`, `SR-039`, `SR-041`). `IMAGE_PROCESSING` 동의 범위는 검진 결과지 사진·**PDF** 인식 처리이고(`IN-005`), 음식 사진 외부 인식은 `FOOD_PHOTO`로 따로 받으며(`IN-008`), 화면에서 편의용 "전체 동의" 버튼을 제공하더라도 서버에는 각 `consent_type`별로 분리된 배열로 전달·기록한다(`#147`, `#153`).
 - **인증**: 필요 (`RESTRICTED` 계정은 동의 철회 `agreed: false` 허용)
 - **Request Header**: `Content-Type: application/json`, `Authorization: Bearer {access_token}`
 - **Request Parameter**: -
@@ -707,7 +707,7 @@
 |---|---|---|---|
 | 1 | 리프레시 토큰 전달 방식 및 2년 미접속 파기 기산일 | `REQ-AUTH-002`, `REQ-AUTH-005` | `users.last_login_at`(2년 미접속 파기 기산일) 및 `#137` 기준 `httpOnly` 쿠키(`GET /auth/token/refresh`, `POST /auth/logout` 쿠키 삭제) 구현 반영 완료. 운영 시 Redis 블랙리스트 추가 연동 여부 확인 |
 | 2 | 이메일 인증 및 소셜 로그인 도입 | `TBD-027`, `REQ-AUTH-007` | 12/2 결정 및 ERD `users.sex`(`not null`, `FEMALE \| MALE`) 일치 반영 완료. 이메일 인증·성인 재확인 절차(`TBD-027`) 및 P2 소셜 로그인(`4-3번`) 도입 시점 확인 필요 *(비밀번호 재설정 `4-1`·`4-2번`은 후속 이동)* |
-| 3 | 동의 문서 분리 여부 및 외부 AI 고지 | `TBD-030`, `TBD-035`, `REQ-AUTH-003`, `IN-005`, `SR-036`, `SR-041` | ERD v3.0 5종(`PRIVACY_GENERAL`, `HEALTH_DATA`, `IMAGE_PROCESSING`[검진 PDF 포함], `PUSH_NOTIFICATION`, `EXTERNAL_AI`) 및 편의용 전체 동의 허용 조건(`#147`, `#153`) 반영 완료 |
+| 3 | 동의 문서 분리 여부 및 외부 AI 고지 | `TBD-030`, `TBD-035`, `REQ-AUTH-003`, `IN-005`, `SR-036`, `SR-041` | ERD v3.0 6종(`PRIVACY_GENERAL`, `HEALTH_DATA`, `IMAGE_PROCESSING`[검진 PDF 포함], `FOOD_PHOTO`, `PUSH_NOTIFICATION`, `EXTERNAL_AI`) 및 편의용 전체 동의 허용 조건(`#147`, `#153`) 반영 완료 |
 | 4 | 탈퇴 시 데이터 파기 및 알림 보관 만료 기간 | `TBD-030`, `REQ-AUTH-005`, `REQ-COMM-005`, `REQ-NOTI-001` | `#137`·`#146` 기준 건강정보·커뮤니티 즉시 파기 및 이메일 비식별화 반영 완료. `users` 행 물리 삭제 시점(`TBD-030`) 및 `notifications.expires_at`(기준안 30일) 최종 확정 필요 |
 
 ## 부록. 후속(미구현) API — 영역 01

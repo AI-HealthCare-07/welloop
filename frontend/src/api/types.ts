@@ -11,7 +11,7 @@ export interface UserInfo {
 }
 
 // ── 동의 ──
-export type ConsentType = "PRIVACY_GENERAL" | "HEALTH_DATA" | "IMAGE_PROCESSING" | "PUSH_NOTIFICATION" | "EXTERNAL_AI";
+export type ConsentType = "PRIVACY_GENERAL" | "HEALTH_DATA" | "IMAGE_PROCESSING" | "FOOD_PHOTO" | "PUSH_NOTIFICATION" | "EXTERNAL_AI";
 export interface ConsentItem { id: number; consent_type: ConsentType; document_version: string; agreed: boolean; agreed_at: string }
 export interface ConsentList { items: ConsentItem[] }
 
