@@ -9,7 +9,7 @@ import { bmiOf, datedCheckups, dotDate, latestWaist, latestWeight, waistSeries, 
 import { weeklyRates as w0 } from "../mocks/data";
 import { useApp } from "../state/AppState";
 import { hasHistoryBefore, overallWeekRate } from "../logic/notiStreak";
-import { BP_WEEK_MIN_DAYS, averageBp, dayReadings, weeklyHomeBp } from "../logic/bpStats";
+import { averageBp, dayReadings, weeklyHomeBp } from "../logic/bpStats";
 import type { BpReading } from "../types";
 
 // 내 건강(대시보드, 4.7). 실측·기록 기반이며 예측 확률·추이는 표시하지 않는다 (REQ-DASH-001~005).
@@ -129,9 +129,9 @@ export default function MyHealth() {
           <p className="sub" style={{ margin: 0 }}>기록 없음 · 기록 탭에서 가정혈압을 남기면 여기에 보여요.</p>
         )}
         <p className="sub" style={{ margin: "6px 0 0" }}>
-          이번 주 평균: {wk.avg
-            ? <b>{wk.avg.sbp}/{wk.avg.dbp} mmHg</b>
-            : `${BP_WEEK_MIN_DAYS}일 재면 보여 줘요 · 지금 ${wk.measuredDays}일`}
+          {wk.avg
+            ? <>이번 주 평균 <b>{wk.avg.sbp}/{wk.avg.dbp} mmHg</b></>
+            : `이번 주 ${wk.need}일 더 재면 평균을 볼 수 있어요`}
         </p>
       </div>
 
