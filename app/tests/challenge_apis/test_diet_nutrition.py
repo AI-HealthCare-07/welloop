@@ -38,12 +38,20 @@ def test_every_name_points_to_a_food_with_a_serving() -> None:
     assert all(food_key(name) == name for name in table.codes)
 
 
-def test_measured_soup_keeps_its_serving_and_shared_dish_is_reduced() -> None:
+def test_soup_keeps_its_serving_and_steamed_dish_is_reduced() -> None:
     """국물까지 잰 국·찌개·면은 자료의 1인분 중량을 쓰고, 여럿이 나눠 먹는 찜은 줄인다 (#300)."""
     table = food_table()
-    names = ("울면", "연포탕", "부대찌개", "우럭매운탕", "삼계탕", "해물찜")
+    names = ("울면", "연포탕", "부대찌개", "우럭매운탕", "대구탕", "삼계탕", "해물찜")
     servings = {name: food.serving for name in names if (food := table.find(name))}
-    assert servings == {"울면": 1000, "연포탕": 1000, "부대찌개": 600, "우럭매운탕": 600, "삼계탕": 900, "해물찜": 200}
+    assert servings == {
+        "울면": 1000,
+        "연포탕": 1000,
+        "부대찌개": 600,
+        "우럭매운탕": 600,
+        "대구탕": 760.5,
+        "삼계탕": 900,
+        "해물찜": 200,
+    }
 
 
 def test_milk_and_tofu_are_found() -> None:

@@ -9,9 +9,9 @@
 1인분 값 = 함량 × (식품중량 ÷ 영양성분함량기준량). 자료의 "1인(회)분량 참고량"이 모두 비어 있어 식품중량을 1인분으로 본다.
 같은 이름이 여러 개면 SOURCES 순서로 고른다. 실제로 분석한 값이 먼저고, 재료로 계산한 값은 그다음이다.
 - 뺀 것: 업체 제공(식이섬유·칼슘 값이 없음), 초등학교급식(어린이 분량), 간편조리세트(여러 명 분량)
-- 가정식·외식(분석)의 국·탕·찌개·면·국밥은 1kg이 넘어도 그대로 쓴다. 식약처 「외식 영양성분 자료집」의 1회 제공량이
-  음식점 72곳의 1인분이고(제3권 2015), 울면 1,000g·부대찌개 600g처럼 국물까지 잰 중량이다(제2권 2013)
-- 500g 이상인 찜과, 재료량으로 계산한 500g 이상 국·찌개는 1인분으로 줄인다(SHARED_SERVING). 재료량으로 계산한 그 밖의 1kg 이상은 뺀다
+- 국·탕·찌개·면·국밥은 1kg이 넘어도 그대로 쓴다. 식약처 「외식 영양성분 자료집」의 1회 제공량이 음식점 72곳의 1인분이고
+  (제3권 2015), 울면 1,000g·부대찌개 600g처럼 국물까지 잰 중량이다(제2권 2013). 재료량으로 계산한 중량도 잰 중량과 비슷하다
+- 500g 이상인 찜만 나눠 먹는 분량으로 보고 줄인다(STEAMED_SERVING)
 - 외식(분석)의 "100g"은 1인분이 아니라 분석 단위라 쓰지 않는다. 피자·치킨처럼 한 판·한 마리 중량인 것도 뺀다.
 """
 
@@ -31,21 +31,24 @@ SOURCES = ("가정식(분석", "외식(분석", "산업체급식", "외식(재�
 # 표에 넣는 순서. app/services/diet_nutrition.py Food의 순서와 같다.
 COLUMNS = ("ENERC", "PROT", "FIBTG", "CA", "FASAT", "NAT", "CHOLE")
 SHARED_MAX = {"튀김류": 300, "빵 및 과자류": 300}  # 외식(분석)에서 이보다 무거우면 여럿이 먹는 분량
-MEASURED = 2  # SOURCES의 앞 두 개는 음식의 무게를 실제로 잰 값이다
-TOO_LARGE = 1000  # 재료량으로 계산한 값이 이 이상이면 1인분으로 보지 않는다 (#300 시윤 리뷰)
 
-# 찜은 자료집에도 1인분이 아니라 접시로 적혀 있어, 500g 이상이면 여럿이 나눠 먹는 분량으로 보고 1인분으로 줄여 계산한다.
-# 국·찌개는 재료량으로 계산한 값만 줄인다.
-# 1인분은 같은 자료의 가정식(분석) 중 500g 미만인 값의 중앙값이다. 공식 기준이 아니라 웰루프가 정한 값이다.
-SHARED_FROM = 500
-SHARED_SERVING = {"국 및 탕류": 400, "찌개 및 전골류": 300, "찜류": 200}
-# 한 그릇씩 나오는 탕은 줄이지 않는다
-SINGLE_BOWL = re.compile("삼계탕|갈비탕|설렁탕|곰탕|순대국|해장국|육개장|도가니탕|내장탕|추어탕|몸국|선짓국")
+# 찜은 자료집에도 1인분이 아니라 접시로 적힌 것이 많아, 500g 이상이면 여럿이 나눠 먹는 분량으로 보고 줄여 계산한다.
+# 200g은 같은 자료의 가정식(분석) 찜의 중앙값이다. 공식 기준이 아니라 웰루프가 정한 값이다. (#300 시윤 리뷰)
+STEAMED_FROM = 500
+STEAMED_SERVING = 200
 
 # 값을 믿기 어려워 쓰지 않는 행
 EXCLUDED = {
     "오이무침",  # 나트륨이 1인분에 3mg뿐이라 양념이 빠진 값으로 보임. 별칭으로 가정식 분석값을 쓴다
     "양파장아찌",  # 나트륨이 100g에 6,000mg을 넘어 간장만큼 짬
+}
+
+# 식이섬유가 같은 음식의 다른 값보다 3배 넘게 많아 쓰지 않는 행 (100g당). 다른 출처나 비슷한 음식의 값을 쓴다
+EXCLUDED_CODES = {
+    "D303-174500000-0001",  # 칼국수_해물 5.0g, 다른 출처 0.5g
+    "D303-144360000-0001",  # 냉면_열무냉면 5.1g, 물냉면_열무 1.4g
+    "D303-151000000-0001",  # 만두국 4.6g, 다른 만두국 1.1~1.9g
+    "D110-481090000-0001",  # 소고기볶음_고추장 8.8g, 다른 출처 0.6g
 }
 
 # 자료에 1인분 중량이 없는 기본 음식. 같은 자료의 비슷한 가정식 중량을 빌린다.
@@ -86,9 +89,9 @@ ALIASES = {
     "곱창구이": "곱창구이_소고기", "메밀국수": "메밀국수_온면", "소바": "메밀소바", "알리오올리오": "스파게티_오일소스",
     "돈가스": "돈가스_돼지등심", "김말이": "김말이튀김", "김치만두": "만두_김치만두", "케이크": "케이크_생크림케이크",
     "송편": "송편_깨", "절편": "절편_쑥", "찹쌀떡": "찹쌀떡_팥", "쿠키": "비스킷/쿠키/크래커", "군고구마": "고구마_찐고구마",
-    # 재료량으로 계산해 줄인 값보다 실제로 잰 값을 쓴다
+    # 재료량으로 계산한 값보다 실제로 잰 값을 쓴다
     "우럭매운탕": "매운탕_우럭", "광어매운탕": "매운탕_광어", "메기매운탕": "매운탕_메기", "해물매운탕": "매운탕_해물",
-    "소고기샤브샤브": "샤브샤브_소고기",
+    "소고기샤브샤브": "샤브샤브_소고기", "해물칼국수": "칼국수_해물", "만두국": "만두국_사골", "열무냉면": "물냉면_열무",
     "옥수수": "옥수수_찐옥수수", "단호박": "단호박찜", "아메리카노": "커피_아메리카노", "믹스커피": "커피(타먹는커피)",
     "과일주스": "과ㆍ채주스_혼합과일주스", "토스트": "식빵", "장조림": "소고기 장조림", "청국장": "청국장찌개", "겉절이": "겉절이_배추", "어묵탕": "어묵국(어묵탕)", "제육덮밥": "덮밥_돼지고기(제육)",
 }  # fmt: skip
@@ -190,11 +193,8 @@ def add_processed_names(index: dict[str, str]) -> None:
             index[key] = f"P-{name}"
 
 
-def is_shared(row: dict[str, Any], rank: int, size: float) -> bool:
-    kind = row["FOOD_LV3_NM"]
-    if size < SHARED_FROM or kind not in SHARED_SERVING:
-        return False
-    return kind == "찜류" or (rank >= MEASURED and not SINGLE_BOWL.search(row["FOOD_NM"]))
+def is_shared(row: dict[str, Any], size: float) -> bool:
+    return row["FOOD_LV3_NM"] == "찜류" and size >= STEAMED_FROM
 
 
 def serving(row: dict[str, Any], rank: int) -> float | None:
@@ -205,10 +205,8 @@ def serving(row: dict[str, Any], rank: int) -> float | None:
         return fixed if SOURCES[rank] == "외식(분석" and basis and basis[1] == "g" else None
     if size is None or basis is None or size[1] != basis[1]:
         return None
-    if is_shared(row, rank, size[0]):
-        return SHARED_SERVING[row["FOOD_LV3_NM"]]
-    if rank >= MEASURED and size[0] >= TOO_LARGE:
-        return None
+    if is_shared(row, size[0]):
+        return STEAMED_SERVING
     if SOURCES[rank] == "외식(분석" and (size[0] == 100 or size[0] > SHARED_MAX.get(row["FOOD_LV3_NM"], 9999)):
         return None
     return size[0]
@@ -241,13 +239,14 @@ def build(raw: list[dict[str, Any]], processed_csv: str) -> dict[str, Any]:
             or "간편조리세트" in row["FOOD_NM"]
             or "액상커피" in row["FOOD_NM"]
             or row["FOOD_NM"] in EXCLUDED
+            or row["FOOD_CD"] in EXCLUDED_CODES
         ):
             continue
         size = serving(row, rank)
         if size:
             # 중량을 어림한 행은 같은 이름의 실제 1인분 중량이 없을 때만 쓴다
             original = grams(row["FOOD_SIZE"])
-            estimated = original is not None and is_shared(row, rank, original[0])
+            estimated = original is not None and is_shared(row, original[0])
             groups[row["FOOD_NM"]].append((rank + len(SOURCES) * estimated, row, size))
 
     foods: dict[str, list[Any]] = {}
