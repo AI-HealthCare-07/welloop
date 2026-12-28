@@ -129,7 +129,8 @@ TEMPLATES: dict[str, str] = {
         "결과가 나오면 등록해 주세요. 의료진 권고가 있으면 그에 따르세요."
     ),
 }
-WEEKLY_NO_RECORD_TEXT = "지난주 생활통지표가 나왔어요. 지난주 기록이 없어요. 다음 주는 가볍게 다시 시작해요."
+# "이번 주 기록이 없어요."는 문구표준표 MSG-044 확정 문구 (REQ-NOTI-004). 월요일 알림이라 "다음 주는"은 뺐다 (#313 리뷰)
+WEEKLY_NO_RECORD_TEXT = "지난주 생활통지표가 나왔어요. 이번 주 기록이 없어요. 가볍게 다시 시작해요."
 FALLBACK_TEXT = "새 알림이 있어요."
 
 # 설계서 6.3 4단계 표시 (빨간색·"실패" 금지)
@@ -138,7 +139,7 @@ WEEK_STAGE_LABEL: dict[WeeklyResult, str] = {
     WeeklyResult.ALMOST: "거의 달성",
     WeeklyResult.STARTED: "시작함",
     WeeklyResult.RESTED: "쉬어 간 주",
-    WeeklyResult.NO_RECORD: "기록 없음",  # 지난주 알림 안이라 "이번 주"를 쓰지 않는다
+    WeeklyResult.NO_RECORD: "기록 없음",  # 운동별 단계 표시: 문구표준표 미기록 허용 표현. 지난주 알림 안이라 "이번 주"를 쓰지 않는다
 }
 
 INBOX_KEEP_DAYS = 30  # 알림함 보관 기준안 (TBD-030)
