@@ -76,9 +76,9 @@ export function parseNote(r: CheckupParseResponse): string {
   if (st.tg_status === "not_performed" || st.tg_status === "not_applicable") {
     parts.push("중성지방은 결과지에 검사하지 않은 항목으로 나와 있어 '미확인'으로 두었어요.");
   } else if (st.tg_status !== "extracted") {
-    parts.push("중성지방은 읽지 못해 '미확인'으로 두었어요. 결과지에서 400 mg/dL 미만인지 확인해 골라 주세요.");
+    parts.push("중성지방은 읽지 못해 '미확인'으로 두었어요. 결과지에서 400\u00a0mg/dL 미만인지 확인해 골라 주세요.");
   } else if (r.tg_confirm_recommended) {
-    parts.push("중성지방이 400 mg/dL 미만인지 결과지에서 한 번 더 확인해 주세요.");
+    parts.push("중성지방이 400\u00a0mg/dL 미만인지 결과지에서 한 번 더 확인해 주세요.");
   }
   return parts.join(" ");
 }
@@ -242,7 +242,7 @@ function StoreScope() {
       </svg>
       <div>
         <b>검진 결과 저장 항목 안내</b>
-        <p>LDL 콜레스테롤, 중성지방(400 mg/dL 미만 여부), 허리둘레, 혈압, 검사일만 저장해요.</p>
+        <p>LDL 콜레스테롤, 중성지방(400&nbsp;mg/dL 미만 여부), 허리둘레, 혈압, 검사일만 저장해요.</p>
         <p>이름, 주민등록번호, 주소, 병원 정보는 저장하지 않아요.</p>
       </div>
     </div>
