@@ -10,7 +10,7 @@ import * as engApi from "../api/engagement";
 import type {
   ActiveList, ActivityLogRequest, ActivityLogResponse, BpHoldDto, BpLogRequest, BpLogSaved, CheckupItem, CheckupSaveResponse,
   ConsentList, ConsentType, Dashboard, Determination, GamificationSummary, HealthLog, Marbles, NotificationList,
-  NotificationSetting, Questionnaire, Recommendations, SleepLogRequest, TransitionList, UserInfo,
+  NotificationSetting, Questionnaire, QuestionnaireRequest, Recommendations, SleepLogRequest, TransitionList, UserInfo,
 } from "../api/types";
 import { addDays, ageOn, todayKey } from "../logic/dates";
 import { applyFontScale, codeFromScale, DEFAULT_FONT_SCALE, scaleFromCode, type FontScale } from "../logic/fontScale";
@@ -84,6 +84,10 @@ export interface ServerActions {
   saveConsents: (privacy: boolean, health: boolean) => Promise<void>;
   setConsent: (type: ConsentType, agreed: boolean) => Promise<void>;
   submitAssessment: (a: Assessment, confirm: boolean) => Promise<void>;
+  /** 작성 중인 초기 평가 불러오기. 없으면 null (REQ-ASMT-007) */
+  loadDraft: () => Promise<Questionnaire | null>;
+  /** 초기 평가 중간 저장. 앞선 저장이 끝난 뒤 차례로 보낸다 */
+  saveDraft: (body: QuestionnaireRequest) => Promise<void>;
   saveCheckup: (c: Checkup, confirm: boolean, source?: "DIRECT" | "OCR_CONFIRMED") => Promise<CheckupSaveResponse>;
   deleteCheckup: (recordId: number) => Promise<void>;
   setMedication: (v: YesNoUnknown) => Promise<void>;
@@ -213,6 +217,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   // 로그아웃·계정 전환·동의 철회 뒤에 끝난 이전 조회 결과는 반영하지 않는다 (계정 간 데이터 분리).
   // 세션이 바뀌거나 철회로 건강정보를 비울 때 bump. 더 새 불러오기가 시작되면 이전 불러오기 결과도 버린다 (logic/hydrateSafety.ts)
   const guard = useRef(createSessionGuard()).current;
+  // 작성 중인 초기 평가의 번호와 저장 순서. 첫 저장이 끝나기 전에 다음 단계로 넘어가도 초안이 두 개 생기지 않게 차례로 보낸다
+  const draft = useRef<{ id: number | null; queue: Promise<void> }>({ id: null, queue: Promise.resolve() }).current;
   /** 같은 계정에서 마지막으로 서버에서 확인한 동의·안전 제한. 조회가 실패했을 때만 쓴다 */
   const knownConsent = useRef<KnownConsent | null>(null);
   const knownHold = useRef<KnownHold<BpHoldDto, BpHold> | null>(null);
@@ -246,6 +252,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     guard.bump();
     knownConsent.current = null;
     knownHold.current = null;
+    draft.id = null;
     authApi.logout();
     setServer(emptyServer());
     setS(initial());
@@ -499,8 +506,36 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     },
     submitAssessment: async (a, confirm) => {
       const alive = sameSession();
+      await draft.queue; // 늦게 끝난 중간 저장이 완료 뒤에 초안으로 남지 않게
+      // 초안 번호 없이 새로 제출하면 서버가 남은 초안을 모두 지운다. 다른 기기에서 초안이 지워졌어도 제출이 막히지 않는다
       await asmtApi.postQuestionnaire(asmtApi.questionnaireFromAssessment(a, confirm));
+      draft.id = null;
       if (alive()) await hydrate();
+    },
+    loadDraft: async () => {
+      const alive = sameSession();
+      const q = await asmtApi.getDraftQuestionnaire();
+      if (!alive()) return null;
+      draft.id = q?.questionnaire_id ?? null;
+      return q;
+    },
+    saveDraft: (body) => {
+      const alive = sameSession();
+      const save = async () => {
+        if (!alive()) return; // 그사이 로그아웃·계정 전환: 다른 계정에 저장하지 않는다
+        let r;
+        try {
+          r = await asmtApi.postQuestionnaire({ ...body, questionnaire_id: draft.id });
+        } catch (e) {
+          // 다른 기기에서 평가를 마쳐 초안이 없어졌으면 새 초안으로 저장한다
+          if (!(e instanceof ApiError && e.status === 404 && draft.id != null) || !alive()) throw e;
+          r = await asmtApi.postQuestionnaire({ ...body, questionnaire_id: null });
+        }
+        if (alive()) draft.id = r.questionnaire_id;
+      };
+      const p = draft.queue.then(save);
+      draft.queue = p.catch(() => undefined);
+      return p;
     },
     saveCheckup: async (c, confirm, source) => {
       // 같은 검사일 기록이 있으면 고치고(PATCH), 새 검사일이면 쌓는다(POST, REQ-LOG-003)
