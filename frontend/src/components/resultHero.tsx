@@ -46,7 +46,7 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
       <Title className={embedded ? undefined : "lr-title"} style={embedded ? { margin: "0 0 4px" } : undefined}>AI 예측 (교육용)</Title>
       <div className="hero-num" aria-label={`3년 안에 가능성 ${p.toFixed(1)}%`}><b>{shown.toFixed(1)}</b><span>%</span></div>
       <p className="hero-say">
-        검사일부터 <b>3년 안에</b> LDL이 <b>160 mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
+        검사일부터 <b>3년 안에</b> LDL이 <b>160&nbsp;mg/dL 이상이 되거나</b> 콜레스테롤 약을 시작할 가능성이에요.
       </p>
       <p className="hero-note">연구용 참고값 · 진단 아님</p>
       {unstable && <p className="sub" style={{ margin: "-4px 0 8px" }}>⚠ 지금 폐경 단계에서는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</p>}

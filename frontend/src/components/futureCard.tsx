@@ -42,7 +42,7 @@ export function FutureCard({ age, stage, ldl, example = false, risk }: {
       <div className="notice warn fu-box">
         <div>
           <p className="fu-line">
-            검사 때 {ldl} · AI 예측 {years}년 뒤 평균 약 {end.ldl} mg/dL
+            검사 때 {ldl} · AI 예측 {years}년 뒤 평균 약&nbsp;{end.ldl}&nbsp;mg/dL
           </p>
 
           {/* 평균 흐름 고정 안내(DR-031 ③)는 2026-12-18 멘토링으로 설정 > AI 예측 안내로 옮겼다 */}

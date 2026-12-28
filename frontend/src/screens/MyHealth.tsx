@@ -133,7 +133,7 @@ export default function MyHealth() {
         <p className="sub" style={{ margin: "6px 0 0" }}>
           {wk.avg
             ? <>이번 주 평균 <b>{wk.avg.sbp}/{wk.avg.dbp} mmHg</b></>
-            : `이번 주 ${wk.need}일 더 재면 평균을 볼 수 있어요`}
+            : `이번 주 ${wk.need}일 더 재면 평균을 볼\u00a0수 있어요`}
         </p>
       </div>
 
