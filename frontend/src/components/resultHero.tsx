@@ -52,7 +52,7 @@ export function ResultHero({ probability, unstable, details, embedded = false }:
       {unstable && <p className="sub" style={{ margin: "-4px 0 8px" }}>⚠ 지금 폐경 단계에서는 값이 크게 달라질 수 있어요. 숫자 하나로 받아들이지 말아 주세요.</p>}
       {details && (
         <details className="hero-more">
-          <summary>자세히 보기 ›</summary>
+          <summary className="more-toggle">자세히 보기</summary>
           {details}
         </details>
       )}
