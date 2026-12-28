@@ -317,4 +317,6 @@ class TestNotificationGeneration(TestCase):
         service = ns.NotificationService()
         await service.generate_daily_notifications(user.id, kst(week_start_of(today_kst()), 10))
         noti = await Notification.get(user_id=user.id, ntf_type=NotificationType.WEEKLY_SUMMARY)
-        assert "이번 주 기록이 없어요" in await service.render_content(noti, user.id)
+        text = await service.render_content(noti, user.id)
+        assert text == ns.WEEKLY_NO_RECORD_TEXT
+        assert "이번 주 기록이 없어요." in text and "다음 주" not in text

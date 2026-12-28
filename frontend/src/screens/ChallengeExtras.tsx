@@ -21,7 +21,9 @@ export function ReportCard() {
   const levelOf = (code: string) => server.active?.items.find((i) => i.code === code && i.status !== "ENDED")?.week_level ?? 1;
   const req = useAsync();
   // 서버 모드: 주간 달성률 이력은 대시보드(challenge_achievement_trends)에서, 단계 조정 제안은 GET /challenges/weekly-transition
-  useEffect(() => { if (live && !server.dashboard) sv.loadDashboard().catch(() => { /* 없으면 빈칸 */ }); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [dashFailed, setDashFailed] = useState(false);
+  useEffect(() => { if (live && !server.dashboard) sv.loadDashboard().catch(() => setDashFailed(true) /* 없으면 빈칸 */); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dashLoading = live && !server.dashboard && !dashFailed;
   // 목업 예시 달성률은 지난 기록이 있는 가짜 사용자에게만. 새 사용자로 시작하면 같은 주들을 기록 없음(빈칸)으로 둔다
   const rates = live ? weeklyRatesFromDashboard(server.dashboard) : hasHistoryBefore(logs, weekKeys(todayKey())[0]) ? weeklyRates(overallWeekRate(selectedChallenges, logs, weekKeys(todayKey()))) : weeklyRates(null).map((w) => ({ ...w, rate: null }));
   const recorded = rates.filter((w) => w.rate != null).length;
@@ -88,7 +90,7 @@ export function ReportCard() {
             ))}
           </tr></tbody>
         </table>
-        <p className="tj-foot">지난 {rates.length}주 중 {recorded}주를 기록했어요. 기록하지 않은 주는 빈칸으로 남겨요.</p>
+        <p className="tj-foot">{dashLoading ? "불러오는 중…" : `지난 ${rates.length}주 중 ${recorded}주를 기록했어요. 기록하지 않은 주는 빈칸으로 남겨요.`}</p>
       </div>
       {!live ? null : suggestions.length === 0 ? (
         <p className="sub">이번 주 단계 조정 제안은 없어요. 새 단계는 제안을 받아들이면 다음 주 월요일부터 적용돼요.</p>

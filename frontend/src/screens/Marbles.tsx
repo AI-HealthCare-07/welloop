@@ -94,7 +94,10 @@ function MarbleKing() {
 
 /** 모은 구슬 (REQ-GAME-005): 누적 획득 구슬만 보여 주고 줄지 않는다. */
 function MarbleJar({ m }: { m: Record<MarbleKind, number> & { total: number } }) {
-  const MHOW: Record<MarbleKind, string> = { glass: `운동 게임 한 판 (하루 ${glassDailyCap()}개)`, cider: "식단 확인한 날", amber: "금연 개근 5일 · 정근 100일" };
+  const { server } = useApp();
+  // 교실 구슬 주머니와 같은 한도: 서버 값 우선 (Challenges.tsx MarbleBag)
+  const cap = server.marbles?.today_glass_status.daily_limit ?? glassDailyCap();
+  const MHOW: Record<MarbleKind, string> = { glass: `운동 게임 한 판 (하루 ${cap}개)`, cider: "식단 확인한 날", amber: "금연 개근 5일 · 정근 100일" };
   return (
     <div className="card">
       <div className="cardhead">

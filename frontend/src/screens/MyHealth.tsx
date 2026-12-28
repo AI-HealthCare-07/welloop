@@ -72,7 +72,7 @@ export default function MyHealth() {
       <div className="card">
         <h2 className="dash-h2">주간 챌린지 달성률{weekly.length > 0 && !weekly.some((w) => w.week === thisWeek) && <span className="sub" style={{ fontWeight: 400 }}> · 지난 {weekly.length}주</span>}</h2>
         {err && <div className="notice warn"><span>!</span><span>{err}</span></div>}
-        {!err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>기록 없음 · 챌린지를 시작하면 주마다 쌓여요.</p>}
+        {!err && weekly.length === 0 && <p className="sub" style={{ margin: 0 }}>{live && !server.dashboard ? "불러오는 중…" : "기록 없음 · 챌린지를 시작하면 주마다 쌓여요."}</p>}
         <div className="bars">
           {weekly.map((w, i) => (
             <div key={w.week} className={`bar${w.week === thisWeek ? " now" : ""}`}>
