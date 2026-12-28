@@ -76,10 +76,10 @@ export default function Records() {
         <span>ⓘ</span>
         <span>{wk.avg
           ? `이번 주 가정혈압 평균 ${wk.avg.sbp}/${wk.avg.dbp} mmHg`
-          : `이번 주 혈압을 ${wk.need}일 더 재면 평균을 볼 수 있어요.`}</span>
+          : `이번 주 혈압을 ${wk.need}일 더 재면 평균을 볼\u00a0수 있어요.`}</span>
       </div>
       <BpHoldCard />
-      <button className="ghost" style={{ width: "100%", marginBottom: 12 }} onClick={() => nav("/checkup")}>🩺 검진 결과 넣기 (사진·PDF·직접)</button>
+      <button className="ghost" style={{ width: "100%", marginBottom: 12 }} onClick={() => nav("/checkup")}>🩺 검진 결과 넣기 <span style={{ whiteSpace: "nowrap" }}>(사진·PDF·직접)</span></button>
       {/* 입력은 눌러서 들어간 화면에서 한다 (혈압 · 허리둘레 · 체중 따로). 위 요약은 그대로 */}
       <div className="card entry-list">
         <EntryRow ico="♥" t="혈압 기록하기" to="/records/bp" />

@@ -122,7 +122,7 @@
 .retro div.titleback { margin-bottom: 8px; }
 .rpage div.titleback { margin-bottom: 0; }
 .retro .backbtn { flex: none; display: flex; background: none; border: 0; padding: 2px; margin-left: -2px; color: var(--ink); cursor: pointer; }
-.retro .titlesub { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: max(.5em, .82rem); font-weight: 400; color: var(--muted); margin-left: 4px; }
+.retro .titlesub { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; font-size: max(.5em, .82rem); font-weight: 400; color: var(--muted); margin-left: 4px; white-space: nowrap; }
 /* 운동 화면 짧은 안내 줄 (아이콘 + 한 줄) */
 .retro .steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: .95rem; }
 .retro .steps li { display: flex; align-items: center; gap: 10px; }

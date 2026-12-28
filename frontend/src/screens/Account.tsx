@@ -472,7 +472,7 @@ export function AiNoticePage() {
           <h3>AI 예측 (교육용) · 3년 가능성 숫자</h3>
           {/* 오늘 화면 "계산에 사용된 정보"를 옮겨 왔다 (2026-12-18 멘토링). 내 값은 오늘 화면 "자세히 보기"의 "무엇이 계산값을 움직였나요?"에서 */}
           <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
-            LDL 콜레스테롤 검사일부터 3년 안에 LDL이 160 mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성을, 아래 세 가지 정보로 계산해요.
+            LDL 콜레스테롤 검사일부터 3년 안에 LDL이 160&nbsp;mg/dL 이상이 되거나 콜레스테롤 약을 시작할 가능성을, 아래 세 가지 정보로 계산해요.
           </p>
           <ul className="plain ai-notice-list">
             <li><b>LDL-C 백분위</b>: 검사 당시 같은 나이 한국 여성 중 내 LDL이 어디쯤인지</li>
@@ -523,7 +523,7 @@ export function CheckupBasisPage() {
         <section className="set-sec">
           <h3>LDL 160·190 상담 안내 기준</h3>
           <p className="sub" style={{ margin: "6px 0 0", lineHeight: 1.6 }}>
-            LDL이 160 mg/dL 이상이면 상담을, 190 mg/dL 이상이면 진료를 권하는 기준이에요. 진단이 아니고, 관리 목표는 의료진과 정해요.
+            LDL이 160&nbsp;mg/dL 이상이면 상담을, 190&nbsp;mg/dL 이상이면 진료를 권하는 기준이에요. 진단이 아니고, 관리 목표는 의료진과 정해요.
           </p>
           <p className="sub" style={{ margin: "6px 0 0" }}>출처: {GUIDE_SRC}</p>
         </section>
