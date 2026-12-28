@@ -87,8 +87,8 @@ export function LdlResultCard(props: {
       {consult && <button className="primary" style={{ width: "100%", marginTop: 8 }} onClick={props.onReport}>상담할 때 쓸 리포트</button>}
 
       <div className="lr-foot">
-        <button type="button" className="link" aria-expanded={more} onClick={() => setMore(!more)}>
-          {more ? "간단히 보기 ‹" : "자세히 보기 ›"}
+        <button type="button" className="link more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? "간단히 보기" : "자세히 보기"}
         </button>
       </div>
 
