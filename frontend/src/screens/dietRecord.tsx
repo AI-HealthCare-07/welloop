@@ -168,7 +168,7 @@ export function DietDayView({ day, meals, onBack }: { day: DayMeals; meals: Meal
           <NutrientGroup title="더 챙기면 좋은 것" kind="more" rows={r.more} />
           <NutrientGroup title="줄이면 좋은 것" kind="less" rows={r.less} />
           <p className="ntr-legend"><i className="ear" />점선은 평균필요량 <i style={{ marginLeft: 8 }} />실선은 권장량·기준</p>
-          <button className="link ntr-src" onClick={() => nav("/challenges/guide", { state: { focus: "nutrition" } })}>ⓘ 근거 보기</button>
+          <button className="link ntr-src" onClick={() => nav("/challenges/guide", { state: { focus: "nutrition" } })}>ⓘ 영양 안내 보기</button>
         </div>
       )}
     </div>

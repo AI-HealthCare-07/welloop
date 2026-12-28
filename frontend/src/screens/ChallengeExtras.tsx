@@ -137,16 +137,18 @@ export function ChallengeGuide() {
             <div><div className="t"><BoardTitle code={c.code} /></div><div className="d">{c.levels ? `주 ${c.levels.join(" → ")}${c.unit} (1→3단계)` : "단계 없음 · 매일"}</div></div>
           </div>
           <p style={{ fontSize: "var(--fs-xs)", margin: "0 0 6px", lineHeight: 1.6 }}>{c.how}</p>
-          {/* 게임·근거는 본문과 구분해 작은 상자에 이름표를 붙여 둔다 */}
+          {/* 게임·근거는 본문과 구분해 작은 상자에 이름표를 붙여 둔다. 양은 도시락은 근거를 보여 주지 않는다 */}
+          {c.code !== "DIT-10" && (
           <div className="gmeta">
             {c.game && (
               <div className="gmrow"><span className="gmtag">게임</span><span>{c.game.name} · {c.game.posture === "SEATED" ? "앉아서 (휴대폰은 손에 쥐고, 횟수는 소리로)" : c.game.posture === "CHAIR" ? "의자 (휴대폰은 주머니에, 횟수는 소리로)" : "서서 (휴대폰은 주머니에, 의자 잡기 허용)"} · 1분 한 판은 따라 하기 쉽게 정한 서비스 기준이에요</span></div>
             )}
             <div className="gmrow"><span className="gmtag">근거</span><span>{c.evidence}</span></div>
           </div>
+          )}
         </div>
       ))}
-      {/* 식단 기록의 "오늘의 영양소" ⓘ 근거 보기가 여기로 온다 (dietRecord.tsx, 설계서 5.1) */}
+      {/* 식단 기록의 "오늘의 영양소" ⓘ 영양 안내 보기가 여기로 온다 (dietRecord.tsx, 설계서 5.1) */}
       <div id="guide-nutrition" className="card" style={{ scrollMarginTop: 12, ...(hi === "nutrition" ? { outline: "2px solid var(--accent)" } : {}) }}>
         <h2>식단 영양 안내</h2>
         <p style={{ fontSize: "var(--fs-xs)", margin: 0, lineHeight: 1.6 }}>
@@ -155,16 +157,6 @@ export function ChallengeGuide() {
           단백질·칼슘은 평균필요량보다 적을 때 “부족해 보여요”라고 알려 드려요. 식이섬유는 평균필요량이 정해져 있지 않아 기준의 몇 %인지만 알려 드려요.
           이렇게 나누는 방식은 식습관을 돌아보도록 웰루프가 정한 안내 기준이고, 공식 영양 판정 기준이 아니에요.
           기록하지 않은 끼니나 영양 정보를 찾지 못한 음식이 있는 날은 부족한지, 기준 안인지 판단하지 않아요. 일부 영양소 값만 없으면 그 영양소만 판단하지 않아요.
-        </p>
-        <div className="gmeta">
-          <div className="gmrow"><span className="gmtag">근거</span><span>G19 보건복지부·한국영양학회, 2025 한국인 영양소 섭취기준 · G20·G20-1 식품의약품안전처(음식·가공식품), G20-3 농촌진흥청·국립수산과학원(원재료성식품), 전국통합식품영양성분정보 표준데이터 · G20-4 식품의약품안전처, 노인 영양지수 교육자료(과일·견과류·채소의 1회 분량)</span></div>
-        </div>
-      </div>
-      <div className="card">
-        <h2>출처</h2>
-        <p className="sub" style={{ margin: 0, lineHeight: 1.7 }}>
-          G1 한국지질·동맥경화학회, 이상지질혈증 진료지침 제5판(2022) · G2 보건복지부·한국영양학회, 한국인 영양소 섭취기준(2020) · G19 같은 기관, 2025 한국인 영양소 섭취기준 ·
-          G5~G7 신체활동 지침 · 자세한 목록은 챌린지 설계서 11장
         </p>
       </div>
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
