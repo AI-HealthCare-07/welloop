@@ -62,6 +62,10 @@ class QuestionnaireRepository:
             .first()
         )
 
+    async def delete_drafts_before(self, cutoff: datetime) -> int:
+        """cutoff보다 먼저 마지막으로 고친 미완료 초안을 지운다. 완료된 평가는 지우지 않는다 (REQ-ASMT-007)."""
+        return await Questionnaire.filter(is_completed=False, updated_at__lt=cutoff).delete()
+
     async def create(self, user_id: int, data: dict[str, Any]) -> Questionnaire:
         return await Questionnaire.create(user_id=user_id, **data)
 
