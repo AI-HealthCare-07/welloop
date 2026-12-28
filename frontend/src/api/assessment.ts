@@ -18,6 +18,9 @@ export const postConsents = (items: { type: ConsentType; agreed: boolean }[]) =>
   http.post<ConsentList>("/consents", { consents: items.map((i) => ({ consent_type: i.type, document_version: CONSENT_DOC_VERSION, agreed: i.agreed })) });
 
 export const getLatestQuestionnaire = () => http.get<Questionnaire>("/questionnaires/latest");
+/** 작성 중인 초기 평가(임시 저장본, 15번). 없으면 null. 30일 지난 초안은 서버가 주지 않는다 (REQ-ASMT-007) */
+export const getDraftQuestionnaire = () =>
+  http.get<Questionnaire | { draft: null }>("/questionnaires/draft").then((r) => ("questionnaire_id" in r ? r : null));
 export const postQuestionnaire = (body: QuestionnaireRequest) => http.post<QuestionnaireSaveResponse>("/questionnaires", body);
 
 export const listCheckups = () => http.get<Page<CheckupItem>>("/checkups", { size: 100 });
@@ -143,6 +146,69 @@ export function assessmentFromServer(args: {
     weight_kg: q.weight,
     diet_restriction: q.diet_restriction,
   };
+}
+
+// ── 중간 저장·이어쓰기 (REQ-ASMT-007) ──
+/**
+ * 사용자가 직접 답하고 넘어간 문항. 초안에는 이것만 보내고 나머지는 null(미응답)로 둔다.
+ * body = 키·체중, stage = 서버 초안에 폐경 단계만 있고 Q1·Q2 원래 답은 알 수 없는 경우(서버는 산출 결과만 저장)
+ */
+export type DraftKey =
+  | "menstrual_confounder" | "last_period" | "cycle_change" | "high_ldl_dx" | "lipid_med" | "smoking" | "exercise_restriction"
+  | "body" | "diet_restriction" | "stage";
+
+/** 답한 문항만 담은 초안. 남성은 Q0~Q2를 묻지 않으므로 '해당 없음 + 판정 불가'로 보낸다 (API 14번 비고) */
+export function draftFromAssessment(a: Assessment, answered: ReadonlySet<DraftKey>, male: boolean): QuestionnaireRequest {
+  const has = (k: DraftKey) => answered.has(k);
+  const full = questionnaireFromAssessment(a, has("body")); // 키·체중은 화면에서 확인을 마친 값만 담는다
+  const q0 = male || has("menstrual_confounder");
+  const q12 = has("stage") || (has("last_period") && (a.last_period !== "LT_3M" || has("cycle_change")));
+  return {
+    ...full,
+    is_completed: false,
+    height: has("body") ? full.height : null,
+    weight: has("body") ? full.weight : null,
+    menstrual_confounder: q0 ? full.menstrual_confounder : null,
+    menopause_status: q0 && (male || a.menstrual_confounder !== "NONE" || q12) ? full.menopause_status : null,
+    high_ldl_diagnosed: has("high_ldl_dx") ? full.high_ldl_diagnosed : null,
+    lipid_lowering_med: has("lipid_med") ? full.lipid_lowering_med : null,
+    smoking_status: has("smoking") ? full.smoking_status : null,
+    exercise_restriction: has("exercise_restriction") ? full.exercise_restriction : null,
+    diet_restriction: has("diet_restriction") ? full.diet_restriction : null,
+  };
+}
+
+/** 초안 → 화면 답과 이어서 시작할 단계(Onboarding의 step). 서버는 단계 번호를 저장하지 않아 아직 답하지 않은 첫 단계로 정한다 */
+export function resumeFromDraft(q: Questionnaire, male: boolean): { answers: Partial<Assessment>; answered: Set<DraftKey>; step: number } {
+  const answers: Partial<Assessment> = {};
+  const answered = new Set<DraftKey>();
+  if (male) {
+    Object.assign(answers, { menstrual_confounder: "NONE", ...answersFromStage(null) });
+  } else if (q.menstrual_confounder) {
+    answers.menstrual_confounder = q.menstrual_confounder === "NO" ? "NONE" : q.menstrual_confounder;
+    answered.add("menstrual_confounder");
+    if (q.menstrual_confounder === "NO" && q.menopause_status) {
+      Object.assign(answers, answersFromStage(q.menopause_status));
+      // 판정 불가는 '기억나지 않음'인지 '변화 잘 모르겠어요'인지 알 수 없어 고른 답으로 보여 주지 않는다
+      if (q.menopause_status === "UNDETERMINED") answered.add("stage");
+      else answered.add("last_period");
+      if (answers.last_period === "LT_3M") answered.add("cycle_change");
+    }
+  }
+  if (q.high_ldl_diagnosed) { answers.high_ldl_dx = q.high_ldl_diagnosed; answered.add("high_ldl_dx"); }
+  if (q.lipid_lowering_med) { answers.lipid_med = q.lipid_lowering_med; answered.add("lipid_med"); }
+  if (q.height != null && q.weight != null) { answers.height_cm = q.height; answers.weight_kg = q.weight; answered.add("body"); }
+  if (q.smoking_status) { answers.smoking = q.smoking_status === "CURRENT"; answered.add("smoking"); }
+  if (q.exercise_restriction) { answers.exercise_restriction = EX_FROM_DTO[q.exercise_restriction]; answered.add("exercise_restriction"); }
+  if (q.diet_restriction) { answers.diet_restriction = q.diet_restriction; answered.add("diet_restriction"); }
+  const step =
+    !male && !q.menstrual_confounder ? 2
+    : !male && q.menstrual_confounder === "NO" && !q.menopause_status ? 3
+    : !q.high_ldl_diagnosed || !q.lipid_lowering_med ? 4
+    : !answered.has("body") ? 5
+    : !q.smoking_status || !q.exercise_restriction || !q.diet_restriction ? 6
+    : 7;
+  return { answers, answered, step };
 }
 
 const REASON_FROM_DTO: Record<string, UserReasonCode> = {

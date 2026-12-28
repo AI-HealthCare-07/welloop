@@ -2,8 +2,9 @@
 // - 성별·생년월일은 직접 고르고 넣어야 넘어간다. 만 19세 미만은 가입할 수 없다 (REQ-AUTH-001, IN-007·021).
 // - Q0 해당·모름이면 Q1·Q2를 묻지 않고 판정 불가(C)로 둔다. Q2는 Q1=3개월 미만일 때만 묻는다 (§3.2, REQ-ASMT-002·005).
 // - 키·체중(IN-041·042), 의료진 식이 제한(IN-049)은 필수다 (REQ-ASMT-001·003).
+// - 단계를 넘어갈 때마다 답을 서버에 중간 저장하고, 다시 들어오면 멈춘 단계부터 잇는다 (REQ-ASMT-007). 검사 결과는 초안에 넣지 않는다.
 // - 검사 결과는 §3.6 검증과 확인 화면을 거친 뒤에만 저장한다 (REQ-ASMT-004·009).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ConfounderExamples } from "../components/confounderExamples";
 import { Choices, PasswordInput, Pills, Progress, Segmented, TopBar } from "../components/ui";
@@ -14,6 +15,7 @@ import { checkBody, checkRange, parseNum, summarize, mergeCheckup } from "../log
 import { useApp } from "../state/AppState";
 import type { Assessment, Checkup, Sex } from "../types";
 import { ApiError } from "../api/client";
+import { draftFromAssessment, resumeFromDraft, type DraftKey } from "../api/assessment";
 import type { SocialProvider } from "../api/auth";
 import { ApiNotice, useAsync } from "../components/apiNotice";
 
@@ -66,8 +68,8 @@ export default function Onboarding() {
   const skipQ = a.menstrual_confounder !== "NONE"; // Q0 해당·모름 → Q1·Q2 생략
   // 문진 답은 미리 골라 두지 않는다: 읽지 않고 '다음'만 눌러 기본값(특히 운동 제한 "없어요")이 그대로 저장되지 않게 (2026-12-14 시연 흐름 점검).
   // 고른 문항만 화면에 선택으로 보이고, 이번 단계 문항을 다 골라야 '다음'이 켜진다. 저장 값·서버 전송 형식은 그대로다.
-  type QKey = "menstrual_confounder" | "last_period" | "cycle_change" | "high_ldl_dx" | "lipid_med" | "smoking" | "exercise_restriction";
-  const [answered, setAnswered] = useState<ReadonlySet<QKey>>(() => new Set());
+  type QKey = Exclude<DraftKey, "body" | "diet_restriction" | "stage">;
+  const [answered, setAnswered] = useState<ReadonlySet<DraftKey>>(() => new Set());
   const pick = <K extends QKey>(k: K, v: Assessment[K]) => { setAnswered((s) => new Set(s).add(k)); update(k, v); };
   const shown = <T extends string>(k: QKey, v: T): T => (answered.has(k) ? v : ("" as T));
   // 남성은 Q0~Q2를 묻지 않고 '해당 없음·월경 경험 없음'으로 채운다 (예측은 서버가 MALE로 제외)
@@ -77,7 +79,43 @@ export default function Onboarding() {
     setStep(isMale ? 4 : 2);
   };
 
+  // 이어서 작성 (REQ-ASMT-007): 로그인했고 건강정보에 동의한 계정이면 작성하던 답을 불러와 멈춘 단계에서 시작한다
+  const [draftState, setDraftState] = useState<"none" | "loading" | "failed" | "resumed">(live && onboarded && a.consent_health_data ? "loading" : "none");
+  const [resumedAt, setResumedAt] = useState<number | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => {
+    if (draftState !== "loading") return;
+    let on = true;
+    sv.loadDraft().then((q) => {
+      if (!on) return;
+      if (!q) return setDraftState("none");
+      const r = resumeFromDraft(q, isMale);
+      setAssessment({ ...a, ...r.answers });
+      setAnswered(r.answered);
+      if (r.answered.has("body")) { setHeight(String(q.height)); setWeight(String(q.weight)); setBodyAck(true); } // 저장할 때 이미 확인한 값
+      setStep(r.step);
+      setResumedAt(r.step);
+      setDraftState("resumed");
+    }, () => { if (on) setDraftState("failed"); });
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftState]);
+  /** 이번 단계까지 답한 문항을 서버에 중간 저장한다. 실패해도 평가는 계속하고, 다음 단계에서 답 전체를 다시 보낸다 */
+  const autoSave = (next: Assessment = a, passed?: DraftKey) => {
+    const keys = passed ? new Set(answered).add(passed) : answered;
+    if (passed) setAnswered(keys);
+    if (!live) return;
+    sv.saveDraft(draftFromAssessment(next, keys, isMale)).then(() => setSaveFailed(false), () => setSaveFailed(true));
+  };
   const finish = (to = "/today") => { finishOnboarding(); nav(to); };
+  /**
+   * 평가 건너뛰기: 저장된 초안은 남기고, 화면에만 있던 미완료 답은 서버 상태로 되돌린다.
+   * 다 불러온 뒤에 이동한다. 먼저 이동하면 곧바로 다시 들어왔을 때 불러온 답이 늦게 끝난 결과로 덮일 수 있다
+   */
+  const skip = () => {
+    if (!live) return finish();
+    req.run(async () => { await sv.reload().catch(() => undefined); finish(); });
+  };
   /**
    * 서버 모드: 초기 평가(POST /questionnaires)를 보내고, 검사 결과가 있으면 이어서 저장(POST/PATCH /checkups)한 뒤 이동한다.
    * 키·체중·검사값의 '맞아요' 확인은 confirm_extreme_value로 보낸다.
@@ -124,13 +162,19 @@ export default function Onboarding() {
         update("consent_health_data", agreeHealth);
         return agreeHealth ? afterConsent() : finish();
       case 2:
+        autoSave();
         return setStep(skipQ ? 4 : 3);
       case 5:
         setBodyTried(true);
         if (h == null || w == null || body.reject.length || (body.confirm.length && !bodyAck)) return;
         setAssessment({ ...a, height_cm: h, weight_kg: w });
+        autoSave({ ...a, height_cm: h, weight_kg: w }, "body");
         return setStep(6);
-      default:
+      case 6:
+        autoSave(a, "diet_restriction");
+        return setStep(7);
+      default: // 3·4
+        autoSave();
         return setStep(step + 1);
     }
   };
@@ -145,6 +189,8 @@ export default function Onboarding() {
   };
   /** 검사 결과 없이 마치기: 이미 등록한 검진 기록은 그대로 둔다 */
   const skipCheckup = () => (live ? submitLive("/today", null, bodyAck, false) : finish());
+
+  if (draftState === "loading") return <div className="phone"><div className="content"><p className="sub">불러오는 중…</p></div></div>;
 
   let body0: JSX.Element;
   let primary = "다음";
@@ -346,7 +392,17 @@ export default function Onboarding() {
       <TopBar right={<button className="icon-btn" onClick={() => nav("/demo")} aria-label="교육용 시연">▷</button>} />
       <Progress total={STEPS} current={step} />
       <div className="content">
+        {draftState === "failed" && step === 0 && (
+          <div className="notice warn" role="alert">
+            <span>!</span>
+            <span>작성하던 평가가 있는지 확인하지 못했어요.
+              <button className="ghost" style={{ width: "100%", marginTop: 8 }} onClick={() => setDraftState("loading")}>다시 불러오기</button>
+            </span>
+          </div>
+        )}
+        {resumedAt === step && <div className="notice" role="status"><span>✓</span><span>지난번에 답한 내용을 불러왔어요. 이어서 하면 돼요.</span></div>}
         {body0}
+        {saveFailed && step > 1 && <div className="notice warn" role="status"><span>!</span><span>방금 답을 중간 저장하지 못했어요. 평가는 계속할 수 있어요.</span></div>}
         <ApiNotice error={req.error} onConfirm={retry ?? undefined} />
       </div>
       <div className="footer">
@@ -361,7 +417,7 @@ export default function Onboarding() {
           </div>
         ) : step === 1 ? null : ( // 건강정보 미동의 시작은 위 주 버튼("건강정보 없이 시작하기")으로 합쳤다
           <>
-            {step !== 7 && <button className="link" onClick={() => finish()}>평가 건너뛰기 ›</button>}
+            {step !== 7 && <button className="link" disabled={req.busy} onClick={skip}>평가 건너뛰기 ›</button>}
             {!(step === 7 && ckInner) && <button className="link" onClick={prev}>이전</button>}
           </>
         )}
