@@ -39,7 +39,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 30 | `GET` | `/api/v1/users/me/categories` | 내 관리·기록 카테고리 활성화 목록 조회 (`Challenge_category` 정합 · 현재 `501`) | P0 | `REQ-CHAL-001` |
 | 31 | `PUT` | `/api/v1/users/me/categories` | 내 관리·기록 카테고리 켜기·끄기 저장 (현재 `501`) | P0 | `REQ-CHAL-001` |
-| 32 | `GET` | `/api/v1/challenges/recommendations` | 임상 지침 기반 맞춤형 MVP 챌린지 5종 추천 조회 (개수 제한 없음 · 출처는 안내서 분리) | P0 | `REQ-CHAL-001~003`, `REQ-CHAL-010`, `DR-023`, `SR-017~021` |
+| 32 | `GET` | `/api/v1/challenges/recommendations` | 임상 지침 기반 맞춤형 MVP 챌린지 5종 추천 조회 (개수 제한 없음 · 출처는 설정 화면으로 분리) | P0 | `REQ-CHAL-001~003`, `REQ-CHAL-010`, `DR-023`, `SR-017~021` |
 | 33 | `POST` | `/api/v1/challenges/active` | 활성 챌린지 선택 및 배정 (`SMK-10` 전용 `quit_intention`·`started_on` 포함) | P0 | `REQ-CHAL-002`, `REQ-CHAL-006`, `SR-020~021` |
 | 34 | `GET` | `/api/v1/challenges/active` | 진행 중 챌린지 현황·달성률(0~100)·금연 개근/정근·`show_quit_support`·MRS 안내 여부 조회 | P0 | `REQ-CHAL-002`, `REQ-CHAL-004`, `REQ-CHAL-006`, `REQ-DASH-005` |
 | 34-1 | `PATCH` | `/api/v1/challenges/active/{user_challenge_id}` | 활성 챌린지 중도 중단·잠시 쉬기·재개·단계 변경·교체 (`STOP`·`PAUSE`·`RESUME`·`CHANGE_LEVEL`·`REPLACE`) | P0 | `REQ-CHAL-008`, `SR-020~021`, `SR-034` |
@@ -109,7 +109,7 @@
 * **Method / Endpoint**: `GET /api/v1/challenges/recommendations`
 * **Description**: 안전 제외 → 추천 조건 → 임상 우선순위 순서로 도출된 **챌린지 설계 v0.3 MVP 챌린지 5종(`DIT-10` 식단 사진 기록, `ACT-11` 제자리 걷기, `ACT-12` 의자에 앉았다 일어나기, `ACT-13` 앉아서 팔 들기, `SMK-10` 금연 연속 일수)** 후보와 안전 제외(잠금)된 챌린지 목록(`lock_kind`: `RESTRICTION` 운동 허용 범위 | `BP` 혈압·응급 안전 제한)을 반환한다(`REQ-CHAL-001~003`, `SR-017~021`, `SR-035`, `#137`).
   * **동시 진행 개수 제한 없음 (`TBD-012`)**: 안전 제외 조건에 해당하지 않으면 개수 제한 없이(`max_selectable_count: null`) 모두 수락 가능하며, 1순위인 `DIT-10`만 미리 선택된 상태(`is_preselected: true`)로 반환한다(`SMK-10`은 흡연자에게 추천하되 미리 선택해 두지 않음).
-  * **출처 문구 분리 (`REQ-CHAL-010`, `#101`)**: 화면 글자 수를 줄이기 위해 추천 카드 응답에는 긴 `source_label`을 싣지 않고 근거 코드 배열(`evidence_refs`)과 `guide_anchor_key`만 제공하며, 프론트엔드의 정보 아이콘(ⓘ) 또는 「근거 보기」 링크로 정적 화면인 **「챌린지 안내서」**의 해당 챌린지 근거로 바로 연결한다.
+  * **출처 문구 분리 (`REQ-CHAL-010`, `#101`)**: 화면 글자 수를 줄이기 위해 추천 카드 응답에는 긴 `source_label`을 싣지 않고 근거 코드 배열(`evidence_refs`)과 `guide_anchor_key`만 제공하며, 프론트엔드의 정보 아이콘(ⓘ) 또는 「근거 보기」 링크로 정적 화면인 **설정 > 「챌린지 근거와 출처」**의 해당 챌린지로 바로 연결한다(`#320`).
   * **AI 예측값·SHAP·LDL 수치·검진 혈압 미사용**: 추천 이유(`priority_reason`)는 사용자가 입력한 사실로만 작성하며 예측 확률·SHAP·LDL-C 수치는 추천에 일절 사용하지 않는다(`REQ-CHAL-001`, `REQ-PRED-009`). 신체활동 잠금(`lock_kind = "BP"`)은 검진 혈압만으로는 걸지 않고 현재 `"방금"` 잰 가정혈압·응급 제한(`get_bp_hold`)으로만 판단한다(`#157`, `#158`).
   * **화면 표시명 및 게임 방식 안내**: 서버 DB 기본값은 `ACT-12` `"스쿼트"`, `ACT-13` 설명 `"의자에 앉아 1분 동안 팔을 들었다 내려요…"`, `verify_method` `"CAMERA,TIMER,BUTTON"`이며, 프론트 화면에서는 `ACT-12`를 `"의자에 앉았다 일어나기"`로 바꿔 보여 주고 휴대폰 움직임 센서 게임으로 동작한다.
 * **인증**: 필요 (`HEALTH_DATA` 동의 필수)
