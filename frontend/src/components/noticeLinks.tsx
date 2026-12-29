@@ -37,6 +37,9 @@ export function NoticeLinks({ ai = true, basis = true, footer = false }: {
           <span><b>검사 결과 비교 기준</b><small>같은 나이 비교와 LDL 160·190 상담 기준</small></span><span aria-hidden="true">›</span>
         </button>
       )}
+      <button type="button" className="set-row" onClick={() => nav("/settings/challenge-basis")}>
+        <span><b>챌린지 근거와 출처</b><small>다섯 챌린지와 식단 영양 자료의 출처</small></span><span aria-hidden="true">›</span>
+      </button>
     </div>
   );
 }

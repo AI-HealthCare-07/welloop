@@ -9,7 +9,7 @@ import { ConfirmHost } from "./components/confirmDialog";
 import { ChallengeGuide, Emergency, ReportCard } from "./screens/ChallengeExtras";
 import Records, { RecordEntry } from "./screens/Records";
 import MyHealth from "./screens/MyHealth";
-import { AiNoticePage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings, Welcome } from "./screens/Account";
+import { AiNoticePage, ChallengeBasisPage, CheckupBasisPage, Login, Notifications, OAuthCallback, Settings, Welcome } from "./screens/Account";
 import { RequireActive, RestrictedRecords } from "./screens/Restricted";
 import { ScreenLoading } from "./components/ui";
 
@@ -138,6 +138,7 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/ai-notice" element={<AiNoticePage />} />
         <Route path="/settings/checkup-basis" element={<CheckupBasisPage />} />
+        <Route path="/settings/challenge-basis" element={<ChallengeBasisPage />} />
         <Route path="/emergency" element={<Emergency />} />
       </Route>
       {/* 교육용 시연 모드: 실제 서비스 화면과 분리 (REQ-PRED-014) */}

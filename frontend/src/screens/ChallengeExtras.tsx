@@ -114,8 +114,8 @@ export function ReportCard() {
   );
 }
 
-// 챌린지 안내서: 근거와 방법. 화면의 추천 이유에는 출처를 쓰지 않고 여기에 둔다 (설계서 1.2).
-// 카드의 ⓘ "근거 보기"로 오면 해당 챌린지로 스크롤하고 잠깐 강조한다 (REQ-CHAL-010).
+// 챌린지 안내서: 하는 방법만 둔다. 근거와 출처는 설정 > 챌린지 근거와 출처(ChallengeBasisPage)에 모은다 (REQ-CHAL-010, #320).
+// 그날 식단의 "ⓘ 영양 안내 보기"로 오면 식단 영양 안내로 스크롤하고 잠깐 강조한다.
 export function ChallengeGuide() {
   const nav = useNavigate();
   const focus = (useLocation().state as { focus?: string } | null)?.focus ?? null;
@@ -131,21 +131,12 @@ export function ChallengeGuide() {
       <span className="titleback"><BackBar /><h1 className="dtitle">챌린지 안내서</h1></span>
       <p className="sub">챌린지는 생활습관 실천을 돕는 도구예요. 질병을 예방하거나 치료한다는 뜻은 아니에요.</p>
       {challenges.map((c) => (
-        <div key={c.code} id={`guide-${c.code}`} className="card" style={{ scrollMarginTop: 12, ...(hi === c.code ? { outline: "2px solid var(--accent)" } : {}) }}>
+        <div key={c.code} className="card">
           <div className="list-row" style={{ marginBottom: 8 }}>
             <div className="ico"><ChallengeIcon code={c.code} /></div>
             <div><div className="t"><BoardTitle code={c.code} /></div><div className="d">{c.levels ? `주 ${c.levels.join(" → ")}${c.unit} (1→3단계)` : "단계 없음 · 매일"}</div></div>
           </div>
-          <p style={{ fontSize: "var(--fs-xs)", margin: "0 0 6px", lineHeight: 1.6 }}>{c.how}</p>
-          {/* 게임·근거는 본문과 구분해 작은 상자에 이름표를 붙여 둔다. 양은 도시락은 근거를 보여 주지 않는다 */}
-          {c.code !== "DIT-10" && (
-          <div className="gmeta">
-            {c.game && (
-              <div className="gmrow"><span className="gmtag">게임</span><span>{c.game.name} · {c.game.posture === "SEATED" ? "앉아서 (휴대폰은 손에 쥐고, 횟수는 소리로)" : c.game.posture === "CHAIR" ? "의자 (휴대폰은 주머니에, 횟수는 소리로)" : "서서 (휴대폰은 주머니에, 의자 잡기 허용)"} · 1분 한 판은 따라 하기 쉽게 정한 서비스 기준이에요</span></div>
-            )}
-            <div className="gmrow"><span className="gmtag">근거</span><span>{c.evidence}</span></div>
-          </div>
-          )}
+          <p style={{ fontSize: "var(--fs-xs)", margin: 0, lineHeight: 1.6 }}>{c.how}</p>
         </div>
       ))}
       {/* 식단 기록의 "오늘의 영양소" ⓘ 영양 안내 보기가 여기로 온다 (dietRecord.tsx, 설계서 5.1) */}
@@ -159,6 +150,7 @@ export function ChallengeGuide() {
           기록하지 않은 끼니나 영양 정보를 찾지 못한 음식이 있는 날은 부족한지, 기준 안인지 판단하지 않아요. 일부 영양소 값만 없으면 그 영양소만 판단하지 않아요.
         </p>
       </div>
+      <button type="button" className="link" style={{ display: "block", minHeight: 44, margin: "0 0 8px", color: "var(--accent)" }} onClick={() => nav("/settings/challenge-basis")}>근거와 출처 보기 ›</button>
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
     </div>
   );

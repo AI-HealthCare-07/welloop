@@ -20,6 +20,8 @@ import { GUIDE_SRC } from "../components/ldlResultCard";
 import { FORECAST_VERSION } from "../logic/ldlForecast";
 import { NoticeLinks } from "../components/noticeLinks";
 import { FoodPhotoNoticeMore } from "./foodPhoto";
+import { boardName } from "./challengeHeader";
+import { challenges } from "../mocks/data";
 
 // 탈퇴 완료처럼 로그인 화면으로 돌아가며 한 번만 보여 줄 안내 (세션이 비워진 뒤라 상태 대신 sessionStorage에 둔다)
 const FLASH_KEY = "welloop-flash";
@@ -528,6 +530,47 @@ export function CheckupBasisPage() {
           <p className="sub" style={{ margin: "6px 0 0" }}>출처: {GUIDE_SRC}</p>
         </section>
       </div>
+    </>
+  );
+}
+
+/** 식단 영양 안내에 쓰는 자료 (챌린지 설계서 5.1·11장) */
+const NUTRITION_SOURCES = [
+  "보건복지부·한국영양학회, 2025 한국인 영양소 섭취기준",
+  "식품의약품안전처, 전국통합식품영양성분정보 표준데이터(음식·가공식품)",
+  "농촌진흥청·국립수산과학원, 전국통합식품영양성분정보 표준데이터(원재료성식품)",
+  "식품의약품안전처, 노인 영양지수 교육자료(과일·견과류·채소의 1회 분량)",
+];
+
+/** 설정 > 챌린지 근거와 출처 (REQ-CHAL-010, #320). ⓘ 근거 보기로 오면 해당 챌린지로 스크롤하고 잠깐 강조한다. 자료 번호는 쓰지 않는다 */
+export function ChallengeBasisPage() {
+  const nav = useNavigate();
+  const focus = (useLocation().state as { focus?: string } | null)?.focus ?? null;
+  const [hi, setHi] = useState<string | null>(focus);
+  useEffect(() => {
+    if (!focus) return;
+    document.getElementById(`basis-${focus}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const t = setTimeout(() => setHi(null), 2500);
+    return () => clearTimeout(t);
+  }, [focus]);
+  const items = [
+    ...challenges.map((c) => ({ id: c.code as string, title: boardName[c.code][0], sub: c.title, text: c.evidence, sources: c.sources })),
+    { id: "nutrition", title: "식단 영양 자료", sub: "하루 영양소 어림값", text: "음식별 영양 성분을 찾아 어림하고, 성별·나이에 맞는 섭취기준과 비교해요.", sources: NUTRITION_SOURCES },
+  ];
+  return (
+    <>
+      <button type="button" className="ck-back" onClick={() => goBack(nav)}>‹ 뒤로</button>
+      <h1>챌린지 근거와 출처</h1>
+      <p className="sub">챌린지는 생활습관 실천을 돕는 도구예요. 질병을 예방하거나 치료한다는 뜻은 아니에요. 집 운동의 1분 한 판은 따라 하기 쉽게 웰루프가 정한 서비스 기준이에요.</p>
+      {items.map((x) => (
+        <section key={x.id} id={`basis-${x.id}`} className="card" style={{ scrollMarginTop: 12, ...(hi === x.id ? { outline: "2px solid var(--accent)" } : {}) }}>
+          <h2 style={{ marginBottom: 2 }}>{x.title}</h2>
+          <p className="sub" style={{ margin: 0 }}>{x.sub}</p>
+          <p style={{ margin: "8px 0 0", lineHeight: 1.6 }}>{x.text}</p>
+          <p className="sub" style={{ margin: "10px 0 0", fontWeight: 700 }}>출처</p>
+          <ul className="plain ai-notice-list">{x.sources.map((s) => <li key={s}>{s}</li>)}</ul>
+        </section>
+      ))}
     </>
   );
 }

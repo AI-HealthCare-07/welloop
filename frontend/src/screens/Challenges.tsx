@@ -151,7 +151,7 @@ export default function Challenges() {
           { to: "/challenges/report-card", tone: "report", ic: "📒", t: "생활통지표", d: "한 주 실천 돌아보기" },
           { to: "/challenges/marbles", tone: "marble", ic: <i className="mb glass" />, t: "구슬치기", d: "모은 구슬로 한 판" },
           { to: "/challenges/pick", tone: "pick", ic: "🎯", t: "챌린지 고르기", d: "고르고 바꾸기" },
-          { to: "/challenges/guide", tone: "guide", ic: "📖", t: "챌린지 안내서", d: "근거와 설명" },
+          { to: "/challenges/guide", tone: "guide", ic: "📖", t: "챌린지 안내서", d: "하는 방법" },
         ].map((m) => (
           <button key={m.to} className={`cmenu-card ${m.tone}`} onClick={() => nav(m.to)}>
             <span className="cmenu-ic" aria-hidden>{m.ic}</span>
