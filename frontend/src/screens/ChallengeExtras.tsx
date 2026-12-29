@@ -114,8 +114,8 @@ export function ReportCard() {
   );
 }
 
-// 챌린지 안내서: 근거와 방법. 화면의 추천 이유에는 출처를 쓰지 않고 여기에 둔다 (설계서 1.2).
-// 카드의 ⓘ "근거 보기"로 오면 해당 챌린지로 스크롤하고 잠깐 강조한다 (REQ-CHAL-010).
+// 챌린지 안내서: 하는 방법만 둔다. 근거와 출처는 설정 > 챌린지 근거와 출처(ChallengeBasisPage)에 모은다 (REQ-CHAL-010, #320).
+// 그날 식단의 "ⓘ 영양 안내 보기"로 오면 식단 영양 안내로 스크롤하고 잠깐 강조한다.
 export function ChallengeGuide() {
   const nav = useNavigate();
   const focus = (useLocation().state as { focus?: string } | null)?.focus ?? null;
@@ -131,22 +131,15 @@ export function ChallengeGuide() {
       <span className="titleback"><BackBar /><h1 className="dtitle">챌린지 안내서</h1></span>
       <p className="sub">챌린지는 생활습관 실천을 돕는 도구예요. 질병을 예방하거나 치료한다는 뜻은 아니에요.</p>
       {challenges.map((c) => (
-        <div key={c.code} id={`guide-${c.code}`} className="card" style={{ scrollMarginTop: 12, ...(hi === c.code ? { outline: "2px solid var(--accent)" } : {}) }}>
+        <div key={c.code} className="card">
           <div className="list-row" style={{ marginBottom: 8 }}>
             <div className="ico"><ChallengeIcon code={c.code} /></div>
             <div><div className="t"><BoardTitle code={c.code} /></div><div className="d">{c.levels ? `주 ${c.levels.join(" → ")}${c.unit} (1→3단계)` : "단계 없음 · 매일"}</div></div>
           </div>
-          <p style={{ fontSize: "var(--fs-xs)", margin: "0 0 6px", lineHeight: 1.6 }}>{c.how}</p>
-          {/* 게임·근거는 본문과 구분해 작은 상자에 이름표를 붙여 둔다 */}
-          <div className="gmeta">
-            {c.game && (
-              <div className="gmrow"><span className="gmtag">게임</span><span>{c.game.name} · {c.game.posture === "SEATED" ? "앉아서 (휴대폰은 손에 쥐고, 횟수는 소리로)" : c.game.posture === "CHAIR" ? "의자 (휴대폰은 주머니에, 횟수는 소리로)" : "서서 (휴대폰은 주머니에, 의자 잡기 허용)"} · 1분 한 판은 따라 하기 쉽게 정한 서비스 기준이에요</span></div>
-            )}
-            <div className="gmrow"><span className="gmtag">근거</span><span>{c.evidence}</span></div>
-          </div>
+          <p style={{ fontSize: "var(--fs-xs)", margin: 0, lineHeight: 1.6 }}>{c.how}</p>
         </div>
       ))}
-      {/* 식단 기록의 "오늘의 영양소" ⓘ 근거 보기가 여기로 온다 (dietRecord.tsx, 설계서 5.1) */}
+      {/* 식단 기록의 "오늘의 영양소" ⓘ 영양 안내 보기가 여기로 온다 (dietRecord.tsx, 설계서 5.1) */}
       <div id="guide-nutrition" className="card" style={{ scrollMarginTop: 12, ...(hi === "nutrition" ? { outline: "2px solid var(--accent)" } : {}) }}>
         <h2>식단 영양 안내</h2>
         <p style={{ fontSize: "var(--fs-xs)", margin: 0, lineHeight: 1.6 }}>
@@ -156,17 +149,8 @@ export function ChallengeGuide() {
           이렇게 나누는 방식은 식습관을 돌아보도록 웰루프가 정한 안내 기준이고, 공식 영양 판정 기준이 아니에요.
           기록하지 않은 끼니나 영양 정보를 찾지 못한 음식이 있는 날은 부족한지, 기준 안인지 판단하지 않아요. 일부 영양소 값만 없으면 그 영양소만 판단하지 않아요.
         </p>
-        <div className="gmeta">
-          <div className="gmrow"><span className="gmtag">근거</span><span>G19 보건복지부·한국영양학회, 2025 한국인 영양소 섭취기준 · G20·G20-1 식품의약품안전처(음식·가공식품), G20-3 농촌진흥청·국립수산과학원(원재료성식품), 전국통합식품영양성분정보 표준데이터 · G20-4 식품의약품안전처, 노인 영양지수 교육자료(과일·견과류·채소의 1회 분량)</span></div>
-        </div>
       </div>
-      <div className="card">
-        <h2>출처</h2>
-        <p className="sub" style={{ margin: 0, lineHeight: 1.7 }}>
-          G1 한국지질·동맥경화학회, 이상지질혈증 진료지침 제5판(2022) · G2 보건복지부·한국영양학회, 한국인 영양소 섭취기준(2020) · G19 같은 기관, 2025 한국인 영양소 섭취기준 ·
-          G5~G7 신체활동 지침 · 자세한 목록은 챌린지 설계서 11장
-        </p>
-      </div>
+      <button type="button" className="link" style={{ display: "block", minHeight: 44, margin: "0 0 8px", color: "var(--accent)" }} onClick={() => nav("/settings/challenge-basis")}>근거와 출처 보기 ›</button>
       <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/challenges")}>교실로 돌아가기</button>
     </div>
   );

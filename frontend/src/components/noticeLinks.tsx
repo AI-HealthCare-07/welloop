@@ -1,4 +1,4 @@
-// 설정 "안내" 바로가기 두 줄 (2026-12-18 멘토링 후속, #246 리뷰).
+// 설정 "안내" 바로가기 세 줄 (2026-12-18 멘토링 후속, #246 리뷰. 챌린지 근거와 출처는 #320).
 // 설정 화면은 카드(두 줄), 오늘 화면 맨 밑은 카드 없이 작은 글자 링크(footer)로 쓴다. 누르면 설정 안의 안내 화면으로 들어간다.
 // 오늘 화면에서 카드로 두니 주요 내용처럼 튀어 보여서 작은 글자로 바꿈 (2026-12-18 사용자 의견).
 import { useNavigate } from "react-router-dom";
@@ -37,6 +37,9 @@ export function NoticeLinks({ ai = true, basis = true, footer = false }: {
           <span><b>검사 결과 비교 기준</b><small>같은 나이 비교와 LDL 160·190 상담 기준</small></span><span aria-hidden="true">›</span>
         </button>
       )}
+      <button type="button" className="set-row" onClick={() => nav("/settings/challenge-basis")}>
+        <span><b>챌린지 근거와 출처</b><small>다섯 챌린지와 식단 영양 자료의 출처</small></span><span aria-hidden="true">›</span>
+      </button>
     </div>
   );
 }

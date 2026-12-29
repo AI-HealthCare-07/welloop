@@ -59,7 +59,10 @@ export interface Challenge {
   unit: string;
   game?: { name: string; prop: string; posture: "STANDING" | "SEATED" | "CHAIR" };
   how: string;
+  /** 왜 하는지 한두 문장. 설정 > 챌린지 근거와 출처에만 보여 준다 (REQ-CHAL-010) */
   evidence: string;
+  /** 기관과 자료 이름. 자료 번호(G1 등)는 화면에 쓰지 않는다 */
+  sources: string[];
 }
 
 /** 가정혈압 한 번 잰 값. at은 '방금' 잰 값의 시각(HH:MM), 지난 값은 "" */
