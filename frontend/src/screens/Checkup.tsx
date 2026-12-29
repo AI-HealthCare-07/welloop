@@ -352,25 +352,26 @@ export function useCheckupUpload(onResult: (r: UploadResult) => void, onDirect: 
     else recognizeMock("pdf");
   };
 
+  // 사진 인식은 서버 연결 전이라 누를 수 없게만 둔다 (모양·문구는 그대로, '준비 중' 표시)
+  const photoCard = (
+    <div className="ck-method off" aria-disabled="true">
+      <MethodBody art={ART.photo} title="결과지 사진 올리기" badge="준비 중" desc="종이 결과지를 찍거나, 찍어 둔 사진을 골라요" steps={PHOTO_STEPS} />
+    </div>
+  );
   const cards = consented ? (
     <>
       <label className="ck-method main" {...fileCardKeys}>
         <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={PDF_STEPS} />
         <input type="file" accept="application/pdf" hidden onChange={(e) => takeFile(e, "pdf")} />
       </label>
-      <label className="ck-method" {...fileCardKeys}>
-        <MethodBody art={ART.photo} title="결과지 사진 올리기" desc="종이 결과지를 찍거나, 찍어 둔 사진을 골라요" steps={PHOTO_STEPS} />
-        <input type="file" accept="image/*" hidden onChange={(e) => takeFile(e, "photo")} />
-      </label>
+      {photoCard}
     </>
   ) : (
     <>
       <button className="ck-method main" onClick={() => askConsent("pdf")}>
         <MethodBody art={ART.pdf} title="결과지 PDF 올리기" desc="공단에서 받은 PDF 파일을 올려요" steps={PDF_STEPS} />
       </button>
-      <button className="ck-method" onClick={() => askConsent("photo")}>
-        <MethodBody art={ART.photo} title="결과지 사진 올리기" desc="종이 결과지를 찍거나, 찍어 둔 사진을 골라요" steps={PHOTO_STEPS} />
-      </button>
+      {photoCard}
     </>
   );
 
