@@ -33,7 +33,7 @@ welloop/
 ├── scripts/            # 배포·CI 스크립트
 ├── envs/               # 환경 변수 예시 파일 (example.*.env만 커밋)
 ├── data/               # 데이터 원자료 (로컬 전용, 커밋 안 함)
-├── docs/               # 기획·회의록 (planning/, meetings/)
+├── docs/               # 기획 (planning/)
 ├── docker-compose.yml  # 로컬 개발용 전체 스택
 └── pyproject.toml      # 의존성 (uv)
 ```

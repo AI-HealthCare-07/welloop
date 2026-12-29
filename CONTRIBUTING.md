@@ -24,7 +24,6 @@ welloop/
 ├── frontend/             # 화면 (팀에서 기술 정하고 추가)
 ├── notebooks/            # 데이터 분석·모델 실험 (ipynb)
 ├── docs/
-│   ├── meetings/         #  회의록 (YYYY-MM-DD.md)
 │   ├── planning/         #  요구사항 정의서, ERD, API 명세서, 와이어프레임 링크
 │   └── troubleshooting/  #  문제 → 원인 → 해결 기록
 ├── infra/ · scripts/ · envs/   # 템플릿 그대로 (배포·설정)
@@ -95,7 +94,6 @@ git push origin feat/be-auth
 - 리뷰어는 **해당 파트 담당자**로 지정해요. (파트별 리뷰어는 R&R 확정 후 이 문서에 추가)
 - 목적은 꼼꼼한 검사보다 "무엇이 바뀌었는지 서로 아는 것"이에요.
 - 24시간 안에 리뷰가 없으면 데일리 스크럼에서 이야기해요.
-- 회의록은 `docs/meetings/YYYY-MM-DD.md`로 매일 PR을 올려요. (첫 회의록만 빈 레포라 main에 직접 올림)
 
 ## 6. 절대 금지 🚫
 
