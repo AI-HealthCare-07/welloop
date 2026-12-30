@@ -1,0 +1,65 @@
+{
+  "version": "unified-pct-v0.1-candidate",
+  "status": "후보 (팀 채택 전, 교차검증만, 독립 검증 없음 — DR-019·026)",
+  "outcome": "3년 내 LDL-C 160 mg/dL 이상 또는 지질강하제 시작 (연구용 복합 결과)",
+  "features": [
+    "z",
+    "age",
+    "early",
+    "late",
+    "post"
+  ],
+  "feature_notes": {
+    "z": "LDL-C 나이별 백분위의 표준정규 점수. 계산값은 friedewald 표, 직접값은 direct 표 (ldl_pct_by_age_v1.json)",
+    "age": "LDL-C 검사 당시 만 나이",
+    "early/late/post": "폐경 단계 (기준 = 폐경 전)"
+  },
+  "imputer_median": [
+    -0.031338,
+    46.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "scaler_mean": [
+    -0.11411,
+    46.269803,
+    0.390113,
+    0.07028,
+    0.039309
+  ],
+  "scaler_scale": [
+    0.853086,
+    3.030594,
+    0.487775,
+    0.255618,
+    0.194329
+  ],
+  "coef": [
+    1.453543,
+    0.52492,
+    0.048745,
+    0.156279,
+    0.045069
+  ],
+  "intercept": -3.001066,
+  "train": {
+    "n": 1679,
+    "events": 163,
+    "age_range": [
+      42,
+      56
+    ],
+    "ldl_friedewald_range": [
+      25.0,
+      159.0
+    ],
+    "stages": [
+      "early",
+      "late",
+      "post",
+      "pre"
+    ],
+    "excluded_holdout_ids": "모델 1·2 홀드아웃 합집합"
+  }
+}

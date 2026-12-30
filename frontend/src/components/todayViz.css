@@ -1,0 +1,187 @@
+/* 오늘 화면 시각화 (2026-12-10). 중립색만, 처음 보일 때 한 번만 움직임 */
+/* 같은 나이 100명 중 내 자리 (2026-12-22): 가로 막대 + "나" + 낮은·높은 사람 수. 막대는 중립색 */
+.pct-bar { margin: 10px 0 4px; max-width: 360px; }
+.pb-track { position: relative; height: 14px; border-radius: 7px; background: var(--line); margin-top: 30px; }
+.pb-below { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: var(--ink); opacity: .22; transition: width .6s ease; }
+/* "나" = 주황 공, LDL 흐름 그래프(.lt-sw-ball)와 같게 (#294 명석님 리뷰) */
+.pb-me { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffb27f, #f47230 60%, #c9521a); border: 3px solid var(--card); box-shadow: 0 0 0 1px #f47230; transform: translate(-50%, -50%); transition: left .6s ease; }
+.pb-me i { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: var(--fs-sm); font-weight: 800; color: var(--ink); white-space: nowrap; }
+.pb-counts { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: var(--fs-xs); color: var(--muted); }
+.pb-counts span { display: grid; gap: 1px; }
+.pb-counts span:last-child { text-align: right; }
+.pb-counts b { font-size: var(--fs-md); color: var(--ink); }
+.pb-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--fs-2xs); color: var(--muted); }
+
+/* 검사일부터 2년 (2026-12-22): 막대 대신 날짜·남은 기간 한 줄 */
+.exam-win { margin: 10px 0 2px; }
+.ew-line { margin: 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--ink); word-break: keep-all; }
+.ew-left { display: inline-block; font-size: var(--fs-xs); padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; white-space: nowrap; }
+.ew-note { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--muted); word-break: keep-all; }
+
+.calc-check { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.calc-check li { display: flex; gap: 8px; align-items: flex-start; opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
+.calc-check.on li { opacity: 1; transform: none; }
+.cc-mark { flex: 0 0 1.7em; height: 1.7em; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-2xs); font-weight: 700; border: 1.5px solid var(--line); color: var(--muted); background: var(--card); }
+.calc-check li.ok .cc-mark { border-color: var(--accent); color: var(--accent); }
+.calc-check li.no .cc-mark { background: var(--ink); border-color: var(--ink); color: var(--card); }
+.calc-check li.unknown .cc-mark { border-style: dashed; border-color: var(--ink); color: var(--ink); }
+.cc-body { display: grid; gap: 3px; min-width: 0; font-size: var(--fs-xs); }
+.calc-check li.ok .cc-label { color: var(--muted); }
+.cc-word { font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
+.cc-why { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) {
+  .pb-below, .pb-me, .calc-check li { transition: none; }
+}
+
+/* 내 LDL 흐름 그래프 (ldlTrajectory.tsx) — 중립색 띠 + 주황 공(나), 판정 색 없음. 나 = 주황 공·말풍선은 두 그래프 공통 (2026-12-17) */
+.ldl-traj { --lt-me: #f47230; --lt-fc: #257de0; }
+.ldl-traj svg { display: block; overflow: visible; }
+.lt-grid { stroke: var(--line); stroke-width: 1; }
+.lt-ref { stroke: var(--ink); stroke-opacity: .45; stroke-width: 1; stroke-dasharray: 2 3; }
+.lt-tick { font-size: 11.5px; fill: var(--muted); }
+.lt-band-outer { fill: var(--ink); fill-opacity: .07; }
+.lt-band-inner { fill: var(--ink); fill-opacity: .1; }
+.lt-median { fill: none; stroke: var(--ink); stroke-opacity: .4; stroke-width: 1.2; stroke-dasharray: 5 4; }
+.lt-me-line { fill: none; stroke: var(--lt-me); stroke-width: 2.2; stroke-linejoin: round; }
+/* 글자가 띠·점선 위에 겹쳐도 읽히게 바탕색 테두리 */
+.lt-fc-label { paint-order: stroke; stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; }
+.lt-fc-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; stroke-linecap: round; }
+.lt-fc-band { fill: var(--accent); fill-opacity: .12; }
+.lt-fc-label { font-size: 12px; font-weight: 700; fill: var(--accent); }
+.lt-example { font-size: 12px; font-weight: 700; fill: var(--muted); letter-spacing: .02em; }
+.ldl-traj .lt-band-outer, .ldl-traj .lt-band-inner, .ldl-traj .lt-median { opacity: 0; transition: opacity .6s ease; }
+.ldl-traj .lt-me, .ldl-traj .lt-me-line, .ldl-traj .lt-fc-line, .ldl-traj .lt-fc-band, .ldl-traj .lt-fc-label { opacity: 0; transition: opacity .5s ease .45s; }
+.ldl-traj.on .lt-band-outer, .ldl-traj.on .lt-band-inner, .ldl-traj.on .lt-median,
+.ldl-traj.on .lt-me, .ldl-traj.on .lt-me-line, .ldl-traj.on .lt-fc-line, .ldl-traj.on .lt-fc-band, .ldl-traj.on .lt-fc-label { opacity: 1; }
+/* 검사일부터 3년 그래프 (시안 B, 2026-12-16): 색은 무엇인지만 구분 — 나 주황, AI 예측(평균 흐름) 파랑. 값에 따라 색을 바꾸지 않는다 */
+.lt-ref-yr { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+/* 3년 그래프 글자 (2026-12-17 간소화): 휴대폰 폭에서 viewBox 340이 거의 1:1이라 px 그대로 보인다. 50~60대 기준으로 키움 */
+.ldl-traj-yr .lt-tick { font-size: 14px; }
+.ldl-traj-yr .lt-unit { font-size: 11.5px; }
+.ldl-traj-yr .lt-bub text { font-size: 16px; }
+.ldl-traj-yr .lt-legend { font-size: var(--fs-sm); gap: 6px 16px; margin-top: 8px; color: var(--ink); }
+.ldl-traj-yr .lt-sw { width: 18px; height: 10px; }
+.ldl-traj-yr .lt-sw.lt-sw-ball { width: 14px; height: 14px; }
+.ldl-traj-yr .lt-sw-fcyr { height: 5px; }
+.lt-yr { font-size: 15px; }
+.lt-yr-end { font-weight: 700; fill: var(--ink); }
+.lt-fc-line-yr { fill: none; stroke: var(--lt-fc); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.lt-fc-dot { stroke: var(--card); stroke-width: 2; }
+/* 말풍선: 배경 띠와 겹쳐도 구분되게 연한 색 바탕 + 같은 색 테두리 (#216 뒤 시윤님 의견) */
+.lt-bub rect, .lt-bub path { stroke-width: 1.5; filter: drop-shadow(0 2px 3px rgba(0,0,0,.14)); }
+.lt-bub text { font-size: 12.5px; font-weight: 800; fill: var(--ink); }
+.lt-bub-me rect, .lt-bub-me path { fill: #fff1e8; stroke: var(--lt-me); }
+.lt-bub-fc rect, .lt-bub-fc path { fill: #eaf3fd; stroke: var(--lt-fc); }
+.lt-sw.lt-sw-ball { width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffb27f, #f47230 60%, #c9521a); }
+.lt-sw-fcyr { height: 4px; border-radius: 2px; background: #257de0; }
+.lt-sw-fcband { background: linear-gradient(#5aa0ef88, #257de022); }
+.lt-sw.lt-sw-ref { height: 0; border-top: 2px dotted var(--muted); border-radius: 0; } /* 나이별 그래프 160 기준선(.lt-ref, 2 3 점선)과 같게 */
+.ldl-traj-yr .lt-sw.lt-sw-ref { border-top-style: dashed; } /* 3년 그래프 기준선(.lt-ref-yr)은 6 4 대시 (#311 태은님 리뷰) */
+.ldl-traj-yr .lt-me-yr, .ldl-traj-yr .lt-fc-line-yr, .ldl-traj-yr .lt-fc-band-yr, .ldl-traj-yr .lt-fc-dot, .ldl-traj-yr .lt-bub-fc { opacity: 0; transition: opacity .5s ease .35s; }
+.ldl-traj-yr .lt-me-yr { transition-delay: 0s; }
+.ldl-traj-yr.on .lt-me-yr, .ldl-traj-yr.on .lt-fc-line-yr, .ldl-traj-yr.on .lt-fc-band-yr, .ldl-traj-yr.on .lt-fc-dot, .ldl-traj-yr.on .lt-bub-fc { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .ldl-traj * { transition: none !important; } }
+.lt-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-xs); color: var(--muted); margin-top: 6px; }
+.lt-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.lt-sw { display: inline-block; width: 14px; height: 8px; border-radius: 2px; }
+.lt-sw-band { background: var(--ink); opacity: .17; }
+.lt-sw-med { height: 0; border-top: 1.5px dashed var(--ink); opacity: .45; }
+.lt-sw-fc { height: 0; border-top: 2px dashed var(--accent); }
+
+/* 오늘 화면 맨 위 결과 카드 (resultHero.tsx) */
+.hero-num { display: flex; align-items: baseline; gap: 4px; }
+.hero-num b { font-size: calc(46px * var(--ui-scale)); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); letter-spacing: -.02em; }
+.hero-num span { font-size: var(--fs-lg); color: var(--muted); font-weight: 700; }
+.hero-say { font-size: var(--fs-base); line-height: 1.5; margin: 6px 0 4px; color: var(--ink); }
+.hero-note { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 8px; }
+.hero-preview { position: relative; }
+.hero-preview .ldl-traj, .hero-preview .hero-num { opacity: .7; }
+.hero-more > summary { list-style: none; cursor: pointer; font-size: var(--fs-base); font-weight: 700; color: var(--accent); padding: 8px 0; min-height: 44px; display: flex; align-items: center; } /* 2026-12-21: "내 검사 결과"의 자세히 보기(.lr-foot .link)와 같은 크기 */
+.hero-more > summary::-webkit-details-marker { display: none; }
+.hero-more[open] > summary { margin-bottom: 8px; }
+
+/* 내 검사 결과 카드 — 큼직하게 (2026-12-10 사용자 의견) */
+.lr-card { padding: 18px 16px; }
+.lr-title { font-size: var(--fs-xl); margin: 0 0 10px; }
+.lr-k { font-size: var(--fs-md); color: var(--muted); }
+.lr-ago { font-size: var(--fs-xs); padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; white-space: nowrap; }
+.lr-then { margin: 4px 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-md); line-height: 1.5; word-break: keep-all; }
+.lr-num { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 0 8px; }
+/* 값 위치 막대 (2026-12-17 간소화): 굵은 막대 + 큰 눈금 글자 + 큰 내 점. 색은 중립 */
+.lr-bar { position: relative; height: 50px; margin: 12px 6px 6px; }
+.lr-bar-track { position: absolute; top: 12px; left: 0; right: 0; height: 12px; border-radius: 6px; background: var(--accent-soft); }
+.lr-bar-tick { position: absolute; top: 6px; transform: translateX(-50%); text-align: center; }
+.lr-bar-tick > div { width: 2px; height: 24px; margin: 0 auto; background: var(--ink); opacity: .35; }
+.lr-bar-tick > span { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); opacity: .7; }
+.lr-bar-me { position: absolute; top: 5px; transform: translateX(-50%); width: 26px; height: 26px; border-radius: 13px; background: var(--ink); border: 4px solid #fff; box-shadow: 0 0 0 1px var(--ink); }
+.lr-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.lr-foot .link { padding: 8px 0; min-height: 44px; font-size: var(--fs-base); font-weight: 700; color: var(--accent); }
+/* "자세히 보기" 펼치기 화살표: 접힘 ▶ → 펼침 ▼. 다른 접는 카드(.fold)와 같은 모양 */
+.more-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.more-toggle::before { content: "▶"; content: "▶" / ""; flex: none; font-size: .7em; transition: transform .15s; }
+.more-toggle[aria-expanded="true"]::before, details[open] > .more-toggle::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .more-toggle::before { transition: none; } }
+.lr-more { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+.lr-val { display: inline-flex; align-items: baseline; gap: 6px; animation: lr-rise .7s ease-out both; }
+.lr-val b { font-size: calc(56px * var(--ui-scale)); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--ink); }
+.lr-val span { font-size: var(--fs-base); color: var(--muted); font-weight: 700; }
+.lr-pct { font-size: var(--fs-sm); line-height: 1.55; color: var(--ink); margin: 8px 0 6px; word-break: keep-all; }
+.lr-pct span { font-size: var(--fs-xs); }
+.lr-card .ghost, .lr-card .primary { font-size: var(--fs-base); min-height: 50px; }
+@keyframes lr-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lr-val { animation: none; } }
+.hero-fixed { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-sm); line-height: 1.5; font-weight: 600; }
+.hero-fixed-sub { display: block; margin-top: 4px; font-weight: 400; font-size: .92em; }
+
+/* 내 LDL 콜레스테롤, 검사일부터 3년 (futureCard.tsx, 시안 v2) */
+.fu-line { margin: 6px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+/* 값 한 줄 + 고정 안내를 중립 상자 하나에 (2026-12-17, #227 리뷰). 상자 안에서는 상자 글자색을 따르고, 펼친 내용은 상자를 겹치지 않게 */
+.fu-box { margin: 10px 0 0; }
+.fu-box .fu-line { margin: 0 0 4px; color: inherit; } /* 굵게 하지 않음: 출발·3년 뒤 값은 작은 글씨 한 줄로만 (DR-031 ②, #227 리뷰) */
+.fu-box .warn-fold { margin: 0; color: inherit; }
+.fu-box .warn-fold-body { margin: 6px 0 0; padding: 6px 0 0; border-radius: 0; background: none; border-top: 1px solid rgba(0, 0, 0, .1); }
+.fu-note { margin: 4px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+/* 경고문 핵심 한 줄 + '주의 안내 ›' 펼치기 (2026-12-16) */
+.warn-fold { margin: 4px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+.warn-fold > summary { list-style: none; cursor: pointer; }
+.warn-fold > summary::-webkit-details-marker { display: none; }
+.warn-fold > summary b { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.warn-fold-body { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-xs); line-height: 1.55; }
+.warn-fold-body small { display: block; margin-top: 4px; font-size: .92em; opacity: .9; }
+.fu-example .ldl-traj { opacity: .75; }
+/* 3년 확률(숫자 하나)을 LDL 추이 카드 안에 넣는다 (#178 4절) */
+.fu-risk { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.fu-risk h3 { font-size: var(--fs-md); color: var(--ink); }
+
+/* AI 예측 (교육용) 카드 접기 (2026-12-16) */
+/* 119 카드처럼 왼쪽 ▶ (#218 리뷰 5). 제목 옆 힌트는 접힌 채로도 뭐가 들었는지 보이게 (리뷰 1·4). 글자는 em이라 글자 크기 단계를 따라간다 */
+.fold > .fold-sum { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 32px; }
+.fold > .fold-sum::-webkit-details-marker { display: none; }
+.fold > .fold-sum::before { content: "▶"; flex: none; font-size: .7em; color: var(--muted); transition: transform .15s; }
+.fold[open] > .fold-sum::before { transform: rotate(90deg); }
+.fold[open] > .fold-sum { margin-bottom: 8px; }
+.fold-hint { font-size: .8em; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.fold-hint.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.fold-hint.muted { background: var(--line); color: var(--muted); }
+
+/* 2026-12-18 멘토링: 설정 > AI 예측 안내 목록 */
+.ai-notice-list { margin: 6px 0 0; padding-left: 18px; list-style: disc; font-size: var(--fs-sm); line-height: 1.6; color: var(--muted); }
+
+/* 2026-12-18: 설정 > 안내 메뉴 줄과 안내 화면 소제목 */
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 56px; padding: 10px 2px; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.set-row:first-of-type { border-top: 0; }
+.set-row b { display: block; font-size: var(--fs-base); }
+.set-row small { display: block; margin-top: 2px; font-size: var(--fs-sm); color: var(--muted); }
+.set-row > span:last-child { font-size: 22px; color: var(--muted); }
+.set-row:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.notice-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 6px; margin: 4px 0 8px; font-size: var(--fs-sm); color: var(--muted); }
+.notice-foot button { min-height: 44px; padding: 0 6px; border: 0; background: none; font: inherit; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.notice-foot button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.set-sec { padding: 12px 0; border-top: 1px solid var(--line); }
+.set-sec:first-of-type { border-top: 0; padding-top: 4px; }
+.set-sec h3 { margin: 0 0 4px; font-size: var(--fs-md); }
+
+/* 오늘 화면 "검진 결과 수정·추가" 한 줄 버튼 (2026-12-18): 챌린지 버튼(꽉 찬 주황)보다는 약하게, 다른 카드보다는 눈에 띄게 */
+.card.list-row.edit-row { border: 2px solid var(--accent); }
+.list-row.edit-row .t { color: var(--accent); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -.01em; }
+.edit-row-go { margin-left: auto; font-size: 26px; font-weight: 700; color: var(--accent); }

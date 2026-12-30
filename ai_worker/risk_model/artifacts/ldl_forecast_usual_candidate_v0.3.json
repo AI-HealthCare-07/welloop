@@ -1,0 +1,119 @@
+{
+  "version": "ldl-forecast-v0.3-candidate",
+  "status": "탐색 후보. 서비스·화면에 쓰지 않는다. 사람 단위 교차검증만 했고 독립 검증이 없다",
+  "target": "도착 나이 ±1.5년 안 LDL-C 측정 2개 이상의 평균(평소 LDL-C). 한 번 측정값이 아니다",
+  "formula": "예측 평소 LDL-C = intercept + Σ coef[i] × features[i]. 범위 = 예측 + band.lo ~ 예측 + band.hi (band = intercept + slope_h × 경과 연수 + slope_ldl × 이번 LDL-C)",
+  "inputs": [
+    "prior",
+    "bmi"
+  ],
+  "inputs_note": "prior = 이전 검사 LDL-C 평균(가장 최근 3개까지), bmi = 이번 검사 때 체중(kg) ÷ 키(m)²",
+  "features": [
+    "ldl",
+    "age",
+    "h",
+    "early",
+    "late",
+    "post",
+    "ldl_x_h",
+    "age_x_h",
+    "early_x_h",
+    "late_x_h",
+    "post_x_h",
+    "prior",
+    "bmi",
+    "prior_x_h",
+    "bmi_x_h"
+  ],
+  "coef": [
+    0.484386,
+    0.545315,
+    1.917594,
+    3.864042,
+    3.494953,
+    5.022004,
+    -0.012401,
+    0.07545,
+    -0.680639,
+    -0.374086,
+    -1.695567,
+    0.498069,
+    -0.129746,
+    -0.00401,
+    -0.058922
+  ],
+  "intercept": -20.6379,
+  "band_percentiles": [
+    10,
+    90
+  ],
+  "band_usual": {
+    "lo": {
+      "intercept": -6.436,
+      "slope_h": -1.0223,
+      "slope_ldl": -0.08488
+    },
+    "hi": {
+      "intercept": 5.164,
+      "slope_h": 1.0844,
+      "slope_ldl": 0.09713
+    }
+  },
+  "band_single": {
+    "lo": {
+      "intercept": -9.669,
+      "slope_h": -0.5824,
+      "slope_ldl": -0.10042
+    },
+    "hi": {
+      "intercept": 6.43,
+      "slope_h": 2.0026,
+      "slope_ldl": 0.10142
+    }
+  },
+  "band_note": "band_usual은 평소값 기준, band_single은 한 번 측정값 기준(화면에 검사 점을 찍을 때)",
+  "cv_3y": {
+    "candidate": {
+      "chg_usual": 0.22,
+      "chg_single": 0.16,
+      "true_chg": 0.055,
+      "r2_usual": 0.673,
+      "mae_usual": 12.134,
+      "mae_single": 14.924
+    },
+    "v0.1_inputs": {
+      "chg_usual": 0.054,
+      "chg_single": 0.034,
+      "true_chg": -0.146,
+      "r2_usual": 0.603,
+      "mae_usual": 13.339,
+      "mae_single": 15.904
+    }
+  },
+  "fallback": "이전 검사가 없으면 ldl-forecast-v0.1.1-candidate를 쓴다",
+  "applicability": {
+    "start_age": [
+      42,
+      56
+    ],
+    "start_ldl": [
+      25,
+      160
+    ],
+    "end_age_max": 59,
+    "years": [
+      1,
+      7
+    ],
+    "prior": "출발 검사 0.5~6년 전 LDL-C (약·호르몬제 사용 전), 가장 최근 3개까지 평균",
+    "bmi_range_p1_p99": [
+      17.4,
+      49.5
+    ]
+  },
+  "train": {
+    "pairs": 8889,
+    "people": 1139,
+    "excluded_holdout_ids": "모델 1·2 홀드아웃 합집합"
+  }
+}

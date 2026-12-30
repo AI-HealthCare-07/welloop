@@ -1,0 +1,74 @@
+{
+  "version": "unified-pct-v0.2-candidate",
+  "status": "후보 (교차검증만, 독립 검증 없음 — DR-019·026). 계수는 v0.1과 같고 백분위 표만 바꿈",
+  "outcome": "3년 내 LDL-C 160 mg/dL 이상 또는 지질강하제 시작 (연구용 복합 결과)",
+  "features": [
+    "z",
+    "age",
+    "early",
+    "late",
+    "post"
+  ],
+  "feature_notes": {
+    "z": "LDL-C 나이별 백분위의 표준정규 점수. 측정 방법과 관계없이 직접·계산 통합 표 (ldl_pct_by_age_v2.json의 pooled)",
+    "age": "LDL-C 검사 당시 만 나이",
+    "early/late/post": "폐경 단계 (기준 = 폐경 전)"
+  },
+  "imputer_median": [
+    -0.031338,
+    46.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "scaler_mean": [
+    -0.11411,
+    46.269803,
+    0.390113,
+    0.07028,
+    0.039309
+  ],
+  "scaler_scale": [
+    0.853086,
+    3.030594,
+    0.487775,
+    0.255618,
+    0.194329
+  ],
+  "coef": [
+    1.453543,
+    0.52492,
+    0.048745,
+    0.156279,
+    0.045069
+  ],
+  "intercept": -3.001066,
+  "train": {
+    "n": 1679,
+    "events": 163,
+    "age_range": [
+      42,
+      56
+    ],
+    "ldl_friedewald_range": [
+      25.0,
+      159.0
+    ],
+    "stages": [
+      "early",
+      "late",
+      "post",
+      "pre"
+    ],
+    "excluded_holdout_ids": "모델 1·2 홀드아웃 합집합"
+  },
+  "pct_table": {
+    "file": "ldl_pct_by_age_v2.json",
+    "key": "pooled"
+  },
+  "derived_from": {
+    "version": "unified-pct-v0.1-candidate",
+    "commit": "7f34ad8",
+    "change": "백분위 표를 측정 방법별 표(직접·계산)에서 통합 표 하나로 교체 (2026-12-08 팀 결정, #116). 계수 동일"
+  }
+}
