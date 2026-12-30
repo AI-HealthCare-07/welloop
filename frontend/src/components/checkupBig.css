@@ -160,3 +160,7 @@
 .ck-big .ck-prev-edit { flex: none; min-height: 44px; padding: 8px 12px; font-size: var(--fs-sm); font-weight: 700; color: var(--accent); }
 .ck-prev-old { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; vertical-align: 2px; }
 .ck-prev-note { margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); }
+/* PDF 비밀번호 저장 여부: 궁금한 사람만 펼쳐 보도록 작고 흐리게 */
+.pw-note { margin-top: 6px; font-size: var(--fs-xs); color: var(--muted); }
+.pw-note summary { cursor: pointer; padding: 4px 0; }
+.pw-note p { margin: 2px 0 0; }

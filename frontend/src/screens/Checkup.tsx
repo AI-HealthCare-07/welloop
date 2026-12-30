@@ -398,7 +398,11 @@ export function useCheckupUpload(onResult: (r: UploadResult) => void, onDirect: 
   ) : stage === "pdfpw" ? (
     <div className="card">
       <h2>PDF에 비밀번호가 있나요?</h2>
-      <p className="sub" style={{ margin: "0 0 8px" }}>공단에서 받은 PDF는 보통 생년월일 6자리예요. 비밀번호는 파일을 여는 데만 쓰고 저장하지 않아요.</p>
+      {/* 받은 곳마다 비밀번호가 다름: 건강보험25시 앱 PDF는 생년월일 6자리, 국민건강보험 홈페이지 PDF는 비밀번호 없음 */}
+      <ul className="plain" style={{ margin: "0 0 6px" }}>
+        <li><b>앱에서 받았다면</b> → 생년월일 6자리 입력</li>
+        <li><b>홈페이지에서 받았다면</b> → '비밀번호 없음' 누르기</li>
+      </ul>
       <PasswordInput inputMode="numeric" value={pdfPw} onChange={setPdfPw} aria-label="PDF 비밀번호" />
       {pwError && <div className="notice warn" style={{ marginTop: 8 }} role="alert"><span>!</span><span>{pwError}</span></div>}
       <div className="grid2" style={{ marginTop: 10 }}>
@@ -407,6 +411,11 @@ export function useCheckupUpload(onResult: (r: UploadResult) => void, onDirect: 
       </div>
       {pwError && <button className="link" style={{ marginTop: 10 }} disabled={parsing} onClick={() => fail("PDF를 열지 못했어요. 결과지를 보고 직접 넣어 주세요.")}>결과지를 보고 직접 넣을게요 ›</button>}
       <button className="link" style={{ marginTop: 10, display: "block" }} disabled={parsing} onClick={reset}>‹ 다른 방법 고르기</button>
+      {/* 저장 여부는 궁금한 사람만 펼쳐 보도록 작고 흐리게 */}
+      <details className="pw-note">
+        <summary>비밀번호는 저장되나요?</summary>
+        <p>아니요. 파일을 여는 데만 쓰고 저장하지 않아요.</p>
+      </details>
     </div>
   ) : null;
 
